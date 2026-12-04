@@ -1,0 +1,307 @@
+/**
+ * Timing charts for the friends (docs/TRAILER_POLISH.md §2.1 C1): every clip is
+ * a list of frames with their own durations (holds, quick in-betweens), the
+ * blink and the glance are separate and randomised, and the ambient breath,
+ * lean, anticipation squash and settle stretch are pure functions of time, so
+ * they are tested without a running game (like motion.ts).
+ */
+import { spring } from './motion';
+
+/** Random source in [0, 1) (Math.random in the game, seeded in tests). */
+export type Rand = () => number;
+
+/** Eye patch names: the half (closing), closed and half (opening) lids. */
+export type Eyes = 'idle-03' | 'idle-04' | 'idle-05';
+
+export interface Step {
+  /** Body frame (an atlas frame name). */
+  frame: string;
+  ms: number;
+  /** Eyelids drawn over the idle plate (only with frame `idle-00`). */
+  eyes?: Eyes;
+  /** Settle stretch on arrival at this pose (fraction of height, e.g. 0.03). */
+  stretch?: number;
+  /** A tiny code dip at the start of this step (stands in for a missing in-between frame). */
+  dip?: boolean;
+}
+
+export const PLATE = 'idle-00';
+
+/** Blink chart in 60 Hz time: half 33 → closed 83 → half 50 → open (166 ms). */
+export const BLINK = { half: 33, closed: 83, opening: 50, gap: 140, double: 0.15, min: 2600, max: 5500 } as const;
+/** Reduced motion: a plain open/closed swap, 100 ms closed, every 4–6 s. */
+export const BLINK_REDUCED = { closed: 100, min: 4000, max: 6000 } as const;
+/** Glances every 6–11 s; the far look holds 700–1100 ms. */
+export const GLANCE = { min: 6000, max: 11000, holdMin: 700, holdMax: 1100 } as const;
+
+const between = (rand: Rand, a: number, b: number): number => a + (b - a) * rand();
+
+/** One blink (15 % of the time a double blink with a 140 ms gap). */
+export function blinkSteps(rand: Rand, reduced = false): Step[] {
+  if (reduced) return [{ frame: PLATE, eyes: 'idle-04', ms: BLINK_REDUCED.closed }];
+  const one: Step[] = [
+    { frame: PLATE, eyes: 'idle-03', ms: BLINK.half },
+    { frame: PLATE, eyes: 'idle-04', ms: BLINK.closed },
+    { frame: PLATE, eyes: 'idle-05', ms: BLINK.opening },
+  ];
+  if (rand() >= BLINK.double) return one;
+  return [...one, { frame: PLATE, ms: BLINK.gap }, ...one];
+}
+
+/** Delay until the next blink (ms). */
+export function nextBlinkDelay(rand: Rand, reduced = false): number {
+  return reduced ? between(rand, BLINK_REDUCED.min, BLINK_REDUCED.max) : between(rand, BLINK.min, BLINK.max);
+}
+
+export function nextGlanceDelay(rand: Rand): number {
+  return between(rand, GLANCE.min, GLANCE.max);
+}
+
+/**
+ * A glance: a blink (the eyes change direction under the lid), the near look,
+ * a held far look, back. The stage tier has no near frame: a 50 ms code dip
+ * stands in for it.
+ */
+export function glanceSteps(rand: Rand, tier: 'corner' | 'stage'): Step[] {
+  const hold = Math.round(between(rand, GLANCE.holdMin, GLANCE.holdMax));
+  const blink = blinkSteps(() => 1);
+  if (tier === 'stage') {
+    return [...blink, { frame: 'idle-02', ms: hold, dip: true }, { frame: PLATE, ms: 0, dip: true }];
+  }
+  return [...blink, { frame: 'idle-01', ms: 50 }, { frame: 'idle-02', ms: hold }, { frame: 'idle-01', ms: 66 }];
+}
+
+/**
+ * The way into a pose that starts from the idle plate: half lid, closed lid,
+ * then the pose's own first frame (its eyes open on a new pose). 116 ms,
+ * during which the anticipation squash plays.
+ */
+export const LEAD_IN: readonly Step[] = [
+  { frame: PLATE, eyes: 'idle-03', ms: BLINK.half },
+  { frame: PLATE, eyes: 'idle-04', ms: BLINK.closed },
+];
+
+/** The way back to the plate from a pose whose eyes differ (celebration): closed, half, open. */
+export const BLINK_OUT: readonly Step[] = [
+  { frame: PLATE, eyes: 'idle-04', ms: 50 },
+  { frame: PLATE, eyes: 'idle-05', ms: 50 },
+];
+
+/** Celebration's held happy pose. */
+export const JOY_FRAME = 'celebration-31';
+/** Default hold of the happy pose after a celebration (ms). */
+export const JOY_HOLD = 2200;
+
+/** Corner tier wave (encouragement): the arm rises, waves twice, settles (≈ 760 ms). */
+export const WAVE: readonly Step[] = [
+  { frame: 'encouragement-16', ms: 50 },
+  { frame: 'encouragement-17', ms: 66 },
+  { frame: 'encouragement-18', ms: 50 },
+  { frame: 'encouragement-19', ms: 83, stretch: 0.03 },
+  { frame: 'encouragement-20', ms: 83 },
+  { frame: 'encouragement-21', ms: 83 },
+  { frame: 'encouragement-20', ms: 83 },
+  { frame: 'encouragement-21', ms: 83 },
+  { frame: 'encouragement-22', ms: 66 },
+  { frame: 'encouragement-23', ms: 100 },
+];
+
+/** Stage tier wave (key poses only), a little slower: she is large on screen. */
+export const STAGE_WAVE: readonly Step[] = [
+  { frame: 'encouragement-16', ms: 66 },
+  { frame: 'encouragement-18', ms: 83 },
+  { frame: 'encouragement-19', ms: 100, stretch: 0.03 },
+  { frame: 'encouragement-20', ms: 100 },
+  { frame: 'encouragement-21', ms: 100 },
+  { frame: 'encouragement-20', ms: 100 },
+  { frame: 'encouragement-21', ms: 100 },
+  { frame: 'encouragement-22', ms: 133 },
+];
+
+/** Celebration: fists rise fast, the arms-up pose lands with a stretch, three pumps, the happy pose holds. */
+export const CELEBRATION: readonly Step[] = [
+  { frame: 'celebration-24', ms: 50 },
+  { frame: 'celebration-25', ms: 50 },
+  { frame: 'celebration-26', ms: 66 },
+  { frame: 'celebration-27', ms: 50 },
+  { frame: 'celebration-28', ms: 130, stretch: 0.06 },
+  { frame: 'celebration-29', ms: 83 },
+  { frame: 'celebration-28', ms: 83 },
+  { frame: 'celebration-29', ms: 83 },
+  { frame: 'celebration-28', ms: 83 },
+  { frame: 'celebration-29', ms: 83 },
+  { frame: 'celebration-28', ms: 83 },
+  { frame: 'celebration-30', ms: 100 },
+];
+
+/** A cheer again from the held happy pose (a repeated celebration): straight to arms up. */
+export const RECHEER: readonly Step[] = [
+  { frame: 'celebration-27', ms: 50 },
+  { frame: 'celebration-28', ms: 130, stretch: 0.05 },
+  { frame: 'celebration-29', ms: 83 },
+  { frame: 'celebration-28', ms: 83 },
+  { frame: 'celebration-29', ms: 83 },
+  { frame: 'celebration-30', ms: 100 },
+];
+
+/** Drawing attention: she looks at the board, watches a moment, looks back. */
+export const DRAWING: readonly Step[] = [
+  { frame: 'drawing-08', ms: 66 },
+  { frame: 'drawing-09', ms: 83 },
+  { frame: 'drawing-10', ms: 520 },
+  { frame: 'drawing-11', ms: 66 },
+  { frame: 'drawing-12', ms: 66 },
+  { frame: 'drawing-13', ms: 50 },
+  { frame: 'drawing-14', ms: 66 },
+  { frame: 'drawing-15', ms: 100 },
+];
+
+/** Mouth frames by opening: closed, half, open (and a round "o" for variety). */
+const MOUTH = ['talk-32', 'talk-33', 'talk-34'] as const;
+const MOUTH_ROUND = 'talk-35';
+export const TALK_TICK = 66;
+
+/**
+ * Mouth poses for `ms` of speech. With a loudness envelope (0..1 sampled
+ * every 66 ms) the mouth follows it in three levels; without one, syllables
+ * of 2–3 ticks with short closures between words. Always ends closed.
+ */
+export function talkSteps(ms: number, rand: Rand, envelope?: readonly number[]): Step[] {
+  const ticks = Math.max(3, Math.round(ms / TALK_TICK));
+  const levels: number[] = [];
+  if (envelope && envelope.length > 0) {
+    for (let i = 0; i < ticks; i++) {
+      const v = envelope[Math.min(envelope.length - 1, i)] ?? 0;
+      levels.push(v < 0.15 ? 0 : v < 0.5 ? 1 : 2);
+    }
+  } else {
+    while (levels.length < ticks) {
+      // A syllable: half, open (held 1–2 ticks), sometimes half on the way out.
+      levels.push(1, 2);
+      if (rand() < 0.5) levels.push(2);
+      if (rand() < 0.4) levels.push(1);
+      if (rand() < 0.3) levels.push(0, 0); // a word gap
+    }
+    levels.length = ticks;
+  }
+  const steps: Step[] = [];
+  for (const level of [...levels, 0]) {
+    const prev = steps[steps.length - 1];
+    let frame: string = MOUTH[level as 0 | 1 | 2];
+    if (level === 2 && rand() < 0.25) frame = MOUTH_ROUND;
+    if (prev && prev.frame === frame) prev.ms += TALK_TICK;
+    else steps.push({ frame, ms: TALK_TICK });
+  }
+  return steps;
+}
+
+/** Total duration of a chart (ms). */
+export function chartDuration(steps: readonly Step[]): number {
+  return steps.reduce((a, s) => a + s.ms, 0);
+}
+
+/** Index of the step showing at `elapsed` ms, or -1 once the chart is over. */
+export function stepAt(steps: readonly Step[], elapsed: number): number {
+  let t = Math.max(0, elapsed);
+  for (let i = 0; i < steps.length; i++) {
+    const s = steps[i] as Step;
+    if (t < s.ms) return i;
+    t -= s.ms;
+  }
+  return -1;
+}
+
+/** Start time (ms into the chart) of step `index`. */
+export function stepStart(steps: readonly Step[], index: number): number {
+  let t = 0;
+  for (let i = 0; i < index && i < steps.length; i++) t += (steps[i] as Step).ms;
+  return t;
+}
+
+// ---------------------------------------------------------------------------
+// Ambient and accent motion (fractions of the resting scale; radians)
+
+export const BREATH_PERIOD = 3400;
+export const LEAN_PERIOD = 5300;
+export const LEAN_MAX = (0.4 * Math.PI) / 180;
+
+/** Breath about the pinned base: scaleY 1 → 1.012, scaleX 1 → 0.995 (sine). */
+export function breath(t: number): { x: number; y: number } {
+  const k = 0.5 - 0.5 * Math.cos((2 * Math.PI * t) / BREATH_PERIOD);
+  return { x: -0.005 * k, y: 0.012 * k };
+}
+
+/**
+ * Slow lean (±0.4°, 5.3 s, never in step with the breath), limited to
+ * [lo, hi] radians so the cut edge never lifts into view: the lean is a sine
+ * centred between the limits, so it stays smooth when they are uneven.
+ */
+export function lean(t: number, lo = -LEAN_MAX, hi = LEAN_MAX): number {
+  const a = Math.max(-LEAN_MAX, Math.min(0, lo));
+  const b = Math.min(LEAN_MAX, Math.max(0, hi));
+  return (a + b) / 2 + ((b - a) / 2) * Math.sin((2 * Math.PI * t) / LEAN_PERIOD);
+}
+
+/**
+ * The lean limits for a bust pinned at its base: rotating about an origin at
+ * `originX` of its `width` lifts one side of the base by width·sin θ. `margin`
+ * is how far (px) the base may rise before it shows.
+ */
+export function leanLimits(originX: number, width: number, margin: number): { lo: number; hi: number } {
+  const lift = (arm: number): number => (arm <= 0.5 ? LEAN_MAX : Math.asin(Math.min(1, Math.max(0, margin) / arm)));
+  return { lo: -lift((1 - originX) * width), hi: lift(originX * width) };
+}
+
+/** Anticipation: squash 4 % in 80 ms (ease-out), hold to `holdMs`, release in 120 ms. Negative = squash. */
+export const ANTICIPATION = { depth: 0.04, down: 80, release: 120 } as const;
+
+export function anticipation(t: number, holdMs: number = ANTICIPATION.down): number {
+  const { depth, down, release } = ANTICIPATION;
+  if (t <= 0) return 0;
+  if (t < down) {
+    const u = t / down;
+    return -depth * (1 - (1 - u) * (1 - u));
+  }
+  const hold = Math.max(down, holdMs);
+  if (t < hold) return -depth;
+  const u = (t - hold) / release;
+  if (u >= 1) return 0;
+  return -depth * (1 - u * u * (3 - 2 * u));
+}
+
+/** Settle stretch: the spring's impulse (ζ 0.5, 3.2 Hz) scaled so its peak is `amount`; 0 at 0 and after 260 ms. */
+export const SETTLE_MS = 260;
+const SETTLE_ZETA = 0.5;
+const SETTLE_FREQ = 3.2;
+const settleVelocity = (t: number): number => (spring(t + 0.0005, SETTLE_ZETA, SETTLE_FREQ) - spring(Math.max(0, t - 0.0005), SETTLE_ZETA, SETTLE_FREQ)) / 0.001;
+const SETTLE_PEAK = (() => {
+  let peak = 0;
+  for (let t = 0; t < SETTLE_MS / 1000; t += 0.001) peak = Math.max(peak, settleVelocity(t));
+  return peak;
+})();
+
+export function settle(t: number, amount: number): number {
+  if (t <= 0 || t >= SETTLE_MS) return 0;
+  const v = settleVelocity(t / 1000) / SETTLE_PEAK;
+  // Taper the last ringing to exactly 0 so the end never snaps.
+  const u = Math.min(1, Math.max(0, (t / SETTLE_MS - 0.7) / 0.3));
+  return amount * v * (1 - u * u * (3 - 2 * u));
+}
+
+/** Code dip standing in for a missing in-between frame: scaleY −0.6 % over 50 ms. */
+export function dip(t: number): number {
+  if (t <= 0 || t >= 50) return 0;
+  return -0.006 * Math.sin((Math.PI * t) / 50);
+}
+
+/** Smooth approach of a 0..1 weight toward its target: rises over `upMs`, falls over `downMs`. */
+export function approach(w: number, target: number, dt: number, upMs = 400, downMs = 150): number {
+  if (target > w) return Math.min(target, w + dt / upMs);
+  return Math.max(target, w - dt / downMs);
+}
+
+/** Smoothstep easing of a linear 0..1 weight (no kink where it starts or ends). */
+export function ease(w: number): number {
+  const u = Math.min(1, Math.max(0, w));
+  return u * u * (3 - 2 * u);
+}

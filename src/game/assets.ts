@@ -29,6 +29,12 @@ export interface CharacterAsset {
   /** Union of the painted areas of every frame but the celebration. */
   contentActive: { x: number; y: number; w: number; h: number };
   sequences: Record<Reaction, string[]>;
+  /**
+   * Eye patches (half, closed, half) packed in the idle and stage atlases on
+   * the full frame canvas, drawn over idle-00; null when this friend blinks
+   * with the full idle-03/04/05 frames (the patch would show a seam).
+   */
+  blink?: [string, string, string] | null;
   /** Key poses available in the stage tier. */
   stageSequences: Record<'idle' | 'encouragement', string[]>;
 }
