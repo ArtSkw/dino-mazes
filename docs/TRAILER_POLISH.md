@@ -648,3 +648,161 @@ iPad layout first; the phone cut is its own composition (bigger key poses, the g
   differ from a touch solve, so §3's "today" times come from the code, not from the captures.
 - Generated in-betweens and a new top-down view carry real likeness risk; that is why both are
   pilots on one friend.
+
+---
+
+# Addendum: the reward journey (owner brief 2, 5 December 2026)
+
+Replaces §3.1, §3.2 and §3.5 above.
+
+# Reward sequence — addendum to docs/TRAILER_POLISH.md §3
+
+Replaces §3.1, §3.2 and §3.5 of the direction; §2.5 (chest comes to centre stage) and §2.6
+(celebration in three depths) stay as written. Nothing here is built or run; every time is designed
+on paper against the code (`scene.ts` `celebrate` / `flyToCollection`, `ui.ts` `celebrationBanner` /
+`render` / `renderCollection`, `styles.css`, `layout.ts`). Layout rules in §4 need a unit test over
+the reference viewports before anyone trusts the numbers.
+
+Written for the default build: the mini friend (A3) is off, so the friend's bust stays on stage the
+whole time and the solve light stamps the prints.
+
+## 1. Decisions
+
+| Question | Decision | Why |
+|---|---|---|
+| Does the collection open by itself? | **Yes, for a new treasure only.** A treasure found before keeps the short version and never opens it. | The journey has to end "among the others" to be a gift; there are 11 treasures, so the long form plays 11 times in the game's life. |
+| How does the child return? | **A button, never a timer.** Inside the collection the wooden "Kolejna przygoda →" sits lower right and goes straight to the next quest (one tap, not close-then-next). The existing ✕ (top right) returns to the solved maze, where the same button waits in the same place. | Taking the collection away while a child is looking at it is the one thing that would feel like losing the gift. Lower right is already "the way on" (it is where "Wróć" lives while drawing). |
+| How long? | **≈ 6.0 s** unskipped to the button for a new treasure (was 4.4 s, extended by this brief); **≈ 2.6 s** for a repeat. | Act 1 (maze → chest) 3.9 s, act 2 (collection → nest) 2.1 s. |
+| Skipping | A tap skips the current act. Tap in act 1 → chest centre stage with the treasure in it, act 2 starts at once. Tap in act 2 → treasure in its nest, name shown, button there. So at most two taps to the finished state from anywhere, and the finished state always looks finished. A resize ends in the solved maze (chest home, badge updated), collection closed. | |
+| Friend | Her energy has two peaks (found, landed in the nest) and a floor: from T 0 until the button appears she is never on the plain idle plate. The floor is the content smile `celebration-31` with breath and blink. | Today: one celebration clip (≈ 1.1 s), `31` held, then idle while the treasure is still performing. |
+
+## 2. New treasure — one journey
+
+T = ms after the line touches the clearing. Sounds are existing cues; each visual hit lands one frame
+before its sound. Frame numbers are the V3 frames; *italics* are the approved pilot frames (A1, A6).
+
+**Act 1 — out of the maze, into the chest**
+
+| T | Picture | Friend | Sound |
+|---|---|---|---|
+| 0 | Trail glow on. | Squash 80 ms → *C-a* → `24 25 26` → *C-b* → `27` → `28` with `hop` at ≈ 430. | `maze-arrive` |
+| 300 | Light runs the line (750 ms); prints stamp in its wake. | Cheer loop `28 ↔ 29` ×3 (83 ms each), eyes on the board. | `jingle-success`; pats |
+| 1200 | **Found** (peak 1): treasure's signature motion; burst, hedge ripple, canopy shower. | Second `hop` on the treasure's hit, holding `28`. | `treasure-<id>` |
+| 1700 | **Reveal**: treasure rises to the middle of the board, hero size `min(0.3 vw, 0.24 vh)`, 480 ms `Cubic.easeOut`; board to 82 % brightness. Then 700 ms still. | Arms come down *C-c* → *C-d* → `30`, straight into *awe* (looking up, hands together), held with breath and blink. Until A6 exists: `31`. | `treasure-<id>-magic` where it exists |
+| 2200 | **Its name**: banner on the board's top edge (§4), 280 ms in, then still. | Holds *awe*. | Narrator at 2300 |
+| 2500 | **The chest comes**: hops down from its button to the stage spot (420 ms), lands with an 8 % squash, lid opens to −70°. | Welcomes it: wave `16` → *W-a* → `17 18` → *W-b* → `19`, `20 ↔ 21` ×2, toward the chest. | `pop`, then `ui-wood` on landing |
+| 3050 | **In it goes**: treasure lifts 0.4 pitch (140 ms), one arc into the chest (520 ms), no spin. | *W-c* → `23` → anticipation squash at 3550. | `reward-fly` |
+| 3700 | **Caught** (the lid does *not* shut): chest squashes 10 % and bounces (ζ 0.5, 3 Hz), warm light at its mouth, 6 sparkles. Banner leaves (180 ms). | Cheer `26` → *C-b* → `27` → `28`, `hop` exactly on the catch. | `chest` |
+
+**Act 2 — out of the chest, into its place**
+
+| T | Picture | Friend | Sound |
+|---|---|---|---|
+| 3900 | **The chest opens into the collection**: lid flips wide (120 ms); a circle grows from the chest's mouth over the whole screen, 480 ms `Cubic.easeOut`, with a 4 px gold rim on its edge. Inside the circle is the collection, already laid out. Its title reads "Nowy skarb: kokos!" for this visit (static; back to "Moje skarby" on ordinary opens). | Ducks with her bush (200 ms) as the circle reaches her. | `ui-open` |
+| 4050 | Nests settle outward from the chest's point, nearest first: scale 0.92 → 1, ζ 0.7, 40 ms stagger. Found treasures sit in theirs; the new one's nest is empty and dim. | | |
+| 4350 | The treasure is the one thing that crosses the cut: it floats at the chest's point at hero size, then lifts 24 px (280 ms). | Pops up lower left in the collection (pinned pop-up, 190 ms to arrive) in the cheer pose `28`. | `hop` (0.6) |
+| 4550 | Its nest answers before it leaves: rocks ±4° and brightens (200 ms). The eye is led to the destination first. | Turns to *awe* (`31` until A6). | |
+| 4730 | **The flight**: one arc to the nest, 640 ms `Sine.easeInOut`, arc height 18 % of the distance, scale hero → nest size on the same curve, tilt along the arc ≤ 20°. Three sparkles trail it. | Holds *awe*; a 2 % lean toward the nest. | `reward-fly` (0.7) |
+| 5370 | **Landing** (peak 2): the treasure arrives *as* the flyer (same element, no swap): squash 12 % → `spring(ζ 0.5, 3 Hz)`; the nest turns gold over 300 ms; 8 sparkles; the two neighbouring nests nudge 3 % away and back (40 ms later). | Cheer `28` with a hop on the landing, then `28 ↔ 29` ×2. | `badge` |
+| 5650 | Its name appears under the nest (120 ms opacity, no movement). The treasure starts breathing. | `30` → `31`, held with breath and blink. This is the floor; she stays here. | |
+| 6000 | "Kolejna przygoda →" rises lower right (scale 0.92 → 1, ζ 0.7). Behind the overlay: chest is back on its button, badge updated, board bright, prints and line in place. | Blinks, glances at the new treasure every 6–11 s. | `ui-wood` |
+
+Leaving: "Kolejna przygoda →" closes the circle onto the chest button (240 ms `Cubic.easeIn`) and
+starts the next quest. ✕ closes the same way and leaves the solved maze with its button.
+
+The treasure crossing the cut: the stage treasure is a Phaser object under the HTML overlay, so at
+3900 an HTML copy of the treasure's still is placed at the same screen position and size, and the
+Phaser one is hidden one frame later. Its rig parts stop at that moment; the float and breathing are
+CSS from then on. That copy becomes the slot's own image on landing (today `renderCollection` adds
+`just-found`, which scales a new image in from 0.2: that is the pop).
+
+## 3. A treasure found before (≈ 2.6 s, collection stays closed)
+
+| T | Picture | Friend | Sound |
+|---|---|---|---|
+| 0–1200 | As act 1: glow, light and prints, found, burst (lighter shower: 8 pieces). | As act 1: cheer, loop, second hop. | as act 1 |
+| 1300 | Banner on the board's top edge ("again" line), holds until 3300: 2.0 s still. | `28` held. | Narrator 1400 |
+| 1500 | Chest hops down and opens. | Wave toward it (`16`–`19`, `20 ↔ 21` ×1). | `pop`, `ui-wood` |
+| 1750 | Treasure arcs from its clearing straight into the chest (520 ms). No reveal, no dim. | Anticipation squash at 2150. | `reward-fly` |
+| 2300 | Lid shuts (110 ms), 10 % squash, snap wobble, sparkles from the seam. | Cheer `26`–`28`, `hop` on the lid. | `chest` |
+| 2400 | Chest hops home (380 ms); button pulse; the slot's ×N count is what changed, not the badge. | `30` → `31`, held 2.2 s, then idle. | |
+| 2600 | "Kolejna przygoda →" lower right. | | `ui-wood` |
+
+## 4. Placement rules
+
+**Chest button at rest.** `clusterSpec` and `controlSize` do not change (68 px on the iPad, 62 px on
+phones; layout tests depend on them). The chest inside grows from ≈ 36 px to **the full button
+width** (62–68 px): it stands *on* the disc and overlaps its rim by about 10 % at the top, like an
+object on a coaster, instead of an icon inside a circle. The shipped 192 px chest is enough for that
+at DPR 2. With the chest centre stage during the ceremony, the lid no longer has to read at button
+size; at rest it only has to be recognisable as the same chest. While the chest is away, the disc
+stays, empty, with a soft inner shadow.
+
+**Banner.** Centred on the *board*, not the screen: `x = board.x + board.w / 2 − bw / 2`, clamped
+to 12 px from the screen edges. This replaces the 16 Oct rule (top middle of the screen), which is
+what puts it over the maze's corner when the board leans away from the friend.
+- Width `min(340, board.w − 16)`, height 64 (74 today; the treasure icon inside it goes, the real
+  treasure is on screen).
+- Vertical: fully above the board when there is room, `y = board.y − bh − 8`, provided it clears the
+  cluster and home rects and stays ≥ 8 px from the top. Otherwise it straddles the board's top edge,
+  `y = board.y − bh / 2`, covering only the outer hedge frame, never a corridor cell.
+- Hold: new treasure 2200 → 3700 on the maze (1.5 s still), then the same words are the collection's
+  title until the child moves on, so the name never disappears before she does. Repeat: 2.0 s.
+
+**"Kolejna przygoda".** Never on the board. It takes the lower-right slot that "Wróć" uses while
+drawing ("Wróć" is hidden on the reward screen): right edge `vw − 12`, bottom `vh − 12`, anchored
+like `layout.reset`.
+- iPad 1180 × 820 (landscape): inside the right rail, width `min(280, railWidth − 20)`, height 84;
+  the label may wrap to two lines ("Kolejna / przygoda →") rather than shrink below 1.3 rem.
+- Phone 390 × 844 (portrait): in the bottom band, from 8 px right of `friendVisible` to `vw − 12`,
+  height 72, same two-line rule.
+- Test to add: for all reference layouts and all five friends, `next` overlaps neither `board`
+  (including the entrance stub) nor `friendVisible`, and no route point of a solved maze lies inside
+  it. If a layout fails, the button narrows; it does not move onto the board.
+- The same button, same size, same corner, is used inside the collection during the ceremony.
+
+## 5. The collection's own life (any time it is open)
+
+| What | Numbers |
+|---|---|
+| Opens out of the chest | Ordinary opens too: chest on the button opens, circle from the button, 420 ms; closes in 240 ms. No 200 ms fade. |
+| Found treasures breathe | ±2° tilt, 2 % bob, period 3–4 s, each on its own phase. |
+| Hidden nests keep a promise | Every 8–14 s one random hidden nest stirs: ±2° wiggle (240 ms) and a single sparkle. Tap: ±4° wiggle twice and a leaf sound; never a "no". |
+| A butterfly visits | Every 12–20 s the existing butterfly image crosses on a slow curve and rests 2–3 s on a *found* nest's rim, wings closing and opening (scaleX), then leaves. One at a time. |
+| The friend is there | Lower left, in her bush: breath, blink, glances at the butterfly or the newest treasure. Tap: a hop and her tap sound. |
+| Tapping a found treasure | As today (its motion and sound), plus the friend's small cheer (`28` for 400 ms). |
+
+Hierarchy: at most one ambient event at a time besides breathing; nothing ambient moves while the
+new treasure is in flight.
+
+## 6. Reduced motion
+
+No travel, no circle, no squash. New treasure: T 0 trail glows, friend's static cheer → 450 treasure
+brightens, banner on (150 ms opacity step) → 1200 chest button shows its open pose, treasure steps
+out → 1700 collection appears (150 ms opacity step) with the treasure already in its gold nest and
+its name shown; friend's static cheer pose lower left → 2300 button. Repeat: as §3.4 of the
+direction. Same sounds on the same beats. In the open collection: no breathing, no butterfly, no
+stirring nests; blink stays.
+
+## 7. Art this needs
+
+| Item | Status | Change |
+|---|---|---|
+| A5 chest at 512 px (re-export) | covered by the approved direction | Required for acts 1 and 2. No painting. |
+| A6 *awe* (Miłka pilot approved) | approved | Now used three times (reveal, flight, and as an HTML frame). Until it exists, `31` stands in. |
+| **A8 friend on the collection screen** | **scope grows: please confirm** | Four standalone frames per friend instead of two: idle plate, cheer `28`, content smile `31`, *awe*. Re-exports, no painting. ≈ 120 KB for the current host, fetched during the first maze (it is now needed at the first new treasure, not on first manual open). |
+| **A7 painted nests** | **still awaiting approval** | Matters more now: the nest is where the journey ends, and today it is a dashed CSS circle. Until approved: a solid soft ring instead of the dashes. Must be fetched during the first maze as well (≈ 40 KB). |
+| Gold rim of the opening circle, sparkles, butterfly | none | Code, with images already loaded. |
+
+Load: nothing before first play. About +160 KB moves from "on first open of the collection" to
+"during the first maze" (estimate).
+
+## 8. Not checked
+
+- No timing was run; expect two to four rounds on contact sheets.
+- The placement rules were derived from `layout.ts` and the two captures, not computed for every
+  viewport; the rail may be too narrow for a one-line label at some sizes (hence the two-line rule).
+- Whether the two-line "Kolejna przygoda →" at 1.3 rem fits a 390 px phone beside the widest friend
+  (Mazu, Giganto) is untested.
+- The HTML copy of the treasure taking over from the Phaser one at 3900 must line up to the pixel at
+  DPR 2; a one-frame double or gap there would be the new "pop".
