@@ -1,20 +1,71 @@
 /**
- * A friend's reactive animation (DEVELOPMENT_PLAN.md §5.5) on the V3 atlases.
+ * A friend's reactive animation (DEVELOPMENT_PLAN.md §5.5) on the V3 atlases,
+ * with the timing charts of docs/TRAILER_POLISH.md §2.1 C1 (actorTiming.ts).
  *
  * Priority: celebration > encouragement/talk > drawing reaction > idle.
  * Drawing reactions at most every 6 s, encouragement at most every 4 s.
  * Reactions respond to effort and events only, never to route correctness.
- * Reduced motion shows one static expression per state.
  *
- * Two tiers share one logical frame: `corner` (play, welcome cast; 8 frames
- * per reaction, frame rates doubled from the old 4-frame sheets so durations
- * stay the same) and `stage` (the large quest-intro pose; key poses only).
+ * Two tiers share one logical frame: `corner` (play, welcome cast) and
+ * `stage` (the large quest-intro pose; key poses only). Both play from the
+ * same charts: every frame has its own duration, the idle is a steady plate
+ * kept alive by a breath, a slow lean, randomised blinks and rarer glances.
  * A reaction whose atlas is not loaded yet is loaded first, then played if it
  * is still wanted.
+ *
+ * Blink as a layer: a friend whose manifest entry lists eye patches
+ * (`blink`: half, closed, half, packed on the full frame canvas in the idle
+ * and stage atlases) blinks with a small image drawn over the plate, so the
+ * body never shimmers. Without patches (today, every friend) she swaps to the
+ * full painted idle-03/04/05 frames on the same chart.
+ *
+ * Contract with the scene (scene.ts owns position, size, alpha and depth):
+ * - The actor never writes x, y or alpha.
+ * - It writes scale only as `baseScale` (sprite data) × its own multiplier
+ *   (breath, anticipation squash, settle stretch), and only while no scene
+ *   tween runs on the sprite: the scene's hops, pop-ups and squashes win, and
+ *   the breath blends back in over 400 ms after they end.
+ * - It writes rotation (the lean, under 0.4°) about the sprite's own origin,
+ *   limited so the base never lifts into view.
+ * The eye patch follows the sprite every frame (position, scale, rotation,
+ * origin, flip, alpha, tint, visibility; depth + 0.01).
+ *
+ * Reduced motion: no breath, lean or squash; the blink stays as a plain
+ * open/closed swap; each reaction shows one static pose.
  */
 import type Phaser from 'phaser';
 import type { CharacterId } from '../domain/types';
 import { ASSETS, type Reaction } from './assets';
+import {
+  anticipation,
+  approach,
+  BLINK_OUT,
+  blinkSteps,
+  breath,
+  CELEBRATION,
+  chartDuration,
+  dip,
+  DRAWING,
+  ease,
+  glanceSteps,
+  JOY_FRAME,
+  JOY_HOLD,
+  LEAD_IN,
+  lean,
+  leanLimits,
+  nextBlinkDelay,
+  nextGlanceDelay,
+  PLATE,
+  RECHEER,
+  settle,
+  STAGE_WAVE,
+  stepAt,
+  stepStart,
+  talkSteps,
+  WAVE,
+  type Eyes,
+  type Step,
+} from './actorTiming';
 import { atlasKey, cornerGroupOf, type CharacterTextures } from './characterTextures';
 
 export type { Reaction };
@@ -22,9 +73,7 @@ export type Tier = 'corner' | 'stage';
 
 const PRIORITY: Record<Reaction, number> = { idle: 0, drawing: 1, talk: 2, encouragement: 2, celebration: 3 };
 const COOLDOWN: Partial<Record<Reaction, number>> = { drawing: 6000, encouragement: 4000 };
-const FPS: Record<Reaction, number> = { idle: 7, drawing: 11, encouragement: 11, celebration: 14, talk: 9 };
-const STAGE_FPS: Partial<Record<Reaction, number>> = { idle: 3.5, encouragement: 9 };
-/** Static expressions for reduced motion (and the rest pose after a celebration). */
+/** Static expressions for reduced motion. */
 const STATIC_FRAME: Record<Reaction, string> = {
   idle: 'idle-00',
   drawing: 'drawing-08',
@@ -33,8 +82,20 @@ const STATIC_FRAME: Record<Reaction, string> = {
   talk: 'talk-34',
 };
 const STAGE_STATIC: Partial<Record<Reaction, string>> = { idle: 'idle-00', encouragement: 'encouragement-19' };
-/** Mouth poses while the speech bubble is visible: opens and closes, ends shut. */
-const TALK_ORDER = ['talk-32', 'talk-33', 'talk-34', 'talk-33', 'talk-35', 'talk-33', 'talk-32'];
+/** The breath and lean pause for a reaction's first 300 ms. */
+const AMBIENT_PAUSE = 300;
+
+type Clip = 'idle' | 'blink' | 'glance' | Reaction;
+
+interface Playing {
+  clip: Clip;
+  steps: Step[];
+  start: number;
+  /** Index of the step on screen (-1 before the first frame is shown). */
+  index: number;
+  /** Called when the chart is over (not when interrupted). */
+  then: () => void;
+}
 
 export class CharacterActor {
   readonly id: CharacterId;
@@ -44,13 +105,35 @@ export class CharacterActor {
   private reduced: boolean;
   private tier: Tier;
   private current: Reaction = 'idle';
-  private busy = false;
   private destroyed = false;
-  private nextIdleAt = 0;
   private last: Partial<Record<Reaction, number>> = {};
-  private holdTimer: Phaser.Time.TimerEvent | null = null;
   private talkUntil = 0;
+  private talkEnvelope: readonly number[] | undefined;
   private sleeping = false;
+  private playing: Playing | null = null;
+  /** Reduced motion: the static pose holds until then, then idle. */
+  private staticUntil = 0;
+  /** The happy pose after a celebration holds until then. */
+  private joyUntil = 0;
+  private nextBlinkAt = 0;
+  private nextGlanceAt = 0;
+  private eyes: Eyes | null = null;
+  private patch: Phaser.GameObjects.Image | null = null;
+  /** Ambient (breath) and lean weights 0..1, and the clocks of the accents. */
+  private wBreath = 0;
+  private wLean = 0;
+  private lastTick = 0;
+  private reactionAt = -Infinity;
+  private squashAt = -Infinity;
+  private squashHold = 0;
+  private stretchAt = -Infinity;
+  private stretchAmount = 0;
+  private dipAt = -Infinity;
+  /** Scale the actor wrote last (to tell whether someone else changed it since). */
+  private wroteScale: { x: number; y: number } | null = null;
+  private wroteRotation = 0;
+  private phase = Math.random() * 10000;
+  private readonly onPostUpdate = (): void => this.tick();
 
   constructor(scene: Phaser.Scene, id: CharacterId, reduced: boolean, textures: CharacterTextures, tier: Tier = 'corner') {
     this.scene = scene;
@@ -58,10 +141,14 @@ export class CharacterActor {
     this.reduced = reduced;
     this.textures = textures;
     this.tier = tier;
-    this.sprite = scene.add.sprite(0, 0, this.keyFor('idle-00'), 'idle-00');
+    this.sprite = scene.add.sprite(0, 0, this.keyFor(PLATE), PLATE);
     this.sprite.setOrigin(ASSETS.characters[id].pivot.x, 1);
-    this.sprite.on('animationcomplete', () => this.onComplete());
-    this.scheduleIdle(scene.time.now, true);
+    const now = scene.time.now;
+    this.lastTick = now;
+    this.nextBlinkAt = now + 600 + Math.random() * 2500;
+    this.nextGlanceAt = now + nextGlanceDelay(Math.random);
+    scene.events.on('postupdate', this.onPostUpdate);
+    scene.events.once('shutdown', () => this.destroy());
   }
 
   get frameWidth(): number {
@@ -78,24 +165,31 @@ export class CharacterActor {
     return this.tier;
   }
 
+  get isSleeping(): boolean {
+    return this.sleeping;
+  }
+
   /** Switch resolution tier (e.g. the quest-intro pose shrinking into the corner). */
   setTier(tier: Tier): void {
     if (tier === this.tier) return;
     this.tier = tier;
-    this.holdTimer?.remove();
-    this.holdTimer = null;
-    this.sprite.stop();
+    this.playing = null;
     this.current = 'idle';
-    this.busy = false;
-    this.sprite.setTexture(this.keyFor('idle-00'), 'idle-00');
-    this.scheduleIdle(this.scene.time.now);
+    this.eyes = null;
+    this.joyUntil = 0;
+    this.show(PLATE);
+    this.patch?.destroy();
+    this.patch = null;
   }
 
   setReduced(reduced: boolean): void {
     this.reduced = reduced;
     if (reduced) {
-      this.sprite.stop();
-      this.showStatic(this.current);
+      this.playing = null;
+      this.eyes = null;
+      this.show(this.staticFrame(this.current));
+      this.staticUntil = this.current === 'idle' ? 0 : this.scene.time.now + 1400;
+      this.nextBlinkAt = this.scene.time.now + nextBlinkDelay(Math.random, true);
     }
   }
 
@@ -104,14 +198,23 @@ export class CharacterActor {
     if (this.destroyed) return false;
     this.sleeping = false;
     const now = this.scene.time.now;
+    if (kind === 'idle') {
+      this.toIdle();
+      return true;
+    }
+    // A repeated celebration continues the one already playing (and cheers again from the held pose).
+    if (kind === 'celebration' && this.current === 'celebration') {
+      this.recheer();
+      return true;
+    }
     if (!force) {
-      if (this.busy && PRIORITY[this.current] > PRIORITY[kind]) return false;
+      if (this.current !== 'idle' && PRIORITY[this.current] > PRIORITY[kind]) return false;
       const cd = COOLDOWN[kind];
       if (cd !== undefined && now - (this.last[kind] ?? -Infinity) < cd) return false;
     }
-    if (this.tier === 'stage' && !ASSETS.characters[this.id].stageSequences[kind as 'idle' | 'encouragement']) return false;
+    if (this.tier === 'stage' && kind !== 'encouragement') return false;
     this.last[kind] = now;
-    const group = this.tier === 'stage' ? 'stage' : cornerGroupOf(this.frames(kind)[0] as string);
+    const group = this.tier === 'stage' ? 'stage' : cornerGroupOf(this.chart(kind)[0]?.frame ?? PLATE);
     if (!this.textures.has(this.id, group)) {
       void this.textures.ensure([[this.id, group]]).then(() => {
         if (!this.destroyed && this.textures.has(this.id, group)) this.start(kind);
@@ -122,139 +225,393 @@ export class CharacterActor {
     return true;
   }
 
-  /** Mouth poses for about `ms` while the speech bubble is up (corner tier). */
-  talk(ms: number): void {
+  /**
+   * Celebrate, then hold the happy pose until `holdMs` from now (at least the
+   * usual 2.2 s hold after the cheer). Calling it again during the
+   * celebration extends the hold and cheers once more from the held pose.
+   */
+  cheer(holdMs: number): void {
+    if (this.destroyed) return;
+    const until = this.scene.time.now + holdMs;
+    this.joyUntil = Math.max(this.joyUntil, until);
+    this.react('celebration', true);
+    this.joyUntil = Math.max(this.joyUntil, until);
+  }
+
+  /** Keep the held happy pose (after a celebration) until `until` (scene time, ms). */
+  holdJoy(until: number): void {
+    this.joyUntil = Math.max(this.joyUntil, until);
+    if (this.reduced && this.current === 'celebration') this.staticUntil = Math.max(this.staticUntil, until);
+  }
+
+  /** Mouth poses for about `ms` while the speech bubble is up (corner tier). `envelope`: loudness 0..1 every 66 ms. */
+  talk(ms: number, envelope?: readonly number[]): void {
     if (this.tier !== 'corner') return;
     this.talkUntil = this.scene.time.now + ms;
+    this.talkEnvelope = envelope;
     this.react('talk', true);
   }
 
-  private frames(kind: Reaction): string[] {
-    const c = ASSETS.characters[this.id];
-    if (this.tier === 'stage') return c.stageSequences[kind as 'idle' | 'encouragement'] ?? c.stageSequences.idle;
-    return kind === 'talk' ? TALK_ORDER : c.sequences[kind];
+  /** Look aside now (if idle): blink, near look, held far look, back. */
+  glance(): void {
+    if (this.destroyed || this.reduced || this.current !== 'idle' || this.sleeping || this.playing) return;
+    this.playIdleClip('glance', glanceSteps(Math.random, this.tier));
+    this.nextGlanceAt = this.scene.time.now + nextGlanceDelay(Math.random);
   }
 
-  private keyFor(frame: string): string {
-    return atlasKey(this.id, this.tier === 'stage' ? 'stage' : cornerGroupOf(frame));
+  /**
+   * Anticipation squash (4 %, 80 ms) on demand, e.g. when the scene starts a
+   * move of its own. Ignored while a scene tween runs on the sprite.
+   */
+  anticipate(holdMs = 80): void {
+    if (this.reduced) return;
+    this.squashAt = this.scene.time.now;
+    this.squashHold = holdMs;
   }
 
-  private animKey(kind: Reaction): string {
-    return `${this.id}-${this.tier}-${kind}`;
-  }
-
-  private ensureAnim(kind: Reaction): string | null {
-    const key = this.animKey(kind);
-    if (this.scene.anims.exists(key)) return key;
-    const frames = this.frames(kind);
-    if (!frames.every((f) => this.scene.textures.exists(this.keyFor(f)))) return null;
-    const rate = this.tier === 'stage' ? (STAGE_FPS[kind] ?? FPS[kind]) : FPS[kind];
-    this.scene.anims.create({
-      key,
-      frames: frames.map((frame) => ({ key: this.keyFor(frame), frame })),
-      frameRate: rate,
-      repeat: kind === 'celebration' ? 1 : 0,
-    });
-    for (const f of new Set(frames.map((frame) => this.keyFor(frame)))) this.textures.noteAnimation(f, key);
-    return key;
-  }
-
-  private showStatic(kind: Reaction): void {
-    const frame = this.tier === 'stage' ? (STAGE_STATIC[kind] ?? 'idle-00') : STATIC_FRAME[kind];
-    const key = this.keyFor(frame);
-    if (this.scene.textures.exists(key)) this.sprite.setTexture(key, frame);
-  }
-
-  private start(kind: Reaction): void {
-    if (this.destroyed || !this.sprite.active) return;
-    this.holdTimer?.remove();
-    this.holdTimer = null;
-    this.current = kind;
-    this.busy = kind !== 'idle';
-    if (this.reduced) {
-      this.sprite.stop();
-      this.showStatic(kind);
-      if (kind !== 'idle') {
-        const hold = kind === 'celebration' ? 2600 : kind === 'talk' ? Math.max(800, this.talkUntil - this.scene.time.now) : 1400;
-        this.holdTimer = this.scene.time.delayedCall(hold, () => this.toIdle());
-      }
-      return;
-    }
-    const anim = this.ensureAnim(kind);
-    if (!anim) {
-      this.toIdle();
-      return;
-    }
-    this.sprite.play(anim);
-  }
-
-  private onComplete(): void {
-    if (this.destroyed) return;
-    if (this.current === 'talk' && this.scene.time.now < this.talkUntil) {
-      this.start('talk');
-      return;
-    }
-    if (this.current === 'celebration') {
-      // Hold a content, settled smile for a moment before relaxing.
-      const key = this.keyFor('celebration-31');
-      if (this.scene.textures.exists(key)) this.sprite.setTexture(key, 'celebration-31');
-      this.holdTimer = this.scene.time.delayedCall(2200, () => this.toIdle());
-      return;
-    }
-    this.toIdle();
-  }
-
-  private toIdle(): void {
-    this.holdTimer = null;
-    if (this.destroyed || !this.sprite.active) return;
-    this.current = 'idle';
-    this.busy = false;
-    const key = this.keyFor('idle-00');
-    if (this.scene.textures.exists(key)) this.sprite.setTexture(key, 'idle-00');
-    this.scheduleIdle(this.scene.time.now);
-  }
-
-  private scheduleIdle(now: number, first = false): void {
-    this.nextIdleAt = now + (first ? Math.random() * 2500 + 600 : 2000 + Math.random() * 2000);
-  }
-
-  update(now: number): void {
-    if (this.destroyed || this.reduced || this.busy || this.current !== 'idle') return;
-    if (now >= this.nextIdleAt && !this.sprite.anims.isPlaying) {
-      const anim = this.ensureAnim('idle');
-      if (anim) this.sprite.play(anim);
-      this.nextIdleAt = Infinity;
-    }
-  }
-
-  /** Doze off: eyes closed (the blink pose), held until woken. */
+  /** Doze off: eyes closed, held until woken. */
   sleep(): void {
     if (this.destroyed || this.tier !== 'corner') return;
-    this.holdTimer?.remove();
-    this.holdTimer = null;
-    this.sprite.stop();
+    this.playing = null;
     this.current = 'idle';
-    this.busy = true;
+    this.joyUntil = 0;
     this.sleeping = true;
-    const key = this.keyFor('idle-04');
-    if (this.scene.textures.exists(key)) this.sprite.setTexture(key, 'idle-04');
-  }
-
-  get isSleeping(): boolean {
-    return this.sleeping;
+    this.show(PLATE, 'idle-04');
   }
 
   /** Wake up with a little wave. */
   wake(): void {
     if (!this.sleeping) return;
     this.sleeping = false;
-    this.busy = false;
+    this.eyes = null;
     this.react('encouragement', true);
   }
 
+  /** Kept for the scene's loop; the actor runs on the scene's post-update. */
+  update(_now?: number): void {}
+
   destroy(): void {
+    if (this.destroyed) return;
     this.destroyed = true;
-    this.holdTimer?.remove();
+    this.scene.events.off('postupdate', this.onPostUpdate);
+    this.patch?.destroy();
+    this.patch = null;
     this.sprite.destroy();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Charts
+
+  private chart(kind: Reaction): Step[] {
+    if (this.tier === 'stage') return kind === 'encouragement' ? [...STAGE_WAVE] : [];
+    switch (kind) {
+      case 'encouragement':
+        return [...WAVE];
+      case 'celebration':
+        return [...CELEBRATION];
+      case 'drawing':
+        return [...DRAWING];
+      case 'talk':
+        return talkSteps(Math.max(400, this.talkUntil - this.scene.time.now), Math.random, this.talkEnvelope);
+      default:
+        return [];
+    }
+  }
+
+  private start(kind: Reaction): void {
+    if (this.destroyed || !this.sprite.active) return;
+    const now = this.scene.time.now;
+    const fromIdle = this.current === 'idle';
+    this.current = kind;
+    this.sleeping = false;
+    if (kind !== 'celebration') this.joyUntil = 0;
+    if (this.reduced) {
+      this.playing = null;
+      this.eyes = null;
+      this.show(this.staticFrame(kind));
+      const hold = kind === 'celebration' ? Math.max(2600, this.joyUntil - now) : kind === 'talk' ? Math.max(800, this.talkUntil - now) : 1400;
+      this.staticUntil = now + hold;
+      return;
+    }
+    const steps = this.chart(kind);
+    if (steps.length === 0 || !steps.every((s) => this.hasFrame(s.frame))) {
+      this.toIdle();
+      return;
+    }
+    // From the plate the eyes close on the way into the pose; from another
+    // pose the anticipation squash alone hides the cut.
+    const lead = fromIdle && kind !== 'talk' ? [...LEAD_IN] : [];
+    this.reactionAt = now;
+    if (kind !== 'talk') {
+      this.squashAt = now;
+      this.squashHold = lead.length ? chartDuration(lead) : 80;
+    }
+    if (!lead.length && kind !== 'talk') steps.unshift({ frame: this.currentFrame(), ms: 80 });
+    this.play(kind, [...lead, ...steps], () => this.afterReaction(kind));
+  }
+
+  private afterReaction(kind: Reaction): void {
+    if (kind === 'talk' && this.scene.time.now < this.talkUntil - 120) {
+      this.start('talk');
+      return;
+    }
+    if (kind === 'celebration') {
+      // The happy pose holds, then the eyes close back onto the plate.
+      const hold = Math.max(JOY_HOLD, this.joyUntil - this.scene.time.now);
+      this.joyUntil = this.scene.time.now + hold;
+      this.play('celebration', [{ frame: JOY_FRAME, ms: hold }], () => this.backToPlate());
+      return;
+    }
+    this.toIdle();
+  }
+
+  /** A repeated celebration: continue the cheer; from the held pose, cheer again. */
+  private recheer(): void {
+    const now = this.scene.time.now;
+    if (this.reduced) {
+      this.staticUntil = Math.max(this.staticUntil, now + 2600);
+      return;
+    }
+    const p = this.playing;
+    const holding = p?.clip === 'celebration' && p.steps.length === 1 && p.steps[0]?.frame === JOY_FRAME;
+    if (p?.clip === 'celebration' && !holding) return; // still cheering: it continues
+    if (!holding || !RECHEER.every((s) => this.hasFrame(s.frame))) {
+      // Closing back onto the plate (or frames missing): a fresh cheer.
+      this.current = 'idle';
+      this.react('celebration', true);
+      return;
+    }
+    this.reactionAt = now;
+    this.squashAt = now;
+    this.squashHold = 80;
+    this.play('celebration', [{ frame: JOY_FRAME, ms: 80 }, ...RECHEER], () => this.afterReaction('celebration'));
+  }
+
+  private backToPlate(): void {
+    this.play('idle', [...BLINK_OUT], () => this.toIdle());
+  }
+
+  private toIdle(): void {
+    if (this.destroyed) return;
+    this.current = 'idle';
+    this.playing = null;
+    this.staticUntil = 0;
+    this.joyUntil = 0;
+    this.show(PLATE);
+    const now = this.scene.time.now;
+    this.nextBlinkAt = Math.max(this.nextBlinkAt, now + 1200);
+  }
+
+  private playIdleClip(clip: 'blink' | 'glance', steps: Step[]): void {
+    if (!steps.every((s) => this.hasFrame(s.frame))) return;
+    if (steps.some((s) => s.dip)) this.dipAt = this.scene.time.now;
+    this.play(clip, steps, () => {
+      this.playing = null;
+      this.show(PLATE);
+    });
+  }
+
+  private play(clip: Clip, steps: Step[], then: () => void): void {
+    this.playing = { clip, steps, start: this.scene.time.now, index: -1, then };
+    this.advance(this.scene.time.now);
+  }
+
+  /** Show the step due at `now`; run the chart's end. */
+  private advance(now: number): void {
+    const p = this.playing;
+    if (!p) return;
+    const i = stepAt(p.steps, now - p.start);
+    if (i === -1) {
+      this.playing = null;
+      p.then();
+      return;
+    }
+    if (i === p.index) return;
+    p.index = i;
+    const s = p.steps[i] as Step;
+    this.show(s.frame, s.eyes);
+    if (s.stretch && !this.reduced) {
+      this.stretchAt = p.start + stepStart(p.steps, i);
+      this.stretchAmount = s.stretch;
+    }
+    if (s.dip && !this.reduced) this.dipAt = p.start + stepStart(p.steps, i);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Frames and the eye patch
+
+  private keyFor(frame: string): string {
+    return atlasKey(this.id, this.tier === 'stage' ? 'stage' : cornerGroupOf(frame));
+  }
+
+  private hasFrame(frame: string): boolean {
+    const key = this.keyFor(frame);
+    return this.scene.textures.exists(key) && this.scene.textures.get(key).has(frame);
+  }
+
+  private currentFrame(): string {
+    return this.sprite.frame?.name ?? PLATE;
+  }
+
+  private staticFrame(kind: Reaction): string {
+    return this.tier === 'stage' ? (STAGE_STATIC[kind] ?? PLATE) : STATIC_FRAME[kind];
+  }
+
+  /** Patch frame names in the plate's atlas (manifest `blink`), if this friend has them. */
+  private patchName(eyes: Eyes): string | null {
+    const names = ASSETS.characters[this.id].blink;
+    if (!names) return null;
+    const name = names[['idle-03', 'idle-04', 'idle-05'].indexOf(eyes)];
+    return name && this.hasFrame(PLATE) && this.scene.textures.get(this.keyFor(PLATE)).has(name) ? name : null;
+  }
+
+  /** Show a body frame, with eyelids over the plate (a patch, or the full lid frame). */
+  private show(frame: string, eyes?: Eyes): void {
+    if (this.destroyed || !this.sprite.active) return;
+    this.eyes = null;
+    if (frame === PLATE && eyes) {
+      const patch = this.patchName(eyes);
+      if (patch) {
+        this.eyes = eyes;
+        this.setFrame(PLATE);
+        this.ensurePatch().setFrame(patch);
+        this.syncPatch();
+        return;
+      }
+      // No patch: the painted full frame (the stage tier only has the closed one).
+      const full = this.hasFrame(eyes) ? eyes : this.hasFrame('idle-04') ? 'idle-04' : PLATE;
+      this.setFrame(full);
+      this.syncPatch();
+      return;
+    }
+    this.setFrame(frame);
+    this.syncPatch();
+  }
+
+  private setFrame(frame: string): void {
+    const key = this.keyFor(frame);
+    if (!this.hasFrame(frame)) return;
+    if (this.sprite.texture.key !== key) this.sprite.setTexture(key, frame);
+    else if (this.sprite.frame.name !== frame) this.sprite.setFrame(frame);
+  }
+
+  private ensurePatch(): Phaser.GameObjects.Image {
+    const key = this.keyFor(PLATE);
+    if (!this.patch || !this.patch.active) {
+      this.patch = this.scene.add.image(0, 0, key, PLATE).setVisible(false);
+    } else if (this.patch.texture.key !== key) {
+      this.patch.setTexture(key, PLATE);
+    }
+    return this.patch;
+  }
+
+  /** The patch follows the sprite exactly (same canvas, so the same origin and transform). */
+  private syncPatch(): void {
+    const p = this.patch;
+    if (!p) return;
+    const s = this.sprite;
+    const on = this.eyes !== null && s.visible && s.active && s.texture.key === p.texture.key;
+    p.setVisible(on);
+    if (!on) return;
+    p.setPosition(s.x, s.y)
+      .setOrigin(s.originX, s.originY)
+      .setScale(s.scaleX, s.scaleY)
+      .setRotation(s.rotation)
+      .setFlip(s.flipX, s.flipY)
+      .setAlpha(s.alpha)
+      .setScrollFactor(s.scrollFactorX, s.scrollFactorY)
+      .setDepth(s.depth + 0.01);
+    if (s.isTinted) p.setTint(s.tintTopLeft, s.tintTopRight, s.tintBottomLeft, s.tintBottomRight);
+    else if (p.isTinted) p.clearTint();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Every frame (after the scene's tweens and update)
+
+  private tick(): void {
+    if (this.destroyed || !this.sprite.active) return;
+    const now = this.scene.time.now;
+    const dt = Math.min(100, Math.max(0, now - this.lastTick));
+    this.lastTick = now;
+    this.advance(now);
+    this.schedule(now);
+    this.ambient(now, dt);
+    this.syncPatch();
+  }
+
+  /** Idle life: blinks and glances; reduced motion's static poses end. */
+  private schedule(now: number): void {
+    if (this.reduced) {
+      if (this.current !== 'idle' && this.staticUntil && now >= Math.max(this.staticUntil, this.joyUntil)) this.toIdle();
+      if (this.current === 'idle' && !this.sleeping && !this.playing && now >= this.nextBlinkAt) {
+        this.nextBlinkAt = now + nextBlinkDelay(Math.random, true);
+        this.playIdleClip('blink', blinkSteps(Math.random, true));
+      }
+      return;
+    }
+    if (this.current !== 'idle' || this.sleeping || this.playing) return;
+    if (now >= this.nextGlanceAt && now >= this.nextBlinkAt - 400) {
+      this.nextGlanceAt = now + nextGlanceDelay(Math.random);
+      this.nextBlinkAt = now + 1600 + nextBlinkDelay(Math.random);
+      this.playIdleClip('glance', glanceSteps(Math.random, this.tier));
+    } else if (now >= this.nextBlinkAt) {
+      this.nextBlinkAt = now + nextBlinkDelay(Math.random);
+      this.playIdleClip('blink', blinkSteps(Math.random));
+    }
+  }
+
+  /** Breath, lean, squash, stretch and dip, written as baseScale × multiplier. */
+  private ambient(now: number, dt: number): void {
+    const s = this.sprite;
+    const base = s.getData('baseScale') as number | undefined;
+    const tweening = this.scene.tweens.isTweening(s);
+    if (this.reduced || base === undefined) {
+      this.wBreath = this.wLean = 0;
+      this.restoreRest(base);
+      return;
+    }
+    if (tweening) {
+      // The scene owns the scale now; accents are dropped, not resumed later.
+      this.wBreath = 0;
+      this.squashAt = this.stretchAt = this.dipAt = -Infinity;
+      this.wroteScale = null;
+    }
+    // Someone set a new scale outside a tween (placeCompanion, a tier swap):
+    // take it as the rest and blend the breath back in from there.
+    if (this.wroteScale && (Math.abs(s.scaleX - this.wroteScale.x) > 1e-6 || Math.abs(s.scaleY - this.wroteScale.y) > 1e-6)) this.wBreath = 0;
+    const paused = tweening || now - this.reactionAt < AMBIENT_PAUSE;
+    this.wBreath = approach(this.wBreath, paused ? 0 : 1, dt);
+    this.wLean = approach(this.wLean, paused ? 0 : 1, dt, 400, 200);
+
+    // Lean: never lift the base into view (origin and margin as placed now).
+    const vh = this.scene.scale.height;
+    const fade = (ASSETS.characters[this.id].cutFade ?? 0) * s.displayHeight;
+    const margin = s.y - vh - fade * 0.5;
+    const { lo, hi } = leanLimits(s.originX, s.displayWidth, margin);
+    const rotation = lean(now + this.phase, lo, hi) * ease(this.wLean);
+    if (Math.abs(s.rotation - this.wroteRotation) < 1e-6 || s.rotation === 0) {
+      s.setRotation(rotation);
+      this.wroteRotation = rotation;
+    }
+    if (tweening) return;
+
+    const b = breath(now + this.phase);
+    const w = ease(this.wBreath);
+    const squash = anticipation(now - this.squashAt, this.squashHold);
+    const stretch = settle(now - this.stretchAt, this.stretchAmount);
+    const d = dip(now - this.dipAt);
+    const y = 1 + b.y * w + squash + stretch + d;
+    const x = 1 + b.x * w - squash * 0.5 - stretch * 0.4 - d * 0.4;
+    s.setScale(base * x, base * y);
+    this.wroteScale = { x: s.scaleX, y: s.scaleY };
+  }
+
+  /** Reduced motion (or no rest scale yet): leave the scene's scale alone, undo our rotation. */
+  private restoreRest(base: number | undefined): void {
+    const s = this.sprite;
+    if (this.wroteRotation !== 0 && Math.abs(s.rotation - this.wroteRotation) < 1e-6) s.setRotation(0);
+    this.wroteRotation = 0;
+    if (base !== undefined && this.wroteScale && !this.scene.tweens.isTweening(s) && Math.abs(s.scaleX - this.wroteScale.x) < 1e-6) s.setScale(base);
+    this.wroteScale = null;
   }
 }
