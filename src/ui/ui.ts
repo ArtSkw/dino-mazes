@@ -64,6 +64,9 @@ export class Ui implements UiBridge {
   private introPrompt!: HTMLElement;
   private introTreasure!: HTMLImageElement;
   private introTreasureName!: HTMLElement;
+  /** Where the quest card's treasure was when "Szukajmy!" was tapped (it flies on into the maze). */
+  private questTreasureRect: DOMRect | null = null;
+  private introLeaving = 0;
   private introRibbon!: HTMLElement;
   private goBtn!: HTMLButtonElement;
   private hud!: HTMLElement;
@@ -262,6 +265,7 @@ export class Ui implements UiBridge {
     this.introTreasureName = h('p', { class: 'intro-treasure-name' });
     this.goBtn = this.button('btn btn-leaf btn-go', () => {
       c.sfx('ui-leaf');
+      this.questTreasureRect = this.introTreasure.getBoundingClientRect();
       c.reveal();
       window.setTimeout(() => this.surface.focus({ preventScroll: true }), 50);
     });
@@ -757,7 +761,9 @@ export class Ui implements UiBridge {
   // ---------------------------------------------------------------------------
   // UiBridge (used by the renderer)
 
-  rectOf(name: 'collection' | 'reset' | 'hint'): DOMRect | null {
+  rectOf(name: 'collection' | 'reset' | 'hint' | 'quest-treasure'): DOMRect | null {
+    // The card is gone by the time the maze is revealed: its treasure's last rect.
+    if (name === 'quest-treasure') return this.questTreasureRect;
     const el = name === 'collection' ? this.collectionBtn : name === 'reset' ? this.resetBtn : this.hintBtn;
     if (el.offsetParent === null && getComputedStyle(el).position !== 'fixed') return null;
     return el.getBoundingClientRect();
@@ -1067,7 +1073,20 @@ export class Ui implements UiBridge {
     this.root.classList.toggle('opening', !!s.opening);
     show(this.welcome, screen === 'welcome');
     this.playLabel.textContent = this.ctrl.tr(s.canContinue ? 'continue' : 'play');
-    show(this.intro, screen === 'intro');
+    // The card sinks away (180 ms) as its treasure hops into the maze; it never just blinks out.
+    if (screen === 'intro') {
+      window.clearTimeout(this.introLeaving);
+      this.introLeaving = 0;
+      this.intro.classList.remove('leaving');
+      show(this.intro, true);
+    } else if (!this.intro.hidden && !this.introLeaving && screen === 'play' && !s.reducedMotion) {
+      this.intro.classList.add('leaving');
+      this.introLeaving = window.setTimeout(() => {
+        this.introLeaving = 0;
+        this.intro.classList.remove('leaving');
+        show(this.intro, this.ctrl.state.screen === 'intro');
+      }, 200);
+    } else if (!this.introLeaving) show(this.intro, false);
     const inGame = screen === 'play' || screen === 'reward';
     show(this.hud, inGame);
     show(this.surface, inGame);

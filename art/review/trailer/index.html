@@ -1,0 +1,109 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Dino Mazes · Trailer art review</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5efde;color:#233d30;font:16px/1.5 system-ui}
+header,main{max-width:1300px;margin:auto;padding:24px}h1{margin:0;font-size:30px}h2{margin-top:44px;border-top:1px solid #cbd3c2;padding-top:20px}
+p{max-width:950px}a{color:#28644a}.note{background:#e4eadb;padding:12px 16px;border-radius:12px}
+button,select{font:inherit;padding:8px 14px;border:1px solid #a4b3a0;border-radius:10px;background:#fff;color:inherit;cursor:pointer}
+button[aria-pressed=true]{background:#28644a;color:#fff;border-color:#28644a}
+.controls{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:12px 0}
+.row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:12px 0 26px}
+.cell{position:relative;aspect-ratio:1;border:1px solid #cbd3c2;border-radius:12px;overflow:hidden;background:#f5efde}
+.dark .cell{background:#153b2e}.cell img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.cell span{position:absolute;left:8px;top:6px;padding:1px 6px;background:#f5efde;border-radius:5px;font-size:12px;z-index:2}
+.cell.new{outline:3px solid #df9d24;outline-offset:-3px}.cell .meta{top:auto;bottom:6px;font-size:11px}
+.players{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.player{border:1px solid #cbd3c2;border-radius:14px;overflow:hidden;background:#fff}
+.player .cell{border:0;border-radius:0}.player p{margin:8px 12px;font-size:13px}.player strong{font-variant-numeric:tabular-nums}
+.sand{background:url(../../../public/assets/bg/ground.webp) center/1024px;border-radius:14px;padding:24px;display:flex;gap:40px;align-items:center;flex-wrap:wrap}
+.sand figure{margin:0;text-align:center;font-size:12px}.trail{position:relative;width:520px;height:120px}
+.trail img{position:absolute}
+.nests{background:url(../../source/collection-background-v1.png) center/cover;border-radius:14px;padding:30px;display:flex;gap:30px;flex-wrap:wrap;justify-content:center}
+.nests figure{margin:0;text-align:center;font-size:12px;background:#f5efdecc;border-radius:8px;padding:4px}
+.crops{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.crop{height:420px;overflow:hidden;position:relative;border-radius:10px;border:1px solid #cbd3c2;background:#ddd}
+.crop img{position:absolute;max-width:none;width:2400px;height:1600px;image-rendering:auto}
+.crop span{position:absolute;left:8px;top:6px;background:#f5efde;padding:1px 6px;border-radius:5px;font-size:12px;z-index:2}
+.full{display:grid;grid-template-columns:1fr 1fr;gap:12px}.full img{width:100%;border-radius:10px;display:block}
+.missing{opacity:.25}
+@media(max-width:800px){.row{grid-template-columns:repeat(2,1fr)}.players,.crops,.full{grid-template-columns:1fr}header,main{padding:16px}.trail{width:100%}}
+</style>
+<header><h1>Dino Mazes · Trailer art review (Tiny pilot)</h1>
+<p>New painted frames and assets from <a href="../../CODEX_REQUEST_TRAILER.md">CODEX_REQUEST_TRAILER.md</a>, generated with Codex's built-in image_gen. Jobs, prompts and every attempt: <a href="../../prompts/jobs-trailer.json">jobs-trailer.json</a>. Creative direction: <code>docs/TRAILER_POLISH.md</code> §2.1, §2.4, §2.8, §3, §3.5, §4b.</p>
+<p class="note">Source review only. Nothing here is in the game. Frames are the raw 1254² source PNGs (no registration correction). The sequence players use the §2.1 timing chart but not the code squash/stretch, breath or blink, so they read stiffer than the game will.</p>
+<div class="controls"><button id="bg" aria-pressed="false">Dark green background</button></div></header>
+<main>
+<h2>A1 · Breakdown frames, each with its neighbours</h2>
+<p>Orange outline = new frame. The fourth tile flips before → new → after → new at 3 fps (a flicker test: the head must not jump).</p>
+<div id="a1"></div>
+
+<h2>A1 · Sequences on the §2.1 chart</h2>
+<div class="controls"><button id="withNew" aria-pressed="true">With new frames</button><button id="slow" aria-pressed="false">Slow motion ×4</button><label>Size <select id="size"><option value="260">Game corner ≈ 260 px</option><option value="420" selected>420 px</option><option value="100%">Full width</option></select></label></div>
+<div class="players" id="players"></div>
+
+<h2>A6 · "Awe" (receiving the gift)</h2>
+<div id="a6"></div>
+
+<h2>A3 · Mini Tiny from above and the painted paw print, on the board's sand</h2>
+<div class="sand" id="a3">
+<figure><img src="../../source/trailer/tiny/mini-top.png" width="48" height="48" alt="Mini Tiny at 48 px"><figcaption>48 px</figcaption></figure>
+<figure><img src="../../source/trailer/tiny/mini-top.png" width="96" height="96" alt="Mini Tiny at 96 px"><figcaption>96 px</figcaption></figure>
+<figure><img src="../../source/trailer/tiny/mini-top.png" width="256" height="256" alt="Mini Tiny at 256 px"><figcaption>256 px (source check)</figcaption></figure>
+<figure><img src="../../source/trailer/paw-print.png" width="40" height="40" alt="Paw print at 40 px"><figcaption>print 40 px</figcaption></figure>
+<figure><img src="../../source/trailer/paw-print.png" width="128" height="128" alt="Paw print at 128 px"><figcaption>print 128 px</figcaption></figure>
+<figure><div class="trail" id="trail"></div><figcaption>a walked trail, prints mirrored left/right, mini at 56 px</figcaption></figure>
+</div>
+
+<h2>A7 · Nests on the collection background</h2>
+<div class="nests">
+<figure><img src="../../source/trailer/nests/nest-empty.png" width="200" height="200" alt="Empty nest"><figcaption>empty · 200 px</figcaption></figure>
+<figure><img src="../../source/trailer/nests/nest-gold.png" width="200" height="200" alt="Lit golden nest"><figcaption>lit gold · 200 px</figcaption></figure>
+<figure><img src="../../source/trailer/nests/nest-gold-large.png" width="280" height="280" alt="Large golden nest"><figcaption>large gold (Giganto) · 280 px</figcaption></figure>
+<figure><img src="../../source/trailer/nests/nest-empty.png" width="96" height="96" alt="Empty nest small"><img src="../../source/trailer/nests/nest-gold.png" width="96" height="96" alt="Gold nest small"><figcaption>slot size ≈ 96 px</figcaption></figure>
+</div>
+
+<h2>A4 · Backdrops v1 vs v2 at 100 %</h2>
+<p>Left: v1 (1536 × 1024) scaled to 2400 wide, as the game shows it on a retina iPad. Right: v2 at its native 2400 × 1600. Same crop window.</p>
+<div id="a4"></div>
+</main>
+<footer style="padding:30px"></footer>
+<script>
+const $=s=>document.querySelector(s), T='../../source/character-tiny-v3/', N='../../source/trailer/tiny/';
+const f=n=>T+n+'.png';
+const A1=[['wave-a','encouragement-16','encouragement-17','W-a · arm leaving the chest'],['wave-b','encouragement-18','encouragement-19','W-b · mid-raise, hand trailing'],['wave-c','encouragement-22','encouragement-23','W-c · settling, mouth closing'],['cel-a','idle-00','celebration-24','C-a · anticipation crouch'],['cel-b','celebration-26','celebration-27','C-b · fists mid-rise, smear'],['cel-c','celebration-28','celebration-30','C-c · arms halfway down, eyes opening'],['cel-d','celebration-30','celebration-31','C-d · overshoot past rest (plays before 30)'],['mouth-a','idle-00','encouragement-16','M-a · half-open smile']];
+function img(src,alt){const i=new Image();i.src=src;i.alt=alt;i.onerror=()=>i.classList.add('missing');return i}
+function cell(src,label,cls=''){const d=document.createElement('div');d.className='cell '+cls;d.append(img(src,label));const s=document.createElement('span');s.textContent=label;d.append(s);return d}
+const flips=[];
+function row(newSrc,before,after,title,host){const h=document.createElement('h3');h.textContent=title;host.append(h);const r=document.createElement('div');r.className='row';
+ r.append(cell(before,before.split('/').pop()),cell(newSrc,'NEW '+newSrc.split('/').pop(),'new'),cell(after,after.split('/').pop()));
+ const fl=cell(before,'flicker');const seq=[before,newSrc,after,newSrc];flips.push([fl.querySelector('img'),seq]);r.append(fl);host.append(r)}
+for(const [n,b,a,t] of A1) row(N+n+'.png',f(b),f(a),t,$('#a1'));
+row(N+'awe-1.png',f('idle-00'),N+'awe-2.png','awe-1 (centre) between idle-00 and awe-2',$('#a6'));
+let k=0;setInterval(()=>{k++;for(const [im,s] of flips) im.src=s[k%s.length]},333);
+// §2.1 charts: [frame, ms, isNew]
+const E=n=>[f('encouragement-'+n)],C=n=>[f('celebration-'+n)];
+const WAVE=[[f('idle-00'),400],[f('encouragement-16'),50],[N+'wave-a.png',33,1],[f('encouragement-17'),50],[f('encouragement-18'),50],[N+'wave-b.png',33,1],[f('encouragement-19'),66],[f('encouragement-20'),83],[f('encouragement-21'),83],[f('encouragement-20'),83],[f('encouragement-21'),83],[f('encouragement-22'),66],[N+'wave-c.png',50,1],[f('encouragement-23'),100],[f('idle-00'),900]];
+const CEL=[[f('idle-00'),400],[N+'cel-a.png',100,1],[f('celebration-24'),33],[f('celebration-25'),33],[f('celebration-26'),50],[N+'cel-b.png',33,1],[f('celebration-27'),33],[f('celebration-28'),130],[f('celebration-29'),83],[f('celebration-28'),83],[f('celebration-29'),83],[f('celebration-28'),83],[f('celebration-29'),83],[f('celebration-28'),83],[N+'cel-c.png',50,1],[N+'cel-d.png',66,1],[f('celebration-30'),83],[f('celebration-31'),2200],[f('idle-00'),600]];
+const MOUTH=[[f('idle-00'),700],[N+'mouth-a.png',33,1],[f('encouragement-16'),700],[N+'mouth-a.png',33,1],[f('idle-00'),700]];
+const AWE=[[f('idle-00'),700],[N+'awe-1.png',900],[N+'awe-2.png',700],[N+'awe-1.png',500],[f('idle-00'),700]];
+let withNew=true,slow=1;const players=[];
+for(const [name,seq,note] of [['Wave (encouragement)',WAVE,'16 → W-a → 17 → 18 → W-b → 19 → 20↔21 → 22 → W-c → 23'],['Celebration',CEL,'C-a → 24 … 26 → C-b → 27 → 28 ↔ 29 ×3 → C-c → C-d → 30 → 31 hold'],['Mouth M-a',MOUTH,'idle → M-a → 16 → M-a → idle'],['Awe',AWE,'idle → awe-1 → awe-2 → awe-1 → idle (hold times are placeholders)']]){
+ const p=document.createElement('div');p.className='player';const c=cell(seq[0][0],name);p.append(c);const t=document.createElement('p');t.innerHTML=note+'<br><strong></strong>';p.append(t);$('#players').append(p);
+ for(const [s] of seq){const i=new Image();i.src=s}
+ players.push({im:c.querySelector('img'),label:t.querySelector('strong'),seq,i:0,box:p});}
+function step(pl){const list=pl.seq.filter(x=>withNew||!x[2]);pl.i%=list.length;const [s,ms,isNew]=list[pl.i];pl.im.src=s;pl.label.textContent=s.split('/').pop().replace('.png','')+' · '+ms+' ms'+(isNew?' · NEW':'');pl.i++;setTimeout(()=>step(pl),ms*slow)}
+players.forEach(step);
+$('#withNew').onclick=e=>{withNew=!withNew;e.target.setAttribute('aria-pressed',withNew)};
+$('#slow').onclick=e=>{slow=slow===1?4:1;e.target.setAttribute('aria-pressed',slow===4)};
+$('#size').onchange=e=>{for(const p of players){p.box.style.width=e.target.value==='100%'?'100%':e.target.value+'px'}};$('#size').onchange({target:$('#size')});
+$('#bg').onclick=e=>{const on=document.body.classList.toggle('dark');e.target.setAttribute('aria-pressed',on)};
+// trail
+const tr=$('#trail');for(let i=0;i<8;i++){const p=img('../../source/trailer/paw-print.png','');p.width=p.height=34;p.style.left=(20+i*52)+'px';p.style.top=(i%2?58:30)+'px';p.style.transform='rotate(90deg)'+(i%2?' scaleX(-1)':'');tr.append(p)}
+const m=img('../../source/trailer/tiny/mini-top.png','Mini Tiny walking');m.width=m.height=56;m.style.left='440px';m.style.top='28px';m.style.transform='rotate(90deg)';tr.append(m);
+// backdrops
+const CROPS=[[0,0,'top-left trunks and leaves'],[1700,0,'top-right canopy'],[0,1180,'bottom-left plants'],[1500,1150,'bottom-right stones'],[900,600,'sand clearing (centre)']];
+for(const [pl,v1,v2] of [['Jungle','../../source/jungle-backdrop-v1.png','../../source/trailer/backdrops/jungle-backdrop-v2.png'],['Collection','../../source/collection-background-v1.png','../../source/trailer/backdrops/collection-backdrop-v2.png']]){
+ const h=document.createElement('h3');h.textContent=pl+' · whole plate (v1 | v2)';$('#a4').append(h);const fu=document.createElement('div');fu.className='full';fu.append(img(v1,pl+' v1'),img(v2,pl+' v2'));$('#a4').append(fu);
+ for(const [x,y,t] of CROPS){const h3=document.createElement('h3');h3.textContent=pl+' · '+t+' · 100 %';$('#a4').append(h3);const g=document.createElement('div');g.className='crops';
+  for(const [src,l] of [[v1,'v1 upscaled 1.56×'],[v2,'v2 native']]){const c=document.createElement('div');c.className='crop';const i=img(src,pl+' '+l);i.style.left=(-x)+'px';i.style.top=(-y)+'px';const s=document.createElement('span');s.textContent=l;c.append(i,s);g.append(c)}
+  $('#a4').append(g)}}
+</script></html>

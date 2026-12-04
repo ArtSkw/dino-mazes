@@ -324,6 +324,10 @@ def main() -> int:
     # every treasure that has them, and the butterfly; the chest goes to the DOM.
     manifest["rigs"] = rigs.process_rigs(ROOT, SRC, {**{t: 320 for t in manifest["treasures"]}, **RIG_SIZES}, clean_alpha, ALPHA_FLOOR, report)
     manifest["chest"] = rigs.export_chest(ROOT, SRC, clean_alpha, ALPHA_FLOOR, save_webp, report)
+    # The same three painted layers at stage size: the chest comes to the treasure (A5).
+    stage = rigs.export_chest(ROOT, SRC, clean_alpha, ALPHA_FLOOR, save_webp, report, max_side=512, suffix="-512")
+    if manifest["chest"] and stage:
+        manifest["chest"]["stage"] = {k: stage[k] for k in ("base", "lid", "open", "width", "height")}
     manifest["ui"] = export_items("ui-surfaces-v1.png", ["wood-button", "leaf-button", "cream-pill", "cream-panel"], "ui", 720, report)
     split_panel_leaf(manifest["ui"], report)
     export_emblem(manifest["ui"], report)

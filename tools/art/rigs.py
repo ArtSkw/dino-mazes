@@ -113,8 +113,9 @@ def process_rigs(root: str, src_root: str, wanted: dict[str, int], clean_alpha, 
     return {"atlas": info["json"], "decodedBytes": info["decodedBytes"], "assets": rigs}
 
 
-def export_chest(root: str, src_root: str, clean_alpha, alpha_floor: int, save_webp, report: dict, max_side: int = 192) -> dict:
-    """The chest on the collection button: base, lid and the open pose, cropped alike."""
+def export_chest(root: str, src_root: str, clean_alpha, alpha_floor: int, save_webp, report: dict, max_side: int = 192, suffix: str = "") -> dict:
+    """The chest on the collection button: base, lid and the open pose, cropped alike.
+    With `suffix` (e.g. "-512") a larger copy for the reward stage (TRAILER_POLISH.md A5)."""
     reg = _registrations(root).get("chest")
     folder = os.path.join(src_root, "motion", "chest")
     if not reg or not os.path.exists(os.path.join(folder, "open.png")):
@@ -129,10 +130,10 @@ def export_chest(root: str, src_root: str, clean_alpha, alpha_floor: int, save_w
     out: dict = {"width": size[0], "height": size[1]}
     for name, arr in layers.items():
         img = v3._premul_resize(Image.fromarray(np.ascontiguousarray(arr[y0:y1, x0:x1])), size)
-        rel = f"assets/ui/chest-{name}.webp"
+        rel = f"assets/ui/chest-{name}{suffix}.webp"
         save_webp(img, os.path.join(root, "public", rel), quality=90)
         out[name] = rel
     lid = next(p for p in reg["parts"] if p["name"] == "lid")
     out["lidPivot"] = [round((lid["pivot"][0] - x0) / w, 4), round((lid["pivot"][1] - y0) / h, 4)]
-    report["chest"] = out
+    report[f"chest{suffix}"] = out
     return out

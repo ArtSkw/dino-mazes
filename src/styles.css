@@ -869,6 +869,26 @@ button:focus-visible,
   animation-delay: 260ms;
 }
 
+/* "Szukajmy!": the card sinks away while its treasure flies on into the maze (scene.ts). */
+.intro.leaving {
+  pointer-events: none;
+}
+
+.intro.leaving .intro-card {
+  animation: card-out 180ms cubic-bezier(0.55, 0, 1, 0.45) both;
+}
+
+.intro.leaving .intro-treasure {
+  visibility: hidden;
+}
+
+@keyframes card-out {
+  to {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
 @keyframes card-in {
   from {
     opacity: 0;

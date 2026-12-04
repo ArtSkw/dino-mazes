@@ -15,7 +15,7 @@ import { ASSETS, CAST_SCALE, assetUrl, baseHidden, friendFrame, rigFor, grainTex
 import { AmbientWorld } from './ambient';
 import { footprint, paintBoard } from './boardPainter';
 import { CharacterTextures, type AtlasRef } from './characterTextures';
-import { popUp } from './motion';
+import { popUp, spring } from './motion';
 import { PartRig, RIG_ATLAS_KEY, RigFollowers } from './rig';
 import { HOPPERS, STAR_FLARE, TURNERS } from './rigMotion';
 import { confettiBurst } from './confetti';
@@ -23,7 +23,7 @@ import { Visitors } from './visitors';
 import { OpeningDirector, preloadOpening, type OpeningStep } from './opening';
 
 export interface UiBridge {
-  rectOf(name: 'collection' | 'reset' | 'hint'): DOMRect | null;
+  rectOf(name: 'collection' | 'reset' | 'hint' | 'quest-treasure'): DOMRect | null;
   pulse(name: 'collection' | 'reset'): void;
   setCastRects(rects: Array<{ id: CharacterId; rect: Rect }>): void;
   celebrationBanner(reward: Reward): void;
@@ -79,6 +79,12 @@ export class GameScene extends Phaser.Scene {
   private treasureFlown = false;
   private companion: CharacterActor | null = null;
   private companionPlants: Phaser.GameObjects.Image[] = [];
+  /** True while the friend is ducked behind her bush, moving between places. */
+  private companionMoving = false;
+  /** When the stage is free again after the previous friend ducked away. */
+  private stageFreeAt = 0;
+  /** Until then the maze is still growing in: the entrance marker and the demo hand wait. */
+  private revealUntil = 0;
   private cast: CharacterActor[] = [];
   private castPlants: Phaser.GameObjects.Image[] = [];
   private hand!: Phaser.GameObjects.Image;
@@ -385,22 +391,21 @@ export class GameScene extends Phaser.Scene {
     this.treasureGlow = null;
     this.treasureFlown = this.ctrl.state.screen === 'reward';
 
+    // The friend leaves by ducking into her bush; the next one (or she again)
+    // pops up only after an empty beat, so there are never two of her.
     const oldCompanion = this.companion;
+    const oldPlants = this.companionPlants;
+    this.companionPlants = [];
     if (oldCompanion) {
-      for (const p of this.companionPlants) p.destroy();
-      this.companionPlants = [];
-      this.tweens.killTweensOf(oldCompanion.sprite);
-      this.tweens.add({
-        targets: oldCompanion.sprite,
-        y: this.vh + oldCompanion.sprite.displayHeight,
-        alpha: 0,
-        duration: this.reduced ? 120 : 380,
-        ease: 'Sine.easeIn',
-        onComplete: () => oldCompanion.destroy(),
-      });
+      this.companionMoving = false;
+      this.duckPlants(oldPlants);
+      this.duckCompanion(oldCompanion, () => oldCompanion.destroy());
+      this.stageFreeAt = this.time.now + (this.reduced ? 0 : 270 + 80);
     }
+    this.time.delayedCall(this.reduced ? 0 : 300, () => oldPlants.forEach((p) => p.destroy()));
     this.companion = null;
     this.createCompanionPlants();
+    for (const p of this.companionPlants) p.setVisible(false);
     this.loadCompanion(session.characterId);
 
     this.paintBoardTexture();
@@ -530,29 +535,126 @@ export class GameScene extends Phaser.Scene {
       this.setOriginKeepingPlace(actor.sprite, 0);
     }
     const box = intro ? introCharacterRect(this.vw, this.vh, friendFrame(actor.id)) : layout.character;
-    // The faded waist cut rests just below the screen edge.
-    const y = this.vh + baseHidden(actor.id, box.h);
+    // The faded waist cut rests below the screen edge; in the big quest pose
+    // deeper (8 % of her height), so no stretch or toolbar can show it.
+    const y = this.vh + baseHidden(actor.id, box.h) + (intro ? Math.round(box.h * 0.05) : 0);
     this.ui.setCompanionRect(intro || screen === 'welcome' ? null : layout.character);
     actor.sprite.setData('baseScale', scale).setData('restY', y);
     this.tweens.killTweensOf(actor.sprite);
+    // While she is ducked behind her bush (a move between places), she stays
+    // hidden below the edge: whoever calls this only updates where she will pop up.
+    const hiddenY = y + actor.frameHeight * scale;
     if (animate && !this.reduced) {
       this.tweens.add({ targets: actor.sprite, x, y, scale, alpha: 1, duration: 650, ease: 'Cubic.easeInOut' });
     } else {
-      actor.sprite.setPosition(x, y).setScale(scale).setAlpha(1);
+      actor.sprite.setPosition(x, this.companionMoving ? hiddenY : y).setScale(scale).setAlpha(1);
     }
-    // Foreground plants hide the bust's cut line, outside the face area.
+    // Her bush: the fern and the monstera go wherever she goes, scaled to her,
+    // and hide the bust's cut line, outside the face area.
     const [fern, leaf] = this.companionPlants;
     if (fern && leaf) {
-      const outer = layout.corner === 'right' ? this.vw : 0;
       const inward = layout.corner === 'right' ? -1 : 1;
       const fw = Math.max(70, box.w * 0.5);
+      const outer = intro ? box.x + box.w * 0.12 : layout.corner === 'right' ? this.vw : 0;
       fern.setScale(fw / fern.width).setPosition(outer + inward * fw * 0.32, this.vh + fw * 0.12).setFlipX(layout.corner === 'right');
       leaf.setScale((box.w * 0.42) / leaf.width).setPosition(box.x + box.w / 2 + inward * box.w * 0.42, this.vh + box.w * 0.14).setFlipX(layout.corner === 'left').setAngle(inward * -8);
       // The breeze (ambient.ts) moves them around their resting angles.
-      fern.setData('baseAngle', 0).setData('flex', 1.1);
-      leaf.setData('baseAngle', inward * -8).setData('flex', 1.4);
-      for (const p of this.companionPlants) p.setVisible(!intro);
+      fern.setData('baseAngle', 0).setData('flex', 1.1).setData('restScale', fern.scaleY);
+      leaf.setData('baseAngle', inward * -8).setData('flex', 1.4).setData('restScale', leaf.scaleY);
+      for (const p of this.companionPlants) {
+        if (!p.getData('growing')) p.setVisible(!this.companionMoving);
+      }
     }
+  }
+
+  /** Her bush grows up from the root (a spring with a little swing that hands over to the breeze). */
+  private growPlants(plants: Phaser.GameObjects.Image[], delay = 0): void {
+    plants.forEach((p, i) => {
+      const s = (p.getData('restScale') as number | undefined) ?? p.scaleY;
+      const sign = p.flipX ? -1 : 1;
+      const rest = (p.getData('baseAngle') as number | undefined) ?? 0;
+      this.tweens.killTweensOf(p);
+      if (this.reduced) {
+        p.setScale(sign * s, s).setVisible(true).setData('growing', false);
+        return;
+      }
+      p.setData('growing', true).setVisible(true).setScale(sign * s * 0.7, s * 0.2);
+      const k = { t: 0 };
+      this.tweens.add({
+        targets: k,
+        t: 1,
+        delay: delay + i * 90,
+        duration: 620,
+        onUpdate: () => {
+          const g = spring(k.t * 0.62, 0.5, 2.4);
+          const ms = k.t * 620;
+          p.setScale(sign * s * (0.7 + 0.3 * g), s * (0.2 + 0.8 * g));
+          // A ±6° swing that decays and blends into the breeze's resting angle.
+          p.setData('baseAngle', rest + 6 * Math.sin(ms / 70) * Math.exp(-ms / 170) * (i % 2 ? -1 : 1));
+        },
+        onComplete: () => {
+          p.setScale(sign * s, s).setData('baseAngle', rest).setData('growing', false);
+        },
+      });
+    });
+  }
+
+  /** The bush ducks down with her (180 ms, ease-in). */
+  private duckPlants(plants: Phaser.GameObjects.Image[]): void {
+    for (const p of plants) {
+      const s = (p.getData('restScale') as number | undefined) ?? p.scaleY;
+      this.tweens.killTweensOf(p);
+      if (this.reduced) {
+        p.setVisible(false);
+        continue;
+      }
+      p.setData('growing', true);
+      this.tweens.add({ targets: p, scaleY: s * 0.15, duration: 180, ease: 'Cubic.easeIn', onComplete: () => p.setVisible(false).setData('growing', false) });
+    }
+  }
+
+  /**
+   * A friend never fades, cross-fades or changes size on screen: she ducks
+   * below the edge (a 4 % squash, then down, ease-in), and `then` runs once
+   * she is hidden.
+   */
+  private duckCompanion(actor: CharacterActor, then: () => void): void {
+    const s = actor.sprite;
+    this.tweens.killTweensOf(s);
+    if (this.reduced) {
+      s.setY(this.vh + s.displayHeight + 4);
+      then();
+      return;
+    }
+    const base = (s.getData('baseScale') as number | undefined) ?? s.scaleY;
+    const sign = Math.sign(s.scaleX) || 1;
+    this.tweens.chain({
+      targets: s,
+      tweens: [
+        { scaleX: sign * base * 1.03, scaleY: base * 0.96, duration: 70, ease: 'Sine.easeOut' },
+        { y: this.vh + s.displayHeight + 4, scaleX: sign * base, scaleY: base, duration: 200, ease: 'Cubic.easeIn' },
+      ],
+      onComplete: then,
+    });
+  }
+
+  /** She pops up where `placeCompanion` put her, base pinned (motion.ts). */
+  private popCompanion(actor: CharacterActor, delay = 0): void {
+    const s = actor.sprite;
+    const restY = (s.getData('restY') as number | undefined) ?? s.y;
+    const scale = (s.getData('baseScale') as number | undefined) ?? s.scaleY;
+    this.tweens.killTweensOf(s);
+    s.setAlpha(1);
+    if (this.reduced) {
+      s.setY(restY).setScale(scale);
+      return;
+    }
+    // Fully below the edge until she goes (the pop starts from where she is).
+    s.setScale(scale).setY(restY + s.displayHeight + 4);
+    this.time.delayedCall(delay, () => {
+      if (!s.active) return;
+      popUp(this, s, { restY, scale, zeta: 0.55, freq: 1.8, amount: 0.4 });
+    });
   }
 
   /** Immediate tactile answer to a tap on the friend: a tiny squash and stretch. */
@@ -593,11 +695,9 @@ export class GameScene extends Phaser.Scene {
       this.companionSerial++;
       const host = this.companion;
       this.companion = null;
-      if (host) {
-        this.tweens.killTweensOf(host.sprite);
-        this.tweens.add({ targets: host.sprite, alpha: 0, duration: this.reduced ? 0 : 260, onComplete: () => host.destroy() });
-      }
-      for (const p of this.companionPlants) p.setVisible(false);
+      if (host) this.duckCompanion(host, () => host.destroy());
+      this.companionMoving = false;
+      this.duckPlants(this.companionPlants);
       this.trailGfx.setVisible(false);
       this.marker.setVisible(false);
       this.markerGlow.setVisible(false);
@@ -619,11 +719,22 @@ export class GameScene extends Phaser.Scene {
 
     if (boardVisible) {
       const revealing = from === 'intro';
-      if (this.companion) this.toCornerTier(this.companion);
       this.ensureCompanionCorner();
-      this.placeCompanion(revealing);
+      if (revealing && this.companion && !this.reduced) this.moveToCorner(this.companion);
+      else {
+        if (this.companion) this.toCornerTier(this.companion);
+        this.companionMoving = false;
+        this.placeCompanion(false);
+        for (const p of this.companionPlants) p.setVisible(true);
+      }
       this.trailGfx.setVisible(true);
       const dur = this.reduced ? 150 : revealing ? 520 : 300;
+      if (revealing && !this.reduced && this.board) {
+        this.revealFromTreasure();
+        this.drawTrail();
+        this.updateHandDemo();
+        return;
+      }
       this.fade(this.board, 1, dur);
       if (!this.treasureFlown) {
         for (const o of [this.treasure, this.treasureGlow]) {
@@ -639,6 +750,109 @@ export class GameScene extends Phaser.Scene {
       this.drawTrail();
       this.updateHandDemo();
     }
+  }
+
+  /**
+   * "Szukajmy!" (TRAILER_POLISH.md §2.7): the quest card's treasure hops off
+   * the card into its clearing, and the maze grows outward from where it lands
+   * (a soft disc masks the board for about half a second, then the filter goes).
+   */
+  private revealFromTreasure(): void {
+    const { maze, layout } = this.ctrl.state;
+    const board = this.board;
+    const img = this.treasure;
+    if (!board || !maze || !layout) return;
+    const c = toScreen(layout.transform, maze.goal.center);
+    const card = this.ui.rectOf('quest-treasure');
+    const serial = this.boardSerial;
+    const FLY = 440;
+    const land = card ? 120 + FLY : 0;
+    // The treasure: from the card (where the child saw it) to the clearing.
+    if (img && this.treasureGlow && !this.treasureFlown) {
+      const base = img.getData('baseScale') as number;
+      this.tweens.killTweensOf(img);
+      this.treasureGlow.setVisible(true).setAlpha(0);
+      img.setVisible(true).setAlpha(1);
+      if (card) {
+        const from = { x: card.x + card.width / 2, y: card.y + card.height / 2 };
+        const startScale = (Math.max(card.width, card.height) / Math.max(img.width, img.height)) * 1.08;
+        img.setPosition(from.x, from.y - 8).setScale(startScale).setAngle(0);
+        const k = { t: 0 };
+        const peak = Math.min(from.y, c.y) - layout.transform.pitch * 1.2;
+        this.tweens.add({
+          targets: k,
+          t: 1,
+          delay: 120,
+          duration: FLY,
+          ease: 'Sine.easeInOut',
+          onUpdate: () => {
+            const t = k.t;
+            const x = Phaser.Math.Linear(from.x, c.x, t);
+            // One arc: a quadratic through a point above both ends.
+            const y = (1 - t) * (1 - t) * from.y + 2 * (1 - t) * t * peak + t * t * c.y;
+            img.setPosition(x, y).setScale(Phaser.Math.Linear(startScale, base, t));
+          },
+          onComplete: () => {
+            if (img !== this.treasure) return;
+            img.setPosition(c.x, c.y);
+            this.sand.explode(4, c.x, c.y + layout.transform.pitch * 0.2);
+            // Lands: a squash and a spring back (no bounce on opacity).
+            const q = { t: 0 };
+            this.tweens.add({
+              targets: q,
+              t: 1,
+              duration: 420,
+              onUpdate: () => {
+                const g = spring(q.t * 0.42, 0.5, 3);
+                const sq = 0.12 * (1 - g);
+                img.setScale(base * (1 + sq), base * (1 - sq));
+              },
+              onComplete: () => {
+                if (img === this.treasure) this.placeTreasure();
+              },
+            });
+          },
+        });
+      } else {
+        img.setScale(base * 0.2);
+        this.tweens.add({ targets: img, scale: base, duration: 520, delay: 320, ease: 'Back.easeOut', onComplete: () => img === this.treasure && this.placeTreasure() });
+      }
+      this.tweens.add({ targets: this.treasureGlow, alpha: 0.75, delay: land, duration: 300 });
+    }
+    // The board grows out of the clearing where the treasure lands: a spring
+    // scale about that point (ζ 0.62), with only a short opacity helper.
+    // (A soft-disc mask filter showed nothing on the board in Phaser 4.2.1.)
+    board.setAlpha(0);
+    // The golden entrance and the demo hand arrive once the maze has grown.
+    this.revealUntil = this.time.now + land + 520;
+    this.time.delayedCall(land + 540, () => {
+      if (serial !== this.boardSerial) return;
+      this.drawTrail();
+      this.updateHandDemo();
+    });
+    const painted = board.getData('painted') as ReturnType<typeof paintBoard>;
+    const o = toScreen(layout.transform, painted.origin);
+    const fullW = painted.size.w * layout.transform.pitch;
+    const fullH = painted.size.h * layout.transform.pitch;
+    const at = (k: number): void => {
+      board.setDisplaySize(fullW * k, fullH * k).setPosition(c.x + (o.x - c.x) * k, c.y + (o.y - c.y) * k);
+    };
+    at(0.7);
+    const g = { t: 0 };
+    this.tweens.add({ targets: board, alpha: 1, delay: Math.max(0, land - 60), duration: 180, ease: 'Sine.easeOut' });
+    this.tweens.add({
+      targets: g,
+      t: 1,
+      delay: Math.max(0, land - 60),
+      duration: 640,
+      onUpdate: () => {
+        if (serial !== this.boardSerial || board !== this.board) return;
+        at(0.7 + 0.3 * spring(g.t * 0.64, 0.62, 2.1));
+      },
+      onComplete: () => {
+        if (serial === this.boardSerial && board === this.board) this.placeBoard();
+      },
+    });
   }
 
   private fade(o: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite | null | undefined, alpha: number, duration = 260): void {
@@ -795,25 +1009,51 @@ export class GameScene extends Phaser.Scene {
       this.companion = actor;
       if (screen === 'intro') this.introEntrance(actor);
       else if (screen === 'play' || screen === 'reward') {
-        this.placeCompanion(false);
+        this.introEntrance(actor);
         this.ensureCompanionCorner();
       } else actor.sprite.setAlpha(0);
       this.scheduleRelease(900);
     });
   }
 
-  /** The quest-intro pose: the friend pops up and waves. */
+  /**
+   * The quest-intro pose: her bush springs up first, then she pops up through
+   * it (base pinned below the edge, no fade) and waves.
+   */
   private introEntrance(actor: CharacterActor): void {
+    const wait = Math.max(0, this.stageFreeAt - this.time.now);
+    this.companionMoving = true;
     this.placeCompanion(false);
-    if (!this.reduced) {
-      // Springs up with its base pinned below the screen edge (motion.ts).
-      const targetY = actor.sprite.y;
-      const scale = actor.sprite.scaleY;
-      actor.sprite.setY(targetY + actor.sprite.displayHeight * 0.6).setAlpha(0);
-      popUp(this, actor.sprite, { restY: targetY, scale, zeta: 0.55, freq: 1.8, amount: 0.4, delay: 120 });
-      this.tweens.add({ targets: actor.sprite, alpha: 1, duration: 220, delay: 120 });
-    }
-    this.time.delayedCall(this.reduced ? 0 : 500, () => actor.react('encouragement', true));
+    this.companionMoving = false;
+    this.growPlants(this.companionPlants, wait);
+    this.popCompanion(actor, wait + (this.reduced ? 0 : 180));
+    if (!this.reduced) this.time.delayedCall(wait + 180, () => this.ctrl.sfx('hop', 0.6));
+    this.time.delayedCall(this.reduced ? 0 : wait + 680, () => actor.react('encouragement', true));
+  }
+
+  /**
+   * "Szukajmy!": she ducks into her bush, moves and changes size while hidden,
+   * a rustle runs to the corner, and she pops up there (TRAILER_POLISH.md §2.2).
+   */
+  private moveToCorner(actor: CharacterActor): void {
+    const plants = this.companionPlants;
+    const from = { x: actor.sprite.x + actor.sprite.displayWidth * 0.5, y: this.vh };
+    this.companionMoving = true;
+    this.duckPlants(plants);
+    this.duckCompanion(actor, () => {
+      if (actor !== this.companion) return;
+      this.toCornerTier(actor);
+      this.placeCompanion(false);
+      // A rustle where she went down…
+      confettiBurst(this, rigFor('confetti'), from.x, from.y - 10, 26, D.foreground + 1, 3);
+      this.time.delayedCall(160, () => {
+        if (actor !== this.companion) return;
+        this.companionMoving = false;
+        this.growPlants(plants);
+        this.popCompanion(actor, 180);
+        this.time.delayedCall(180, () => this.ctrl.sfx('hop', 0.6));
+      });
+    });
   }
 
   /** Swap the large intro pose for corner frames without a visible jump. */
@@ -921,7 +1161,7 @@ export class GameScene extends Phaser.Scene {
     const engine = this.ctrl.engine;
     const m = this.marker;
     m.clear();
-    const show = !!layout && !!maze && !!engine && (screen === 'play') && !engine.solved;
+    const show = !!layout && !!maze && !!engine && (screen === 'play') && !engine.solved && (this.time.now >= this.revealUntil || engine.started);
     m.setVisible(show);
     this.markerGlow.setVisible(show);
     this.ring.setVisible(show && !this.ctrl.state.drawing);
@@ -944,7 +1184,7 @@ export class GameScene extends Phaser.Scene {
 
   private updateHandDemo(): void {
     const { showHandDemo, screen, maze, layout } = this.ctrl.state;
-    const on = showHandDemo && screen === 'play' && !!maze && !!layout && !this.ctrl.engine?.started;
+    const on = showHandDemo && screen === 'play' && !!maze && !!layout && !this.ctrl.engine?.started && this.time.now >= this.revealUntil;
     if (!on) {
       this.handTween?.stop();
       this.handTween = null;
@@ -1677,4 +1917,3 @@ export class GameScene extends Phaser.Scene {
     }
   }
 }
-

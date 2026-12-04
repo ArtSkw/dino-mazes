@@ -1,0 +1,614 @@
+{
+ "schemaVersion": 1,
+ "requestedBy": "Claude Code art producer, 5 Dec 2026",
+ "request": "art/CODEX_REQUEST_TRAILER.md",
+ "tool": "codex exec 0.166, built-in image_gen (edit mode with -i reference images)",
+ "jobs": [
+  {
+   "id": "tiny-wave-a",
+   "job": "A1",
+   "character": "tiny",
+   "name": "W-a (arm leaving the chest)",
+   "neighbours": [
+    "encouragement-16",
+    "encouragement-17"
+   ],
+   "refs": [
+    "art/source/character-tiny-v3/encouragement-16.png",
+    "art/source/character-tiny-v3/master.png"
+   ],
+   "output": "art/source/trailer/tiny/wave-a.png",
+   "prompt": "Use case: identity-preserve. Make a minimal localized edit of Image 1 (Tiny, young green triceratops); Image 2 is the locked master for identity. Change ONLY the hand on the RIGHT SIDE OF THE IMAGE: lift it off the belly by about 4% of the canvas height (about 50 px), so it now rests at the LOWER chest, the wrist slightly raised and leading, the curled fingers relaxed and still facing the body. Its forearm angles up a little more. The other hand, the face, open smile, eyes, head and body stay pixel-identical to Image 1. Keep Tiny's frill, horns, blue beak, spots and markings exactly identical. Preserve identity, face width, eye spacing, neck/body proportions, belly plates, hand anatomy (chunky three-finger hands with thumb, exactly as in the references), colours, warm upper-left light, outline weight, brush texture, scale and camera. REGISTRATION: the head (horns, frill, eyes, beak) stays at exactly the same canvas position and size as in Image 1 unless a small move is named below; only the parts named below change. DO NOT zoom, reframe, enlarge the head, shift the character or redesign. Same square 1254x1254 canvas. Waist stays cut on the bottom edge, same transparent side and top margins, nothing clipped. Truly transparent alpha background (no checkerboard, no colour behind). Clean edges, no halo, speckles or stray pixels. Soft dimensional painted 2D cartoon art exactly as the references. No text, grid, sprite sheet, extra characters, props, scene, floor or cast shadow, confetti. ONE frame only.",
+   "note": "chart: 16 -> W-a -> 17",
+   "status": "candidate",
+   "attempts": [
+    {
+     "n": 1,
+     "date": "2026-12-05 00:34",
+     "seconds": 83,
+     "exit": 0,
+     "revisionNote": null,
+     "generated": 1,
+     "file": "art/source/trailer/tiny/candidates/wave-a-r1.png",
+     "size": [
+      1254,
+      1254
+     ],
+     "mode": "RGBA",
+     "codexFile": "/Users/arturskwarek/.codex/generated_images/01a24367-4c9c-7bc0-9273-ef5516e3f457/exec-89c0073c-5594-4aeb-929f-4073e7c892ac.png",
+     "refs": [
+      "art/source/character-tiny-v3/encouragement-16.png",
+      "art/source/character-tiny-v3/encouragement-17.png",
+      "art/source/character-tiny-v3/master.png"
+     ],
+     "prompt": "Use case: identity-preserve. Create ONE breakdown animation frame 'W-a (arm leaving the chest)' for Tiny (young green triceratops, Gigantosaurus). Image 1 is the frame BEFORE, Image 2 is the frame AFTER, Image 3 is the locked neutral master. Paint the in-between pose that sits exactly halfway between Image 1 and Image 2. EXACT POSE: The hand on the RIGHT SIDE OF THE IMAGE has just lifted off the chest: it sits halfway between its position in Image 1 and Image 2, wrist leading, fingers relaxed. The other hand stays exactly as in both images. Friendly open smile exactly as Image 1, eyes as Image 1. Keep Tiny's frill, horns, blue beak, spots and markings exactly identical. Preserve identity, face width, eye spacing, neck/body proportions, belly plates, hand anatomy (chunky three-finger hands with thumb, exactly as in the references), colours, warm upper-left light, outline weight, brush texture, scale and camera. REGISTRATION: the head (horns, frill, eyes, beak) stays at exactly the same canvas position and size as in Image 1 unless a small move is named below; only the parts named below change. DO NOT zoom, reframe, enlarge the head, shift the character or redesign. Same square 1254x1254 canvas. Waist stays cut on the bottom edge, same transparent side and top margins, nothing clipped. Truly transparent alpha background (no checkerboard, no colour behind). Clean edges, no halo, speckles or stray pixels. Soft dimensional painted 2D cartoon art exactly as the references. No text, grid, sprite sheet, extra characters, props, scene, floor or cast shadow, confetti. ONE frame only."
+    },
+    {
+     "n": 2,
+     "date": "2026-12-05 00:51",
+     "seconds": 79,
+     "exit": 0,
+     "revisionNote": "Attempt 1 put the moving hand exactly where it is in Image 2, so the frame added nothing. The hand on the RIGHT SIDE OF THE IMAGE must sit visibly LOWER than in Image 2 and higher than in Image 1: at mid-chest, about halfway between the two, fingers still curled toward the body.",
+     "generated": 1,
+     "refs": [
+      "art/source/character-tiny-v3/encouragement-16.png",
+      "art/source/character-tiny-v3/encouragement-17.png",
+      "art/source/character-tiny-v3/master.png"
+     ],
+     "prompt": "Use case: identity-preserve. Create ONE breakdown animation frame 'W-a (arm leaving the chest)' for Tiny (young green triceratops, Gigantosaurus). Image 1 is the frame BEFORE, Image 2 is the frame AFTER, Image 3 is the locked neutral master. Paint the in-between pose that sits exactly halfway between Image 1 and Image 2. EXACT POSE: The hand on the RIGHT SIDE OF THE IMAGE has just lifted off the chest: it sits halfway between its position in Image 1 and Image 2, wrist leading, fingers relaxed. The other hand stays exactly as in both images. Friendly open smile exactly as Image 1, eyes as Image 1. Keep Tiny's frill, horns, blue beak, spots and markings exactly identical. Preserve identity, face width, eye spacing, neck/body proportions, belly plates, hand anatomy (chunky three-finger hands with thumb, exactly as in the references), colours, warm upper-left light, outline weight, brush texture, scale and camera. REGISTRATION: the head (horns, frill, eyes, beak) stays at exactly the same canvas position and size as in Image 1 unless a small move is named below; only the parts named below change. DO NOT zoom, reframe, enlarge the head, shift the character or redesign. Same square 1254x1254 canvas. Waist stays cut on the bottom edge, same transparent side and top margins, nothing clipped. Truly transparent alpha background (no checkerboard, no colour behind). Clean edges, no halo, speckles or stray pixels. Soft dimensional painted 2D cartoon art exactly as the references. No text, grid, sprite sheet, extra characters, props, scene, floor or cast shadow, confetti. ONE frame only. REVISION NOTE: Attempt 1 put the moving hand exactly where it is in Image 2, so the frame added nothing. The hand on the RIGHT SIDE OF THE IMAGE must sit visibly LOWER than in Image 2 and higher than in Image 1: at mid-chest, about halfway between the two, fingers still curled toward the body.",
+     "file": "art/source/trailer/tiny/candidates/wave-a-r2.png",
+     "size": [
+      1254,
+      1254
+     ],
+     "mode": "RGBA",
+     "codexFile": "/Users/arturskwarek/.codex/generated_images/01a24377-41b3-7240-88ed-62c5c4a30b1b/exec-5a95651a-0d23-462b-a9c1-f6a8ac2f90ac.png"
+    }
+   ]
+  },
+  {
+   "id": "tiny-wave-b",
+   "job": "A1",
+   "character": "tiny",
+   "name": "W-b (arm mid-raise, hand trailing)",
+   "neighbours": [
+    "encouragement-18",
+    "encouragement-19"
+   ],
+   "refs": [
+    "art/source/character-tiny-v3/encouragement-18.png",
+    "art/source/character-tiny-v3/encouragement-19.png",
+    "art/source/character-tiny-v3/master.png"
+   ],
+   "output": "art/source/trailer/tiny/wave-b.png",
+   "prompt": "Use case: identity-preserve. Create ONE breakdown animation frame 'W-b (arm mid-raise, hand trailing)' for Tiny (young green triceratops, Gigantosaurus). Image 1 is the frame BEFORE, Image 2 is the frame AFTER, Image 3 is the locked neutral master. Paint the in-between pose that sits exactly halfway between Image 1 and Image 2. EXACT POSE: The hand on the RIGHT SIDE OF THE IMAGE is mid-raise: forearm swinging up from the chest toward the shoulder-height wave of Image 2, the hand at about collar-bone height beside the neck, the WRIST LEADING upward and the open fingers trailing behind and slightly bent back (drag), palm turning toward the viewer. The other hand stays on the belly exactly as in both images. Open smile as both images. Keep Tiny's frill, horns, blue beak, spots and markings exactly identical. Preserve identity, face width, eye spacing, neck/body proportions, belly plates, hand anatomy (chunky three-finger hands with thumb, exactly as in the references), colours, warm upper-left light, outline weight, brush texture, scale and camera. REGISTRATION: the head (horns, frill, eyes, beak) stays at exactly the same canvas position and size as in Image 1 unless a small move is named below; only the parts named below change. DO NOT zoom, reframe, enlarge the head, shift the character or redesign. Same square 1254x1254 canvas. Waist stays cut on the bottom edge, same transparent side and top margins, nothing clipped. Truly transparent alpha background (no checkerboard, no colour behind). Clean edges, no halo, speckles or stray pixels. Soft dimensional painted 2D cartoon art exactly as the references. No text, grid, sprite sheet, extra characters, props, scene, floor or cast shadow, confetti. ONE frame only.",
+   "note": "chart: 18 -> W-b -> 19",
+   "status": "candidate",
+   "attempts": [
+    {
+     "n": 1,
+     "date": "2026-12-05 00:32",
+     "seconds": 61,
+     "exit": 0,
+     "revisionNote": null,
+     "generated": 1,
+     "file": "art/source/trailer/tiny/candidates/wave-b-r1.png",
+     "size": [
+      1254,
+      1254
+     ],
+     "mode": "RGBA",
+     "codexFile": "/Users/arturskwarek/.codex/generated_images/01a24365-c1ee-75d0-881b-cb140878b08c/exec-f7788812-d194-4613-9018-b8a6d3d5c367.png",
+     "refs": [
+      "art/source/character-tiny-v3/encouragement-18.png",
+      "art/source/character-tiny-v3/encouragement-19.png",
+      "art/source/character-tiny-v3/master.png"
+     ],
+     "prompt": "Use case: identity-preserve. Create ONE breakdown animation frame 'W-b (arm mid-raise, hand trailing)' for Tiny (young green triceratops, Gigantosaurus). Image 1 is the frame BEFORE, Image 2 is the frame AFTER, Image 3 is the locked neutral master. Paint the in-between pose that sits exactly halfway between Image 1 and Image 2. EXACT POSE: The hand on the RIGHT SIDE OF THE IMAGE is mid-raise: forearm swinging up from the chest toward the shoulder-height wave of Image 2, the hand at about collar-bone height beside the neck, the WRIST LEADING upward and the open fingers trailing behind and slightly bent back (drag), palm turning toward the viewer. The other hand stays on the belly exactly as in both images. Open smile as both images. Keep Tiny's frill, horns, blue beak, spots and markings exactly identical. Preserve identity, face width, eye spacing, neck/body proportions, belly plates, hand anatomy (chunky three-finger hands with thumb, exactly as in the references), colours, warm upper-left light, outline weight, brush texture, scale and camera. REGISTRATION: the head (horns, frill, eyes, beak) stays at exactly the same canvas position and size as in Image 1 unless a small move is named below; only the parts named below change. DO NOT zoom, reframe, enlarge the head, shift the character or redesign. Same square 1254x1254 canvas. Waist stays cut on the bottom edge, same transparent side and top margins, nothing clipped. Truly transparent alpha background (no checkerboard, no colour behind). Clean edges, no halo, speckles or stray pixels. Soft dimensional painted 2D cartoon art exactly as the references. No text, grid, sprite sheet, extra characters, props, scene, floor or cast shadow, confetti. ONE frame only."
+    }
+   ]
+  },
+  {
+   "id": "tiny-wave-c",
+   "job": "A1",
+   "character": "tiny",
+   "name": "W-c (arm settling, mouth closing)",
+   "neighbours": [
+    "encouragement-22",
+    "encouragement-23"
+   ],
+   "refs": [
+    "art/source/character-tiny-v3/encouragement-22.png",
+    "art/source/character-tiny-v3/encouragement-23.png",
+    "art/source/character-tiny-v3/master.png"
+   ],
+   "output": "art/source/trailer/tiny/wave-c.png",
+   "prompt": "Use case: identity-preserve. Create ONE breakdown animation frame 'W-c (arm settling, mouth closing)' for Tiny (young green triceratops, Gigantosaurus). Image 1 is the frame BEFORE, Image 2 is the frame AFTER, Image 3 is the locked neutral master. Paint the in-between pose that sits exactly halfway between Image 1 and Image 2. EXACT POSE: Both hands settle onto the chest between Image 1 and Image 2 (the hand on the RIGHT SIDE OF THE IMAGE is a touch higher, just arriving). The mouth is closing: beak HALF open, a small soft smile, the pink tongue barely visible; eyes as both images. Keep Tiny's frill, horns, blue beak, spots and markings exactly identical. Preserve identity, face width, eye spacing, neck/body proportions, belly plates, hand anatomy (chunky three-finger hands with thumb, exactly as in the references), colours, warm upper-left light, outline weight, brush texture, scale and camera. REGISTRATION: the head (horns, frill, eyes, beak) stays at exactly the same canvas position and size as in Image 1 unless a small move is named below; only the parts named below change. DO NOT zoom, reframe, enlarge the head, shift the character or redesign. Same square 1254x1254 canvas. Waist stays cut on the bottom edge, same transparent side and top margins, nothing clipped. Truly transparent alpha background (no checkerboard, no colour behind). Clean edges, no halo, speckles or stray pixels. Soft dimensional painted 2D cartoon art exactly as the references. No text, grid, sprite sheet, extra characters, props, scene, floor or cast shadow, confetti. ONE frame only.",
+   "note": "chart: 22 -> W-c -> 23. For Tiny the arm already drops in 21 -> 22; see report.",
+   "status": "candidate",
+   "attempts": [
+    {
+     "n": 1,
+     "date": "2026-12-05 00:35",
+     "seconds": 86,
+     "exit": 0,
+     "revisionNote": null,
+     "generated": 1,
+     "file": "art/source/trailer/tiny/candidates/wave-c-r1.png",
+     "size": [
+      1254,
+      1254
+     ],
+     "mode": "RGBA",
+     "codexFile": "/Users/arturskwarek/.codex/generated_images/01a24368-8ec7-74e3-9067-5f3af1854417/exec-983ee39d-85c3-4f89-b16c-1a0b40766736.png",
+     "refs": [
+      "art/source/character-tiny-v3/encouragement-22.png",
+      "art/source/character-tiny-v3/encouragement-23.png",
+      "art/source/character-tiny-v3/master.png"
+     ],
+     "prompt": "Use case: identity-preserve. Create ONE breakdown animation frame 'W-c (arm settling, mouth closing)' for Tiny (young green triceratops, Gigantosaurus). Image 1 is the frame BEFORE, Image 2 is the frame AFTER, Image 3 is the locked neutral master. Paint the in-between pose that sits exactly halfway between Image 1 and Image 2. EXACT POSE: Both hands settle onto the chest between Image 1 and Image 2 (the hand on the RIGHT SIDE OF THE IMAGE is a touch higher, just arriving). The mouth is closing: beak HALF open, a small soft smile, the pink tongue barely visible; eyes as both images. Keep Tiny's frill, horns, blue beak, spots and markings exactly identical. Preserve identity, face width, eye spacing, neck/body proportions, belly plates, hand anatomy (chunky three-finger hands with thumb, exactly as in the references), colours, warm upper-left light, outline weight, brush texture, scale and camera. REGISTRATION: the head (horns, frill, eyes, beak) stays at exactly the same canvas position and size as in Image 1 unless a small move is named below; only the parts named below change. DO NOT zoom, reframe, enlarge the head, shift the character or redesign. Same square 1254x1254 canvas. Waist stays cut on the bottom edge, same transparent side and top margins, nothing clipped. Truly transparent alpha background (no checkerboard, no colour behind). Clean edges, no halo, speckles or stray pixels. Soft dimensional painted 2D cartoon art exactly as the references. No text, grid, sprite sheet, extra characters, props, scene, floor or cast shadow, confetti. ONE frame only."
+    }
+   ]
+  },
+  {
+   "id": "tiny-cel-a",
+   "job": "A1",
+   "character": "tiny",
+   "name": "C-a (anticipation crouch)",
+   "neighbours": [
+    "idle-00",
+    "celebration-24"
+   ],
+   "refs": [
+    "art/source/character-tiny-v3/idle-00.png",
+    "art/source/character-tiny-v3/master.png"
+   ],
+   "output": "art/source/trailer/tiny/cel-a.png",
+   "prompt": "Use case: identity-preserve. Make an edit of Image 1 (Tiny, young green triceratops); Image 2 is the locked master for identity. Paint the anticipation crouch right before a big cheer: shoulders pulled UP toward the cheeks, both hands balled into small fists tucked tight against the upper chest, elbows in; eyes WIDE open and bright with excitement, beak CLOSED in a tight, pressed, excited smile. The head keeps EXACTLY the same size, shape and horizontal position as in Image 1 and sits only about 1% of the canvas LOWER. Keep Tiny's frill, horns, blue beak, spots and markings exactly identical. Preserve identity, face width, eye spacing, neck/body proportions, belly plates, hand anatomy (chunky three-finger hands with thumb, exactly as in the references), colours, warm upper-left light, outline weight, brush texture, scale and camera. REGISTRATION: the head (horns, frill, eyes, beak) stays at exactly the same canvas position and size as in Image 1 unless a small move is named below; only the parts named below change. DO NOT zoom, reframe, enlarge the head, shift the character or redesign. Same square 1254x1254 canvas. Waist stays cut on the bottom edge, same transparent side and top margins, nothing clipped. Truly transparent alpha background (no checkerboard, no colour behind). Clean edges, no halo, speckles or stray pixels. Soft dimensional painted 2D cartoon art exactly as the references. No text, grid, sprite sheet, extra characters, props, scene, floor or cast shadow, confetti. ONE frame only.",
+   "note": "chart: idle plate -> C-a -> 24",
+   "status": "candidate",
+   "attempts": [
+    {
+     "n": 1,
+     "date": "2026-12-05 00:36",
+     "seconds": 77,
+     "exit": 0,
+     "revisionNote": null,
+     "generated": 1,
+     "file": "art/source/trailer/tiny/candidates/cel-a-r1.png",
+     "size": [
+      1254,
+      1254
+     ],
+     "mode": "RGBA",
+     "codexFile": "/Users/arturskwarek/.codex/generated_images/01a24369-dff5-7d01-9b64-6d8c4c2c225e/exec-b359df07-d660-401b-bfb2-b53ed385d8e0.png",
+     "refs": [
+      "art/source/character-tiny-v3/idle-00.png",
+      "art/source/character-tiny-v3/celebration-24.png",
+      "art/source/character-tiny-v3/master.png"
+     ],
+     "prompt": "Use case: identity-preserve. Create ONE breakdown animation frame 'C-a (anticipation crouch)' for Tiny (young green triceratops, Gigantosaurus). Image 1 is the frame BEFORE, Image 2 is the frame AFTER, Image 3 is the locked neutral master. Paint the in-between pose that sits before Image 2, as an anticipation pose leading INTO it, between Image 1 and Image 2. EXACT POSE: Anticipation crouch before a cheer: the whole bust sinks about 2% of the canvas (head lowers by the same amount, same size), shoulders pulled UP toward the cheeks, both hands balled into small fists tucked tight against the upper chest, elbows in. Eyes WIDE open and bright with excitement (pupils slightly larger), beak CLOSED in a tight, pressed, excited smile. No arm raised yet. Keep Tiny's frill, horns, blue beak, spots and markings exactly identical. Preserve identity, face width, eye spacing, neck/body proportions, belly plates, hand anatomy (chunky three-finger hands with thumb, exactly as in the references), colours, warm upper-left light, outline weight, brush texture, scale and camera. REGISTRATION: the head (horns, frill, eyes, beak) stays at exactly the same canvas position and size as in Image 1 unless a small move is named below; only the parts named below change. DO NOT zoom, reframe, enlarge the head, shift the character or redesign. Same square 1254x1254 canvas. Waist stays cut on the bottom edge, same transparent side and top margins, nothing clipped. Truly transparent alpha background (no checkerboard, no colour behind). Clean edges, no halo, speckles or stray pixels. Soft dimensional painted 2D cartoon art exactly as the references. No text, grid, sprite sheet, extra characters, props, scene, floor or cast shadow, confetti. ONE frame only."
+    },
+    {
+     "n": 2,
+     "date": "2026-12-05 00:52",
+     "seconds": 76,
+     "exit": 0,
+     "revisionNote": "Attempt 1 made the head about 2.5% smaller. Keep the head, frill, horns and eyes EXACTLY the size of Image 1; the head only moves straight DOWN by about 15 px. Everything else as described.",
+     "generated": 1,
+     "refs": [
+      "art/source/character-tiny-v3/idle-00.png",
+      "art/source/character-tiny-v3/celebration-24.png",
+      "art/source/character-tiny-v3/master.png"
+     ],
+     "prompt": "Use case: identity-preserve. Create ONE breakdown animation frame 'C-a (anticipation crouch)' for Tiny (young green triceratops, Gigantosaurus). Image 1 is the frame BEFORE, Image 2 is the frame AFTER, Image 3 is the locked neutral master. Paint the in-between pose that sits before Image 2, as an anticipation pose leading INTO it, between Image 1 and Image 2. EXACT POSE: Anticipation crouch before a cheer: the whole bust sinks about 2% of the canvas (head lowers by the same amount, same size), shoulders pulled UP toward the cheeks, both hands balled into small fists tucked tight against the upper chest, elbows in. Eyes WIDE open and bright with excitement (pupils slightly larger), beak CLOSED in a tight, pressed, excited smile. No arm raised yet. Keep Tiny's frill, horns, blue beak, spots and markings exactly identical. Preserve identity, face width, eye spacing, neck/body proportions, belly plates, hand anatomy (chunky three-finger hands with thumb, exactly as in the references), colours, warm upper-left light, outline weight, brush texture, scale and camera. REGISTRATION: the head (horns, frill, eyes, beak) stays at exactly the same canvas position and size as in Image 1 unless a small move is named below; only the parts named below change. DO NOT zoom, reframe, enlarge the head, shift the character or redesign. Same square 1254x1254 canvas. Waist stays cut on the bottom edge, same transparent side and top margins, nothing clipped. Truly transparent alpha background (no checkerboard, no colour behind). Clean edges, no halo, speckles or stray pixels. Soft dimensional painted 2D cartoon art exactly as the references. No text, grid, sprite sheet, extra characters, props, scene, floor or cast shadow, confetti. ONE frame only. REVISION NOTE: Attempt 1 made the head about 2.5% smaller. Keep the head, frill, horns and eyes EXACTLY the size of Image 1; the head only moves straight DOWN by about 15 px. Everything else as described.",
+     "file": "art/source/trailer/tiny/candidates/cel-a-r2.png",
+     "size": [
+      1254,
+      1254
+     ],
+     "mode": "RGBA",
+     "codexFile": "/Users/arturskwarek/.codex/generated_images/01a24378-7873-7793-9235-2b57da741b58/exec-6661aed7-adef-464c-9dde-56b4fbbe17ec.png"
+    }
+   ]
+  },
+  {
+   "id": "tiny-cel-b",
+   "job": "A1",
+   "character": "tiny",
+   "name": "C-b (fists mid-rise, smear)",
+   "neighbours": [
+    "celebration-26",
+    "celebration-27"
+   ],
+   "refs": [
+    "art/source/character-tiny-v3/celebration-26.png",
+    "art/source/character-tiny-v3/celebration-27.png",
+    "art/source/character-tiny-v3/master.png"
+   ],
+   "output": "art/source/trailer/tiny/cel-b.png",
+   "prompt": "Use case: identity-preserve. Create ONE breakdown animation frame 'C-b (fists mid-rise, smear)' for Tiny (young green triceratops, Gigantosaurus). Image 1 is the frame BEFORE, Image 2 is the frame AFTER, Image 3 is the locked neutral master. Paint the in-between pose that sits exactly halfway between Image 1 and Image 2. EXACT POSE: Both fists are mid-rise, halfway between their height in Image 1 and Image 2, moving fast upward. Paint a classic hand-drawn cartoon SMEAR on each forearm: the arm and fist slightly stretched along the direction of motion, with two or three soft painted drag streaks in the arm's own green trailing BELOW each fist (no white speed lines, no blur filter, painted in the same brush). Eyes halfway between open and happy crescents (squinting), open smile as both images. Keep Tiny's frill, horns, blue beak, spots and markings exactly identical. Preserve identity, face width, eye spacing, neck/body proportions, belly plates, hand anatomy (chunky three-finger hands with thumb, exactly as in the references), colours, warm upper-left light, outline weight, brush texture, scale and camera. REGISTRATION: the head (horns, frill, eyes, beak) stays at exactly the same canvas position and size as in Image 1 unless a small move is named below; only the parts named below change. DO NOT zoom, reframe, enlarge the head, shift the character or redesign. Same square 1254x1254 canvas. Waist stays cut on the bottom edge, same transparent side and top margins, nothing clipped. Truly transparent alpha background (no checkerboard, no colour behind). Clean edges, no halo, speckles or stray pixels. Soft dimensional painted 2D cartoon art exactly as the references. No text, grid, sprite sheet, extra characters, props, scene, floor or cast shadow, confetti. ONE frame only.",
+   "note": "chart: 26 -> C-b -> 27",
+   "status": "candidate",
+   "attempts": [
+    {
+     "n": 1,
+     "date": "2026-12-05 00:38",
+     "seconds": 90,
+     "exit": 0,
+     "revisionNote": null,
+     "generated": 1,
+     "file": "art/source/trailer/tiny/candidates/cel-b-r1.png",
+     "size": [
+      1254,
+      1254
+     ],
+     "mode": "RGBA",
+     "codexFile": "/Users/arturskwarek/.codex/generated_images/01a2436b-0b46-70f2-81f9-95ed6a28d74b/exec-eb907625-f212-443e-8590-66fd5b4baeb5.png",
+     "refs": [
+      "art/source/character-tiny-v3/celebration-26.png",
+      "art/source/character-tiny-v3/celebration-27.png",
+      "art/source/character-tiny-v3/master.png"
+     ],
+     "prompt": "Use case: identity-preserve. Create ONE breakdown animation frame 'C-b (fists mid-rise, smear)' for Tiny (young green triceratops, Gigantosaurus). Image 1 is the frame BEFORE, Image 2 is the frame AFTER, Image 3 is the locked neutral master. Paint the in-between pose that sits exactly halfway between Image 1 and Image 2. EXACT POSE: Both fists are mid-rise, halfway between their height in Image 1 and Image 2, moving fast upward. Paint a classic hand-drawn cartoon SMEAR on each forearm: the arm and fist slightly stretched along the direction of motion, with two or three soft painted drag streaks in the arm's own green trailing BELOW each fist (no white speed lines, no blur filter, painted in the same brush). Eyes halfway between open and happy crescents (squinting), open smile as both images. Keep Tiny's frill, horns, blue beak, spots and markings exactly identical. Preserve identity, face width, eye spacing, neck/body proportions, belly plates, hand anatomy (chunky three-finger hands with thumb, exactly as in the references), colours, warm upper-left light, outline weight, brush texture, scale and camera. REGISTRATION: the head (horns, frill, eyes, beak) stays at exactly the same canvas position and size as in Image 1 unless a small move is named below; only the parts named below change. DO NOT zoom, reframe, enlarge the head, shift the character or redesign. Same square 1254x1254 canvas. Waist stays cut on the bottom edge, same transparent side and top margins, nothing clipped. Truly transparent alpha background (no checkerboard, no colour behind). Clean edges, no halo, speckles or stray pixels. Soft dimensional painted 2D cartoon art exactly as the references. No text, grid, sprite sheet, extra characters, props, scene, floor or cast shadow, confetti. ONE frame only."
+    }
+   ]
+  },
+  {
+   "id": "tiny-cel-c",
+   "job": "A1",
+   "character": "tiny",
+   "name": "C-c (arms halfway down, eyes opening)",
+   "neighbours": [
+    "celebration-28",
+    "celebration-30"
+   ],
+   "refs": [
+    "art/source/character-tiny-v3/celebration-28.png",
+    "art/source/character-tiny-v3/celebration-30.png",
+    "art/source/character-tiny-v3/master.png"
+   ],
+   "output": "art/source/trailer/tiny/cel-c.png",
+   "prompt": "Use case: identity-preserve. Create ONE breakdown animation frame 'C-c (arms halfway down, eyes opening)' for Tiny (young green triceratops, Gigantosaurus). Image 1 is the frame BEFORE, Image 2 is the frame AFTER, Image 3 is the locked neutral master. Paint the in-between pose that sits exactly halfway between Image 1 and Image 2. EXACT POSE: Both arms are coming down from the peak cheer: fists opening, hands at shoulder/collar height, elbows bent out. Eyes OPENING from happy crescents: half-open, bright and happy. Big open smile as both images. Keep Tiny's frill, horns, blue beak, spots and markings exactly identical. Preserve identity, face width, eye spacing, neck/body proportions, belly plates, hand anatomy (chunky three-finger hands with thumb, exactly as in the references), colours, warm upper-left light, outline weight, brush texture, scale and camera. REGISTRATION: the head (horns, frill, eyes, beak) stays at exactly the same canvas position and size as in Image 1 unless a small move is named below; only the parts named below change. DO NOT zoom, reframe, enlarge the head, shift the character or redesign. Same square 1254x1254 canvas. Waist stays cut on the bottom edge, same transparent side and top margins, nothing clipped. Truly transparent alpha background (no checkerboard, no colour behind). Clean edges, no halo, speckles or stray pixels. Soft dimensional painted 2D cartoon art exactly as the references. No text, grid, sprite sheet, extra characters, props, scene, floor or cast shadow, confetti. ONE frame only.",
+   "note": "chart: 29/28 -> C-c -> C-d -> 30",
+   "status": "candidate",
+   "attempts": [
+    {
+     "n": 1,
+     "date": "2026-12-05 00:39",
+     "seconds": 86,
+     "exit": 0,
+     "revisionNote": null,
+     "generated": 1,
+     "file": "art/source/trailer/tiny/candidates/cel-c-r1.png",
+     "size": [
+      1254,
+      1254
+     ],
+     "mode": "RGBA",
+     "codexFile": "/Users/arturskwarek/.codex/generated_images/01a2436c-6abf-7dd0-a048-2e6a93407372/exec-7926f22c-e8e3-42f6-91e6-4cfca5cf7c6a.png",
+     "refs": [
+      "art/source/character-tiny-v3/celebration-28.png",
+      "art/source/character-tiny-v3/celebration-30.png",
+      "art/source/character-tiny-v3/master.png"
+     ],
+     "prompt": "Use case: identity-preserve. Create ONE breakdown animation frame 'C-c (arms halfway down, eyes opening)' for Tiny (young green triceratops, Gigantosaurus). Image 1 is the frame BEFORE, Image 2 is the frame AFTER, Image 3 is the locked neutral master. Paint the in-between pose that sits exactly halfway between Image 1 and Image 2. EXACT POSE: Both arms are coming down from the peak cheer: fists opening, hands at shoulder/collar height, elbows bent out. Eyes OPENING from happy crescents: half-open, bright and happy. Big open smile as both images. Keep Tiny's frill, horns, blue beak, spots and markings exactly identical. Preserve identity, face width, eye spacing, neck/body proportions, belly plates, hand anatomy (chunky three-finger hands with thumb, exactly as in the references), colours, warm upper-left light, outline weight, brush texture, scale and camera. REGISTRATION: the head (horns, frill, eyes, beak) stays at exactly the same canvas position and size as in Image 1 unless a small move is named below; only the parts named below change. DO NOT zoom, reframe, enlarge the head, shift the character or redesign. Same square 1254x1254 canvas. Waist stays cut on the bottom edge, same transparent side and top margins, nothing clipped. Truly transparent alpha background (no checkerboard, no colour behind). Clean edges, no halo, speckles or stray pixels. Soft dimensional painted 2D cartoon art exactly as the references. No text, grid, sprite sheet, extra characters, props, scene, floor or cast shadow, confetti. ONE frame only."
+    }
+   ]
+  },
+  {
+   "id": "tiny-cel-d",
+   "job": "A1",
+   "character": "tiny",
+   "name": "C-d (overshoot past rest)",
+   "neighbours": [
+    "celebration-30",
+    "celebration-31"
+   ],
+   "refs": [
+    "art/source/character-tiny-v3/celebration-30.png",
+    "art/source/character-tiny-v3/celebration-31.png",
+    "art/source/character-tiny-v3/master.png"
+   ],
+   "output": "art/source/trailer/tiny/cel-d.png",
+   "prompt": "Use case: identity-preserve. Create ONE breakdown animation frame 'C-d (overshoot past rest)' for Tiny (young green triceratops, Gigantosaurus). Image 1 is the frame BEFORE, Image 2 is the frame AFTER, Image 3 is the locked neutral master. Paint the in-between pose that sits just after Image 1, as a small overshoot that goes slightly PAST the rest pose of Image 2, between Image 1 and Image 2. EXACT POSE: The arms have dropped slightly past their rest: both hands sit a little LOWER on the belly than in Image 2 (about 2% of the canvas), shoulders slightly dropped, as if settling with a soft bounce. The head stays at the position of Image 2. Eyes open and happy, big smile with mouth open as Image 1. Keep Tiny's frill, horns, blue beak, spots and markings exactly identical. Preserve identity, face width, eye spacing, neck/body proportions, belly plates, hand anatomy (chunky three-finger hands with thumb, exactly as in the references), colours, warm upper-left light, outline weight, brush texture, scale and camera. REGISTRATION: the head (horns, frill, eyes, beak) stays at exactly the same canvas position and size as in Image 1 unless a small move is named below; only the parts named below change. DO NOT zoom, reframe, enlarge the head, shift the character or redesign. Same square 1254x1254 canvas. Waist stays cut on the bottom edge, same transparent side and top margins, nothing clipped. Truly transparent alpha background (no checkerboard, no colour behind). Clean edges, no halo, speckles or stray pixels. Soft dimensional painted 2D cartoon art exactly as the references. No text, grid, sprite sheet, extra characters, props, scene, floor or cast shadow, confetti. ONE frame only.",
+   "note": "chart: C-c -> C-d -> 30 (overshoot). Neighbour images given: 30 and 31 (rest).",
+   "status": "candidate",
+   "attempts": [
+    {
+     "n": 1,
+     "date": "2026-12-05 00:41",
+     "seconds": 78,
+     "exit": 0,
+     "revisionNote": null,
+     "generated": 1,
+     "file": "art/source/trailer/tiny/candidates/cel-d-r1.png",
+     "size": [
+      1254,
+      1254
+     ],
+     "mode": "RGBA",
+     "codexFile": "/Users/arturskwarek/.codex/generated_images/01a2436d-ba9b-76c3-99cb-3422e1146fb0/exec-f7af416d-5403-4597-8ca3-6c46ad80ab8e.png",
+     "refs": [
+      "art/source/character-tiny-v3/celebration-30.png",
+      "art/source/character-tiny-v3/celebration-31.png",
+      "art/source/character-tiny-v3/master.png"
+     ],
+     "prompt": "Use case: identity-preserve. Create ONE breakdown animation frame 'C-d (overshoot past rest)' for Tiny (young green triceratops, Gigantosaurus). Image 1 is the frame BEFORE, Image 2 is the frame AFTER, Image 3 is the locked neutral master. Paint the in-between pose that sits just after Image 1, as a small overshoot that goes slightly PAST the rest pose of Image 2, between Image 1 and Image 2. EXACT POSE: The arms have dropped slightly past their rest: both hands sit a little LOWER on the belly than in Image 2 (about 2% of the canvas), shoulders slightly dropped, as if settling with a soft bounce. The head stays at the position of Image 2. Eyes open and happy, big smile with mouth open as Image 1. Keep Tiny's frill, horns, blue beak, spots and markings exactly identical. Preserve identity, face width, eye spacing, neck/body proportions, belly plates, hand anatomy (chunky three-finger hands with thumb, exactly as in the references), colours, warm upper-left light, outline weight, brush texture, scale and camera. REGISTRATION: the head (horns, frill, eyes, beak) stays at exactly the same canvas position and size as in Image 1 unless a small move is named below; only the parts named below change. DO NOT zoom, reframe, enlarge the head, shift the character or redesign. Same square 1254x1254 canvas. Waist stays cut on the bottom edge, same transparent side and top margins, nothing clipped. Truly transparent alpha background (no checkerboard, no colour behind). Clean edges, no halo, speckles or stray pixels. Soft dimensional painted 2D cartoon art exactly as the references. No text, grid, sprite sheet, extra characters, props, scene, floor or cast shadow, confetti. ONE frame only."
+    }
+   ]
+  },
+  {
+   "id": "tiny-mouth-a",
+   "job": "A1",
+   "character": "tiny",
+   "name": "M-a (half-open smile)",
+   "neighbours": [
+    "idle-00",
+    "encouragement-16"
+   ],
+   "refs": [
+    "art/source/character-tiny-v3/idle-00.png",
+    "art/source/character-tiny-v3/encouragement-16.png",
+    "art/source/character-tiny-v3/master.png"
+   ],
+   "output": "art/source/trailer/tiny/mouth-a.png",
+   "prompt": "Use case: identity-preserve. Create ONE breakdown animation frame 'M-a (half-open smile)' for Tiny (young green triceratops, Gigantosaurus). Image 1 is the frame BEFORE, Image 2 is the frame AFTER, Image 3 is the locked neutral master. Paint the in-between pose that sits exactly halfway between Image 1 and Image 2. EXACT POSE: Body, hands, eyes and head EXACTLY as Image 1. Only the mouth changes: a HALF-open smile, halfway between the closed smile of Image 1 and the wide open smile of Image 2 (beak parted about half as far, a little pink inside, tongue just visible). Keep Tiny's frill, horns, blue beak, spots and markings exactly identical. Preserve identity, face width, eye spacing, neck/body proportions, belly plates, hand anatomy (chunky three-finger hands with thumb, exactly as in the references), colours, warm upper-left light, outline weight, brush texture, scale and camera. REGISTRATION: the head (horns, frill, eyes, beak) stays at exactly the same canvas position and size as in Image 1 unless a small move is named below; only the parts named below change. DO NOT zoom, reframe, enlarge the head, shift the character or redesign. Same square 1254x1254 canvas. Waist stays cut on the bottom edge, same transparent side and top margins, nothing clipped. Truly transparent alpha background (no checkerboard, no colour behind). Clean edges, no halo, speckles or stray pixels. Soft dimensional painted 2D cartoon art exactly as the references. No text, grid, sprite sheet, extra characters, props, scene, floor or cast shadow, confetti. ONE frame only.",
+   "note": "between idle plate and any open-mouth pose, both directions",
+   "status": "candidate",
+   "attempts": [
+    {
+     "n": 1,
+     "date": "2026-12-05 00:42",
+     "seconds": 59,
+     "exit": 0,
+     "revisionNote": null,
+     "generated": 1,
+     "file": "art/source/trailer/tiny/candidates/mouth-a-r1.png",
+     "size": [
+      1254,
+      1254
+     ],
+     "mode": "RGBA",
+     "codexFile": "/Users/arturskwarek/.codex/generated_images/01a2436e-ed98-7290-8e51-c4e9b6d0686c/exec-9dd3b619-4ebf-4115-a7b9-a30241c151fc.png",
+     "refs": [
+      "art/source/character-tiny-v3/idle-00.png",
+      "art/source/character-tiny-v3/encouragement-16.png",
+      "art/source/character-tiny-v3/master.png"
+     ],
+     "prompt": "Use case: identity-preserve. Create ONE breakdown animation frame 'M-a (half-open smile)' for Tiny (young green triceratops, Gigantosaurus). Image 1 is the frame BEFORE, Image 2 is the frame AFTER, Image 3 is the locked neutral master. Paint the in-between pose that sits exactly halfway between Image 1 and Image 2. EXACT POSE: Body, hands, eyes and head EXACTLY as Image 1. Only the mouth changes: a HALF-open smile, halfway between the closed smile of Image 1 and the wide open smile of Image 2 (beak parted about half as far, a little pink inside, tongue just visible). Keep Tiny's frill, horns, blue beak, spots and markings exactly identical. Preserve identity, face width, eye spacing, neck/body proportions, belly plates, hand anatomy (chunky three-finger hands with thumb, exactly as in the references), colours, warm upper-left light, outline weight, brush texture, scale and camera. REGISTRATION: the head (horns, frill, eyes, beak) stays at exactly the same canvas position and size as in Image 1 unless a small move is named below; only the parts named below change. DO NOT zoom, reframe, enlarge the head, shift the character or redesign. Same square 1254x1254 canvas. Waist stays cut on the bottom edge, same transparent side and top margins, nothing clipped. Truly transparent alpha background (no checkerboard, no colour behind). Clean edges, no halo, speckles or stray pixels. Soft dimensional painted 2D cartoon art exactly as the references. No text, grid, sprite sheet, extra characters, props, scene, floor or cast shadow, confetti. ONE frame only."
+    }
+   ]
+  },
+  {
+   "id": "tiny-awe-1",
+   "job": "A6",
+   "character": "tiny",
+   "name": "awe-1",
+   "refs": [
+    "art/source/character-tiny-v3/idle-00.png",
+    "art/source/character-tiny-v3/master.png"
+   ],
+   "output": "art/source/trailer/tiny/awe-1.png",
+   "neighbours": [
+    "idle-00"
+   ],
+   "prompt": "Use case: identity-preserve. Create ONE new pose frame 'awe-1' for Tiny (young green triceratops, Gigantosaurus). Image 1 is the neutral idle frame: keep its canvas, head size and head position (registration). Image 2 is the locked master for identity. EXACT POSE: AWE, receiving a little gift that floats ABOVE her: head tilted up a little (chin up, about 3 degrees; head stays the same size and almost the same place), both pupils looking UP and slightly toward the RIGHT SIDE OF THE IMAGE, eyes WIDE open with big bright highlights, brow ridges raised in wonder. Both hands brought TOGETHER under the chin, fingers interlaced or palms pressed together, elbows in. Beak closed in a soft amazed smile. Keep Tiny's frill, horns, blue beak, spots and markings exactly identical. Preserve identity, face width, eye spacing, neck/body proportions, belly plates, hand anatomy (chunky three-finger hands with thumb, exactly as in the references), colours, warm upper-left light, outline weight, brush texture, scale and camera. REGISTRATION: the head (horns, frill, eyes, beak) stays at exactly the same canvas position and size as in Image 1 unless a small move is named below; only the parts named below change. DO NOT zoom, reframe, enlarge the head, shift the character or redesign. Same square 1254x1254 canvas. Waist stays cut on the bottom edge, same transparent side and top margins, nothing clipped. Truly transparent alpha background (no checkerboard, no colour behind). Clean edges, no halo, speckles or stray pixels. Soft dimensional painted 2D cartoon art exactly as the references. No text, grid, sprite sheet, extra characters, props, scene, floor or cast shadow, confetti. ONE frame only.",
+   "status": "candidate",
+   "attempts": [
+    {
+     "n": 1,
+     "date": "2026-12-05 00:43",
+     "seconds": 78,
+     "exit": 0,
+     "revisionNote": null,
+     "generated": 1,
+     "file": "art/source/trailer/tiny/candidates/awe-1-r1.png",
+     "size": [
+      1254,
+      1254
+     ],
+     "mode": "RGBA",
+     "codexFile": "/Users/arturskwarek/.codex/generated_images/01a2436f-d2c6-7510-9151-eca1dca4b8f8/exec-dbe24d30-dd3a-4eef-a961-880a4cfb9aac.png",
+     "refs": [
+      "art/source/character-tiny-v3/idle-00.png",
+      "art/source/character-tiny-v3/master.png"
+     ],
+     "prompt": "Use case: identity-preserve. Create ONE new pose frame 'awe-1' for Tiny (young green triceratops, Gigantosaurus). Image 1 is the neutral idle frame: keep its canvas, head size and head position (registration). Image 2 is the locked master for identity. EXACT POSE: AWE, receiving a little gift that floats ABOVE her: head tilted up a little (chin up, about 3 degrees; head stays the same size and almost the same place), both pupils looking UP and slightly toward the RIGHT SIDE OF THE IMAGE, eyes WIDE open with big bright highlights, brow ridges raised in wonder. Both hands brought TOGETHER under the chin, fingers interlaced or palms pressed together, elbows in. Beak closed in a soft amazed smile. Keep Tiny's frill, horns, blue beak, spots and markings exactly identical. Preserve identity, face width, eye spacing, neck/body proportions, belly plates, hand anatomy (chunky three-finger hands with thumb, exactly as in the references), colours, warm upper-left light, outline weight, brush texture, scale and camera. REGISTRATION: the head (horns, frill, eyes, beak) stays at exactly the same canvas position and size as in Image 1 unless a small move is named below; only the parts named below change. DO NOT zoom, reframe, enlarge the head, shift the character or redesign. Same square 1254x1254 canvas. Waist stays cut on the bottom edge, same transparent side and top margins, nothing clipped. Truly transparent alpha background (no checkerboard, no colour behind). Clean edges, no halo, speckles or stray pixels. Soft dimensional painted 2D cartoon art exactly as the references. No text, grid, sprite sheet, extra characters, props, scene, floor or cast shadow, confetti. ONE frame only."
+    }
+   ]
+  },
+  {
+   "id": "tiny-awe-2",
+   "job": "A6",
+   "character": "tiny",
+   "name": "awe-2",
+   "refs": [
+    "art/source/trailer/tiny/awe-1.png",
+    "art/source/character-tiny-v3/idle-00.png",
+    "art/source/character-tiny-v3/master.png"
+   ],
+   "output": "art/source/trailer/tiny/awe-2.png",
+   "neighbours": [
+    "awe-1"
+   ],
+   "prompt": "Use case: identity-preserve. Create ONE new pose frame 'awe-2' for Tiny (young green triceratops, Gigantosaurus). Image 1 is the frame before (awe-1): keep its canvas, head size and head position. Image 2 is the neutral idle frame; Image 3 the locked master for identity. EXACT POSE: A minimal edit of Image 1: a small DELIGHTED INHALE. Shoulders and chest rise about 1.5% of the canvas, the head rises with them by the same amount, hands stay clasped under the chin. Eyes still wide and looking up, now with an extra sparkle; beak opens slightly into a small round delighted 'oh' smile. Keep Tiny's frill, horns, blue beak, spots and markings exactly identical. Preserve identity, face width, eye spacing, neck/body proportions, belly plates, hand anatomy (chunky three-finger hands with thumb, exactly as in the references), colours, warm upper-left light, outline weight, brush texture, scale and camera. REGISTRATION: the head (horns, frill, eyes, beak) stays at exactly the same canvas position and size as in Image 1 unless a small move is named below; only the parts named below change. DO NOT zoom, reframe, enlarge the head, shift the character or redesign. Same square 1254x1254 canvas. Waist stays cut on the bottom edge, same transparent side and top margins, nothing clipped. Truly transparent alpha background (no checkerboard, no colour behind). Clean edges, no halo, speckles or stray pixels. Soft dimensional painted 2D cartoon art exactly as the references. No text, grid, sprite sheet, extra characters, props, scene, floor or cast shadow, confetti. ONE frame only.",
+   "status": "pending",
+   "attempts": []
+  },
+  {
+   "id": "tiny-mini",
+   "job": "A3",
+   "character": "tiny",
+   "name": "mini top-down",
+   "refs": [
+    "art/source/character-tiny-v3/master.png",
+    "art/source/character-tiny-v3/celebration-28.png",
+    "art/source/style-anchor-v2.png"
+   ],
+   "output": "art/source/trailer/tiny/mini-top.png",
+   "prompt": "Use case: style-transfer. Asset type: a tiny game sprite that walks along a maze path and is ROTATED by code to face the path direction, shown at 48 px. Image 1 and Image 2: Tiny, the young green triceratops from Gigantosaurus (lime-green skin with darker green spots, a big rounded green frill with small cream-yellow spikes around its edge, two cream brow horns, slate-blue beak, cream belly; she walks UPRIGHT on two legs). Image 3: the painted top-down maze board she walks on (camera and style). Paint Tiny seen from DIRECTLY ABOVE (bird's-eye, camera straight overhead, like the board in Image 3), walking toward the TOP of the image. We see the TOP of her head: the slate-blue beak tip and the two cream horns point toward the top edge, the big round frill spreads behind the head like a fan and is the largest, most readable shape; below it her shoulders and short arms, two feet (one stepping forward, one back) and a short tail pointing toward the bottom edge. Her face is NOT turned to the camera; the eyes are just visible at the sides of the head. Compact, chibi proportions, wide and bold silhouette so it reads at 48 px: frill + horns dominant, clear dark outline, simple painted shading in the palette of Images 1-2, warm upper-left light. Centred on a square canvas, the figure filling about 85% of the canvas height. Truly transparent background. NO ground shadow, no ground, no sand, no grass, no text, no props, one figure only.",
+   "status": "candidate",
+   "attempts": [
+    {
+     "n": 1,
+     "date": "2026-12-05 00:44",
+     "seconds": 81,
+     "exit": 0,
+     "revisionNote": null,
+     "generated": 1,
+     "file": "art/source/trailer/tiny/candidates/mini-top-r1.png",
+     "size": [
+      1254,
+      1254
+     ],
+     "mode": "RGBA",
+     "codexFile": "/Users/arturskwarek/.codex/generated_images/01a24371-04e3-77e3-954c-60d75c6091d8/exec-b43db97b-a29a-40dc-9455-8b318a41d0f2.png",
+     "refs": [
+      "art/source/character-tiny-v3/master.png",
+      "art/source/character-tiny-v3/celebration-28.png",
+      "art/source/style-anchor-v2.png"
+     ],
+     "prompt": "Use case: style-transfer. Asset type: a tiny game sprite that trots along a maze path, shown at 48 px. Image 1 and Image 2: Tiny, the young green triceratops (identity: lime-green skin with darker green spots, big rounded green frill with small cream-yellow spikes around its edge, two cream horns, slate-blue beak, cream belly). Image 3: the painted top-down jungle maze board this sprite walks on (style and camera). Paint Tiny as a FULL-BODY figure seen from ABOVE in a three-quarter top view (camera high, looking down at about 60 degrees), walking on four legs toward the TOP of the image: head and frill LEADING at the top, body and short tail behind toward the bottom, one front leg forward mid-step. Big readable shapes for 48 px: the frill and horns large and clear, a bold dark outline, simple flat-ish painted shading in the same brush and palette as Images 1-2, warm upper-left light. Centred on a square 1024x1024 canvas, the figure about 70% of the canvas height. Truly transparent background. NO ground shadow, no ground, no sand, no grass, no text, no props, one figure only."
+    }
+   ]
+  },
+  {
+   "id": "paw-print",
+   "job": "A3",
+   "character": "tiny",
+   "name": "paw print",
+   "refs": [
+    "public/assets/bg/ground.webp",
+    "art/source/style-anchor-v2.png"
+   ],
+   "output": "art/source/trailer/paw-print.png",
+   "prompt": "Use case: stylized-concept. Asset type: a game decal stamped on the sand board, seen straight from above. Image 1 is the board's sand (match its colour, grain and painted look exactly). Image 2 is the painted maze board for style. Paint ONE small dinosaur footprint pressed into that sand: a rounded oval heel pad and three short rounded toe prints in front, pointing UP. It is an IMPRESSION, not a drawn shape: the inside is the same sand, slightly darker and cooler, with a soft inner shadow along the upper-left inside wall and a lit, slightly raised sand rim on the lower-right edge (light from upper left), a few loose sand grains on the rim. Soft, painterly, child-friendly. Centred on a square 512x512 canvas, the print about 60% of the canvas. Transparent background OUTSIDE the print and its rim: the rim fades softly to transparent so it can sit on the sand board. No outline, no text, no shadow on the background.",
+   "status": "candidate",
+   "attempts": [
+    {
+     "n": 1,
+     "date": "2026-12-05 00:46",
+     "seconds": 73,
+     "exit": 0,
+     "revisionNote": null,
+     "generated": 1,
+     "file": "art/source/trailer/candidates/paw-print-r1.png",
+     "size": [
+      1254,
+      1254
+     ],
+     "mode": "RGBA",
+     "codexFile": "/Users/arturskwarek/.codex/generated_images/01a24372-424f-7d61-805d-c4f1d6203b3b/exec-98371250-b810-4be0-8a7b-388eda7ca648.png",
+     "refs": [
+      "public/assets/bg/ground.webp",
+      "art/source/style-anchor-v2.png"
+     ],
+     "prompt": "Use case: stylized-concept. Asset type: a game decal stamped on the sand board, seen straight from above. Image 1 is the board's sand (match its colour, grain and painted look exactly). Image 2 is the painted maze board for style. Paint ONE small dinosaur footprint pressed into that sand: a rounded oval heel pad and three short rounded toe prints in front, pointing UP. It is an IMPRESSION, not a drawn shape: the inside is the same sand, slightly darker and cooler, with a soft inner shadow along the upper-left inside wall and a lit, slightly raised sand rim on the lower-right edge (light from upper left), a few loose sand grains on the rim. Soft, painterly, child-friendly. Centred on a square 512x512 canvas, the print about 60% of the canvas. Transparent background OUTSIDE the print and its rim: the rim fades softly to transparent so it can sit on the sand board. No outline, no text, no shadow on the background."
+    }
+   ]
+  },
+  {
+   "id": "nest-empty",
+   "job": "A7",
+   "name": "nest empty",
+   "refs": [
+    "art/source/collection-background-v1.png",
+    "art/source/style-anchor-v2.png"
+   ],
+   "output": "art/source/trailer/nests/nest-empty.png",
+   "prompt": "Use case: stylized-concept. Asset type: a collection-screen slot for a children's game. Image 1 is the collection screen background (match its painted style, palette, warm light and texture exactly). Image 2 is the game's style anchor. Paint an EMPTY little nest: a round, shallow bowl of soft sand ringed by layered jungle leaves (two or three greens, like the leaves in Image 1) and a few twigs, the sand inside smooth and slightly cool in tone, a promise of something to come. Calm, unlit. Seen from the front and slightly above (three-quarter top view, about 35 degrees), centred on a square 1024x1024 canvas, about 72% of the canvas wide, the hollow facing the viewer and EMPTY (a treasure is placed in it later by code). Warm upper-left light, soft painted shading, gentle dark outline like the leaves in Image 1. Truly transparent background, NO cast or floor shadow, no text, no treasure, no props.",
+   "status": "candidate",
+   "attempts": [
+    {
+     "n": 1,
+     "date": "2026-12-05 00:47",
+     "seconds": 78,
+     "exit": 0,
+     "revisionNote": null,
+     "generated": 1,
+     "file": "art/source/trailer/nests/candidates/nest-empty-r1.png",
+     "size": [
+      1254,
+      1254
+     ],
+     "mode": "RGBA",
+     "codexFile": "/Users/arturskwarek/.codex/generated_images/01a24373-5f52-7671-8b19-2dc13302e43f/exec-a86b3b8e-b0c6-462b-bb66-a5c53be18085.png",
+     "refs": [
+      "art/source/collection-background-v1.png",
+      "art/source/style-anchor-v2.png"
+     ],
+     "prompt": "Use case: stylized-concept. Asset type: a collection-screen slot for a children's game. Image 1 is the collection screen background (match its painted style, palette, warm light and texture exactly). Image 2 is the game's style anchor. Paint an EMPTY little nest: a round, shallow bowl of soft sand ringed by layered jungle leaves (two or three greens, like the leaves in Image 1) and a few twigs, the sand inside smooth and slightly cool in tone, a promise of something to come. Calm, unlit. Seen from the front and slightly above (three-quarter top view, about 35 degrees), centred on a square 1024x1024 canvas, about 72% of the canvas wide, the hollow facing the viewer and EMPTY (a treasure is placed in it later by code). Warm upper-left light, soft painted shading, gentle dark outline like the leaves in Image 1. Truly transparent background, NO cast or floor shadow, no text, no treasure, no props."
+    }
+   ]
+  },
+  {
+   "id": "nest-gold",
+   "job": "A7",
+   "name": "nest lit gold",
+   "refs": [
+    "art/source/trailer/nests/nest-empty-full.png",
+    "art/source/collection-background-v1.png"
+   ],
+   "output": "art/source/trailer/nests/nest-gold.png",
+   "prompt": "Use case: precise-object-edit. Image 1 is the EMPTY nest for the collection screen; Image 2 the collection background for style. Make the LIT version of exactly this nest, for a 300 ms cross-fade from empty to lit: keep every leaf, twig, vine, the shape, size, position and canvas EXACTLY as Image 1. Change only the light: the sand in the hollow glows warm gold from within, the inner rim catches golden light, the leaf edges facing the hollow get a soft warm golden rim light, and three or four tiny painted golden sparkles float just above the hollow. Do not add flowers or leaves. Truly transparent background, no cast or floor shadow, no text, no treasure.",
+   "status": "candidate",
+   "attempts": [
+    {
+     "n": 1,
+     "date": "2026-12-05 00:48",
+     "seconds": 76,
+     "exit": 0,
+     "revisionNote": null,
+     "generated": 1,
+     "file": "art/source/trailer/nests/candidates/nest-gold-r1.png",
+     "size": [
+      1254,
+      1254
+     ],
+     "mode": "RGBA",
+     "codexFile": "/Users/arturskwarek/.codex/generated_images/01a24374-926b-70c1-b83a-11ea311094f1/exec-cea632db-ecd3-42cf-ba1e-8fd557855440.png",
+     "refs": [
+      "art/source/collection-background-v1.png",
+      "art/source/style-anchor-v2.png"
+     ],
+     "prompt": "Use case: stylized-concept. Asset type: a collection-screen slot for a children's game. Image 1 is the collection screen background (match its painted style, palette, warm light and texture exactly). Image 2 is the game's style anchor. Paint the SAME kind of little leaf-and-sand nest as an empty one, but LIT: the sand in the hollow glows warm gold, the inner rim catches golden light, a soft warm glow on the leaf tips and three or four tiny painted sparkles above the hollow. Festive but soft. Seen from the front and slightly above (three-quarter top view, about 35 degrees), centred on a square 1024x1024 canvas, about 72% of the canvas wide, the hollow facing the viewer and EMPTY (a treasure is placed in it later by code). Warm upper-left light, soft painted shading, gentle dark outline like the leaves in Image 1. Truly transparent background, NO cast or floor shadow, no text, no treasure, no props."
+    }
+   ]
+  },
+  {
+   "id": "nest-gold-large",
+   "job": "A7",
+   "name": "nest large gold (Giganto)",
+   "refs": [
+    "art/source/trailer/nests/nest-empty-full.png",
+    "art/source/collection-background-v1.png"
+   ],
+   "output": "art/source/trailer/nests/nest-gold-large.png",
+   "prompt": "Use case: precise-object-edit. Image 1 is the EMPTY nest for the collection screen; Image 2 the collection background for style. Paint a LARGER golden version of the SAME nest family for three treasures of the big dinosaur Giganto: the same leaves, twigs and vine ring, the same brush and palette, but stretched into a wider oval about 1.6 times as wide as it is deep, with a few bigger, bolder leaves and two small mossy stones added to the ring. The sand in the wide hollow glows warm gold from within, the inner rim catches golden light, three or four tiny painted golden sparkles above the hollow. Centred on a square canvas, about 85% of the canvas wide. Truly transparent background, no cast or floor shadow, no text, no treasure, no flowers.",
+   "status": "candidate",
+   "attempts": [
+    {
+     "n": 1,
+     "date": "2026-12-05 00:49",
+     "seconds": 60,
+     "exit": 0,
+     "revisionNote": null,
+     "generated": 1,
+     "file": "art/source/trailer/nests/candidates/nest-gold-large-r1.png",
+     "size": [
+      1254,
+      1254
+     ],
+     "mode": "RGBA",
+     "codexFile": "/Users/arturskwarek/.codex/generated_images/01a24375-bb39-78f2-ae62-3a15f8b8b0ae/exec-74f77777-ceb1-4834-b759-789d53c3d729.png",
+     "refs": [
+      "art/source/collection-background-v1.png",
+      "art/source/style-anchor-v2.png"
+     ],
+     "prompt": "Use case: stylized-concept. Asset type: a collection-screen slot for a children's game. Image 1 is the collection screen background (match its painted style, palette, warm light and texture exactly). Image 2 is the game's style anchor. Paint a LARGER, wider golden nest for three treasures of the big dinosaur Giganto: an oval leaf-and-sand nest about 1.6 times as wide as it is deep, with bigger, bolder leaves, a few stones and a fern frond, the wide hollow glowing warm gold. Oval, so it reads as 'bigger' next to a round nest. Seen from the front and slightly above (three-quarter top view, about 35 degrees), centred on a square 1024x1024 canvas, about 72% of the canvas wide, the hollow facing the viewer and EMPTY (a treasure is placed in it later by code). Warm upper-left light, soft painted shading, gentle dark outline like the leaves in Image 1. Truly transparent background, NO cast or floor shadow, no text, no treasure, no props."
+    }
+   ]
+  }
+ ]
+}
