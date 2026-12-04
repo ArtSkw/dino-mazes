@@ -100,7 +100,7 @@ interface Manifest {
   /** Painted parts of the treasures and the butterfly, one atlas (tools/art/rigs.py). */
   rigs?: { atlas?: string; decodedBytes?: number; assets?: Record<string, RigAsset> };
   /** The chest on the collection button: closed layers, open pose, lid hinge (fractions). */
-  chest?: { base?: string; lid?: string; open?: string; width?: number; height?: number; lidPivot?: [number, number] };
+  chest?: { base?: string; lid?: string; open?: string; width?: number; height?: number; lidPivot?: [number, number]; stage?: { base: string; lid: string; open: string; width: number; height: number } };
 }
 
 export const ASSETS = manifestJson as unknown as Manifest;

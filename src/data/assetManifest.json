@@ -1801,7 +1801,14 @@
   "lidPivot": [
    0.9166,
    0.4244
-  ]
+  ],
+  "stage": {
+   "base": "assets/ui/chest-base-512.webp",
+   "lid": "assets/ui/chest-lid-512.webp",
+   "open": "assets/ui/chest-open-512.webp",
+   "width": 512,
+   "height": 497
+  }
  },
  "entry": {
   "canvas": [

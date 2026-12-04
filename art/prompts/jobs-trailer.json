@@ -433,8 +433,30 @@
     "awe-1"
    ],
    "prompt": "Use case: identity-preserve. Create ONE new pose frame 'awe-2' for Tiny (young green triceratops, Gigantosaurus). Image 1 is the frame before (awe-1): keep its canvas, head size and head position. Image 2 is the neutral idle frame; Image 3 the locked master for identity. EXACT POSE: A minimal edit of Image 1: a small DELIGHTED INHALE. Shoulders and chest rise about 1.5% of the canvas, the head rises with them by the same amount, hands stay clasped under the chin. Eyes still wide and looking up, now with an extra sparkle; beak opens slightly into a small round delighted 'oh' smile. Keep Tiny's frill, horns, blue beak, spots and markings exactly identical. Preserve identity, face width, eye spacing, neck/body proportions, belly plates, hand anatomy (chunky three-finger hands with thumb, exactly as in the references), colours, warm upper-left light, outline weight, brush texture, scale and camera. REGISTRATION: the head (horns, frill, eyes, beak) stays at exactly the same canvas position and size as in Image 1 unless a small move is named below; only the parts named below change. DO NOT zoom, reframe, enlarge the head, shift the character or redesign. Same square 1254x1254 canvas. Waist stays cut on the bottom edge, same transparent side and top margins, nothing clipped. Truly transparent alpha background (no checkerboard, no colour behind). Clean edges, no halo, speckles or stray pixels. Soft dimensional painted 2D cartoon art exactly as the references. No text, grid, sprite sheet, extra characters, props, scene, floor or cast shadow, confetti. ONE frame only.",
-   "status": "pending",
-   "attempts": []
+   "status": "candidate",
+   "attempts": [
+    {
+     "n": 1,
+     "date": "2026-12-05 00:54",
+     "seconds": 86,
+     "exit": 0,
+     "revisionNote": null,
+     "generated": 1,
+     "refs": [
+      "art/source/trailer/tiny/awe-1.png",
+      "art/source/character-tiny-v3/idle-00.png",
+      "art/source/character-tiny-v3/master.png"
+     ],
+     "prompt": "Use case: identity-preserve. Create ONE new pose frame 'awe-2' for Tiny (young green triceratops, Gigantosaurus). Image 1 is the frame before (awe-1): keep its canvas, head size and head position. Image 2 is the neutral idle frame; Image 3 the locked master for identity. EXACT POSE: A minimal edit of Image 1: a small DELIGHTED INHALE. Shoulders and chest rise about 1.5% of the canvas, the head rises with them by the same amount, hands stay clasped under the chin. Eyes still wide and looking up, now with an extra sparkle; beak opens slightly into a small round delighted 'oh' smile. Keep Tiny's frill, horns, blue beak, spots and markings exactly identical. Preserve identity, face width, eye spacing, neck/body proportions, belly plates, hand anatomy (chunky three-finger hands with thumb, exactly as in the references), colours, warm upper-left light, outline weight, brush texture, scale and camera. REGISTRATION: the head (horns, frill, eyes, beak) stays at exactly the same canvas position and size as in Image 1 unless a small move is named below; only the parts named below change. DO NOT zoom, reframe, enlarge the head, shift the character or redesign. Same square 1254x1254 canvas. Waist stays cut on the bottom edge, same transparent side and top margins, nothing clipped. Truly transparent alpha background (no checkerboard, no colour behind). Clean edges, no halo, speckles or stray pixels. Soft dimensional painted 2D cartoon art exactly as the references. No text, grid, sprite sheet, extra characters, props, scene, floor or cast shadow, confetti. ONE frame only.",
+     "file": "art/source/trailer/tiny/candidates/awe-2-r1.png",
+     "size": [
+      1254,
+      1254
+     ],
+     "mode": "RGBA",
+     "codexFile": "/Users/arturskwarek/.codex/generated_images/01a24379-a18e-70d2-88ca-707752e55df6/exec-1856d95b-709f-4bed-ba66-c2d4469629af.png"
+    }
+   ]
   },
   {
    "id": "tiny-mini",
