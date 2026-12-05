@@ -10,8 +10,9 @@ import type { CharacterId, Lang, TreasureId } from '../domain/types';
 import { ASSETS, assetUrl, friendFrame } from '../game/assets';
 import type { UiBridge } from '../game/scene';
 import type { OpeningStep } from '../game/opening';
-import { clusterSpec, introCardRect, isPhone, orientationOf, type Rect } from '../platform/layout';
+import { bannerRect, clusterSpec, collectionFrame, introCardRect, isPhone, orientationOf, type Rect } from '../platform/layout';
 import { flash, h, place, show } from './dom';
+import { CollectionLife, TRAILER_ART, type ArtRef, type FriendFrames } from './collectionLife';
 import { ICONS, type IconName } from './icons';
 import { VineSpinner } from './vineSpinner';
 
@@ -22,7 +23,6 @@ export class Ui implements UiBridge {
   private root: HTMLElement;
   private i18n: Translatable[] = [];
   private badgeHold = false;
-  private lastNewTreasure: TreasureId | null = null;
   private bubbleTimer = 0;
   private bubbleHideTimer = 0;
   private bannerTimer = 0;
@@ -88,7 +88,11 @@ export class Ui implements UiBridge {
   private skipLayer!: HTMLButtonElement;
   private banner!: HTMLElement;
   private collection!: HTMLElement;
-  private slots: Array<{ id: TreasureId; btn: HTMLButtonElement; img: HTMLImageElement; name: HTMLElement; count: HTMLElement; giganto: boolean }> = [];
+  private collectionTitle!: HTMLElement;
+  private collectionNext!: HTMLButtonElement;
+  /** The collection's motion: opening out of a chest, the reward journey, its friend and its quiet life. */
+  private life!: CollectionLife;
+  private slots: Array<{ id: TreasureId; btn: HTMLButtonElement; art: HTMLElement; img: HTMLImageElement; name: HTMLElement; count: HTMLElement; giganto: boolean }> = [];
   private classicSlots!: HTMLElement;
   private gigantoSlots: HTMLElement | null = null;
   private settings!: HTMLElement;
@@ -97,6 +101,7 @@ export class Ui implements UiBridge {
   private settingsMusic!: HTMLButtonElement[];
   private settingsVoices!: HTMLButtonElement[];
   private settingsMotion!: HTMLButtonElement[];
+  private settingsFriendRuns!: HTMLButtonElement[];
   private easierRow!: HTMLElement;
   private restartRow!: HTMLElement;
   private confirm!: HTMLElement;
@@ -309,6 +314,7 @@ export class Ui implements UiBridge {
     this.collectionBtn = this.button('btn-round collection-btn', () => {
       c.sfx('ui-wood');
       this.openOverlay('collection');
+      this.life.openFrom(this.chestPoint());
     }, this.chestOrIcon(), this.badge);
     this.tr(this.collectionBtn, 'myTreasures', 'aria-label');
     this.settingsBtn = this.button('btn-round settings-btn', () => {
@@ -346,11 +352,14 @@ export class Ui implements UiBridge {
     // golden box (owner request, 14 Oct 2026). A treasure appears once its
     // art is in the game (treasureHasArt).
     const makeSlot = (id: TreasureId, giganto: boolean): HTMLButtonElement => {
-      const img = h('img', { src: assetUrl(ASSETS.treasures[id]?.image ?? ''), alt: '' });
+      const img = h('img', { src: assetUrl(ASSETS.treasures[id]?.image ?? ''), alt: '', draggable: 'false' });
+      // Found treasures breathe, each on its own phase (TRAILER_POLISH addendum §5).
+      const i = this.slots.length;
+      const art = h('span', { class: 'slot-art', style: `--bd:${(3 + ((i * 0.37) % 1)).toFixed(2)}s;--bdl:${(-((i * 1.13) % 3)).toFixed(2)}s` }, img);
       const name = h('span', { class: 'slot-name' });
       const count = h('span', { class: 'slot-count' });
-      const btn = this.button(giganto ? 'slot slot-giganto' : 'slot', () => this.tapSlot(id), h('span', { class: 'slot-nest', 'aria-hidden': 'true' }), img, name, count);
-      this.slots.push({ id, btn, img, name, count, giganto });
+      const btn = this.button(giganto ? 'slot slot-giganto' : 'slot', () => this.tapSlot(id), nestFor(giganto), art, name, count);
+      this.slots.push({ id, btn, art, img, name, count, giganto });
       return btn;
     };
     this.classicSlots = h('div', { class: 'slots slots-classic' }, ...TREASURE_ORDER.filter(treasureHasArt).map((id) => makeSlot(id, false)));
@@ -375,18 +384,39 @@ export class Ui implements UiBridge {
     }
     const closeCollection = this.button('btn-round close-btn', () => this.closeOverlay(), this.icon('close'));
     this.tr(closeCollection, 'close', 'aria-label');
+    // The reward journey's way on: the same wooden button, size and corner as on the solved maze.
+    this.collectionNext = this.button('btn btn-wood next-btn collection-next', () => {
+      c.sfx('ui-wood');
+      this.life.close(this.chestPoint(), () => c.next());
+    }, this.tr(h('span', { class: 'label' }), 'next'), this.icon('next'));
+    this.collectionNext.hidden = true;
+    // Title: "Moje skarby", or "Nowy skarb: …!" for the visit the reward journey opens.
+    this.collectionTitle = h('h2', { id: 'collection-title' });
+    // The sharper backdrop (when exported) is fetched only once the collection has been opened.
+    const collectionBg = h('div', { class: 'collection-bg', style: `background-image:url(${assetUrl(ASSETS.backgrounds.collection.image)})` });
     this.collection = h(
       'div',
       { class: 'overlay collection', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'collection-title', hidden: true },
-      h('div', { class: 'collection-bg', style: `background-image:url(${assetUrl(ASSETS.backgrounds.collection.image)})` }),
+      collectionBg,
       h(
         'div',
         { class: 'collection-inner' },
-        this.tr(h('h2', { id: 'collection-title' }), 'myTreasures'),
+        this.collectionTitle,
         h('div', { class: `collection-body${gigantoBox ? ' with-giganto' : ''}` }, this.classicSlots, gigantoBox),
       ),
+      this.collectionNext,
       closeCollection,
     );
+    this.life = new CollectionLife({
+      root: this.root,
+      overlay: this.collection,
+      ctrl: this.ctrl,
+      slots: this.slots,
+      next: this.collectionNext,
+      chest: this.collectionBtn,
+      background: collectionBg,
+      rerender: () => this.render(),
+    });
 
     // Settings overlay (for parents). The single place for language, sound,
     // difficulty and motion; nothing is duplicated on the play screens.
@@ -418,6 +448,10 @@ export class Ui implements UiBridge {
     this.settingsMotion = seg([
       ['motionSystem', () => c.setMotion('system')],
       ['motionReduced', () => c.setMotion('reduced')],
+    ]);
+    this.settingsFriendRuns = seg([
+      ['on', toggle(() => c.setFriendRuns(true))],
+      ['off', toggle(() => c.setFriendRuns(false))],
     ]);
     const group = (label: StringKey, buttons: HTMLButtonElement[]): HTMLElement => {
       const g = h('div', { class: 'segmented', role: 'group' }, ...buttons);
@@ -453,6 +487,7 @@ export class Ui implements UiBridge {
           row('music', 'music', group('music', this.settingsMusic)),
           row('voices', 'voices', group('voices', this.settingsVoices)),
           row('motion', 'motion', group('motion', this.settingsMotion)),
+          row('pawPrint', 'friendRuns', group('friendRuns', this.settingsFriendRuns)),
           this.easierRow,
           this.restartRow,
           this.tr(h('p', { class: 'note' }), 'parentHelp'),
@@ -517,9 +552,18 @@ export class Ui implements UiBridge {
 
   private closeOverlay(): void {
     this.ctrl.sfx('ui-wood');
-    this.ctrl.closeOverlay();
-    this.lastNewTreasure = null;
+    // The collection folds back into the chest on its button (240 ms), leaving the maze as it was.
+    if (this.ctrl.state.overlay === 'collection') this.life.close(this.chestPoint());
+    else this.ctrl.closeOverlay();
     this.lastFocus?.focus?.({ preventScroll: true });
+  }
+
+  /** Centre of the chest on the collection button (where the collection opens from and folds into). */
+  private chestPoint(): { x: number; y: number } {
+    const el = this.collectionBtn.querySelector<HTMLElement>('.chest') ?? this.collectionBtn;
+    const r = el.getBoundingClientRect();
+    if (!r.width) return { x: window.innerWidth - 50, y: 44 };
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
   }
 
   private openConfirm(): void {
@@ -534,9 +578,14 @@ export class Ui implements UiBridge {
 
   private tapSlot(id: TreasureId): void {
     const save = this.ctrl.store.get();
-    if (!(save.collection[id]?.count ?? 0)) return;
     const slot = this.slots.find((s) => s.id === id);
+    // A hidden treasure is "not yet", never "no": its nest wiggles and the leaves rustle.
+    if (!(save.collection[id]?.count ?? 0)) {
+      if (slot) this.life.notYet(slot.btn);
+      return;
+    }
     if (slot) flash(slot.img, `motion-${TREASURES[id].motion}`, 1000);
+    this.life.friendCheer(400);
     this.ctrl.tapTreasure(id);
   }
 
@@ -983,30 +1032,72 @@ export class Ui implements UiBridge {
     this.placeCompanion();
   }
 
-  celebrationBanner(reward: Reward): void {
-    const lang = this.ctrl.lang;
-    this.banner.replaceChildren(
-      h('img', { src: assetUrl(ASSETS.treasures[reward.treasureId]?.image ?? ''), alt: '' }),
-      h(
-        'span',
-        {},
-        reward.firstFind
-          ? this.ctrl.tr(TREASURES[reward.treasureId].kind === 'giganto' ? 'newGigantoTreasure' : 'newTreasure', {
-              name: TREASURES[reward.treasureId].name[lang].toLocaleLowerCase(lang),
-            })
-          : TREASURE_AGAIN[reward.treasureId][lang],
-      ),
-    );
-    if (reward.firstFind) this.lastNewTreasure = reward.treasureId;
+  /**
+   * "Nowy skarb: kokos!" on the board's top edge (TRAILER_POLISH addendum §4):
+   * it arrives in 280 ms, holds still while it can be read, and leaves after
+   * `holdMs` (180 ms, ease-in). The treasure itself is on screen, so the
+   * banner carries words only. The narrator says them just after.
+   */
+  celebrationBanner(reward: Reward, holdMs = 2600): void {
+    const text = this.rewardTitle(reward);
+    this.banner.replaceChildren(h('span', {}, text));
     this.badgeHold = true;
     this.renderBadge();
-    show(this.banner, true);
-    flash(this.banner, 'banner-in', 2600);
-    // The narrator announces it, after the win tune has started.
-    const said = this.banner.textContent ?? '';
-    window.setTimeout(() => this.ctrl.speak('narrator', said), 1100);
     window.clearTimeout(this.bannerTimer);
-    this.bannerTimer = window.setTimeout(() => show(this.banner, false), 2600);
+    this.banner.getAnimations().forEach((a) => a.cancel());
+    show(this.banner, true);
+    this.render();
+    const reduced = this.ctrl.state.reducedMotion;
+    if (reduced) this.banner.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 150, easing: 'steps(2, end)' });
+    else {
+      this.banner.animate([{ transform: 'translateY(8px) scale(0.9)' }, { transform: 'none' }], { duration: 280, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' });
+      this.banner.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 140, easing: 'linear' });
+    }
+    window.setTimeout(() => this.ctrl.speak('narrator', text), 100);
+    this.bannerTimer = window.setTimeout(() => {
+      const out = reduced
+        ? this.banner.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 150, easing: 'steps(2, end)', fill: 'forwards' })
+        : this.banner.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(0.96)' }], { duration: 180, easing: 'cubic-bezier(0.55, 0, 1, 0.45)', fill: 'forwards' });
+      out.onfinish = (): void => {
+        show(this.banner, false);
+        out.cancel();
+      };
+    }, Math.max(0, holdMs));
+  }
+
+  private rewardTitle(reward: Pick<Reward, 'treasureId' | 'firstFind'>): string {
+    const lang = this.ctrl.lang;
+    return reward.firstFind
+      ? this.ctrl.tr(TREASURES[reward.treasureId].kind === 'giganto' ? 'newGigantoTreasure' : 'newTreasure', {
+          name: TREASURES[reward.treasureId].name[lang].toLocaleLowerCase(lang),
+        })
+      : TREASURE_AGAIN[reward.treasureId][lang];
+  }
+
+  /** The stage chest left its button (an empty disc with a soft hollow remains) or came home. */
+  setChestAway(away: boolean): void {
+    this.collectionBtn.classList.toggle('chest-away', away);
+  }
+
+  /**
+   * Act 2 of a new treasure (TRAILER_POLISH addendum §2): the collection opens
+   * out of the stage chest at `from` (the treasure's centre and size, CSS px),
+   * the treasure flies into its nest, the friend cheers, and "Kolejna
+   * przygoda" waits at the lower right. Call it after `finishCelebration()`.
+   */
+  rewardJourney(j: { treasureId: TreasureId; from: { x: number; y: number; size: number } }): void {
+    if (this.ctrl.state.overlay === 'settings') return;
+    this.lastFocus = document.activeElement as HTMLElement | null;
+    this.life.journeyTitle = this.rewardTitle({ treasureId: j.treasureId, firstFind: true });
+    this.ctrl.openOverlay('collection');
+    this.life.journey(j.treasureId, j.from);
+    window.setTimeout(() => this.collection.querySelector<HTMLElement>('.close-btn')?.focus({ preventScroll: true }), 30);
+  }
+
+  /** The host's painted frames (data URLs) for the friend in the collection; null: no friend there. */
+  setFriendFrames(f: FriendFrames | null): void {
+    this.life.setFriend(f);
+    if (this.ctrl.state.overlay === 'collection') this.renderCollection();
   }
 
   // ---------------------------------------------------------------------------
@@ -1018,6 +1109,13 @@ export class Ui implements UiBridge {
       window.clearTimeout(this.hintTimer);
       this.hintBtn.classList.remove('hint-waiting');
     }
+    // The badge ticks when the chest comes home, not at the solve.
+    if (e.type === 'solved' && e.reward.firstFind) {
+      this.badgeHold = true;
+      this.renderBadge();
+    }
+    // A resize ends the reward journey in the solved maze (chest home, badge updated).
+    if (e.type === 'layout') this.life.interrupt();
     if (e.type === 'state' || e.type === 'layout' || e.type === 'maze') this.render();
     if (e.type === 'announce') this.announce(e.text);
     if (e.type === 'hint-ready') {
@@ -1088,6 +1186,7 @@ export class Ui implements UiBridge {
       }, 200);
     } else if (!this.introLeaving) show(this.intro, false);
     const inGame = screen === 'play' || screen === 'reward';
+    if (inGame) hydrateArt(this.collection);
     show(this.hud, inGame);
     show(this.surface, inGame);
     show(this.cluster, screen !== 'loading');
@@ -1116,6 +1215,7 @@ export class Ui implements UiBridge {
     pressed(this.settingsMusic, s.settings.music ? 0 : 1);
     pressed(this.settingsVoices, s.settings.voices ? 0 : 1);
     pressed(this.settingsMotion, s.settings.motion === 'system' ? 0 : 1);
+    pressed(this.settingsFriendRuns, s.settings.friendRuns ? 0 : 1);
     show(this.easierRow, this.ctrl.canUseEasierMaze());
     show(this.restartRow, (screen === 'intro' || screen === 'play' || screen === 'reward') && !!s.session);
     this.root.classList.toggle('reduced-motion', s.reducedMotion);
@@ -1126,9 +1226,11 @@ export class Ui implements UiBridge {
     }
 
     // Overlays
-    show(this.collection, s.overlay === 'collection');
+    const collectionShown = s.overlay === 'collection' || this.life.closing;
+    show(this.collection, collectionShown);
     show(this.settings, s.overlay === 'settings');
-    if (s.overlay === 'collection') this.renderCollection();
+    if (collectionShown) this.renderCollection();
+    else this.life.hidden();
     if (s.overlay) this.hideBubble(true);
 
     // Cluster: same size and place on every screen (top-right row of equal
@@ -1171,21 +1273,17 @@ export class Ui implements UiBridge {
       place(this.resetBtn, L.reset);
       place(this.hintBtn, L.hint);
       place(this.nextBtn, L.next);
-      // "Nowy skarb" is about the whole quest, so it sits at the top middle of
-      // the screen, not of the maze (owner request, 16 Oct 2026): at the very
-      // top when the round buttons leave room (landscape), else just under them.
-      const bw = Math.min(340, L.vw - 24);
-      const bh = 74;
-      const bx = (L.vw - bw) / 2;
-      // A little air above it (owner request, 16 Oct 2026): 44 px from the top, 38 px under the buttons.
-      const atTop: Rect = { x: bx, y: 44, w: bw, h: bh };
-      const topBar = Math.max(L.clusterRect.y + L.clusterRect.h, L.home.y + L.home.h);
-      const clear = !rectsOverlap(atTop, L.clusterRect) && !rectsOverlap(atTop, L.home);
-      place(this.banner, clear ? atTop : { ...atTop, y: topBar + 38 });
+      // "Nowy skarb" sits on the board's top edge, centred on the board (TRAILER_POLISH addendum §4).
+      const br = bannerRect(L);
+      place(this.banner, br);
+      this.banner.classList.toggle('compact', br.h < 56);
       const playing = screen === 'play' && !s.celebrating;
       show(this.resetBtn, playing);
       show(this.hintBtn, playing && this.ctrl.hintAvailable());
       show(this.nextBtn, screen === 'reward');
+      // Under the open collection it waits unseen in the same place (the collection has its own).
+      this.nextBtn.classList.toggle('under-overlay', collectionShown);
+      if (screen === 'reward') fitLabel(this.nextBtn);
       show(this.skipLayer, s.celebrating);
       this.surface.classList.toggle('drawing', s.drawing);
       this.placeCompanion();
@@ -1217,25 +1315,44 @@ export class Ui implements UiBridge {
   private renderCollection(): void {
     const save = this.ctrl.store.get();
     const lang = this.ctrl.lang;
+    const s = this.ctrl.state;
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    this.collectionTitle.textContent = this.life.journeyTitle ?? this.ctrl.tr('myTreasures');
+    // The friend at the lower left, "Kolejna przygoda" at the lower right (the
+    // same rect as on the solved maze): the treasures keep clear of both.
+    const next = s.screen === 'reward' && s.layout ? s.layout.next : null;
+    const frame = collectionFrame(vw, vh, this.life.friendFrame(), next);
+    const st = this.collection.style;
+    st.setProperty('--pad-t', `${Math.round(frame.pad.top)}px`);
+    st.setProperty('--pad-r', `${Math.round(frame.pad.right)}px`);
+    st.setProperty('--pad-b', `${Math.round(frame.pad.bottom)}px`);
+    st.setProperty('--pad-l', `${Math.round(frame.pad.left)}px`);
+    this.life.placeFriend(frame.friend);
+    this.life.showNext(!!next);
+    if (next) {
+      place(this.collectionNext, next);
+      fitLabel(this.collectionNext);
+    }
     // Classic: 4 + 3 beside Giganto's box in landscape, 3 per row in portrait;
     // Giganto's three stand in a column beside them, or in a row below.
-    const landscape = window.innerWidth >= window.innerHeight;
+    const landscape = vw >= vh;
     const n = this.classicSlots.children.length;
     // Eight classic treasures: 4 + 4 in both orientations.
     gridSlots(this.classicSlots, landscape ? (n > 6 || this.gigantoSlots ? 4 : 3) : n >= 8 ? 4 : n > 6 || this.gigantoSlots ? 3 : 2);
     if (this.gigantoSlots) gridSlots(this.gigantoSlots, landscape ? 1 : this.gigantoSlots.children.length);
     for (const slot of this.slots) {
       const count = save.collection[slot.id]?.count ?? 0;
-      const found = count > 0;
+      // The treasure on its way to its nest: the nest still looks empty until it lands.
+      const found = count > 0 && !this.life.arriving(slot.id);
       slot.btn.classList.toggle('found', found);
-      slot.btn.classList.toggle('just-found', found && this.lastNewTreasure === slot.id);
       slot.name.textContent = found ? TREASURES[slot.id].name[lang] : '';
       slot.count.textContent = count > 1 ? `×${count}` : '';
       slot.btn.setAttribute(
         'aria-label',
-        found ? `${TREASURES[slot.id].name[lang]}. ${this.ctrl.tr('foundTimes', { n: count })}` : this.ctrl.tr(slot.giganto ? 'withGiganto' : 'notFoundYet'),
+        count > 0 ? `${TREASURES[slot.id].name[lang]}. ${this.ctrl.tr('foundTimes', { n: count })}` : this.ctrl.tr(slot.giganto ? 'withGiganto' : 'notFoundYet'),
       );
-      slot.btn.setAttribute('aria-disabled', String(!found));
+      slot.btn.setAttribute('aria-disabled', String(!count));
     }
   }
 
@@ -1278,9 +1395,6 @@ const FOOTPRINT_SVG =
  * Lay out treasure slots in rows of `cols`, the last row centred: each slot
  * spans two half-columns, so a short last row can start half a slot in.
  */
-function rectsOverlap(a: Rect, b: Rect): boolean {
-  return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
-}
 
 function gridSlots(box: HTMLElement, cols: number): void {
   const kids = [...box.children] as HTMLElement[];
@@ -1294,4 +1408,47 @@ function gridSlots(box: HTMLElement, cols: number): void {
   kids.forEach((k, i) => {
     k.style.gridColumn = i === lastStart && lastCount < c ? `${c - lastCount + 1} / span 2` : 'span 2';
   });
+}
+
+/**
+ * Fit a wooden button's label in its box: the words may wrap to two lines
+ * ("Kolejna / przygoda"), and only a very narrow box (a landscape phone's
+ * rail) makes them smaller than the stylesheet's size.
+ */
+function fitLabel(btn: HTMLElement): void {
+  const label = btn.querySelector<HTMLElement>('.label');
+  if (!label || btn.hidden) return;
+  btn.style.fontSize = '';
+  // A landscape phone's rail: the words in two lines with the arrow under them.
+  btn.classList.toggle('narrow', btn.offsetWidth < 150);
+  const base = parseFloat(getComputedStyle(btn).fontSize) || 24;
+  let size = base;
+  const over = (): boolean => btn.scrollWidth > btn.clientWidth + 1 || btn.scrollHeight > btn.clientHeight + 1 || label.scrollWidth > label.clientWidth + 1;
+  for (let i = 0; i < 10 && over() && size > 14; i++) {
+    size -= 1.5;
+    btn.style.fontSize = `${size}px`;
+  }
+}
+
+
+/**
+ * A treasure's nest: the painted empty nest with its gold, relit copy on top
+ * (shown once the treasure is in it) when A7 exists; until then a solid soft
+ * ring (styles.css), never dashes.
+ */
+function nestFor(giganto: boolean): HTMLElement {
+  const nests = TRAILER_ART.trailer?.nests;
+  const gold = (giganto ? nests?.goldLarge : null) ?? nests?.gold;
+  if (!nests?.empty || !gold) return h('span', { class: 'slot-nest', 'aria-hidden': 'true' });
+  // Fetched during the first maze (hydrateArt), never before first play.
+  const img = (cls: string, a: ArtRef): HTMLImageElement => h('img', { class: cls, 'data-src': assetUrl(a.image), alt: '', draggable: 'false' });
+  return h('span', { class: 'slot-nest painted', 'aria-hidden': 'true' }, img('nest-empty', nests.empty), img('nest-gold', gold));
+}
+
+/** Give deferred images (data-src) their real source: once, after the first maze is on screen. */
+function hydrateArt(root: HTMLElement): void {
+  for (const img of root.querySelectorAll<HTMLImageElement>('img[data-src]')) {
+    img.src = img.dataset['src'] ?? '';
+    img.removeAttribute('data-src');
+  }
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FRIEND_CORNER, FRIEND_KEEP, FRIEND_SIZE, MIN_CONTROL_PX, MIN_CORRIDOR_PX, MIN_PHONE_CORRIDOR_PX, PHONE_CORRIDOR_SHARE, castSlots, clusterSpec, popupSpots, computeLayout, fitGrid, introLayout, isPhone, peekRest, portraitTopBar, toLogical, toScreen, type Layout, type Rect } from '../../src/platform/layout';
+import { FRIEND_CORNER, FRIEND_KEEP, FRIEND_SIZE, MIN_CONTROL_PX, MIN_CORRIDOR_PX, MIN_PHONE_CORRIDOR_PX, PHONE_CORRIDOR_SHARE, bannerRect, castSlots, clusterSpec, collectionFrame, popupSpots, computeLayout, fitGrid, introLayout, isPhone, peekRest, portraitTopBar, toLogical, toScreen, type Layout, type Rect } from '../../src/platform/layout';
 import type { Difficulty } from '../../src/domain/types';
 import { CORRIDOR_RADIUS, ENTRANCE_REACH, FRAME_MARGIN, LEVELS, entranceAxes } from '../../src/domain/maze';
 import { ASSETS, FACING, friendFrame } from '../../src/game/assets';
@@ -156,9 +156,10 @@ describe('layout', () => {
         expect(L.hint.y).toBe(L.clusterRect.y);
         expect(L.hint.w).toBe(L.cluster.size);
         expect(vw - (L.clusterRect.x + L.clusterRect.w)).toBe(L.hint.x);
-        // "Kolejna przygoda" is centred on the screen.
-        expect(L.next.x + L.next.w / 2).toBeCloseTo(vw / 2, 0);
-        expect(L.next.y + L.next.h / 2).toBeCloseTo(vh / 2, 0);
+        // "Kolejna przygoda" holds the lower-right slot (reward journey, 5 Dec 2026), off the board.
+        expect(L.next.x + L.next.w).toBeCloseTo(vw - 12, 5);
+        expect(L.next.y + L.next.h).toBeCloseTo(vh - 12, 5);
+        expect(overlaps(L.next, L.extent)).toBe(false);
         expect(L.reset.h).toBeGreaterThanOrEqual(MIN_CONTROL_PX);
         expect(L.hint.w).toBeGreaterThanOrEqual(MIN_CONTROL_PX);
         expect(L.cluster.size).toBeGreaterThanOrEqual(MIN_CONTROL_PX);
@@ -366,5 +367,87 @@ describe('phones (owner request, 15 October 2026)', () => {
     expect(capDifficulty('grand', PHONE_LEVEL)).toBe('medium');
     expect(capDifficulty('easy', PHONE_LEVEL)).toBe('easy');
     expect(capDifficulty('medium', PHONE_LEVEL)).toBe('medium');
+  });
+});
+
+describe('the reward journey (TRAILER_POLISH addendum §4)', () => {
+  const PHONES: Array<[number, number]> = [[390, 844], [393, 852], [360, 780], [375, 667], [844, 390], [780, 360]];
+  const ALL: Array<[number, number]> = [...VIEWPORTS, ...PHONES];
+  /** Every grid the game can show on this screen, with each side its entrance may open on. */
+  const cases = (vw: number, vh: number): Array<{ grid: GridSpec; side: Side; difficulty: Difficulty }> => {
+    const out: Array<{ grid: GridSpec; side: Side; difficulty: Difficulty }> = [];
+    for (const d of ['easy', 'medium', ...LEVELS] as Difficulty[]) {
+      const level = isPhone(vw, vh) ? capDifficulty(d, PHONE_LEVEL) : d;
+      const { grid } = fitGrid(level, vw, vh);
+      const axes = entranceAxes(grid);
+      if (axes.vertical) out.push({ grid, side: 'bottom', difficulty: d });
+      if (axes.horizontal) out.push({ grid, side: 'right', difficulty: d });
+    }
+    return out;
+  };
+
+  it('"Kolejna przygoda" never covers the board, its entrance or the friend, and stays a big target', () => {
+    for (const [vw, vh] of ALL) {
+      for (const id of FRIENDS) {
+        for (const { grid, side, difficulty } of cases(vw, vh)) {
+          const L = computeLayout({ vw, vh, grid, entranceSide: side, friend: friendFrame(id) });
+          const tag = `${vw}x${vh} ${id} ${difficulty} ${grid.cols}x${grid.rows} ${side}`;
+          expect(overlaps(L.next, L.board), tag).toBe(false);
+          expect(overlaps(L.next, L.extent), tag).toBe(false);
+          for (const e of entranceBoxes(L, grid, side)) expect(overlaps(L.next, e), tag).toBe(false);
+          expect(overlaps(L.next, L.friendVisible), tag).toBe(false);
+          for (const r of [L.clusterRect, L.home, L.hint]) expect(overlaps(L.next, r), tag).toBe(false);
+          expect(inside(L.next, vw, vh), tag).toBe(true);
+          // Lower right, where "Wróć" lives while drawing.
+          expect(L.next.x + L.next.w / 2, tag).toBeGreaterThan(vw / 2);
+          expect(L.next.y + L.next.h, tag).toBeCloseTo(vh - 12, 5);
+          expect(L.next.w, tag).toBeGreaterThanOrEqual(100);
+          expect(L.next.h, tag).toBeGreaterThanOrEqual(MIN_CONTROL_PX);
+        }
+      }
+    }
+  });
+
+  it('the banner sits on the board, clear of the round buttons and of every corridor', () => {
+    for (const [vw, vh] of ALL) {
+      for (const id of FRIENDS) {
+        for (const { grid, side } of cases(vw, vh)) {
+          const L = computeLayout({ vw, vh, grid, entranceSide: side, friend: friendFrame(id) });
+          const b = bannerRect(L);
+          const tag = `${vw}x${vh} ${id} ${grid.cols}x${grid.rows} ${side}`;
+          expect(inside(b, vw, vh), tag).toBe(true);
+          expect(b.x, tag).toBeGreaterThanOrEqual(12);
+          expect(b.h, tag).toBeGreaterThanOrEqual(40);
+          // Centred on the board (unless the screen edge holds it in).
+          if (b.x > 12 && b.x + b.w < vw - 12) expect(b.x + b.w / 2, tag).toBeCloseTo(L.board.x + L.board.w / 2, 5);
+          expect(overlaps(b, L.clusterRect), tag).toBe(false);
+          expect(overlaps(b, L.home), tag).toBe(false);
+          // Never down to the first row's corridors.
+          const corridorTop = L.transform.oy + (0.5 - CORRIDOR_RADIUS) * L.transform.pitch;
+          expect(b.y + b.h, tag).toBeLessThanOrEqual(corridorTop);
+        }
+      }
+    }
+  });
+
+  it('the open collection leaves the friend and "Kolejna przygoda" their corners', () => {
+    for (const [vw, vh] of ALL) {
+      for (const id of FRIENDS) {
+        const f = friendFrame(id);
+        const { grid } = fitGrid('medium', vw, vh, f);
+        const L = computeLayout({ vw, vh, grid, entranceSide: entranceAxes(grid).vertical ? 'bottom' : 'right', friend: f });
+        const c = collectionFrame(vw, vh, f, L.next);
+        const tag = `${vw}x${vh} ${id}`;
+        const content: Rect = { x: c.pad.left, y: c.pad.top, w: vw - c.pad.left - c.pad.right, h: vh - c.pad.top - c.pad.bottom };
+        expect(content.w, tag).toBeGreaterThan(vw * 0.5);
+        expect(content.h, tag).toBeGreaterThan(vh * 0.5);
+        expect(overlaps(content, c.friendVisible!), tag).toBe(false);
+        expect(overlaps(content, L.next), tag).toBe(false);
+        expect(overlaps(c.friendVisible!, L.next), tag).toBe(false);
+        // The friend stands on the bottom edge at the lower left.
+        expect(c.friend!.y + c.friend!.h, tag).toBeCloseTo(vh, 5);
+        expect(c.friendVisible!.x + c.friendVisible!.w / 2, tag).toBeLessThan(vw / 2);
+      }
+    }
   });
 });

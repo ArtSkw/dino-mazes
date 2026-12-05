@@ -19,7 +19,7 @@ export type LoadStatus = 'fresh' | 'loaded' | 'recovered' | 'unavailable';
 
 export function defaultSettings(): Settings {
   // Polish on a fresh install regardless of browser language (PRD §4.1).
-  return { lang: 'pl', muted: false, music: true, voices: true, motion: 'system' };
+  return { lang: 'pl', muted: false, music: true, voices: true, motion: 'system', friendRuns: false };
 }
 
 /**
@@ -118,6 +118,7 @@ export function validateSave(raw: unknown): { save: SaveV1; recovered: boolean }
     music: typeof s.music === 'boolean' ? s.music : !muted,
     voices: typeof s.voices === 'boolean' ? s.voices : !muted,
     motion: s.motion === 'reduced' ? 'reduced' : 'system',
+    friendRuns: s.friendRuns === true,
   };
   const collection: SaveV1['collection'] = {};
   if (isObj(raw.collection)) {

@@ -158,6 +158,8 @@ export interface Settings {
   /** The friends' and the narrator's voices. */
   voices: boolean;
   motion: 'system' | 'reduced';
+  /** Trial (TRAILER_POLISH A3): a mini friend runs the solved path instead of the light. Off by default. */
+  friendRuns: boolean;
 }
 
 export interface SaveV1 {

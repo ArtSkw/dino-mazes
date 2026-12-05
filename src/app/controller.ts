@@ -74,6 +74,11 @@ export interface AppState {
   /** Drawing is connected right now (finger/mouse down and following). */
   drawing: boolean;
   loadError: boolean;
+  /**
+   * Parents' trial switch (TRAILER_POLISH A3, default off): after a solve the
+   * mini friend runs the child's path instead of the light. Read by the scene.
+   */
+  friendRuns: boolean;
 }
 
 export type GameEvent =
@@ -154,6 +159,7 @@ export class Controller {
       awaitingTap: false,
       drawing: false,
       loadError: false,
+      friendRuns: save.settings.friendRuns,
     };
   }
 
@@ -699,7 +705,7 @@ export class Controller {
     const settings = { ...save.settings, ...patch };
     this.store.commit({ ...save, ...extra, settings });
     this.sound.setChannels(channels(settings));
-    this.set({ settings, reducedMotion: settings.motion === 'reduced' || this.systemReducedMotion });
+    this.set({ settings, reducedMotion: settings.motion === 'reduced' || this.systemReducedMotion, friendRuns: settings.friendRuns });
   }
 
   setLang(lang: Lang): void {
@@ -727,6 +733,10 @@ export class Controller {
 
   setMotion(motion: Settings['motion']): void {
     this.saveSettings({ motion });
+  }
+
+  setFriendRuns(on: boolean): void {
+    if (on !== this.state.settings.friendRuns) this.saveSettings({ friendRuns: on });
   }
 
   /** Giganto's special quest may restart at the current normal level, no penalty. */

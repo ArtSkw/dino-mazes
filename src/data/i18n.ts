@@ -31,6 +31,7 @@ export const STRINGS = {
   motion: { pl: 'Animacje', en: 'Motion' },
   motionSystem: { pl: 'Jak w systemie', en: 'Match system' },
   motionReduced: { pl: 'Mniej ruchu', en: 'Reduced motion' },
+  friendRuns: { pl: 'Przyjaciel biegnie po ścieżce (próba)', en: 'Friend runs the path (trial)' },
   easierMaze: { pl: 'Łatwiejszy labirynt', en: 'Easier maze' },
   easierMazeNote: {
     pl: 'Zacznij przygodę z Giganto od nowa, na zwykłym poziomie.',

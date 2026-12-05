@@ -63,16 +63,29 @@ const game = createGame(document.getElementById('game') as HTMLElement, ctrl, ui
 
 // The treasure collection is opaque and full-screen: let the GPU rest while it
 // covers the canvas (saves battery on tablets), and pick up seamlessly after.
+// It opens as a growing circle (≤ 480 ms), so the board keeps running until the
+// circle has covered it (and the renderer has hidden its stage treasure and
+// sent the chest home behind it).
 let asleep = false;
+let sleepTimer = 0;
 ctrl.on((e) => {
   if (e.type !== 'state') return;
   const covered = ctrl.state.overlay === 'collection';
-  if (covered && !asleep && game.loop.running) {
-    game.loop.sleep();
-    asleep = true;
-  } else if (!covered && asleep) {
-    game.loop.wake(true);
-    asleep = false;
+  if (covered && !asleep && !sleepTimer) {
+    sleepTimer = window.setTimeout(() => {
+      sleepTimer = 0;
+      if (ctrl.state.overlay === 'collection' && game.loop.running) {
+        game.loop.sleep();
+        asleep = true;
+      }
+    }, 900);
+  } else if (!covered) {
+    window.clearTimeout(sleepTimer);
+    sleepTimer = 0;
+    if (asleep) {
+      game.loop.wake(true);
+      asleep = false;
+    }
   }
 });
 
@@ -103,7 +116,7 @@ for (const type of ['pointerdown', 'pointerup', 'touchend', 'keydown'] as const)
 }
 
 if (params.has('test') || params.has('debug')) {
-  (window as unknown as { __dino: unknown }).__dino = { ctrl, store, game };
+  (window as unknown as { __dino: unknown }).__dino = { ctrl, store, game, ui };
 }
 
 registerServiceWorker(ctrl);

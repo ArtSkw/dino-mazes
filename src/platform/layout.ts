@@ -59,6 +59,8 @@ export interface Layout {
   transform: BoardTransform;
   /** Bounding box of the board including the hedge frame. */
   board: Rect;
+  /** The board with the room for its entrance stub and start pad (everything the maze can draw). */
+  extent: Rect;
   corridorPx: number;
   corner: Corner;
   character: Rect;
@@ -78,6 +80,10 @@ export interface Layout {
   reset: Rect;
   /** The butterfly hint: top-left, mirroring the cluster's size and margins. */
   hint: Rect;
+  /**
+   * "Kolejna przygoda" on the reward screen (and inside the collection during
+   * the reward journey): the lower-right slot "Wróć" holds while drawing.
+   */
   next: Rect;
 }
 
@@ -353,10 +359,23 @@ export function computeLayout(input: LayoutInput): Layout {
     speech = { x: sx0, y: barTop, w: Math.max(0, sx1 - sx0), h: Math.max(0, vh - barTop - 8), side: 'beside' };
   }
 
-  // "Kolejna przygoda": fully centred on the screen.
-  const nextW = Math.min(400, Math.max(300, board.w * 0.6), vw - 24);
-  const nextH = 84;
-  const next: Rect = { x: (vw - nextW) / 2, y: (vh - nextH) / 2, w: nextW, h: nextH };
+  // "Kolejna przygoda" (TRAILER_POLISH addendum §4): never on the board. It
+  // takes the lower-right slot "Wróć" holds while drawing, anchored 12 px from
+  // the right and bottom edges; where the board would reach it, it narrows
+  // (landscape) or gets shorter (portrait) instead of moving onto the board.
+  const extent: Rect = { x: bx, y: by, w: bw, h: bh };
+  const vis = visibleOf(character, f);
+  let next: Rect;
+  if (orientation === 'landscape') {
+    let x = vw - 12 - Math.min(280, area.x - 20);
+    x = Math.max(x, extent.x + extent.w + 8);
+    next = { x, y: vh - 12 - 84, w: vw - 12 - x, h: 84 };
+  } else {
+    const x0 = vis.x + vis.w + 8;
+    const w = Math.min(360, vw - 12 - x0);
+    const y = Math.max(vh - 12 - 72, extent.y + extent.h + 8);
+    next = { x: vw - 12 - w, y, w, h: Math.max(MIN_CONTROL_PX, vh - 12 - y) };
+  }
 
   return {
     vw,
@@ -365,18 +384,89 @@ export function computeLayout(input: LayoutInput): Layout {
     boardArea: area,
     transform,
     board,
+    extent,
     corridorPx: pitch * 2 * CORRIDOR_RADIUS,
     corner,
     character,
     cluster,
     clusterRect,
     home,
-    friendVisible: visibleOf(character, f),
+    friendVisible: vis,
     speech,
     reset,
     hint,
     next,
   };
+}
+
+/**
+ * The "Nowy skarb" banner (TRAILER_POLISH addendum §4): centred on the board,
+ * not the screen, kept 12 px from the screen edges. Fully above the board when
+ * there is room clear of the round buttons; otherwise it straddles the board's
+ * top edge over the outer hedge frame, never down to the first row's
+ * corridors (it gets shorter, 40 px at least, rather than cover one).
+ */
+export function bannerRect(L: Pick<Layout, 'vw' | 'board' | 'transform' | 'clusterRect' | 'home'>): Rect {
+  const w = Math.max(160, Math.min(340, L.board.w - 16, L.vw - 24));
+  const x = Math.min(L.vw - 12 - w, Math.max(12, L.board.x + L.board.w / 2 - w / 2));
+  const h = 64;
+  const above: Rect = { x, y: L.board.y - h - 8, w, h };
+  if (above.y >= 8 && !overlapsRect(above, L.clusterRect) && !overlapsRect(above, L.home)) return above;
+  // The first row's corridors start this far below the frame's top edge.
+  const floor = L.transform.oy + (0.5 - CORRIDOR_RADIUS) * L.transform.pitch - 2;
+  const y = Math.max(6, Math.min(L.board.y - h / 2, floor - h));
+  const straddle: Rect = { x, y, w, h: Math.max(40, Math.min(h, floor - y)) };
+  const controls = [L.clusterRect, L.home].filter((r) => overlapsRect(straddle, r));
+  if (!controls.length) return straddle;
+  // A short phone: the board starts just under the round buttons. Slide down
+  // clear of them (still over the frame) or, failing that, end before them.
+  const below = Math.max(...controls.map((r) => r.y + r.h)) + 6;
+  if (floor - below >= 40) return { x, y: below, w, h: Math.min(h, floor - below) };
+  const right = Math.min(...controls.map((r) => r.x)) - 8;
+  return { ...straddle, w: Math.max(0, right - x) };
+}
+
+/** Where the friend and the open collection sit when the collection fills the screen. */
+export interface CollectionFrame {
+  /** Room the collection's content leaves free around it (CSS px, from each screen edge). */
+  pad: { top: number; right: number; bottom: number; left: number };
+  /** The friend's whole frame (bottom-anchored, lower left), or null without a friend. */
+  friend: Rect | null;
+  /** Painted part of that frame. */
+  friendVisible: Rect | null;
+}
+
+/**
+ * The open collection (TRAILER_POLISH addendum §5): the friend pops up at the
+ * lower left in her bush and "Kolejna przygoda" keeps its lower-right slot, so
+ * the treasures and their nests stay clear of both. Landscape keeps the
+ * board's side rails free for them; portrait keeps a band along the bottom.
+ */
+export function collectionFrame(vw: number, vh: number, friend: FriendFrame | null, next: Rect | null): CollectionFrame {
+  const landscape = orientationOf(vw, vh) === 'landscape';
+  const pad = { top: 0, right: 0, bottom: 0, left: 0 };
+  let frame: Rect | null = null;
+  let visible: Rect | null = null;
+  if (friend) {
+    const rail = railWidth(vw);
+    let h = (landscape ? Math.min(vh * 0.3, 240) : Math.min(vh * 0.22, 200)) * friend.size;
+    const maxVisible = landscape ? rail - 12 : vw * 0.36;
+    if (h * friend.aspect * friend.content.w > maxVisible) h = maxVisible / (friend.aspect * friend.content.w);
+    const w = h * friend.aspect;
+    const x = friend.flushLeft ? -w * (friend.bleed ?? 0.12) : 8 - w * friend.content.x;
+    frame = { x, y: vh - h, w, h };
+    visible = visibleOf(frame, friend);
+  }
+  if (landscape) {
+    if (frame || next) {
+      const side = Math.max(railWidth(vw), visible ? visible.x + visible.w + 12 : 0, next ? vw - next.x + 8 : 0);
+      pad.left = side;
+      pad.right = side;
+    }
+  } else {
+    pad.bottom = Math.max(visible ? vh - visible.y + 4 : 0, next ? vh - next.y + 8 : 0);
+  }
+  return { pad, friend: frame, friendVisible: visible };
 }
 
 function inflate(r: Rect, by: number): Rect {

@@ -286,11 +286,12 @@ test.describe('phones: the maze follows the screen (owner request, 16 Oct 2026)'
     const pts = await solutionPoints(page);
     await drag(page, pts.slice(3));
     await page.waitForFunction(() => (window as never as { __dino: { ctrl: { state: { celebrating: boolean; screen: string } } } }).__dino.ctrl.state.celebrating || (window as never as { __dino: { ctrl: { state: { screen: string } } } }).__dino.ctrl.state.screen === 'reward');
-    // "Nowy skarb" sits at the top middle of the screen, under the round buttons.
+    // "Nowy skarb" sits centred on the board (in the middle of a portrait phone), clear of the round buttons.
     const banner = page.locator('.banner');
     await expect(banner).toBeVisible();
     const bb = (await banner.boundingBox())!;
-    expect(Math.abs(bb.x + bb.width / 2 - 393 / 2)).toBeLessThan(2);
+    const board = await state<{ x: number; w: number }>(page, 'c.state.layout.board');
+    expect(Math.abs(bb.x + bb.width / 2 - (board.x + board.w / 2))).toBeLessThan(2);
     for (const sel of ['.cluster', '.home-btn']) expect(boxesOverlap(bb, (await page.locator(sel).boundingBox())!), sel).toBe(false);
     // No rotate suggestion on phones: their mazes follow the screen.
     await expect(page.locator('.toast.rotate')).toBeHidden();
@@ -448,6 +449,12 @@ test.describe('special guest and settings', () => {
     await expect(page.getByRole('button', { name: 'Butterfly hint' })).toBeVisible();
     await solveByKeyboard(page);
     await expect(page.getByRole('button', { name: 'Next adventure' })).toBeVisible({ timeout: 20_000 });
+    // A new treasure opens the collection by itself (reward journey, 5 Dec 2026), titled for it.
+    if ((await state<string | null>(page, 'c.state.overlay')) === 'collection') {
+      await expect(page.getByRole('heading', { name: 'New treasure: coconut!' })).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(page.locator('.collection')).toBeHidden();
+    }
     await page.getByRole('button', { name: 'My treasures' }).click({ force: true });
     await expect(page.getByRole('heading', { name: 'My treasures' })).toBeVisible();
     await expect(page.getByRole('button', { name: /Coconut\. In your collection: 1/ })).toBeVisible();
@@ -672,15 +679,17 @@ test.describe('owner review fixes (13 October 2026)', () => {
       }
     }
 
-    // "Kolejna przygoda" is wood and centred on the screen.
+    // "Kolejna przygoda" is wood and holds the lower-right slot, never on the board
+    // (reward journey, 5 Dec 2026; it used to be centred on the screen).
     await solveByKeyboard(page);
     const next = page.getByRole('button', { name: 'Kolejna przygoda' });
     await expect(next).toBeVisible({ timeout: 20_000 });
     await expect(next).toHaveClass(/btn-wood/);
     await page.waitForTimeout(700);
     const nb = (await next.boundingBox())!;
-    expect(Math.abs(nb.x + nb.width / 2 - vp.width / 2)).toBeLessThan(3);
-    expect(Math.abs(nb.y + nb.height / 2 - vp.height / 2)).toBeLessThan(3);
+    expect(Math.abs(nb.x + nb.width - (vp.width - 12))).toBeLessThan(3);
+    expect(Math.abs(nb.y + nb.height - (vp.height - 12))).toBeLessThan(3);
+    expect(boxesOverlap(nb, board), 'next vs board').toBe(false);
   });
 });
 
@@ -1003,4 +1012,102 @@ test.describe('phones (15 October 2026)', () => {
       expect(off).toBe(0);
     });
   }
+});
+
+test.describe('the reward journey (5 December 2026)', () => {
+  /** Act 2 of the new treasure: opened by the renderer, or driven here when the renderer does not call it. */
+  async function act2(page: Page): Promise<void> {
+    await page.waitForFunction(() => (window as never as { __dino: { ctrl: { state: { screen: string } } } }).__dino.ctrl.state.screen === 'reward', null, { timeout: 20_000 });
+    if ((await state<string | null>(page, 'c.state.overlay')) !== 'collection') {
+      await page.evaluate(() => {
+        const d = (window as never as { __dino: { ctrl: { state: { session: { treasureId: string }; layout: { board: { x: number; y: number; w: number; h: number } } } }; ui: { rewardJourney(j: object): void } } }).__dino;
+        const b = d.ctrl.state.layout.board;
+        d.ui.rewardJourney({ treasureId: d.ctrl.state.session.treasureId, from: { x: b.x + b.w / 2, y: b.y + b.h / 2, size: 180 } });
+      });
+    }
+  }
+
+  test('a new treasure opens the collection; it lands in its nest and "Kolejna przygoda" inside starts the next quest', async ({ page }) => {
+    await boot(page);
+    await startQuest(page);
+    await solveByKeyboard(page);
+    await act2(page);
+    const collection = page.locator('.collection');
+    await expect(collection).toBeVisible();
+    await expect(page.locator('#collection-title')).toHaveText('Nowy skarb: kokos!');
+    // The way on waits until the treasure is home: then exactly one button carries the name.
+    const next = page.getByRole('button', { name: 'Kolejna przygoda' });
+    await expect(next).toBeVisible({ timeout: 4_000 });
+    await expect(next).toHaveCount(1);
+    await expect(next).toHaveClass(/collection-next/);
+    await expect(page.locator('.slot.found')).toHaveCount(1);
+    await expect(page.locator('.slot.found .slot-name')).toHaveText('Kokos');
+    // Lower right, the same rect as on the solved maze.
+    const nb = (await next.boundingBox())!;
+    const L = await state<{ x: number; y: number; w: number; h: number }>(page, 'c.state.layout.next');
+    expect(Math.abs(nb.x - L.x)).toBeLessThan(2);
+    expect(Math.abs(nb.y - L.y)).toBeLessThan(2);
+    const id0 = await state<string>(page, 'c.state.session.id');
+    await next.click();
+    await page.waitForFunction(() => (window as never as { __dino: { ctrl: { state: { screen: string } } } }).__dino.ctrl.state.screen === 'intro');
+    expect(await state<string>(page, 'c.state.session.id')).not.toBe(id0);
+    expect(await state<string | null>(page, 'c.state.overlay')).toBeNull();
+    // The circle folds back into the chest, then the collection is gone.
+    await expect(collection).toBeHidden({ timeout: 1_500 });
+    expect(await state<number>(page, 's.get().totalCompleted')).toBe(1);
+  });
+
+  test('a tap during act 2 skips to its finished state; ✕ leaves the solved maze with its button', async ({ page }) => {
+    await boot(page);
+    await startQuest(page);
+    await solveByKeyboard(page);
+    await act2(page);
+    await page.waitForTimeout(150);
+    await page.mouse.click(600, 420);
+    const next = page.locator('.collection-next');
+    await expect(next).toBeVisible({ timeout: 400 });
+    await expect(page.locator('.slot.found .slot-name')).toHaveText('Kokos');
+    expect(await state<string>(page, 'c.state.screen')).toBe('reward');
+    await page.locator('.collection .close-btn').click();
+    await expect(page.locator('.collection')).toBeHidden({ timeout: 1_500 });
+    expect(await state<string>(page, 'c.state.screen')).toBe('reward');
+    await expect(page.locator('.hud .next-btn')).toBeVisible();
+  });
+
+  test('a treasure found before keeps the short version: the collection stays closed', async ({ page }) => {
+    await page.addInitScript(() => {
+      if (sessionStorage.getItem('seeded')) return;
+      sessionStorage.setItem('seeded', '1');
+      localStorage.setItem('dino-mazes:save', JSON.stringify({
+        schemaVersion: 1, settings: { lang: 'pl', muted: true, music: false, voices: false, motion: 'system' }, langChosen: true,
+        // Every treasure found once already: whatever this quest brings is a repeat.
+        collection: Object.fromEntries(['coconut', 'nut', 'flower', 'stone', 'shell', 'berries', 'feather', 'strawberry', 'amber', 'gigaflower', 'crystal'].map((t) => [t, { count: 1, firstFoundAt: '2026-12-01T10:00:00.000Z' }])), recentQuestIds: [], recentLayoutHashes: [], questBag: [], completedOrdinaryMazes: 0,
+        ordinaryCompletionsSinceGiganto: 0, gigantoUnlocked: false, gigantoCompleted: 0, totalCompleted: 1, introDone: false,
+      }));
+    });
+    await boot(page);
+    await startQuest(page);
+    const treasure = await state<string>(page, 'c.state.session.treasureId');
+    await solveByKeyboard(page);
+    await page.waitForFunction(() => (window as never as { __dino: { ctrl: { state: { screen: string } } } }).__dino.ctrl.state.screen === 'reward', null, { timeout: 20_000 });
+    expect(await state<boolean>(page, 'c.state.reward.firstFind')).toBe(false);
+    await page.waitForTimeout(2_500);
+    expect(await state<string | null>(page, 'c.state.overlay')).toBeNull();
+    await expect(page.locator('.collection')).toBeHidden();
+    await expect(page.getByRole('button', { name: 'Kolejna przygoda' })).toBeVisible();
+    expect(await state<number>(page, `s.get().collection['${treasure}'].count`)).toBe(2);
+  });
+
+  test("the parents' trial switch: the friend runs the path, off by default, kept", async ({ page }) => {
+    await boot(page);
+    expect(await state<boolean>(page, 'c.state.friendRuns')).toBe(false);
+    await page.getByRole('button', { name: 'Ustawienia' }).click({ force: true });
+    const group = page.getByRole('group', { name: 'Przyjaciel biegnie po ścieżce (próba)' });
+    await expect(group).toBeVisible();
+    await group.getByRole('button', { name: 'Włączony' }).click();
+    expect(await state<boolean>(page, 'c.state.friendRuns')).toBe(true);
+    await page.reload();
+    await page.waitForFunction(() => (window as never as { __dino?: { ctrl: { state: { screen: string } } } }).__dino?.ctrl.state.screen === 'welcome', null, { timeout: 30_000 });
+    expect(await state<boolean>(page, 'c.state.friendRuns')).toBe(true);
+  });
 });

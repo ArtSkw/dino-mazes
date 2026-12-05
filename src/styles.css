@@ -1174,20 +1174,57 @@ button:focus-visible,
   }
 }
 
-/* Wood, not leaf: it must stand out against the green hedges it floats over. */
+/* Wood, not leaf: it must stand out against the green hedges it floats over.
+   Lower right, where "Wróć" lives while drawing (TRAILER_POLISH addendum §4);
+   in a narrow rail the words wrap to two lines ("Kolejna / przygoda →"). */
 .next-btn {
   position: absolute;
-  font-size: 1.6rem;
-  white-space: nowrap;
-  padding-right: calc(1.1em - 2px);
+  font-size: 1.45rem;
+  line-height: 1.05;
+  border-width: 18px 22px;
+  padding: 0 0.25em;
+  gap: 0.3em;
+  overflow: hidden;
   filter: drop-shadow(0 6px 10px rgba(40, 25, 5, 0.38)) drop-shadow(0 1px 2px rgba(40, 25, 5, 0.3));
-  animation: next-in 520ms cubic-bezier(0.2, 0.9, 0.3, 1.3) both, breathe 2.6s ease-in-out 600ms infinite;
+  transform-origin: 50% 100%;
+  animation: next-in 460ms cubic-bezier(0.3, 1.35, 0.55, 1) both, next-fade 140ms linear both, breathe 2.6s ease-in-out 700ms infinite;
+}
+
+#ui .next-btn .label {
+  white-space: normal;
+  text-wrap: balance;
+  text-align: center;
+  min-width: 0;
+}
+
+.next-btn .icon {
+  flex: none;
+  width: 0.9em;
+  height: 0.9em;
+}
+
+.next-btn.narrow {
+  flex-direction: column;
+  gap: 0;
+  font-size: 1.1rem;
+  border-width: 14px 12px;
+  padding: 0;
+}
+
+/* Under the open collection it waits unseen in the same place. */
+.next-btn.under-overlay {
+  visibility: hidden;
 }
 
 @keyframes next-in {
   from {
+    transform: scale(0.92);
+  }
+}
+
+@keyframes next-fade {
+  from {
     opacity: 0;
-    transform: translateY(24px) scale(0.9);
   }
 }
 
@@ -1205,38 +1242,23 @@ button:focus-visible,
   align-items: center;
   justify-content: center;
   gap: 10px;
+  padding: 0 20px;
   background: var(--cream);
   border: 4px solid #e2a73b;
   border-radius: 999px;
-  font-size: 1.4rem;
+  font-size: 1.35rem;
+  line-height: 1.1;
+  text-align: center;
+  text-wrap: balance;
   font-weight: var(--fw-label);
   box-shadow: var(--shadow);
   pointer-events: none;
 }
 
-.banner img {
-  width: 52px;
-  height: 52px;
-  object-fit: contain;
-}
-
-.banner-in {
-  animation: banner 2600ms ease both;
-}
-
-@keyframes banner {
-  0% {
-    opacity: 0;
-    transform: translateY(-12px) scale(0.9);
-  }
-  12%,
-  82% {
-    opacity: 1;
-    transform: none;
-  }
-  100% {
-    opacity: 0;
-  }
+/* Where only a thin strip of hedge frame is free above the corridors. */
+.banner.compact {
+  font-size: 1.12rem;
+  border-width: 3px;
 }
 
 .pulse {
@@ -1246,11 +1268,45 @@ button:focus-visible,
 /* The painted chest on the collection button. When a treasure arrives the
    chest pops open, the treasure drops in, and the lid snaps shut with a
    little spring (Codex: lid −5 to −15° about its right-hand hinge). */
+/* At rest the chest stands on its disc like an object on a coaster: the full
+   button width, overlapping the rim a little at the top (addendum §4). */
 .collection-btn .chest {
-  position: relative;
+  position: absolute;
   display: block;
-  width: 116%;
-  margin: -4% -8% 0;
+  width: var(--btn);
+  left: calc(50% - var(--btn) / 2);
+  top: calc(var(--btn) * -0.1 - 4px);
+  transform-origin: 50% 90%;
+}
+
+/* While the chest is away at centre stage, its empty disc keeps a soft hollow. */
+.collection-btn.chest-away {
+  box-shadow: var(--shadow), inset 0 4px 10px rgba(90, 60, 15, 0.32), inset 0 -2px 0 rgba(255, 250, 235, 0.6);
+}
+
+.collection-btn.chest-away .chest {
+  visibility: hidden;
+}
+
+/* The collection opens out of the chest and folds back into it: the lid is open meanwhile. */
+.collection-btn.lid-open .chest-open {
+  opacity: 1;
+}
+
+.collection-btn.lid-open .chest-base,
+.collection-btn.lid-open .chest-lid {
+  opacity: 0;
+}
+
+.collection-btn.lid-shut .chest-lid {
+  animation: lid-shut 400ms ease both;
+}
+
+@keyframes lid-shut {
+  0% { transform: rotate(-12deg); }
+  35% { transform: rotate(2deg); }
+  60% { transform: rotate(-2deg); }
+  100% { transform: rotate(0deg); }
 }
 
 .collection-btn .chest img {
@@ -1358,6 +1414,104 @@ button:focus-visible,
   }
 }
 
+/* The collection has no fade: it opens out of a chest (clip-path circle, ui/collectionLife.ts).
+   Its padding keeps the friend's corner and "Kolejna przygoda" free. */
+.overlay.collection {
+  animation: none;
+  padding: var(--pad-t, 0px) var(--pad-r, 0px) var(--pad-b, 0px) var(--pad-l, 0px);
+}
+
+#ui .overlay.closing,
+#ui .overlay.closing * {
+  pointer-events: none;
+}
+
+/* The thin gold rim on the edge of the opening circle (reward journey only). */
+.iris-rim {
+  position: absolute;
+  z-index: 21;
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 4px solid #f3c95a;
+  box-shadow: 0 0 0 1.5px rgba(140, 90, 20, 0.45), inset 0 0 0 1.5px rgba(140, 90, 20, 0.3);
+  pointer-events: none;
+}
+
+.spark {
+  position: absolute;
+  z-index: 8;
+  pointer-events: none;
+  background: linear-gradient(135deg, #fff7d1, #ffd24a 55%, #f0a92a);
+  clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%);
+}
+
+/* The friend in the collection: lower left, popping up through her bush;
+   one painted frame shows at a time; she breathes and leans (ambient). */
+.cfriend {
+  position: absolute;
+  z-index: 2;
+  cursor: pointer;
+}
+
+.cfriend-body,
+.cfriend-breath {
+  position: absolute;
+  inset: 0;
+}
+
+.cfriend-body {
+  transform-origin: 50% 100%;
+}
+
+.cfriend.waiting .cfriend-body {
+  transform: translateY(105%);
+}
+
+.cfriend-breath {
+  transform-origin: 50% 100%;
+  animation: f-breath 3.4s ease-in-out infinite, f-lean 5.3s ease-in-out infinite;
+}
+
+.cfriend img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  visibility: hidden;
+}
+
+.cfriend[data-pose='idle'] .f-idle,
+.cfriend[data-pose='blink'] .f-blink,
+.cfriend[data-pose='cheer'] .f-cheer,
+.cfriend[data-pose='cheer2'] .f-cheer2,
+.cfriend[data-pose='content'] .f-content {
+  visibility: visible;
+}
+
+@keyframes f-breath {
+  50% { scale: 0.995 1.012; }
+}
+
+@keyframes f-lean {
+  0%, 100% { rotate: -0.4deg; }
+  50% { rotate: 0.4deg; }
+}
+
+.cbush {
+  position: absolute;
+  z-index: 3;
+  pointer-events: none;
+  transform-origin: 50% 100%;
+}
+
+.cbush-leaf {
+  transform: scaleX(-1) rotate(8deg);
+}
+
+.collection-next {
+  z-index: 4;
+}
+
 .collection-bg {
   position: absolute;
   inset: 0;
@@ -1367,8 +1521,8 @@ button:focus-visible,
 
 .collection-inner {
   position: relative;
-  width: min(86vw, 1000px);
-  height: min(80vh, 660px);
+  width: min(86vw, 1000px, 100%);
+  height: min(80vh, 660px, 100%);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1435,8 +1589,8 @@ button:focus-visible,
 @media (max-height: 480px) {
   /* Phones: clear of the close button on the right. */
   .collection-inner {
-    width: min(90vw, 100vw - 150px);
-    height: 88vh;
+    width: min(90vw, 100vw - 150px, 100%);
+    height: min(88vh, 100%);
   }
 
   .collection .collection-inner h2 {
@@ -1455,7 +1609,7 @@ button:focus-visible,
 
 @media (max-aspect-ratio: 1/1) {
   .collection-inner {
-    height: min(76vh, 900px);
+    height: min(76vh, 900px, 100%);
   }
 
   .collection-body {
@@ -1513,12 +1667,62 @@ button:focus-visible,
   aspect-ratio: 1;
   border-radius: 50%;
   background: radial-gradient(circle, rgba(196, 160, 90, 0.28), rgba(196, 160, 90, 0.08) 60%, transparent 72%);
-  border: 3px dashed rgba(140, 105, 50, 0.35);
+  /* A solid soft ring, never dashes, until the painted nests (A7) arrive. */
+  border: 3px solid rgba(140, 105, 50, 0.2);
 }
 
-.slot img {
+/* The gold of a found nest lies over the sand and fades in when the treasure lands (300 ms). */
+.slot-nest::before {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  border-radius: 50%;
+  border: 3px solid rgba(226, 167, 59, 0.55);
+  background: radial-gradient(circle, rgba(255, 230, 150, 0.85), rgba(255, 226, 140, 0.15) 62%, transparent 72%);
+  opacity: 0;
+  transition: opacity 300ms ease-out;
+}
+
+.slot.found .slot-nest::before {
+  opacity: 1;
+}
+
+/* Painted nests (A7): the empty nest, its relit gold copy over it. */
+.slot-nest.painted {
+  border: none;
+  background: none;
+}
+
+.slot-nest.painted::before {
+  display: none;
+}
+
+.slot-nest.painted img {
+  position: absolute;
+  inset: -6%;
+  width: 112%;
+  height: 112%;
+  object-fit: contain;
+}
+
+.slot-nest.painted .nest-gold {
+  opacity: 0;
+  transition: opacity 300ms ease-out;
+}
+
+.slot.found .slot-nest.painted .nest-gold {
+  opacity: 1;
+}
+
+.slot-art {
   position: relative;
   grid-area: 1 / 1;
+  display: grid;
+  place-items: center;
+  transform-origin: 50% 50%;
+}
+
+.slot-art img {
   width: min(64cqw, 54cqh);
   height: min(64cqw, 54cqh);
   max-height: 150px;
@@ -1527,40 +1731,41 @@ button:focus-visible,
   transition: filter 400ms ease;
 }
 
-.slot.found .slot-nest {
-  border: 3px solid rgba(226, 167, 59, 0.55);
-  background: radial-gradient(circle, rgba(255, 230, 150, 0.85), rgba(255, 226, 140, 0.15) 62%, transparent 72%);
+.slot.found .slot-art img,
+.slot.flying .slot-art img {
+  filter: drop-shadow(0 6px 8px rgba(60, 40, 5, 0.35));
+  transition: none;
 }
 
-.slot.found img {
-  filter: drop-shadow(0 6px 8px rgba(60, 40, 5, 0.35));
+/* Found treasures breathe: ±2° and a 2 % bob, each on its own phase. */
+.slot.found .slot-art {
+  animation: t-breathe var(--bd, 3.4s) ease-in-out var(--bdl, 0s) infinite;
+}
+
+@keyframes t-breathe {
+  0%, 100% { rotate: -2deg; translate: 0 0; }
+  50% { rotate: 2deg; translate: 0 -2%; }
+}
+
+/* The new treasure in flight passes over everything else in the collection. */
+.slot.flying {
+  z-index: 6;
+}
+
+.slot.flying .slot-art {
+  animation: none;
 }
 
 /* Giganto's slots: a golden nest, brighter once found. */
 .slot-giganto .slot-nest {
-  border-color: rgba(176, 112, 28, 0.5);
+  border-color: rgba(176, 112, 28, 0.32);
   background: radial-gradient(circle, rgba(255, 214, 120, 0.4), rgba(255, 214, 120, 0.1) 60%, transparent 72%);
 }
 
-.slot-giganto.found .slot-nest {
+.slot-giganto .slot-nest::before {
   border: 3px solid rgba(214, 140, 30, 0.75);
   background: radial-gradient(circle, rgba(255, 236, 160, 0.95), rgba(255, 200, 90, 0.3) 62%, transparent 72%);
   box-shadow: 0 0 18px rgba(255, 196, 80, 0.55);
-}
-
-.slot.just-found img {
-  animation: arrive 1100ms cubic-bezier(0.2, 0.9, 0.3, 1.4) both;
-}
-
-.slot.just-found .slot-nest {
-  animation: halo 1.6s ease-in-out 3;
-}
-
-@keyframes arrive {
-  from {
-    transform: scale(0.2) rotate(-30deg);
-    opacity: 0;
-  }
 }
 
 .slot-name {
@@ -1691,6 +1896,11 @@ button:focus-visible,
   gap: 14px;
   flex-wrap: wrap;
   margin: 10px 0;
+}
+
+/* Under a long label the switch keeps to the right edge like the others. */
+.setting-control {
+  margin-left: auto;
 }
 
 .setting-label {
@@ -1846,7 +2056,6 @@ button:focus-visible,
 }
 
 .reduced-motion .next-btn,
-.reduced-motion .banner-in,
 .reduced-motion .intro-card,
 .reduced-motion .welcome-card {
   animation: fade 200ms ease both !important;
@@ -1919,7 +2128,7 @@ button:focus-visible,
   .collection-inner {
     width: 94vw;
     height: auto;
-    max-height: 88dvh;
+    max-height: min(88dvh, 100%);
   }
 
   .collection-body {
