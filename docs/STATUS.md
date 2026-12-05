@@ -52,6 +52,38 @@ tests or screenshots; device checks are still pending as before.
 Measured visible-content boxes per character frame are now part of the asset manifest
 (`content`, `contentActive`, written by `tools/art/extract.py`); only JSON changed when re-run.
 
+## Trailer polish, round 32 (5 December 2026): living friends, the reward journey
+
+The owner's trailer brief and its reward addendum; direction in
+[TRAILER_POLISH.md](TRAILER_POLISH.md). Branch `game-fixes-repo-onboardin-2c67120e`, not yet
+on `main` (waiting for the owner's look).
+
+- **Friends.** A new actor (`actor.ts`, `actorTiming.ts`) plays painted frames on timing charts:
+  breath, glances, blinks (33/83/50 ms), anticipation; the corner swap happens hidden: she ducks
+  behind her bush and pops up through it in the corner, plants grow and duck with her.
+- **Tiny pilot (A1/A6).** Eight breakdown frames (wave, celebration, mouth) and two "awe" frames,
+  lazy in the play atlases; `actor.awe()` plays at the gift reveal; other friends hold the
+  content smile.
+- **Mazes.** The maze grows out of the quest treasure's landing (spring from the clearing); the
+  old one sinks toward its clearing, prints sink into the sand, the solved line draws back.
+- **Act 1 (scene).** The line glows, a light runs it and presses painted prints in its wake;
+  found: burst in two sizes, a ring of gold through the hedge, a canopy shower; a new treasure
+  rises to hero size over a dimmed board (awe), the stage chest (512 px) hops down, opens and
+  catches it; a repeat find goes straight in and the chest hops home.
+- **Act 2 (UI, `collectionLife.ts`).** The collection opens out of the chest, the treasure flies
+  into its painted nest, the friend celebrates inside, "Kolejna przygoda" in the lower right off
+  the line; the banner is centred on the board.
+- **Trial switch (A3):** "Przyjaciel biegnie po ścieżce" (off by default): a top-down mini runs
+  the line instead of the light.
+- **Backdrops.** HD jungle and collection (2400×1600) load after the first maze and blend in.
+- **Load (tablet profile, 10 Mbps/40 ms, 3 runs each vs `main`):** gate 3.2 s, welcome 3.4 s,
+  drawable 3.7 s — unchanged; the reaction atlas lands ≈ 0.2 s later (+0.2 MB, Tiny's new
+  frames), after the friend has already entered.
+- **Checks:** `npm run check` 354 passed; build clean; e2e Chromium + WebKit 95 passed,
+  2 skipped, 1 flaky under load (reward journey, Chromium; 3/3 alone).
+- **Not done:** blink patches for half-lids (K2) were declined by the actor agent; awe has no
+  blink; the stage tier blinks fully closed; no breakdown between wave frames 21→22.
+
 ## Owner tablet test, round 31 (29 October 2026): a lost touch no longer blocks drawing
 
 On an older iPad, in Giganto's giga flower maze (the 7th or 8th), no touch could start the

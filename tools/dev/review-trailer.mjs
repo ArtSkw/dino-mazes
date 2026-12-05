@@ -57,7 +57,7 @@ if (moments.has('solve')) {
   await page.waitForTimeout(500);
   // The controller's safety net is a real-time 6 s timeout: in slow motion it would end the
   // ceremony early, so it is cleared right after the solve (capture only).
-  await strip('c-solve', 6800, 100, async () => {
+  await strip('c-solve', 7600, 200, async () => {
     await page.keyboard.press(dirs[dirs.length - 1]);
     await page.evaluate(() => window.clearTimeout(window.__dino.ctrl.celebrationGuard));
   });
