@@ -55,7 +55,12 @@ if (moments.has('solve')) {
   await page.locator('.play-surface').focus();
   for (const d of dirs.slice(0, -1)) await page.keyboard.press(d);
   await page.waitForTimeout(500);
-  await strip('c-solve', 7500, 120, () => page.keyboard.press(dirs[dirs.length - 1]));
+  // The controller's safety net is a real-time 6 s timeout: in slow motion it would end the
+  // ceremony early, so it is cleared right after the solve (capture only).
+  await strip('c-solve', 6800, 100, async () => {
+    await page.keyboard.press(dirs[dirs.length - 1]);
+    await page.evaluate(() => window.clearTimeout(window.__dino.ctrl.celebrationGuard));
+  });
 }
 console.log(errs.join('\n') || 'no page errors');
 await browser.close();

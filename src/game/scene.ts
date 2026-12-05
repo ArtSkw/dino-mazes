@@ -18,7 +18,7 @@ import { CharacterTextures, type AtlasRef } from './characterTextures';
 import { popUp, spring } from './motion';
 import { PartRig, RIG_ATLAS_KEY, RigFollowers } from './rig';
 import { HOPPERS, STAR_FLARE, TURNERS } from './rigMotion';
-import { confettiBurst } from './confetti';
+import { canopyShower, confettiBurst } from './confetti';
 import { Visitors } from './visitors';
 import { OpeningDirector, preloadOpening, type OpeningStep } from './opening';
 
@@ -26,7 +26,14 @@ export interface UiBridge {
   rectOf(name: 'collection' | 'reset' | 'hint' | 'quest-treasure'): DOMRect | null;
   pulse(name: 'collection' | 'reset'): void;
   setCastRects(rects: Array<{ id: CharacterId; rect: Rect }>): void;
-  celebrationBanner(reward: Reward): void;
+  /** The "New treasure!" banner over the board; it leaves by itself after `holdMs`. */
+  celebrationBanner(reward: Reward, holdMs?: number): void;
+  /** The stage chest left its button (the button shows its empty disc) or came home. */
+  setChestAway?(away: boolean): void;
+  /** Act 2 of a new treasure: the collection opens out of the stage chest at `from`. */
+  rewardJourney?(j: { treasureId: TreasureId; from: { x: number; y: number; size: number } }): void;
+  /** The host's painted frames as data URLs, for the friend in the collection. */
+  setFriendFrames?(f: { id: CharacterId; idle: string; blink: string; cheer: string; cheer2: string; content: string } | null): void;
   /** The arriving butterfly has landed beside the friend: reveal the hint button. */
   hintLanded(): void;
   /** Screen rect of the corner companion's frame (null while it is not on the board). */
@@ -51,7 +58,7 @@ const D = {
   fly: 60,
 } as const;
 
-const TRAIL = { outline: 0x8a4f12, core: 0xffc93c, highlight: 0xfff4c4, glow: 0xffe17a };
+const TRAIL = { outline: 0x8a4f12, core: 0xffc93c, glowCore: 0xffe46b, highlight: 0xfff4c4, glow: 0xffe17a };
 const CAST_ORDER: CharacterId[] = ['giganto', 'rocky', 'tiny', 'mazu', 'bill'];
 
 export class GameScene extends Phaser.Scene {
@@ -105,7 +112,13 @@ export class GameScene extends Phaser.Scene {
   private lastActivity = 0;
   private zTimer: Phaser.Time.TimerEvent | null = null;
   private sparkle!: Phaser.GameObjects.Particles.ParticleEmitter;
-  private celebration: { timers: Phaser.Time.TimerEvent[]; flyer: Phaser.GameObjects.Image | null; done: boolean } | null = null;
+  private celebration: Celebration | null = null;
+  /** The chest on the reward stage (painted layers at 512 px, A5). */
+  private chest: Phaser.GameObjects.Container | null = null;
+  /** The solved line in screen points, kept for its retreat when the next maze comes. */
+  private solvedTrail: Point[] = [];
+  /** The friend ducked while the collection is open over the reward screen. */
+  private friendAwayForCollection = false;
   private unsubscribe: (() => void) | null = null;
   private chars!: CharacterTextures;
   private opening: OpeningDirector | null = null;
@@ -234,6 +247,12 @@ export class GameScene extends Phaser.Scene {
     switch (e.type) {
       case 'state': {
         this.applyScreen();
+        // The collection closed over the reward screen: she pops up again in her corner.
+        if (this.friendAwayForCollection && !this.ctrl.state.overlay && this.companion) {
+          this.friendAwayForCollection = false;
+          this.growPlants(this.companionPlants);
+          this.popCompanion(this.companion, 180);
+        }
         // Reduced motion switched: the treasure goes back to its still (or to its rig).
         const id = this.ctrl.state.session?.treasureId;
         if (this.treasure && id && (!this.reduced && !!rigFor(id)) !== !!this.treasureRig) this.refreshTreasureRig();
@@ -339,7 +358,7 @@ export class GameScene extends Phaser.Scene {
     if (initial) return;
     this.opening?.skip();
     // A resize cancels flights cleanly; rewards are already saved.
-    if (this.celebration && !this.celebration.done) this.finishCelebration(true);
+    if (this.celebration && !this.celebration.done) this.finishCelebration(true, true);
     this.repaintTimer?.remove();
     // A turned maze has a new shape: paint it now, never stretch the old one.
     if (turned) this.paintBoardTexture();
@@ -364,17 +383,29 @@ export class GameScene extends Phaser.Scene {
     if (!maze || !session) return;
     this.clearHint();
     this.cancelCelebration();
-    this.clearPrints();
+    this.sinkPrints();
+    this.retractTrail();
+    this.friendAwayForCollection = false;
     this.zTimer?.remove();
     this.zTimer = null;
     // Old objects drift away gently.
     const oldBoard = this.board;
     const oldKey = this.boardKey;
     if (oldBoard) {
+      // The old board sinks toward its clearing (exit ≈ half the entrance, ease-in).
+      const shrink = this.reduced ? 1 : 0.94;
+      const cx = oldBoard.x + oldBoard.displayWidth / 2;
+      const cy = oldBoard.y + oldBoard.displayHeight / 2;
       this.tweens.add({
         targets: oldBoard,
         alpha: 0,
-        duration: this.reduced ? 120 : 320,
+        x: cx - (cx - oldBoard.x) * shrink,
+        y: cy - (cy - oldBoard.y) * shrink,
+        displayWidth: oldBoard.displayWidth * shrink,
+        displayHeight: oldBoard.displayHeight * shrink,
+        ease: 'Cubic.easeIn',
+        delay: this.reduced ? 0 : 120,
+        duration: this.reduced ? 120 : 300,
         onComplete: () => {
           oldBoard.destroy();
           if (oldKey && this.textures.exists(oldKey)) this.textures.remove(oldKey);
@@ -729,6 +760,8 @@ export class GameScene extends Phaser.Scene {
       }
       this.trailGfx.setVisible(true);
       const dur = this.reduced ? 150 : revealing ? 520 : 300;
+      // The stage chest loads once a maze is up (never before first play).
+      this.time.delayedCall(1500, () => this.loadStageChest());
       if (revealing && !this.reduced && this.board) {
         this.revealFromTreasure();
         this.drawTrail();
@@ -1142,14 +1175,17 @@ export class GameScene extends Phaser.Scene {
     return Math.max(8, Math.min(14, 2 * (engine?.opts.inkRadius ?? 0.065) * pitch));
   }
 
-  private drawTrail(glow = false): void {
+  /** `glow`: true/false, or 0..1 while the solved line's glow eases off. */
+  private drawTrail(glow: boolean | number = false): void {
     const g = this.trailGfx;
     g.clear();
     const pts = this.trailPointsOnScreen();
     const w = this.inkWidth();
     if (pts.length > 0) {
+      const mix = glow === true ? 1 : glow === false ? 0 : glow;
+      const core = mix <= 0 ? TRAIL.core : mix >= 1 ? TRAIL.glowCore : mixColor(TRAIL.core, TRAIL.glowCore, mix);
       this.strokeTrail(g, pts, w + 4, TRAIL.outline);
-      this.strokeTrail(g, pts, w, glow ? 0xffe46b : TRAIL.core);
+      this.strokeTrail(g, pts, w, core);
       const hl = pts.map((p) => ({ x: p.x - w * 0.12, y: p.y - w * 0.14 }));
       this.strokeTrail(g, hl, Math.max(2, w * 0.3), TRAIL.highlight, 1, true);
     }
@@ -1474,6 +1510,13 @@ export class GameScene extends Phaser.Scene {
   // ---------------------------------------------------------------------------
   // Celebration (reward is already saved before this starts)
 
+  // ---------------------------------------------------------------------------
+  // The reward journey, act 1 (docs/TRAILER_POLISH.md, addendum §2–3): the
+  // line glows, a light runs it and stamps the friend's prints, the treasure
+  // is found with the whole clearing joining in, rises as a gift (new
+  // treasures), and the chest comes to the treasure. Act 2 (into the
+  // collection) is the UI's (`rewardJourney`).
+
   private celebrate(reward: Reward): void {
     const { layout, maze } = this.ctrl.state;
     this.clearHint();
@@ -1481,45 +1524,137 @@ export class GameScene extends Phaser.Scene {
     this.ring.setVisible(false);
     this.marker.setVisible(false);
     this.markerGlow.setVisible(false);
-    this.celebration = { timers: [], flyer: null, done: false };
+    this.clearPrints();
+    this.solvedTrail = this.trailPointsOnScreen();
+    this.celebration = { timers: [], flyer: null, done: false, reward, journey: false };
     const c = this.celebration;
     const later = (ms: number, fn: () => void): void => {
       c.timers.push(this.time.delayedCall(ms, fn));
     };
-    this.companion?.react('celebration', true);
-    this.ui.celebrationBanner(reward);
-    // The line reaches the clearing, the win tune plays, then the treasure's own sound.
+    const first = reward.firstFind;
+    const friend = this.companion;
+    // Her joy has a floor: she is never on the plain idle while the treasure performs.
+    friend?.cheer((first ? 3900 : 2600) + 800);
     this.ctrl.sfx('maze-arrive');
     later(300, () => this.ctrl.audio.jingle('jingle-success'));
-    later(this.reduced ? 450 : 1500, () => this.ctrl.sfx(`treasure-${reward.treasureId}`));
     if (!layout || !maze || !this.treasure) {
+      this.ui.celebrationBanner(reward, 2000);
       later(400, () => this.finishCelebration(false));
       return;
     }
     if (this.reduced) {
       this.drawTrail(true);
-      later(500, () => {
-        this.fade(this.treasure, 0, 200);
-        this.fade(this.treasureGlow, 0, 200);
+      later(450, () => {
+        this.ctrl.sfx(`treasure-${reward.treasureId}`);
+        this.ui.celebrationBanner(reward, 2000);
+      });
+      later(900, () => {
+        this.fade(this.treasure, 0, 150);
+        this.fade(this.treasureGlow, 0, 150);
         this.ctrl.sfx('chest');
         this.ui.pulse('collection');
       });
-      later(900, () => this.finishCelebration(false));
+      later(1300, () => this.finishCelebration(false));
       return;
     }
-    // 1. Trail glows; a light runs along it from the entrance to the treasure.
     this.drawTrail(true);
-    const pts = this.trailPointsOnScreen();
+    if (friend) later(330, () => this.hop(friend.sprite, 0.05));
+    // 1. A light runs the line from the entrance; the friend's prints appear in its wake.
+    later(300, () => this.runLight(750));
+    // 2. Found (peak 1): the treasure performs, and the clearing answers outward.
+    const FOUND = 1200;
+    later(FOUND + 16, () => this.ctrl.sfx(`treasure-${reward.treasureId}`));
+    later(FOUND, () => {
+      this.treasureFound(reward, first);
+      if (friend) this.hop(friend.sprite, 0.05);
+    });
+    const staged = this.chestReady();
+    if (!staged) {
+      // No stage chest (still loading): the earlier flight to the button.
+      later(first ? 2200 : 1300, () => this.ui.celebrationBanner(reward, first ? 1500 : 2000));
+      later(1750, () => this.flyToCollection(reward));
+      later(2700, () => this.finishCelebration(false));
+      return;
+    }
+    if (first) {
+      later(1700, () => this.revealTreasure());
+      later(2200, () => this.ui.celebrationBanner(reward, 1500));
+      later(2500, () => {
+        this.chestToStage();
+        friend?.react('encouragement', true);
+      });
+      later(3050, () => this.treasureIntoChest());
+      later(3550, () => friend?.anticipate(100));
+      later(3700, () => {
+        this.chestCatch(false);
+        friend?.cheer(2600);
+        if (friend) this.hop(friend.sprite, 0.06);
+      });
+      later(3900, () => this.startJourney());
+    } else {
+      later(1300, () => this.ui.celebrationBanner(reward, 2000));
+      later(1500, () => {
+        this.chestToStage();
+        friend?.react('encouragement', true);
+      });
+      later(1750, () => this.treasureIntoChest());
+      later(2300, () => {
+        this.chestCatch(true);
+        friend?.cheer(2200);
+        if (friend) this.hop(friend.sprite, 0.06);
+      });
+      later(2400, () => this.chestHome(false));
+      later(2600, () => this.finishCelebration(false));
+    }
+  }
+
+  /** Where the gift floats and where the chest stands (inside the board, clear of the corners' buttons). */
+  private stageSpots(): { hero: { x: number; y: number; size: number }; chest: { x: number; bottom: number; w: number; h: number } } | null {
+    const { layout } = this.ctrl.state;
+    const stage = ASSETS.chest?.stage;
+    if (!layout || !stage) return null;
+    const b = layout.board;
+    const cw = Math.min(this.vw * 0.26, this.vh * 0.22, b.w * 0.46);
+    const ch = cw * (stage.height / stage.width);
+    const bottom = Math.min(b.y + b.h * 0.94, this.vh - 10);
+    const size = Math.min(this.vw * 0.3, this.vh * 0.24, b.w * 0.5);
+    const x = b.x + b.w / 2;
+    const y = Math.max(b.y + size * 0.55, bottom - ch - size * 0.62);
+    return { hero: { x, y, size }, chest: { x, bottom, w: cw, h: ch } };
+  }
+
+  private chestReady(): boolean {
+    return !!ASSETS.chest?.stage && this.textures.exists('chest-stage-base') && this.textures.exists('chest-stage-lid') && this.textures.exists('chest-stage-open');
+  }
+
+  /** Load the stage chest after the first maze is drawable (never before first play). */
+  private loadStageChest(): void {
+    const st = ASSETS.chest?.stage;
+    if (!st || this.textures.exists('chest-stage-base') || this.load.isLoading()) return;
+    this.load.image('chest-stage-base', assetUrl(st.base));
+    this.load.image('chest-stage-lid', assetUrl(st.lid));
+    this.load.image('chest-stage-open', assetUrl(st.open));
+    this.load.start();
+  }
+
+  /** The light runs the solved line; prints are pressed into the sand in its wake. */
+  private runLight(ms: number): void {
+    const pts = this.solvedTrail;
+    const { layout, session } = this.ctrl.state;
+    if (pts.length < 2 || !layout) return;
     const runner = this.add.image(0, 0, 'spark').setDepth(D.fx).setBlendMode(Phaser.BlendModes.ADD).setTint(0xfff3b0);
     runner.setDisplaySize(this.inkWidth() * 5, this.inkWidth() * 5);
     const lens = [0];
     for (let i = 1; i < pts.length; i++) lens.push((lens[i - 1] as number) + Math.hypot((pts[i] as Point).x - (pts[i - 1] as Point).x, (pts[i] as Point).y - (pts[i - 1] as Point).y));
     const total = lens[lens.length - 1] ?? 0;
+    const stamps = printStamps(pts, layout.transform.pitch, session?.characterId === 'giganto');
+    let next = 0;
+    let lastPat = -Infinity;
     let idx = 1;
     this.tweens.addCounter({
       from: 0,
       to: total,
-      duration: 750,
+      duration: ms,
       ease: 'Sine.easeIn',
       onUpdate: (tw) => {
         const d = tw.getValue() ?? 0;
@@ -1531,56 +1666,349 @@ export class GameScene extends Phaser.Scene {
         const t = Math.min(1, Math.max(0, (d - (lens[idx - 1] as number)) / seg));
         runner.setPosition(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t);
         if (Math.random() < 0.35) this.sparkle.emitParticleAt(runner.x, runner.y, 1);
+        while (next < stamps.length && (stamps[next] as PrintStamp).d <= d) {
+          const now = this.time.now;
+          const pat = now - lastPat > 166; // a soft patter, at most six pats a second
+          if (pat) lastPat = now;
+          this.pressPrint(stamps[next] as PrintStamp, next, pat);
+          next++;
+        }
       },
       onComplete: () => {
+        while (next < stamps.length) this.pressPrint(stamps[next] as PrintStamp, next++, false);
         this.tweens.add({ targets: runner, alpha: 0, scale: runner.scale * 2, duration: 300, onComplete: () => runner.destroy() });
       },
     });
+  }
 
-    // 2. Treasure performs its signature motion; leaves and petals burst.
+  /** One print pressed into the sand: no fade-in, a 25 % press that settles, two grains, a soft pat. */
+  private pressPrint(st: PrintStamp, i: number, pat: boolean): void {
+    const img = this.add.image(st.x, st.y, 'paw').setDepth(D.trail + 1).setRotation(st.a + Math.PI / 2).setAlpha(0.9);
+    const scale = st.size / img.width;
+    img.setScale(scale * 1.25);
+    this.prints.push(img);
+    this.tweens.add({ targets: img, scale, duration: 110, ease: 'Back.easeOut' });
+    this.sand.explode(2, st.x, st.y);
+    if (pat) this.ctrl.sfx('hop', 0.18, i % 2 ? 0.15 : -0.15);
+  }
+
+  /** Found: the treasure's own motion, a burst in two sizes, a ripple through the hedge, a canopy shower. */
+  private treasureFound(reward: Reward, first: boolean): void {
+    const { layout } = this.ctrl.state;
     const treasure = this.treasure;
-    later(650, () => {
-      this.tweens.killTweensOf(treasure);
-      if (this.treasureRig) {
-        // A rigged treasure performs with its parts, held a little larger;
-        // a hopper jumps as a whole (its parts squash on landing).
-        const s = treasure.getData('baseScale') as number;
-        const id = reward.treasureId;
-        this.treasureRig.celebrate(this.time.now);
-        if (TURNERS.has(id)) {
-          // Turns over as a whole (the rig mirrors with it), a little lifted.
-          const y = treasure.getData('baseY') as number;
-          this.tweens.chain({
-            targets: treasure,
-            tweens: [
-              { scaleX: -s * 1.15, scaleY: s * 1.15, y: y - layout.transform.pitch * 0.06, duration: 380, ease: 'Sine.easeInOut' },
-              { scaleX: s, scaleY: s, y, duration: 420, ease: 'Sine.easeInOut' },
-            ],
-          });
-        } else this.tweens.add({ targets: treasure, scale: s * 1.3, duration: 320, hold: 520, yoyo: true, ease: 'Sine.easeInOut' });
-        if (STAR_FLARE.has(id)) this.starFlare(treasure);
-        if (HOPPERS.has(id)) {
-          const y = treasure.getData('baseY') as number;
-          const p = layout.transform.pitch;
-          this.tweens.chain({
-            targets: treasure,
-            tweens: [
-              { y: y - p * 0.26, duration: 190, ease: 'Quad.easeOut' },
-              { y, duration: 170, ease: 'Quad.easeIn' },
-              { y: y - p * 0.07, duration: 120, ease: 'Quad.easeOut' },
-              { y, duration: 120, ease: 'Quad.easeIn' },
-            ],
-          });
-        }
-      } else this.signatureMotion(reward.treasureId, treasure, layout.transform.pitch);
-      // Painted leaves and petals burst out, flip and drift down (confetti.ts).
-      confettiBurst(this, rigFor('confetti'), treasure.x, treasure.y, layout.transform.pitch * 0.3, D.fx, 18);
-      this.sparkle.explode(12, treasure.x, treasure.y);
-    });
+    if (!layout || !treasure) return;
+    const pitch = layout.transform.pitch;
+    this.tweens.killTweensOf(treasure);
+    if (this.treasureRig) {
+      // A rigged treasure performs with its parts, held a little larger;
+      // a hopper jumps as a whole (its parts squash on landing).
+      const s = treasure.getData('baseScale') as number;
+      const id = reward.treasureId;
+      this.treasureRig.celebrate(this.time.now);
+      if (TURNERS.has(id)) {
+        const y = treasure.getData('baseY') as number;
+        this.tweens.chain({
+          targets: treasure,
+          tweens: [
+            { scaleX: -s * 1.15, scaleY: s * 1.15, y: y - pitch * 0.06, duration: 380, ease: 'Sine.easeInOut' },
+            { scaleX: s, scaleY: s, y, duration: 420, ease: 'Sine.easeInOut' },
+          ],
+        });
+      } else this.tweens.add({ targets: treasure, scale: s * 1.3, duration: 320, hold: 520, yoyo: true, ease: 'Sine.easeInOut' });
+      if (STAR_FLARE.has(id)) this.starFlare(treasure);
+      if (HOPPERS.has(id)) {
+        const y = treasure.getData('baseY') as number;
+        this.tweens.chain({
+          targets: treasure,
+          tweens: [
+            { y: y - pitch * 0.26, duration: 190, ease: 'Quad.easeOut' },
+            { y, duration: 170, ease: 'Quad.easeIn' },
+            { y: y - pitch * 0.07, duration: 120, ease: 'Quad.easeOut' },
+            { y, duration: 120, ease: 'Quad.easeIn' },
+          ],
+        });
+      }
+    } else this.signatureMotion(reward.treasureId, treasure, pitch);
+    // 1. The burst at the treasure: big pieces leave a beat after the small ones.
+    const confetti = rigFor('confetti');
+    confettiBurst(this, confetti, treasure.x, treasure.y, pitch * 0.26, D.fx, 10);
+    this.time.delayedCall(60, () => confettiBurst(this, confetti, treasure.x, treasure.y, pitch * 0.42, D.fx, 14));
+    this.sparkle.explode(12, treasure.x, treasure.y);
+    // 2. A ring of gold sparkles travels out through the hedge.
+    this.time.delayedCall(120, () => this.hedgeRipple(treasure.x, treasure.y));
+    // 3. Leaves and petals shaken loose from the canopy drift over the whole screen.
+    this.time.delayedCall(250, () => canopyShower(this, confetti, this.vw, [pitch * 0.5, pitch * 0.8], D.fx - 1, first ? 16 : 8));
+  }
 
-    // 3. Treasure travels to its collection slot.
-    later(1750, () => this.flyToCollection(reward));
-    later(2700, () => this.finishCelebration(false));
+  private hedgeRipple(x: number, y: number): void {
+    const { layout } = this.ctrl.state;
+    if (!layout) return;
+    const b = layout.board;
+    const far = Math.max(...[b.x, b.x + b.w].flatMap((bx) => [b.y, b.y + b.h].map((by) => Math.hypot(bx - x, by - y))));
+    let lastR = 0;
+    this.tweens.addCounter({
+      from: 0,
+      to: far,
+      duration: 700,
+      ease: 'Sine.easeOut',
+      onUpdate: (tw) => {
+        const r = tw.getValue() ?? 0;
+        if (r - lastR < 26) return;
+        lastR = r;
+        const n = Math.max(6, Math.round((Math.PI * 2 * r) / 40));
+        const off = Math.random() * Math.PI * 2;
+        for (let i = 0; i < n; i++) {
+          const a = off + (i / n) * Math.PI * 2;
+          const px = x + Math.cos(a) * r;
+          const py = y + Math.sin(a) * r;
+          if (px < b.x || px > b.x + b.w || py < b.y || py > b.y + b.h) continue;
+          if (Math.random() < 0.45) this.sparkle.emitParticleAt(px, py, 1);
+        }
+      },
+    });
+  }
+
+  /** The gift: the treasure rises out of the maze to hero size and holds still; the board dims a little under it. */
+  private revealTreasure(): void {
+    const spots = this.stageSpots();
+    const t = this.treasure;
+    if (!spots || !t) return;
+    this.tweens.killTweensOf(t);
+    t.setDepth(D.fly);
+    this.treasureRig?.container.setDepth(D.fly);
+    this.fade(this.treasureGlow, 0, 200);
+    const scale = spots.hero.size / Math.max(t.width, t.height);
+    this.tweens.add({ targets: t, x: spots.hero.x, y: spots.hero.y, scaleX: Math.sign(t.scaleX || 1) * scale, scaleY: scale, angle: 0, duration: 480, ease: 'Cubic.easeOut' });
+    // The 700 ms pause is the gift: one slow turn, nothing else moves.
+    this.tweens.add({ targets: t, angle: { from: -6, to: 6 }, delay: 480, duration: 350, yoyo: true, ease: 'Sine.easeInOut' });
+    this.dimBoard(0.82, 300);
+  }
+
+  private dimBoard(to: number, ms: number): void {
+    const board = this.board;
+    if (!board) return;
+    const from = (board.getData('dim') as number | undefined) ?? 1;
+    const k = { v: from };
+    this.tweens.add({
+      targets: k,
+      v: to,
+      duration: ms,
+      onUpdate: () => {
+        const c = Math.round(255 * k.v);
+        board.setTint(Phaser.Display.Color.GetColor(c, c, c)).setData('dim', k.v);
+      },
+    });
+  }
+
+  /** The chest hops down from its button to the stage and opens on landing. */
+  private chestToStage(): void {
+    const spots = this.stageSpots();
+    const stage = ASSETS.chest?.stage;
+    if (!spots || !stage) return;
+    this.chest?.destroy();
+    const pivot = ASSETS.chest?.lidPivot ?? [0.92, 0.42];
+    const base = this.add.image(0, 0, 'chest-stage-base').setOrigin(0.5, 1);
+    const lid = this.add.image((pivot[0] - 0.5) * stage.width, (pivot[1] - 1) * stage.height, 'chest-stage-lid').setOrigin(pivot[0], pivot[1]);
+    const open = this.add.image(0, 0, 'chest-stage-open').setOrigin(0.5, 1).setVisible(false);
+    const chest = this.add.container(0, 0, [base, lid, open]).setDepth(D.fly - 1);
+    chest.setData('open', open).setData('lid', lid).setData('base', base);
+    this.chest = chest;
+    const s1 = spots.chest.w / stage.width;
+    const btn = this.ui.rectOf('collection');
+    const from = btn ? { x: btn.x + btn.width / 2, y: btn.y + btn.height * 0.85, s: (btn.width * 0.9) / stage.width } : { x: this.vw - 40, y: 60, s: s1 * 0.3 };
+    const to = { x: spots.chest.x, y: spots.chest.bottom };
+    chest.setPosition(from.x, from.y).setScale(from.s);
+    this.ui.setChestAway?.(true);
+    this.ctrl.sfx('pop');
+    const k = { t: 0 };
+    const peak = Math.min(from.y, to.y) - spots.chest.h * 0.6;
+    this.tweens.add({
+      targets: k,
+      t: 1,
+      duration: 420,
+      ease: 'Sine.easeInOut',
+      onUpdate: () => {
+        const t = k.t;
+        chest.setPosition(Phaser.Math.Linear(from.x, to.x, t), (1 - t) * (1 - t) * from.y + 2 * (1 - t) * t * peak + t * t * to.y);
+        chest.setScale(Phaser.Math.Linear(from.s, s1, t));
+      },
+      onComplete: () => {
+        if (chest !== this.chest) return;
+        this.ctrl.sfx('ui-wood');
+        this.sand.explode(5, to.x, to.y);
+        this.chestOpen(true);
+        this.squash(chest, s1, 0.08);
+      },
+    });
+  }
+
+  /** Open and closed swap at once (no see-through blend), as on the button. */
+  private chestOpen(open: boolean): void {
+    const chest = this.chest;
+    if (!chest) return;
+    (chest.getData('open') as Phaser.GameObjects.Image).setVisible(open);
+    (chest.getData('base') as Phaser.GameObjects.Image).setVisible(!open);
+    (chest.getData('lid') as Phaser.GameObjects.Image).setVisible(!open);
+  }
+
+  /** A landing squash that springs back (scale only; ζ 0.5). */
+  private squash(o: Phaser.GameObjects.Container | Phaser.GameObjects.Image, s: number, amount: number): void {
+    const q = { t: 0 };
+    this.tweens.add({
+      targets: q,
+      t: 1,
+      duration: 420,
+      onUpdate: () => {
+        const sq = amount * (1 - spring(q.t * 0.42, 0.5, 3));
+        o.setScale(s * (1 + sq), s * (1 - sq));
+      },
+      onComplete: () => o.setScale(s),
+    });
+  }
+
+  /** The treasure lifts a little, then one arc into the open chest (no spin), and slips behind its front. */
+  private treasureIntoChest(): void {
+    const spots = this.stageSpots();
+    const t = this.treasure;
+    const { layout } = this.ctrl.state;
+    if (!spots || !t || !layout) return;
+    this.tweens.killTweensOf(t);
+    this.fade(this.treasureGlow, 0, 160);
+    t.setDepth(D.fly);
+    this.treasureRig?.container.setDepth(D.fly);
+    const lift = layout.transform.pitch * 0.4;
+    const from = { x: t.x, y: t.y - lift };
+    const mouth = { x: spots.chest.x, y: spots.chest.bottom - spots.chest.h * 0.62 };
+    const s0 = Math.abs(t.scaleY);
+    const s1 = (spots.chest.w * 0.5) / Math.max(t.width, t.height);
+    this.tweens.add({ targets: t, y: from.y, duration: 140, ease: 'Sine.easeOut' });
+    const k = { t: 0 };
+    const peak = Math.min(from.y, mouth.y) - Math.max(40, Math.abs(mouth.x - from.x) * 0.25);
+    this.time.delayedCall(140, () => this.ctrl.sfx('reward-fly'));
+    this.tweens.add({
+      targets: k,
+      t: 1,
+      delay: 140,
+      duration: 520,
+      ease: 'Sine.easeInOut',
+      onUpdate: () => {
+        const u = k.t;
+        const x = Phaser.Math.Linear(from.x, mouth.x, u);
+        const y = (1 - u) * (1 - u) * from.y + 2 * (1 - u) * u * peak + u * u * mouth.y;
+        const dx = mouth.x - from.x;
+        const dy = 2 * (1 - u) * (peak - from.y) + 2 * u * (mouth.y - peak);
+        const tilt = Phaser.Math.Clamp(Phaser.Math.RadToDeg(Math.atan2(dy, Math.abs(dx) + 1e-6)) * 0.25, -25, 25);
+        const s = Phaser.Math.Linear(s0, s1, u);
+        t.setPosition(x, y).setScale(Math.sign(t.scaleX || 1) * s, s).setAngle(tilt);
+        // Over the rim it slips behind the chest's front wall.
+        if (u > 0.82) {
+          t.setDepth(D.fly - 2);
+          this.treasureRig?.container.setDepth(D.fly - 2);
+        }
+      },
+    });
+  }
+
+  /** Caught: the chest squashes and bounces, sparkles from its mouth; shut = the lid snaps closed too. */
+  private chestCatch(shut: boolean): void {
+    const chest = this.chest;
+    const spots = this.stageSpots();
+    if (!chest || !spots) return;
+    const s = (ASSETS.chest?.stage?.width ?? 512) > 0 ? spots.chest.w / (ASSETS.chest?.stage?.width ?? 512) : chest.scaleX;
+    this.squash(chest, s, 0.1);
+    this.sparkle.explode(6, spots.chest.x, spots.chest.bottom - spots.chest.h * 0.7);
+    this.ctrl.sfx('chest');
+    this.dimBoard(1, 300);
+    if (!shut) return;
+    this.treasure?.setVisible(false);
+    this.treasureFlown = true;
+    this.chestOpen(false);
+    const lid = chest.getData('lid') as Phaser.GameObjects.Image;
+    this.tweens.chain({
+      targets: lid,
+      tweens: [
+        { angle: 2, duration: 60 },
+        { angle: -3, duration: 90 },
+        { angle: 0.8, duration: 90 },
+        { angle: 0, duration: 120 },
+      ],
+    });
+  }
+
+  /** The chest hops home to its button and the button takes it back. */
+  private chestHome(instant: boolean): void {
+    const chest = this.chest;
+    if (!chest) {
+      this.ui.setChestAway?.(false);
+      return;
+    }
+    const done = (): void => {
+      if (this.chest === chest) this.chest = null;
+      chest.destroy();
+      this.ui.setChestAway?.(false);
+      this.ui.pulse('collection');
+    };
+    const btn = this.ui.rectOf('collection');
+    if (instant || !btn || this.reduced) {
+      done();
+      return;
+    }
+    this.chestOpen(false);
+    const stage = ASSETS.chest?.stage;
+    const from = { x: chest.x, y: chest.y, s: chest.scaleX };
+    const to = { x: btn.x + btn.width / 2, y: btn.y + btn.height * 0.85, s: (btn.width * 0.9) / (stage?.width ?? 512) };
+    const peak = Math.min(from.y, to.y) - 60;
+    const k = { t: 0 };
+    this.tweens.add({
+      targets: k,
+      t: 1,
+      duration: 380,
+      ease: 'Sine.easeInOut',
+      onUpdate: () => {
+        const u = k.t;
+        chest.setPosition(Phaser.Math.Linear(from.x, to.x, u), (1 - u) * (1 - u) * from.y + 2 * (1 - u) * u * peak + u * u * to.y).setScale(Phaser.Math.Linear(from.s, to.s, u));
+      },
+      onComplete: done,
+    });
+  }
+
+  /**
+   * Act 2 begins: the reward is the UI's from here. The collection opens out
+   * of the chest's mouth; the treasure crosses into it (the HTML copy takes
+   * over one frame later); behind the overlay the chest goes home and the
+   * friend ducks (she pops up again when the collection closes).
+   */
+  private startJourney(): void {
+    const c = this.celebration;
+    const t = this.treasure;
+    if (!c || c.done) return;
+    c.journey = true;
+    const reward = c.reward;
+    const from = t ? { x: t.x, y: t.y, size: Math.max(t.displayWidth, t.displayHeight) } : null;
+    if (!this.ui.rewardJourney || !from) {
+      // No act 2 available: shut the lid on it and take it home.
+      this.chestCatch(true);
+      this.time.delayedCall(200, () => this.chestHome(false));
+      this.time.delayedCall(500, () => this.finishCelebration(false));
+      return;
+    }
+    this.finishCelebration(false);
+    this.ui.rewardJourney({ treasureId: reward.treasureId, from });
+    this.time.delayedCall(16, () => {
+      this.treasure?.setVisible(false);
+      this.treasureGlow?.setVisible(false);
+      this.treasureFlown = true;
+    });
+    this.time.delayedCall(500, () => this.chestHome(true));
+    const friend = this.companion;
+    if (friend && !this.reduced) {
+      this.time.delayedCall(150, () => {
+        if (friend !== this.companion || !this.ctrl.state.overlay) return;
+        this.friendAwayForCollection = true;
+        this.duckPlants(this.companionPlants);
+        this.duckCompanion(friend, () => undefined);
+      });
+    }
   }
 
   private signatureMotion(id: TreasureId, img: Phaser.GameObjects.Image, pitch: number): void {
@@ -1693,11 +2121,29 @@ export class GameScene extends Phaser.Scene {
     for (const t of c.timers) t.remove();
     c.flyer?.destroy();
     this.celebration = null;
+    if (this.chest) this.chestHome(true);
+    this.board?.clearTint().setData('dim', 1);
   }
 
-  private finishCelebration(skipped: boolean): void {
+  /**
+   * The ceremony ends (or is skipped: a tap, a resize). A tap during a new
+   * treasure's act 1 goes straight to act 2; a resize ends in the solved maze.
+   */
+  private finishCelebration(skipped: boolean, resized = false): void {
     const c = this.celebration;
     if (!c || c.done) return;
+    if (skipped && !resized && c.reward.firstFind && !c.journey && !this.reduced && this.ui.rewardJourney && this.chestReady()) {
+      for (const t of c.timers) t.remove();
+      c.timers = [];
+      const spots = this.stageSpots();
+      const t = this.treasure;
+      if (t) this.tweens.killTweensOf(t);
+      this.board?.clearTint().setData('dim', 1);
+      if (spots && t) t.setPosition(spots.hero.x, spots.hero.y).setScale(spots.hero.size / Math.max(t.width, t.height)).setAngle(0);
+      this.stampAllPrints();
+      this.startJourney();
+      return;
+    }
     c.done = true;
     for (const t of c.timers) t.remove();
     if (skipped) {
@@ -1709,12 +2155,25 @@ export class GameScene extends Phaser.Scene {
       this.treasureFlown = true;
       this.treasure?.setVisible(false);
       this.treasureGlow?.setVisible(false);
-      this.ui.pulse('collection');
+      this.board?.clearTint().setData('dim', 1);
+      this.chestHome(true);
+      if (!this.chest) this.ui.pulse('collection');
+      if (!this.reduced) this.stampAllPrints();
     }
-    this.drawTrail(false);
+    // The solved line's glow eases off instead of going out in one frame.
+    if (this.reduced) this.drawTrail(false);
+    else {
+      const k = { v: 1 };
+      this.tweens.add({ targets: k, v: 0, duration: 300, delay: c.journey ? 600 : 0, onUpdate: () => this.drawTrail(k.v), onComplete: () => this.drawTrail(false) });
+    }
     this.ctrl.finishCelebration();
-    // The friend's paw prints trot along the path the child drew.
-    if (!this.reduced) this.time.delayedCall(skipped ? 100 : 350, () => this.walkPrints());
+  }
+
+  /** Prints for a skipped run: all at once, no patter. */
+  private stampAllPrints(): void {
+    const { layout, session } = this.ctrl.state;
+    if (!layout || this.prints.length || this.solvedTrail.length < 2) return;
+    printStamps(this.solvedTrail, layout.transform.pitch, session?.characterId === 'giganto').forEach((st, i) => this.pressPrint(st, i, false));
   }
 
   // ---------------------------------------------------------------------------
@@ -1771,43 +2230,56 @@ export class GameScene extends Phaser.Scene {
     this.prints = [];
   }
 
-  /** Paw prints trotting along the solved path, from the entrance to the treasure. */
-  private walkPrints(): void {
-    const { layout, session, screen } = this.ctrl.state;
-    if (!layout || !session || screen !== 'reward') return;
-    this.clearPrints();
-    const pts = this.trailPointsOnScreen();
-    if (pts.length < 2) return;
-    const pitch = layout.transform.pitch;
-    const big = session.characterId === 'giganto';
-    // Prints walk on the sand just beside the golden trail, alternating feet.
-    const step = pitch * (big ? 0.5 : 0.42);
-    const size = pitch * (big ? 0.3 : 0.24);
-    const side = pitch * 0.15;
-    const stamps: Array<{ x: number; y: number; a: number }> = [];
-    let carry = step * 0.5;
-    let n = 0;
-    for (let i = 1; i < pts.length; i++) {
-      const a = pts[i - 1] as Point;
-      const b = pts[i] as Point;
-      const len = Math.hypot(b.x - a.x, b.y - a.y);
-      const dir = Math.atan2(b.y - a.y, b.x - a.x);
-      let d = carry;
-      while (d <= len) {
-        const k = d / len;
-        const s = n++ % 2 === 0 ? 1 : -1;
-        stamps.push({ x: a.x + (b.x - a.x) * k - Math.sin(dir) * side * s, y: a.y + (b.y - a.y) * k + Math.cos(dir) * side * s, a: dir });
-        d += step;
-      }
-      carry = d - len;
+  /** Prints sink into the sand in walk order (≤ 600 ms in all) when the next maze comes. */
+  private sinkPrints(): void {
+    const prints = this.prints;
+    this.prints = [];
+    if (this.reduced) {
+      for (const p of prints) p.destroy();
+      return;
     }
-    const gap = Math.min(70, 1600 / Math.max(1, stamps.length));
-    stamps.forEach((st, i) => {
-      const img = this.add.image(st.x, st.y, 'paw').setDepth(D.trail + 1).setRotation(st.a + Math.PI / 2).setAlpha(0);
-      const scale = size / img.width;
-      img.setScale(scale * 1.4);
-      this.prints.push(img);
-      this.tweens.add({ targets: img, alpha: 0.95, scale, duration: 180, delay: i * gap, ease: 'Back.easeOut' });
+    const gap = Math.min(30, 380 / Math.max(1, prints.length));
+    prints.forEach((p, i) => {
+      this.tweens.killTweensOf(p);
+      this.tweens.add({ targets: p, scale: p.scale * 0.85, alpha: 0, duration: 220, delay: i * gap, ease: 'Sine.easeIn', onComplete: () => p.destroy() });
+    });
+  }
+
+  /** The solved line draws itself back from the entrance into the clearing (320 ms, ease-in), shedding gold. */
+  private retractTrail(): void {
+    const pts = this.solvedTrail;
+    this.solvedTrail = [];
+    if (pts.length < 2 || this.reduced) return;
+    const g = this.add.graphics().setDepth(D.trail);
+    const w = this.inkWidth();
+    const lens = [0];
+    for (let i = 1; i < pts.length; i++) lens.push((lens[i - 1] as number) + Math.hypot((pts[i] as Point).x - (pts[i - 1] as Point).x, (pts[i] as Point).y - (pts[i - 1] as Point).y));
+    const total = lens[lens.length - 1] as number;
+    let shed = 0;
+    this.tweens.addCounter({
+      from: 0,
+      to: total,
+      duration: 320,
+      ease: 'Cubic.easeIn',
+      onUpdate: (tw) => {
+        const d = tw.getValue() ?? 0;
+        let i = 1;
+        while (i < pts.length - 1 && (lens[i] as number) < d) i++;
+        const a = pts[i - 1] as Point;
+        const b = pts[i] as Point;
+        const seg = Math.max(1e-6, (lens[i] as number) - (lens[i - 1] as number));
+        const t = Math.min(1, Math.max(0, (d - (lens[i - 1] as number)) / seg));
+        const head = { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
+        const rest = [head, ...pts.slice(i)];
+        g.clear();
+        this.strokeTrail(g, rest, w + 4, TRAIL.outline);
+        this.strokeTrail(g, rest, w, TRAIL.core);
+        if (shed < 8 && d / total > shed / 8) {
+          shed++;
+          this.sparkle.emitParticleAt(head.x, head.y, 1);
+        }
+      },
+      onComplete: () => g.destroy(),
     });
   }
 
@@ -1916,4 +2388,54 @@ export class GameScene extends Phaser.Scene {
       this.markerGlow.setDisplaySize(w * 6 * k, w * 6 * k);
     }
   }
+}
+
+interface Celebration {
+  timers: Phaser.Time.TimerEvent[];
+  flyer: Phaser.GameObjects.Image | null;
+  done: boolean;
+  reward: Reward;
+  /** Act 2 (the collection) has started. */
+  journey: boolean;
+}
+
+interface PrintStamp {
+  x: number;
+  y: number;
+  a: number;
+  /** Distance along the line where the light presses it. */
+  d: number;
+  size: number;
+}
+
+/** Prints on the sand just beside the solved line, alternating feet. */
+function printStamps(pts: Point[], pitch: number, big: boolean): PrintStamp[] {
+  const step = pitch * (big ? 0.5 : 0.42);
+  const size = pitch * (big ? 0.3 : 0.24);
+  const side = pitch * 0.15;
+  const out: PrintStamp[] = [];
+  let carry = step * 0.5;
+  let walked = 0;
+  let n = 0;
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1] as Point;
+    const b = pts[i] as Point;
+    const len = Math.hypot(b.x - a.x, b.y - a.y);
+    const dir = Math.atan2(b.y - a.y, b.x - a.x);
+    let d = carry;
+    while (d <= len) {
+      const k = d / len;
+      const s = n++ % 2 === 0 ? 1 : -1;
+      out.push({ x: a.x + (b.x - a.x) * k - Math.sin(dir) * side * s, y: a.y + (b.y - a.y) * k + Math.cos(dir) * side * s, a: dir, d: walked + d, size });
+      d += step;
+    }
+    carry = d - len;
+    walked += len;
+  }
+  return out;
+}
+
+function mixColor(a: number, b: number, t: number): number {
+  const c = Phaser.Display.Color.Interpolate.ColorWithColor(Phaser.Display.Color.ValueToColor(a), Phaser.Display.Color.ValueToColor(b), 100, Math.round(t * 100));
+  return Phaser.Display.Color.GetColor(c.r, c.g, c.b);
 }

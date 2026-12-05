@@ -73,3 +73,55 @@ export function confettiBurst(scene: Phaser.Scene, asset: RigAsset | null, x: nu
     },
   });
 }
+
+/**
+ * Leaves and petals shaken loose from the canopy (TRAILER_POLISH.md §2.6,
+ * layer 3): `count` pieces spawn along the top edge over `spreadMs`, drift
+ * down slowly (gravity well under a burst's), flip and sway, and fade out at
+ * the end of `lifeMs`. Ambient: under the hero, above the board.
+ */
+export function canopyShower(scene: Phaser.Scene, asset: RigAsset | null, width: number, size: [number, number], depth: number, count = 16, spreadMs = 600, lifeMs = 2600): void {
+  if (!asset || !scene.textures.exists(RIG_ATLAS_KEY) || !asset.parts.length) return;
+  const [cw, ch] = asset.canvas;
+  const rand = (a: number, b: number): number => a + Math.random() * (b - a);
+  const pieces = Array.from({ length: count }, (_, i) => {
+    const part = asset.parts[(i * 7) % asset.parts.length]!;
+    const s = rand(size[0], size[1]) / Math.max(1, asset.size[0] / 3);
+    const img = scene.add
+      .image(rand(0.04, 0.96) * width, -s * 40, RIG_ATLAS_KEY, part.frame)
+      .setOrigin(part.pivot[0] / cw, part.pivot[1] / ch)
+      .setDepth(depth)
+      .setScale(s)
+      .setAngle(rand(0, 360))
+      .setVisible(false);
+    const gravity = rand(5.2, 6.4) * size[0];
+    const f: PieceFlight = { vx: rand(-1.2, 1.2) * size[0], vy: rand(0.5, 1.5) * size[0], gravity, spin: rand(-120, 120), flipHz: rand(0.8, 1.4), phase: rand(0, TAU) };
+    return { img, f, s, x0: img.x, y0: -size[1] * 0.6, born: rand(0, spreadMs), sway: rand(0.6, 1.1) * size[0], swayHz: rand(0.35, 0.6), a0: img.angle };
+  });
+  const total = spreadMs + lifeMs;
+  scene.tweens.addCounter({
+    from: 0,
+    to: total,
+    duration: total,
+    onUpdate: (tw) => {
+      const ms = tw.getValue() ?? 0;
+      for (const p of pieces) {
+        if (!p.img.active) continue;
+        const age = ms - p.born;
+        if (age < 0) continue;
+        const t = age / 1000;
+        const o = pieceOffset(p.f, t);
+        const fade = Math.min(1, Math.max(0, (lifeMs - age) / (lifeMs * 0.25)));
+        p.img
+          .setVisible(age < lifeMs)
+          .setPosition(p.x0 + o.x + Math.sin(TAU * p.swayHz * t) * p.sway, p.y0 + o.y)
+          .setAngle(p.a0 + p.f.spin * t)
+          .setScale(p.s * Math.cos(TAU * p.f.flipHz * t + p.f.phase), p.s)
+          .setAlpha(fade);
+      }
+    },
+    onComplete: () => {
+      for (const p of pieces) p.img.destroy();
+    },
+  });
+}
