@@ -19,10 +19,11 @@ Owner review of the build, 5–6 December 2026:
 6. **Button labels are always one line** ("Kolejna przygoda" never wraps): the button grows to the
    left (never beside the maze, never over the entrance stub, never over the friend), and only a
    very short rail (a landscape phone) makes the label smaller.
-7. **The friend cheers only in the reward** (the solve, the chest catching the treasure, the
-   treasure landing in its nest). Tapping a treasure in the collection does not make her cheer;
-   repetitive, low-effort triggers of the same effect are not wanted. Tapping the friend herself
-   keeps its small hop and cheer.
+7. **The friend cheers once per treasure: at the solve.** She holds her happy face (and, for
+   Tiny, the awe pose at the gift) through the ceremony; no second cheer when the chest catches
+   the treasure, none in the collection (not when it opens, not at the landing). Tapping a treasure
+   or the friend in the collection only makes her blink. Repetitive, low-effort triggers of the
+   same effect are not wanted (owner, 6 December 2026).
 
 Everything else in section 4a (code only) is approved to build. New art in 4b other than A1/A3/A6
 follows the same rule: pilot, then owner review.

@@ -177,8 +177,8 @@ export class CollectionLife {
     this.friendState = 'waiting';
     this.friend.classList.add('waiting');
     this.later(700, () => {
-      this.enterFriend('pop', 'cheer');
-      this.later(200, () => this.cheer(4, 90));
+      // Opening the collection is not a celebration: she just looks in, smiling.
+      this.enterFriend('pop', 'content');
     });
     this.startAmbient(1600);
   }
@@ -197,7 +197,7 @@ export class CollectionLife {
       this.j.landed = true;
       this.d.rerender();
       this.fade(true);
-      this.enterFriend('static', 'cheer');
+      this.enterFriend('static', 'content');
       ctrl.sfx('badge');
       this.later(600, () => this.complete());
       return;
@@ -221,11 +221,11 @@ export class CollectionLife {
     this.friendState = 'waiting';
     this.friend.classList.add('waiting');
 
-    // 450: it lifts 24 px; the friend pops up cheering.
+    // 450: it lifts 24 px; the friend pops up, smiling (her cheer was at the solve).
     const lifted = { ...start, y: start.y - 24 };
     this.later(450, () => {
       this.play(art, [{ transform: start.css }, { transform: lifted.css }], { duration: 280, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)', fill: 'forwards' });
-      this.enterFriend('pop', 'cheer');
+      this.enterFriend('pop', 'content');
     });
     // 650: its nest answers before it leaves; the friend turns to look (awe; the content smile until A6).
     this.later(650, () => {
@@ -283,8 +283,7 @@ export class CollectionLife {
         this.play(n, [{ translate: '0 0' }, { translate: `${dx}px ${dy}px`, offset: 0.35 }, { translate: '0 0' }], { duration: 300, easing: 'ease-out' });
       }
     });
-    this.hop();
-    this.cheer(4, 90);
+    // The landing is the treasure's moment; she already cheered at the solve.
   }
 
   /** The journey's finished state: treasure home, name shown, friend content, the button there. */
@@ -602,40 +601,13 @@ export class CollectionLife {
     this.friend.dataset['pose'] = p;
   }
 
-  /** Cheer: her two cheer frames in turn (`n` swaps, `ms` each), then back to her resting face. */
-  private cheer(n: number, ms: number): void {
-    if (this.friendState !== 'up') return;
-    for (const t of this.poseTimers) window.clearTimeout(t);
-    this.poseTimers = [];
-    if (this.reduced) {
-      this.friend.dataset['pose'] = 'cheer';
-      this.poseTimers.push(window.setTimeout(() => this.setPose(this.base), 900));
-      return;
-    }
-    for (let i = 0; i < n; i++) this.poseTimers.push(window.setTimeout(() => (this.friend.dataset['pose'] = i % 2 ? 'cheer2' : 'cheer'), i * ms));
-    this.poseTimers.push(window.setTimeout(() => (this.friend.dataset['pose'] = 'cheer'), n * ms));
-    this.poseTimers.push(window.setTimeout(() => this.setPose(this.base), n * ms + 260));
-  }
-
-  /** A tapped treasure: the friend's small cheer. */
-  friendCheer(ms: number): void {
-    if (this.friendState !== 'up' || (this.j && !this.j.done)) return;
-    for (const t of this.poseTimers) window.clearTimeout(t);
-    this.poseTimers = [];
-    this.friend.dataset['pose'] = 'cheer';
-    this.poseTimers.push(window.setTimeout(() => this.setPose(this.base), ms));
-  }
-
-  private hop(): void {
-    if (this.reduced) return;
-    this.play(this.friendBody, [{ transform: 'translateY(0) scale(1, 1)' }, { transform: 'translateY(0) scale(1.04, 0.95)', offset: 0.15 }, { transform: 'translateY(-7%) scale(0.98, 1.03)', offset: 0.45 }, { transform: 'translateY(0) scale(1.03, 0.97)', offset: 0.75 }, { transform: 'translateY(0) scale(1, 1)' }], { duration: 420, easing: 'ease-out' });
-  }
-
+  /** A tapped friend in the collection only blinks at the child (no cheer, no sound to repeat). */
   private tapFriend(): void {
-    if (this.friendState !== 'up') return;
-    this.d.ctrl.sfx('friend-tap', 0.7);
-    this.hop();
-    this.friendCheer(500);
+    if (this.friendState !== 'up' || this.friend.dataset['pose'] === 'blink') return;
+    for (const t of this.poseTimers) window.clearTimeout(t);
+    this.poseTimers = [];
+    this.setPose('blink');
+    this.poseTimers.push(window.setTimeout(() => this.setPose(this.base), 160));
   }
 
   /** She blinks every 2.6–5.5 s (sometimes twice), only from her plain resting face. */

@@ -1571,7 +1571,8 @@ export class GameScene extends Phaser.Scene {
     };
     const first = reward.firstFind;
     const friend = this.companion;
-    // Her joy has a floor: she is never on the plain idle while the treasure performs.
+    // One cheer, at the solve (owner, 6 December 2026): she holds her happy face through the
+    // ceremony and never cheers again for the same treasure.
     friend?.cheer((first ? 3900 : 2600) + 800);
     this.ctrl.sfx('maze-arrive');
     later(300, () => this.ctrl.audio.jingle('jingle-success'));
@@ -1621,35 +1622,20 @@ export class GameScene extends Phaser.Scene {
     if (first) {
       later(1700, () => {
         this.revealTreasure();
-        // The gift: she holds her breath with the child (awe, A6; others hold the content smile).
-        friend?.awe(780);
+        // The gift: she holds her breath with the child until the chest has it (awe, A6;
+        // others hold the content smile).
+        friend?.awe(2100);
       });
       later(2200, () => this.ui.celebrationBanner(reward, 1500));
-      later(2500, () => {
-        this.chestToStage();
-        friend?.react('encouragement', true);
-      });
+      later(2500, () => this.chestToStage());
       later(3050, () => this.treasureIntoChest());
-      // Her wave ends ≈ 3.3 s: a short wind-up and the cheer peaks at the catch (no idle between).
-      later(3250, () => friend?.anticipate(100));
-      later(3350, () => friend?.cheer(3000));
-      later(3700, () => {
-        this.chestCatch(false);
-        if (friend) this.hop(friend.sprite, 0.06);
-      });
+      later(3700, () => this.chestCatch(false));
       later(3900, () => this.startJourney());
     } else {
       later(1300, () => this.ui.celebrationBanner(reward, 2000));
-      later(1500, () => {
-        this.chestToStage();
-        friend?.react('encouragement', true);
-      });
+      later(1500, () => this.chestToStage());
       later(1750, () => this.treasureIntoChest());
-      later(2300, () => {
-        this.chestCatch(true);
-        friend?.cheer(2200);
-        if (friend) this.hop(friend.sprite, 0.06);
-      });
+      later(2300, () => this.chestCatch(true));
       later(2400, () => this.chestHome(false));
       later(2600, () => this.finishCelebration(false));
     }
