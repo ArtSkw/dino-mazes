@@ -1624,10 +1624,11 @@ export class GameScene extends Phaser.Scene {
         friend?.react('encouragement', true);
       });
       later(3050, () => this.treasureIntoChest());
-      later(3550, () => friend?.anticipate(100));
+      // Her wave ends ≈ 3.3 s: a short wind-up and the cheer peaks at the catch (no idle between).
+      later(3250, () => friend?.anticipate(100));
+      later(3350, () => friend?.cheer(3000));
       later(3700, () => {
         this.chestCatch(false);
-        friend?.cheer(2600);
         if (friend) this.hop(friend.sprite, 0.06);
       });
       later(3900, () => this.startJourney());
@@ -1654,13 +1655,34 @@ export class GameScene extends Phaser.Scene {
     const stage = ASSETS.chest?.stage;
     if (!layout || !stage) return null;
     const b = layout.board;
-    const cw = Math.min(this.vw * 0.26, this.vh * 0.22, b.w * 0.46);
-    const ch = cw * (stage.height / stage.width);
-    const bottom = Math.min(b.y + b.h * 0.94, this.vh - 10);
+    const aspect = stage.height / stage.width;
     const size = Math.min(this.vw * 0.3, this.vh * 0.24, b.w * 0.5);
-    const x = b.x + b.w / 2;
-    const y = Math.max(b.y + size * 0.55, bottom - ch - size * 0.62);
-    return { hero: { x, y, size }, chest: { x, bottom, w: cw, h: ch } };
+    let cw = Math.min(this.vw * 0.26, this.vh * 0.22, b.w * 0.46);
+    // Never on the child's route if the screen has free sand: below the board
+    // (portrait) or beside it, on the side away from the friend (landscape).
+    const fr = layout.friendVisible;
+    const nextBtn = layout.next;
+    const below = this.vh - (b.y + b.h);
+    const rightFree = this.vw - (b.x + b.w);
+    let chest: { x: number; bottom: number; w: number; h: number };
+    if (below >= Math.min(cw * aspect, 150) + 16) {
+      cw = Math.min(cw, (below - 16) / aspect);
+      const left = fr ? fr.x + fr.w + 8 : 12;
+      const right = nextBtn.y < b.y + b.h + cw * aspect ? nextBtn.x - 8 : this.vw - 12;
+      const x = Phaser.Math.Clamp(b.x + b.w / 2, left + cw / 2, right - cw / 2);
+      chest = { x, bottom: this.vh - Math.max(8, (below - cw * aspect) / 2), w: cw, h: cw * aspect };
+    } else if (rightFree >= 120) {
+      cw = Math.min(cw, rightFree - 24);
+      const bottom = Math.min(this.vh - 8, nextBtn.y - 10);
+      chest = { x: b.x + b.w + rightFree / 2, bottom, w: cw, h: cw * aspect };
+    } else {
+      const bottom = Math.min(b.y + b.h * 0.94, this.vh - 10);
+      chest = { x: b.x + b.w / 2, bottom, w: cw, h: cw * aspect };
+    }
+    // The gift floats over the middle of the board, the chest's way when it stands below.
+    const x = chest.x < b.x + b.w ? chest.x : b.x + b.w / 2;
+    const y = chest.bottom > b.y + b.h ? b.y + b.h / 2 : Math.max(b.y + size * 0.55, chest.bottom - chest.h - size * 0.62);
+    return { hero: { x: Phaser.Math.Clamp(x, b.x + size / 2, b.x + b.w - size / 2), y, size }, chest };
   }
 
   private chestReady(): boolean {
@@ -1835,9 +1857,10 @@ export class GameScene extends Phaser.Scene {
   /** One print pressed into the sand: no fade-in, a 25 % press that settles, two grains, a soft pat. */
   private pressPrint(st: PrintStamp, i: number, pat: boolean): void {
     const painted = this.textures.exists('paw-painted');
-    const img = this.add.image(st.x, st.y, painted ? 'paw-painted' : 'paw').setDepth(D.trail + 1).setRotation(st.a + Math.PI / 2).setAlpha(painted ? 1 : 0.9);
+    // Under the golden line, pressed into the sand: never louder than the line.
+    const img = this.add.image(st.x, st.y, painted ? 'paw-painted' : 'paw').setDepth(D.trail - 1).setRotation(st.a + Math.PI / 2).setAlpha(painted ? 0.8 : 0.7);
     // The painted impression carries its own sand rim, so it is drawn a little larger.
-    const scale = (st.size * (painted ? 1.35 : 1)) / img.width;
+    const scale = (st.size * (painted ? 1.25 : 1)) / img.width;
     img.setScale(scale * 1.25);
     this.prints.push(img);
     this.tweens.add({ targets: img, scale, duration: 110, ease: 'Back.easeOut' });
@@ -2033,7 +2056,7 @@ export class GameScene extends Phaser.Scene {
     const from = { x: t.x, y: t.y - lift };
     const mouth = { x: spots.chest.x, y: spots.chest.bottom - spots.chest.h * 0.62 };
     const s0 = Math.abs(t.scaleY);
-    const s1 = (spots.chest.w * 0.5) / Math.max(t.width, t.height);
+    const s1 = (spots.chest.w * 0.36) / Math.max(t.width, t.height);
     this.tweens.add({ targets: t, y: from.y, duration: 140, ease: 'Sine.easeOut' });
     const k = { t: 0 };
     const peak = Math.min(from.y, mouth.y) - Math.max(40, Math.abs(mouth.x - from.x) * 0.25);
@@ -2563,9 +2586,9 @@ interface PrintStamp {
 
 /** Prints on the sand just beside the solved line, alternating feet. */
 function printStamps(pts: Point[], pitch: number, big: boolean): PrintStamp[] {
-  const step = pitch * (big ? 0.5 : 0.42);
-  const size = pitch * (big ? 0.3 : 0.24);
-  const side = pitch * 0.15;
+  const step = pitch * (big ? 0.66 : 0.58);
+  const size = pitch * (big ? 0.27 : 0.21);
+  const side = pitch * 0.1;
   const out: PrintStamp[] = [];
   let carry = step * 0.5;
   let walked = 0;
@@ -2579,7 +2602,10 @@ function printStamps(pts: Point[], pitch: number, big: boolean): PrintStamp[] {
     while (d <= len) {
       const k = d / len;
       const s = n++ % 2 === 0 ? 1 : -1;
-      out.push({ x: a.x + (b.x - a.x) * k - Math.sin(dir) * side * s, y: a.y + (b.y - a.y) * k + Math.cos(dir) * side * s, a: dir, d: walked + d, size });
+      // A real walk is never perfectly even: a little turn and size from print to print.
+      const j = Math.sin(n * 12.9898) * 43758.5453;
+      const r = j - Math.floor(j);
+      out.push({ x: a.x + (b.x - a.x) * k - Math.sin(dir) * side * s, y: a.y + (b.y - a.y) * k + Math.cos(dir) * side * s, a: dir + (r - 0.5) * 0.3 + s * 0.12, d: walked + d, size: size * (0.92 + r * 0.16) });
       d += step;
     }
     carry = d - len;
