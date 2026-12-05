@@ -1042,11 +1042,14 @@ test.describe('the reward journey (5 December 2026)', () => {
     await expect(next).toHaveClass(/collection-next/);
     await expect(page.locator('.slot.found')).toHaveCount(1);
     await expect(page.locator('.slot.found .slot-name')).toHaveText('Kokos');
-    // Lower right, the same rect as on the solved maze.
+    // Lower right, anchored like on the solved maze; it grows left so its label stays on one line.
     const nb = (await next.boundingBox())!;
     const L = await state<{ x: number; y: number; w: number; h: number }>(page, 'c.state.layout.next');
-    expect(Math.abs(nb.x - L.x)).toBeLessThan(2);
+    expect(Math.abs(nb.x + nb.width - (L.x + L.w))).toBeLessThan(2);
     expect(Math.abs(nb.y - L.y)).toBeLessThan(2);
+    expect(nb.x).toBeLessThanOrEqual(L.x + 1);
+    const label = await next.locator('.label').evaluate((l) => ({ h: l.getBoundingClientRect().height, lh: parseFloat(getComputedStyle(l).lineHeight) || parseFloat(getComputedStyle(l).fontSize) * 1.05 }));
+    expect(label.h).toBeLessThan(label.lh * 1.5);
     const id0 = await state<string>(page, 'c.state.session.id');
     await next.click();
     await page.waitForFunction(() => (window as never as { __dino: { ctrl: { state: { screen: string } } } }).__dino.ctrl.state.screen === 'intro');

@@ -10,6 +10,20 @@ Owner decisions, 5 December 2026 (on the direction below, written by a Fable cre
 3. **Reward length** (≈ 4.4 s for a new treasure, ≈ 2.6 s for a repeat) and a complete download of
    about 18.7 MB (first play unchanged): **accepted**.
 
+Owner review of the build, 5–6 December 2026:
+
+4. **No rattling sounds.** Prints are silent; the friend's pop through her bush makes no sound; a
+   hop sound plays at most once per 1.5 s.
+5. **The friend in the collection keeps her painted proportions** (whole untrimmed frames,
+   `object-fit: contain`).
+6. **Button labels are always one line** ("Kolejna przygoda" never wraps): the button grows to the
+   left (never beside the maze, never over the entrance stub, never over the friend), and only a
+   very short rail (a landscape phone) makes the label smaller.
+7. **The friend cheers only in the reward** (the solve, the chest catching the treasure, the
+   treasure landing in its nest). Tapping a treasure in the collection does not make her cheer;
+   repetitive, low-effort triggers of the same effect are not wanted. Tapping the friend herself
+   keeps its small hop and cheer.
+
 Everything else in section 4a (code only) is approved to build. New art in 4b other than A1/A3/A6
 follows the same rule: pilot, then owner review.
 

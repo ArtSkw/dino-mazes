@@ -10,7 +10,7 @@ import type { CharacterId, Lang, TreasureId } from '../domain/types';
 import { ASSETS, assetUrl, friendFrame } from '../game/assets';
 import type { UiBridge } from '../game/scene';
 import type { OpeningStep } from '../game/opening';
-import { bannerRect, clusterSpec, collectionFrame, introCardRect, isPhone, orientationOf, type Rect } from '../platform/layout';
+import { bannerRect, clusterSpec, collectionFrame, introCardRect, isPhone, orientationOf, toScreen, type Layout, type Rect } from '../platform/layout';
 import { flash, h, place, show } from './dom';
 import { CollectionLife, TRAILER_ART, type ArtRef, type FriendFrames } from './collectionLife';
 import { ICONS, type IconName } from './icons';
@@ -588,7 +588,6 @@ export class Ui implements UiBridge {
       return;
     }
     if (slot) flash(slot.img, `motion-${TREASURES[id].motion}`, 1000);
-    this.life.friendCheer(400);
     this.ctrl.tapTreasure(id);
   }
 
@@ -1286,7 +1285,7 @@ export class Ui implements UiBridge {
       show(this.nextBtn, screen === 'reward');
       // Under the open collection it waits unseen in the same place (the collection has its own).
       this.nextBtn.classList.toggle('under-overlay', collectionShown);
-      if (screen === 'reward') fitLabel(this.nextBtn);
+      if (screen === 'reward') fitLabel(this.nextBtn, nextMinLeft(L, s.maze?.entrance.outside ?? null));
       show(this.skipLayer, s.celebrating);
       this.surface.classList.toggle('drawing', s.drawing);
       this.placeCompanion();
@@ -1335,7 +1334,9 @@ export class Ui implements UiBridge {
     this.life.showNext(!!next);
     if (next) {
       place(this.collectionNext, next);
-      fitLabel(this.collectionNext);
+      // It may grow left up to the friend standing at the lower left.
+      const fv = frame.friendVisible;
+      fitLabel(this.collectionNext, fv ? fv.x + fv.w + 8 : 12);
     }
     // Classic: 4 + 3 beside Giganto's box in landscape, 3 per row in portrait;
     // Giganto's three stand in a column beside them, or in a row below.
@@ -1414,25 +1415,53 @@ function gridSlots(box: HTMLElement, cols: number): void {
 }
 
 /**
- * Fit a wooden button's label in its box: the words may wrap to two lines
- * ("Kolejna / przygoda"), and only a very narrow box (a landscape phone's
- * rail) makes them smaller than the stylesheet's size.
+ * Fit a wooden button's label on one line (owner, 5 December 2026: button
+ * labels never wrap). The box keeps its right and bottom edges and grows to
+ * the left as far as `minLeft`; only when that is not enough does the label
+ * get smaller than the stylesheet's size.
  */
-function fitLabel(btn: HTMLElement): void {
+function nextMinLeft(L: Layout, entrance: { x: number; y: number } | null): number {
+  // It may grow left under the maze, never beside it (where the line can run)
+  // and never over the entrance stub below the board.
+  let min = L.next.y >= L.board.y + L.board.h ? 12 : L.board.x + L.board.w + 8;
+  if (entrance) {
+    const e = toScreen(L.transform, entrance);
+    const half = L.corridorPx / 2 + 10;
+    if (e.y + half > L.next.y && e.x < L.next.x) min = Math.max(min, e.x + half);
+  }
+  return min;
+}
+
+function fitLabel(btn: HTMLElement, minLeft: number): void {
   const label = btn.querySelector<HTMLElement>('.label');
   if (!label || btn.hidden) return;
   btn.style.fontSize = '';
-  // A landscape phone's rail: the words in two lines with the arrow under them.
-  btn.classList.toggle('narrow', btn.offsetWidth < 150);
+  const right = btn.offsetLeft + btn.offsetWidth;
+  const grow = (): void => {
+    const box = btn.style.width;
+    btn.style.width = 'max-content';
+    const need = btn.offsetWidth;
+    btn.style.width = box;
+    if (need <= btn.offsetWidth) return;
+    const left = Math.max(minLeft, right - need);
+    btn.style.left = `${Math.round(left)}px`;
+    btn.style.width = `${Math.round(right - left)}px`;
+  };
+  btn.classList.remove('tight');
+  grow();
+  // A short rail (a landscape phone): slimmer wooden ends leave the words more room.
+  if (btn.offsetWidth < 200) {
+    btn.classList.add('tight');
+    grow();
+  }
   const base = parseFloat(getComputedStyle(btn).fontSize) || 24;
   let size = base;
-  const over = (): boolean => btn.scrollWidth > btn.clientWidth + 1 || btn.scrollHeight > btn.clientHeight + 1 || label.scrollWidth > label.clientWidth + 1;
-  for (let i = 0; i < 10 && over() && size > 14; i++) {
+  const over = (): boolean => btn.scrollWidth > btn.clientWidth + 1 || label.scrollWidth > label.clientWidth + 1;
+  for (let i = 0; i < 12 && over() && size > 13; i++) {
     size -= 1.5;
     btn.style.fontSize = `${size}px`;
   }
 }
-
 
 /**
  * A treasure's nest: the painted empty nest with its gold, relit copy on top

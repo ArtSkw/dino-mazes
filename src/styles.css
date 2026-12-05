@@ -1176,7 +1176,7 @@ button:focus-visible,
 
 /* Wood, not leaf: it must stand out against the green hedges it floats over.
    Lower right, where "Wróć" lives while drawing (TRAILER_POLISH addendum §4);
-   in a narrow rail the words wrap to two lines ("Kolejna / przygoda →"). */
+   always one line: the box grows left, or the label gets smaller (fitLabel). */
 .next-btn {
   position: absolute;
   font-size: 1.45rem;
@@ -1191,8 +1191,7 @@ button:focus-visible,
 }
 
 #ui .next-btn .label {
-  white-space: normal;
-  text-wrap: balance;
+  white-space: nowrap;
   text-align: center;
   min-width: 0;
 }
@@ -1203,12 +1202,9 @@ button:focus-visible,
   height: 0.9em;
 }
 
-.next-btn.narrow {
-  flex-direction: column;
-  gap: 0;
-  font-size: 1.1rem;
-  border-width: 14px 12px;
-  padding: 0;
+.next-btn.tight {
+  border-width: 16px 12px;
+  gap: 0.2em;
 }
 
 /* Under the open collection it waits unseen in the same place. */
