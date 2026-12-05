@@ -547,7 +547,10 @@ export class Ui implements UiBridge {
     this.lastFocus = document.activeElement as HTMLElement | null;
     this.ctrl.openOverlay(o);
     const target = o === 'collection' ? this.collection : this.settings;
-    window.setTimeout(() => target.querySelector<HTMLElement>('.close-btn')?.focus(), 30);
+    // Only if it is still open: a quick Escape must not pull focus back into a closing overlay.
+    window.setTimeout(() => {
+      if (this.ctrl.state.overlay === o) target.querySelector<HTMLElement>('.close-btn')?.focus();
+    }, 30);
   }
 
   private closeOverlay(): void {

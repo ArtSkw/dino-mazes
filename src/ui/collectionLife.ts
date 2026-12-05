@@ -16,16 +16,13 @@
  */
 import type { Controller } from '../app/controller';
 import type { CharacterId, TreasureId } from '../domain/types';
-import { ASSETS, assetUrl, friendFrame } from '../game/assets';
+import { ASSETS, assetUrl, friendFrame, type ItemAsset } from '../game/assets';
 import type { FriendFrame, Rect } from '../platform/layout';
 import { h, place } from './dom';
 
-/** Optional art from the trailer delivery (A7 painted nests, the sharper backdrop); absent until exported. */
-export type ArtRef = { image: string; width: number; height: number };
-export const TRAILER_ART = ASSETS as unknown as {
-  trailer?: { nests?: { empty?: ArtRef; gold?: ArtRef; goldLarge?: ArtRef } };
-  backgrounds: { collectionHd?: ArtRef & { bytes?: number } };
-};
+export type ArtRef = ItemAsset;
+/** Trailer art (painted nests, HD backdrop): optional, loaded lazily after first play. */
+export const TRAILER_ART = ASSETS;
 
 export interface FriendFrames {
   id: CharacterId;
@@ -330,12 +327,15 @@ export class CollectionLife {
     this.closing = true;
     // Taps go straight through to what the folding circle uncovers.
     this.d.overlay.classList.add('closing');
+    // Nothing inside the folding circle can hold focus or take keys meant for the maze.
+    this.d.overlay.inert = true;
     this.stopAmbient();
     this.d.ctrl.closeOverlay();
     then?.();
     const done = (): void => {
       this.closing = false;
       this.d.overlay.classList.remove('closing');
+      this.d.overlay.inert = false;
       this.d.overlay.style.clipPath = '';
       this.d.chest.classList.remove('lid-open');
       this.d.rerender();
@@ -381,6 +381,7 @@ export class CollectionLife {
     this.finishIris();
     this.closing = false;
     this.d.overlay.classList.remove('closing');
+    this.d.overlay.inert = false;
     this.stopAmbient();
     this.stopFriend();
     for (const s of this.d.slots) {
