@@ -226,7 +226,6 @@ export class CollectionLife {
     this.later(450, () => {
       this.play(art, [{ transform: start.css }, { transform: lifted.css }], { duration: 280, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)', fill: 'forwards' });
       this.enterFriend('pop', 'cheer');
-      ctrl.sfx('hop', 0.6);
     });
     // 650: its nest answers before it leaves; the friend turns to look (awe; the content smile until A6).
     this.later(650, () => {

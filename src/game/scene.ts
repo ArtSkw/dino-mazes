@@ -1068,7 +1068,6 @@ export class GameScene extends Phaser.Scene {
     this.companionMoving = false;
     this.growPlants(this.companionPlants, wait);
     this.popCompanion(actor, wait + (this.reduced ? 0 : 180));
-    if (!this.reduced) this.time.delayedCall(wait + 180, () => this.ctrl.sfx('hop', 0.6));
     this.time.delayedCall(this.reduced ? 0 : wait + 680, () => actor.react('encouragement', true));
   }
 
@@ -1092,7 +1091,6 @@ export class GameScene extends Phaser.Scene {
         this.companionMoving = false;
         this.growPlants(plants);
         this.popCompanion(actor, 180);
-        this.time.delayedCall(180, () => this.ctrl.sfx('hop', 0.6));
       });
     });
   }
@@ -1125,8 +1123,17 @@ export class GameScene extends Phaser.Scene {
     const url = (frame: string): string | null => {
       const key = atlasKey(id, cornerGroupOf(frame));
       if (!this.textures.exists(key) || !this.textures.get(key).has(frame)) return null;
-      const data = this.textures.getBase64(key, frame);
-      return typeof data === 'string' && data.startsWith('data:') ? data : null;
+      // The whole untrimmed frame, so every pose keeps the same canvas and proportions in the HTML.
+      const f = this.textures.getFrame(key, frame);
+      const src = f?.source.image as CanvasImageSource | undefined;
+      if (!f || !src) return null;
+      const canvas = document.createElement('canvas');
+      canvas.width = f.realWidth;
+      canvas.height = f.realHeight;
+      const g = canvas.getContext('2d');
+      if (!g) return null;
+      g.drawImage(src, f.cutX, f.cutY, f.cutWidth, f.cutHeight, f.x, f.y, f.cutWidth, f.cutHeight);
+      return canvas.toDataURL('image/webp', 0.9);
     };
     const idle = url('idle-00');
     const blink = url('idle-04');
@@ -1595,7 +1602,6 @@ export class GameScene extends Phaser.Scene {
     if (mini && friend) later(300, () => this.runFriend(friend));
     else {
       later(300, () => this.runLight(750));
-      if (friend) later(330, () => this.hop(friend.sprite, 0.05));
     }
     // 2. Found (peak 1): the treasure performs, and the clearing answers outward.
     const FOUND = 1200;
@@ -1736,7 +1742,6 @@ export class GameScene extends Phaser.Scene {
     const total = lens[lens.length - 1] ?? 0;
     const stamps = printStamps(pts, layout.transform.pitch, session?.characterId === 'giganto');
     let next = 0;
-    let lastPat = -Infinity;
     let idx = 1;
     this.tweens.addCounter({
       from: 0,
@@ -1754,15 +1759,12 @@ export class GameScene extends Phaser.Scene {
         runner.setPosition(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t);
         if (Math.random() < 0.35) this.sparkle.emitParticleAt(runner.x, runner.y, 1);
         while (next < stamps.length && (stamps[next] as PrintStamp).d <= d) {
-          const now = this.time.now;
-          const pat = now - lastPat > 166; // a soft patter, at most six pats a second
-          if (pat) lastPat = now;
-          this.pressPrint(stamps[next] as PrintStamp, next, pat);
+          this.pressPrint(stamps[next] as PrintStamp);
           next++;
         }
       },
       onComplete: () => {
-        while (next < stamps.length) this.pressPrint(stamps[next] as PrintStamp, next++, false);
+        while (next < stamps.length) this.pressPrint(stamps[next++] as PrintStamp);
         this.tweens.add({ targets: runner, alpha: 0, scale: runner.scale * 2, duration: 300, onComplete: () => runner.destroy() });
       },
     });
@@ -1797,7 +1799,6 @@ export class GameScene extends Phaser.Scene {
     this.tweens.add({ targets: img, scale: s, duration: 160, ease: 'Back.easeOut' });
     const stamps = printStamps(pts, pitch, session?.characterId === 'giganto');
     let next = 0;
-    let lastPat = -Infinity;
     let idx = 1;
     let heading = Math.atan2(pts[1]!.y - pts[0]!.y, pts[1]!.x - pts[0]!.x);
     let lastT = this.time.now;
@@ -1824,17 +1825,14 @@ export class GameScene extends Phaser.Scene {
         img.setPosition(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t).setRotation(heading + Math.PI / 2 + Phaser.Math.DegToRad(7) * Math.sin(stepPhase / 2));
         img.setScale(s * (1 + 0.06 * Math.abs(Math.sin(stepPhase / 2))));
         while (next < stamps.length && (stamps[next] as PrintStamp).d <= d) {
-          const pat = now - lastPat > 166;
-          if (pat) lastPat = now;
-          this.pressPrint(stamps[next] as PrintStamp, next, pat);
+          this.pressPrint(stamps[next] as PrintStamp);
           next++;
         }
       },
       onComplete: () => {
-        while (next < stamps.length) this.pressPrint(stamps[next] as PrintStamp, next++, false);
+        while (next < stamps.length) this.pressPrint(stamps[next++] as PrintStamp);
         // A hop at the clearing, then she slips behind the hedge.
         const y = img.y;
-        this.ctrl.sfx('hop', 0.26);
         this.tweens.chain({
           targets: img,
           tweens: [
@@ -1854,8 +1852,8 @@ export class GameScene extends Phaser.Scene {
     });
   }
 
-  /** One print pressed into the sand: no fade-in, a 25 % press that settles, two grains, a soft pat. */
-  private pressPrint(st: PrintStamp, i: number, pat: boolean): void {
+  /** One print pressed into the sand: no fade-in, a 25 % press that settles, two grains (silent). */
+  private pressPrint(st: PrintStamp): void {
     const painted = this.textures.exists('paw-painted');
     // Under the golden line, pressed into the sand: never louder than the line.
     const img = this.add.image(st.x, st.y, painted ? 'paw-painted' : 'paw').setDepth(D.trail - 1).setRotation(st.a + Math.PI / 2).setAlpha(painted ? 0.8 : 0.7);
@@ -1865,7 +1863,6 @@ export class GameScene extends Phaser.Scene {
     this.prints.push(img);
     this.tweens.add({ targets: img, scale, duration: 110, ease: 'Back.easeOut' });
     this.sand.explode(2, st.x, st.y);
-    if (pat) this.ctrl.sfx('hop', 0.18, i % 2 ? 0.15 : -0.15);
   }
 
   /** Found: the treasure's own motion, a burst in two sizes, a ripple through the hedge, a canopy shower. */
@@ -2349,7 +2346,7 @@ export class GameScene extends Phaser.Scene {
   private stampAllPrints(): void {
     const { layout, session } = this.ctrl.state;
     if (!layout || this.prints.length || this.solvedTrail.length < 2) return;
-    printStamps(this.solvedTrail, layout.transform.pitch, session?.characterId === 'giganto').forEach((st, i) => this.pressPrint(st, i, false));
+    printStamps(this.solvedTrail, layout.transform.pitch, session?.characterId === 'giganto').forEach((st) => this.pressPrint(st));
   }
 
   // ---------------------------------------------------------------------------
@@ -2377,7 +2374,8 @@ export class GameScene extends Phaser.Scene {
     const now = this.time.now;
     if (now < ((sprite.getData('hopUntil') as number | undefined) ?? 0)) return;
     sprite.setData('hopUntil', now + 520);
-    if (now - this.lastHopSound > 250) {
+    // One hop sound at a time: hops in a ceremony are seconds apart, never a rattle.
+    if (now - this.lastHopSound > 1500) {
       this.lastHopSound = now;
       this.ctrl.sfx('hop', 0.6);
     }
