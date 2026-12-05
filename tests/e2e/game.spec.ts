@@ -840,8 +840,9 @@ test.describe('opening animation and V3 characters (14 October 2026)', () => {
     // Tapping the friend plays the talking mouth poses.
     await page.getByRole('button', { name: /Dotknij, żeby porozmawiać/ }).click();
     await page.waitForFunction(() => {
-      const scene = (window as never as { __dino: { game: { scene: { getScene(k: string): { children: { list: Array<{ anims?: { currentAnim?: { key: string } } }> } } } } } }).__dino.game.scene.getScene('game');
-      return scene.children.list.some((o) => o.anims?.currentAnim?.key === 'bill-corner-talk');
+      // The actor plays its own timing charts (actorTiming.ts), not Phaser animations.
+      const scene = (window as never as { __dino: { game: { scene: { getScene(k: string): { companion: { id: string; playing: { clip: string } | null } | null } } } } }).__dino.game.scene.getScene('game');
+      return scene.companion?.id === 'bill' && scene.companion.playing?.clip === 'talk';
     }, null, { timeout: 3_000 });
     // Home: back to the cast's idle frames only.
     await page.getByRole('button', { name: 'Ekran startowy' }).click();
