@@ -301,6 +301,87 @@ def export_background(src_name: str, rel: str, quality: int, report: dict, max_w
     return entry
 
 
+# Trailer polish art (docs/TRAILER_POLISH.md §4b A3, A4, A7; art/CODEX_REQUEST_TRAILER.md).
+# None of it is in the boot preload: the game fetches it lazily after first play.
+TRAILER_SRC = os.path.join(SRC, "trailer")
+# Backdrops v2 (A4): the sharp plates swapped in after first play. The highest
+# of these qualities whose file stays within HD_BUDGET.
+HD_QUALITIES = (82, 80, 78, 76, 74, 72, 70)
+HD_BUDGET = 450 * 1024
+PAW_SIDE = 128
+MINI_SIDE = 192
+NEST_SIDE = 256
+
+
+def export_background_hd(src_name: str, rel: str, report: dict) -> dict | None:
+    path = os.path.join(TRAILER_SRC, "backdrops", src_name)
+    if not os.path.exists(path):
+        return None
+    im = Image.open(path).convert("RGB")
+    out = os.path.join(ROOT, "public", rel)
+    for q in HD_QUALITIES:
+        nbytes = save_webp(im, out, quality=q)
+        if nbytes <= HD_BUDGET:
+            break
+    entry = {"image": rel, "width": im.width, "height": im.height, "bytes": nbytes}
+    report[f"trailer/{src_name}"] = {**entry, "quality": q, "sourceSha256": sha256(path)}
+    return entry
+
+
+def export_registered(paths: list[str], rels: list[str], max_side: int, report: dict) -> list[dict]:
+    """
+    Images painted on one shared canvas (the empty and the lit nest): cropped
+    to the union of their alpha boxes and scaled alike, so one swaps for the
+    other in place.
+    """
+    arrs = [clean_alpha(np.array(Image.open(p).convert("RGBA"))) for p in paths]
+    if len({a.shape for a in arrs}) != 1:
+        raise RuntimeError(f"{paths}: not one canvas")
+    union = np.max(np.stack([a[:, :, 3] for a in arrs]), axis=0)
+    ys, xs = np.nonzero(union >= ALPHA_FLOOR)
+    out = []
+    for p, a, rel in zip(paths, arrs, rels):
+        img = Image.fromarray(np.ascontiguousarray(a[ys.min() : ys.max() + 1, xs.min() : xs.max() + 1]))
+        scale = min(1.0, max_side / max(img.size))
+        if scale < 1:
+            img = premul_resize(img, (round(img.width * scale), round(img.height * scale)))
+        nbytes = save_webp(img, os.path.join(ROOT, "public", rel), quality=88)
+        out.append({"image": rel, "width": img.width, "height": img.height, "bytes": nbytes})
+        report[f"trailer/{os.path.relpath(p, TRAILER_SRC)}"] = {**out[-1], "sourceSha256": sha256(p)}
+    return out
+
+
+def export_trailer(manifest: dict, report: dict) -> None:
+    hd = {"jungleHd": ("jungle-backdrop-v2.png", "assets/bg/jungle-hd.webp"), "collectionHd": ("collection-backdrop-v2.png", "assets/bg/collection-hd.webp")}
+    for key, (name, rel) in hd.items():
+        entry = export_background_hd(name, rel, report)
+        if entry:
+            manifest["backgrounds"][key] = entry
+    trailer: dict = {}
+    paw = os.path.join(TRAILER_SRC, "paw-print.png")
+    if os.path.exists(paw):
+        trailer["paw"] = export_still(paw, "assets/trailer/paw.webp", PAW_SIDE)
+    minis = {}
+    for cid in v3.CHAR_IDS:
+        path = os.path.join(TRAILER_SRC, cid, "mini-top.png")
+        if os.path.exists(path):
+            minis[cid] = export_still(path, f"assets/trailer/mini-{cid}.webp", MINI_SIDE)
+    if minis:
+        trailer["minis"] = minis
+    nests = {k: os.path.join(TRAILER_SRC, "nests", f"{n}.png") for k, n in (("empty", "nest-empty"), ("gold", "nest-gold"), ("goldLarge", "nest-gold-large"))}
+    if all(os.path.exists(p) for p in nests.values()):
+        empty, gold = export_registered([nests["empty"], nests["gold"]], ["assets/trailer/nest-empty.webp", "assets/trailer/nest-gold.webp"], NEST_SIDE, report)
+        large = export_still(nests["goldLarge"], "assets/trailer/nest-gold-large.webp", NEST_SIDE)
+        trailer["nests"] = {"empty": empty, "gold": gold, "goldLarge": large}
+    for v in [trailer.get("paw"), *minis.values(), *(trailer.get("nests") or {}).values()]:
+        if v:
+            v.pop("sourceSha256", None)
+    if trailer:
+        manifest["trailer"] = trailer
+    report["trailer"] = trailer
+    print("trailer:", ", ".join(f"{k} {v['bytes'] / 1024:.0f} KB" for k, v in manifest["backgrounds"].items() if k.endswith("Hd")), "| paw, minis, nests", sum(v["bytes"] for v in [trailer.get("paw"), *minis.values(), *(trailer.get("nests") or {}).values()] if v) // 1024, "KB")
+
+
 def main() -> int:
     ensure(OUT)
     report: dict = {}
@@ -334,6 +415,7 @@ def main() -> int:
     manifest["backgrounds"]["jungle"] = export_background("jungle-backdrop-v1.png", "assets/bg/jungle.webp", 80, report)
     manifest["backgrounds"]["collection"] = export_background("collection-background-v1.png", "assets/bg/collection.webp", 80, report)
     manifest["backgrounds"]["ground"] = export_background("ground-plate-v1.png", "assets/bg/ground.webp", 82, report)
+    export_trailer(manifest, report)
     manifest["entry"] = entry.process_entry(SRC, os.path.join(ROOT, "public"), os.path.join(ROOT, "art", "review", "entry", "registration.json"), report)
     manifest["intro"] = v3.process_intro(
         SRC,
@@ -349,6 +431,8 @@ def main() -> int:
             if isinstance(v, dict):
                 total += v.get("bytes", 0)
     total += manifest["entry"]["bytes"]
+    trailer = manifest.get("trailer", {})
+    total += sum(v.get("bytes", 0) for v in [trailer.get("paw"), *trailer.get("minis", {}).values(), *trailer.get("nests", {}).values()] if v)
     manifest["totalBytes"] = total
     with open(os.path.join(OUT, "manifest.json"), "w") as fh:
         json.dump(manifest, fh, indent=1)

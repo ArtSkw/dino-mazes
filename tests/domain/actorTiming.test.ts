@@ -2,7 +2,21 @@ import { describe, expect, it } from 'vitest';
 import {
   anticipation,
   approach,
+  armsDown,
+  ARMS_UP,
+  AWE,
+  aweChart,
   BLINK,
+  BLINK_OUT,
+  celebrationChart,
+  CELEBRATION_C2,
+  joyOut,
+  RECHEER_C2,
+  recheerChart,
+  STAGE_WAVE_C2,
+  WAVE_C2,
+  waveChart,
+  type Has,
   blinkSteps,
   breath,
   CELEBRATION,
@@ -25,6 +39,7 @@ import {
   WAVE,
 } from '../../src/game/actorTiming';
 import { ASSETS } from '../../src/game/assets';
+import { cornerGroupOf, hasPaintedFrame, stageGroupOf } from '../../src/game/characterTextures';
 import type { CharacterId } from '../../src/domain/types';
 
 /** Deterministic random source cycling through `values`. */
@@ -215,5 +230,112 @@ describe('anticipation, settle, dip', () => {
     for (let t = 0; t < 400; t += 16) w = approach(w, 1, 16);
     expect(w).toBeGreaterThan(0.95);
     expect(approach(1, 0, 75)).toBeCloseTo(0.5, 6);
+  });
+});
+
+describe('painted breakdowns and awe (§2.1 C2, §4b A1/A6)', () => {
+  const C2_FRAMES = ['wave-a', 'wave-b', 'wave-c', 'mouth-a', 'cel-a', 'cel-b', 'cel-c', 'cel-d', 'awe-1', 'awe-2'];
+  /** A friend with every V3 frame and, optionally, some pilot frames. */
+  const friend =
+    (...extra: string[]): Has =>
+    (f) =>
+      !C2_FRAMES.includes(f) || extra.includes(f);
+  const plain = friend();
+  const pilot = friend(...C2_FRAMES);
+  const frames = (steps: readonly { frame: string }[]): string[] => steps.map((s) => s.frame);
+
+  it('plays the C1 charts for a friend without the frames, the C2 charts with them', () => {
+    expect(waveChart(plain, 'corner', true)).toEqual([...WAVE]);
+    expect(waveChart(plain, 'stage', true)).toEqual([...STAGE_WAVE]);
+    expect(celebrationChart(plain)).toEqual([...CELEBRATION]);
+    expect(recheerChart(plain)).toEqual([...RECHEER]);
+    expect(waveChart(pilot, 'corner', false)).toEqual([...WAVE_C2]);
+    expect(waveChart(pilot, 'stage', false)).toEqual([...STAGE_WAVE_C2]);
+    expect(celebrationChart(pilot)).toEqual([...CELEBRATION_C2]);
+    expect(recheerChart(pilot)).toEqual([...RECHEER_C2]);
+  });
+
+  it('follows the C2 table: wave and celebration with their breakdowns in place', () => {
+    expect(frames(WAVE_C2).join(' ')).toBe(
+      'encouragement-16 wave-a encouragement-17 encouragement-18 wave-b encouragement-19 encouragement-20 encouragement-21 encouragement-20 encouragement-21 encouragement-22 wave-c encouragement-23',
+    );
+    expect(WAVE_C2.find((s) => s.stretch)).toMatchObject({ frame: 'encouragement-19', stretch: 0.03, ms: 66 });
+    const cel = frames(CELEBRATION_C2);
+    expect(cel.slice(0, 7)).toEqual(['cel-a', 'celebration-24', 'celebration-25', 'celebration-26', 'cel-b', 'celebration-27', 'celebration-28']);
+    expect(cel.slice(-4)).toEqual(['celebration-28', 'cel-c', 'cel-d', 'celebration-30']);
+    expect(CELEBRATION_C2.find((s) => s.stretch)).toMatchObject({ frame: 'celebration-28', stretch: 0.06, ms: 130 });
+    // Arms up lands ≈ 400 ms after a celebration starts from the plate (lead-in 116 + 282).
+    expect(116 + stepStart(CELEBRATION_C2, 6)).toBe(398);
+    expect(frames(RECHEER_C2).slice(0, 4)).toEqual(['celebration-26', 'cel-b', 'celebration-27', 'celebration-28']);
+    // Every new frame is a quick in-between (≤ 100 ms), never a hold.
+    for (const s of [...WAVE_C2, ...STAGE_WAVE_C2, ...CELEBRATION_C2, ...RECHEER_C2]) if (C2_FRAMES.includes(s.frame)) expect(s.ms).toBeLessThanOrEqual(100);
+  });
+
+  it('falls back as a whole: a chart with one missing breakdown plays C1', () => {
+    expect(waveChart(friend('wave-a', 'wave-b'), 'corner', false)).toEqual([...WAVE]);
+    expect(celebrationChart(friend('cel-a', 'cel-b', 'cel-c'))).toEqual([...CELEBRATION]);
+    // The stage needs only the wave breakdowns (they arrive in their own atlas).
+    expect(waveChart(friend('wave-a', 'wave-b', 'wave-c'), 'stage', false)).toEqual([...STAGE_WAVE_C2]);
+  });
+
+  it('puts M-a between the plate and an open mouth, both ways', () => {
+    expect(waveChart(pilot, 'corner', true)[0]).toEqual({ frame: 'mouth-a', ms: 33 });
+    expect(waveChart(pilot, 'stage', true)[0]).toEqual({ frame: 'mouth-a', ms: 33 });
+    expect(waveChart(pilot, 'corner', false)[0]?.frame).toBe('encouragement-16');
+    // M-a alone (e.g. on the welcome screen, without `more`) still opens the mouth softly.
+    expect(waveChart(friend('mouth-a'), 'corner', true)).toEqual([{ frame: 'mouth-a', ms: 33 }, ...WAVE]);
+    expect(frames(joyOut(pilot))).toEqual(['mouth-a', 'idle-00', 'idle-00']);
+    expect(joyOut(plain)).toEqual([...BLINK_OUT]);
+  });
+
+  it('awe: blink in, awe-1, a delighted inhale, held until holdMs, blink out', () => {
+    const steps = aweChart(pilot, 4000, seq(0.5), true);
+    expect(steps.slice(0, 2).map((s) => s.eyes)).toEqual(['idle-03', 'idle-04']);
+    expect(frames(steps.slice(2, 4))).toEqual(['awe-1', 'awe-2']);
+    expect(steps[3]?.stretch).toBe(AWE.lift);
+    expect(steps.slice(-2)).toEqual([...BLINK_OUT]);
+    // In + hold take exactly holdMs; the way out is the blink.
+    expect(chartDuration(steps)).toBe(4000 + chartDuration(BLINK_OUT));
+    // A long hold breathes in again now and then; never a still longer than the max gap.
+    const long = aweChart(pilot, 12000, seq(0, 1, 0.5), false);
+    expect(chartDuration(long) - chartDuration(BLINK_OUT)).toBe(12000);
+    expect(long.filter((s) => s.frame === 'awe-2').length).toBeGreaterThanOrEqual(3);
+    for (const s of long) if (s.frame === 'awe-1') expect(s.ms).toBeLessThanOrEqual(AWE.max + AWE.again + 600);
+    // From a pose (not the plate): no lead-in blink, a soft dip on arrival.
+    expect(long[0]).toMatchObject({ frame: 'awe-1', dip: true });
+  });
+
+  it('awe without the frames holds the content smile, then closes the way the cheer does', () => {
+    const steps = aweChart(plain, 3000, seq(0.5), false);
+    expect(steps[0]).toEqual({ frame: 'celebration-31', ms: 3000 });
+    expect(steps.slice(1)).toEqual([...BLINK_OUT]);
+    const fromPlate = aweChart(plain, 3000, seq(0.5), true);
+    expect(chartDuration(fromPlate.slice(0, 3))).toBe(3000);
+  });
+
+  it('a short awe still shows the inhale', () => {
+    const steps = aweChart(pilot, 200, seq(0.5), false);
+    expect(frames(steps).slice(0, 2)).toEqual(['awe-1', 'awe-2']);
+  });
+
+  it('brings a cheer down through the breakdowns when it has them', () => {
+    expect(frames(armsDown(pilot))).toEqual(['cel-c', 'cel-d', 'celebration-30']);
+    expect(frames(armsDown(plain))).toEqual(['celebration-30']);
+    expect(ARMS_UP.has('celebration-28') && ARMS_UP.has('cel-b')).toBe(true);
+  });
+
+  it('the manifest lists the pilot frames for the friends that have them, in the atlas they are looked up in', () => {
+    for (const id of Object.keys(ASSETS.characters) as CharacterId[]) {
+      const extra = ASSETS.characters[id].extraFrames;
+      if (!extra) continue;
+      for (const f of extra.wave ?? []) expect(cornerGroupOf(f), f).toBe('wave');
+      for (const f of extra.more ?? []) expect(cornerGroupOf(f), f).toBe('more');
+      for (const f of extra.stageExtra ?? []) expect(stageGroupOf(id, f), f).toBe('stageExtra');
+      for (const f of [...(extra.wave ?? []), ...(extra.more ?? [])]) expect(hasPaintedFrame(id, f), f).toBe(true);
+    }
+    expect(hasPaintedFrame('tiny', 'awe-1')).toBe(!!ASSETS.characters.tiny.extraFrames?.more?.includes('awe-1'));
+    expect(hasPaintedFrame('giganto', 'awe-1')).toBe(false);
+    expect(hasPaintedFrame('giganto', 'celebration-31')).toBe(true);
+    expect(stageGroupOf('giganto', 'encouragement-16')).toBe('stage');
   });
 });

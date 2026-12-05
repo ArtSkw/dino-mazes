@@ -65,6 +65,20 @@ GROUPS = {
 STAGE_IDLE = ["idle-00", "idle-02", "idle-04", "idle-06"]
 STAGE_WAVE = ["encouragement-16", "encouragement-18", "encouragement-19", "encouragement-20", "encouragement-21", "encouragement-22"]
 STAGE_FRAMES = STAGE_IDLE + STAGE_WAVE
+# Painted pilot frames (docs/TRAILER_POLISH.md §2.1 C2, §4b A1 and A6;
+# art/CODEX_REQUEST_TRAILER.md): breakdowns and the "awe" pose, on the same
+# 1254² canvas and registration as the V3 frames (measured within 2 source px
+# of their neighbours, so they get the V3 treatment: no shift). Read from
+# source/trailer/<friend>/<name>.png; a friend without the files has none, and
+# the game plays the plain charts. Grouped by the screen that loads them: the
+# wave breakdowns and the half-open mouth ride with `wave`, the cheer and awe
+# with `more`. The stage tier gets the wave and mouth breakdowns in their own
+# atlas, fetched after the quest pose is on screen (never before first play).
+EXTRA_GROUPS = {
+    "wave": ["wave-a", "wave-b", "wave-c", "mouth-a"],
+    "more": ["cel-a", "cel-b", "cel-c", "cel-d", "awe-1", "awe-2"],
+}
+STAGE_EXTRA = ["wave-a", "wave-b", "wave-c", "mouth-a"]
 
 
 def _premul_resize(im: Image.Image, size: tuple[int, int]) -> Image.Image:
@@ -119,7 +133,7 @@ def _trim(im: Image.Image) -> tuple[Image.Image, tuple[int, int, int, int]]:
     return im.crop((x0, y0, x1, y1)), (x0, y0, x1 - x0, y1 - y0)
 
 
-def pack_atlas(frames: list[tuple[str, Image.Image, tuple[int, int, int, int], tuple[int, int]]], out_dir: str, name: str, root: str, quality: int = 90) -> dict:
+def pack_atlas(frames: list[tuple[str, Image.Image, tuple[int, int, int, int], tuple[int, int]]], out_dir: str, name: str, root: str, quality: int = 90, max_width: int = ATLAS_MAX) -> dict:
     """
     Shelf-pack trimmed frames into pages of at most ATLAS_MAX px and write a
     Phaser multiatlas JSON. frames: (frame name, trimmed image, sprite source
@@ -133,7 +147,7 @@ def pack_atlas(frames: list[tuple[str, Image.Image, tuple[int, int, int, int], t
         w, h = item[1].size
         if w + 2 * PAD > ATLAS_MAX or h + 2 * PAD > ATLAS_MAX:
             raise RuntimeError(f"{name}: frame {item[0]} {w}x{h} exceeds atlas size")
-        if x + w + PAD > ATLAS_MAX:
+        if x + w + PAD > max_width:
             x, y, shelf = PAD, y + shelf + PAD, 0
         if y + h + PAD > ATLAS_MAX:
             pages.append([])
@@ -189,17 +203,33 @@ def process_characters(src_root: str, public_root: str, review_root: str, report
         if len(sizes) != 1:
             raise RuntimeError(f"{cid}: frames differ in size {sizes}")
         H, W = next(iter(sizes))
+        extra_dir = os.path.join(src_root, "trailer", cid)
+        extras = {
+            n: _floor_alpha(np.array(Image.open(os.path.join(extra_dir, f"{n}.png")).convert("RGBA")))
+            for n in [n for g in EXTRA_GROUPS.values() for n in g]
+            if os.path.exists(os.path.join(extra_dir, f"{n}.png"))
+        }
+        for n, f in extras.items():
+            if f.shape[:2] != (H, W):
+                raise RuntimeError(f"{cid}: {n} is {f.shape[1]}x{f.shape[0]}, the V3 frames are {W}x{H}")
         master = _floor_alpha(np.array(Image.open(os.path.join(folder, "master.png")).convert("RGBA")))
         mb = _bbox(master[:, :, 3], 40)
         assert mb is not None
         subject_h = mb[3] - mb[1]
-        # Shared union canvas (waist stays on the bottom edge).
+        # Shared union canvas (waist stays on the bottom edge), from the V3
+        # frames only: the pilot frames must fit it (checked below), so adding
+        # them never moves or resizes a friend.
         boxes = [_bbox(f[:, :, 3], 1) for f in frames.values()]
         ux0 = max(0, min(b[0] for b in boxes if b) - 6)
         ux1 = min(W, max(b[2] for b in boxes if b) + 6)
         uy0 = max(0, min(b[1] for b in boxes if b) - 6)
         uy1 = H
         cw, ch = ux1 - ux0, uy1 - uy0
+        for n, f in extras.items():
+            outside = int(f[:, :, 3].sum()) - int(f[uy0:uy1, ux0:ux1, 3].sum())
+            if outside > 255 * 40:
+                raise RuntimeError(f"{cid}: {n} paints outside the shared canvas ({outside / 255:.0f} px of alpha)")
+        frames.update(extras)
 
         def solid_box(names_: list[str]) -> tuple[int, int, int, int]:
             bs = [_bbox(frames[n][:, :, 3], 40) for n in names_]
@@ -222,9 +252,21 @@ def process_characters(src_root: str, public_root: str, review_root: str, report
             "sequences": SEQ,
             "stageSequences": {"idle": STAGE_IDLE, "encouragement": STAGE_WAVE[:5] + ["encouragement-20", "encouragement-21", "encouragement-22"]},
         }
+        corner_groups = {g: names_ + [n for n in EXTRA_GROUPS.get(g, []) if n in extras] for g, names_ in GROUPS.items()}
+        stage_groups = {"stage": STAGE_FRAMES}
+        stage_extra = [n for n in STAGE_EXTRA if n in extras]
+        if stage_extra:
+            stage_groups["stageExtra"] = stage_extra
+        extra_frames = {g: [n for n in ns if n in extras] for g, ns in EXTRA_GROUPS.items()}
+        extra_frames = {g: ns for g, ns in extra_frames.items() if ns}
+        if stage_extra:
+            extra_frames["stageExtra"] = stage_extra
+        if extra_frames:
+            # Which pilot frames this friend has, by the atlas that holds them.
+            entry["extraFrames"] = extra_frames
         for tier, subject, groups, quality in (
-            ("corner", CORNER_SUBJECT, GROUPS, CORNER_QUALITY),
-            ("stage", STAGE_SUBJECT, {"stage": STAGE_FRAMES}, STAGE_QUALITY),
+            ("corner", CORNER_SUBJECT, corner_groups, CORNER_QUALITY),
+            ("stage", STAGE_SUBJECT, stage_groups, STAGE_QUALITY),
         ):
             k = subject / subject_h
             tw, th = round(cw * k), round(ch * k)
@@ -239,7 +281,13 @@ def process_characters(src_root: str, public_root: str, review_root: str, report
                     scaled = _fade_cut(_premul_resize(crop, (tw, th)))
                     trimmed, sss = _trim(scaled)
                     packed.append((n, trimmed, sss, (tw, th)))
-                info = pack_atlas(packed, out_dir, group, public_root, quality=quality)
+                if group == "stageExtra":
+                    # A few large frames: two per shelf packs square (a full-width
+                    # shelf of three plus a lone fourth wastes a third of the page).
+                    width = min(ATLAS_MAX, 2 * max(p[1].width for p in packed) + 3 * PAD)
+                    info = pack_atlas(packed, out_dir, "stage-extra", public_root, quality=quality, max_width=width)
+                else:
+                    info = pack_atlas(packed, out_dir, group, public_root, quality=quality)
                 entry["atlases"][group] = info["json"]
                 entry["decodedBytes"][group] = info["decodedBytes"]
                 entry["bytes"] += info["bytes"]
@@ -254,6 +302,7 @@ def process_characters(src_root: str, public_root: str, review_root: str, report
             "decodedBytes": entry["decodedBytes"],
             "bytes": entry["bytes"],
             "registration": "Codex canvas kept (no automatic shift); see RUNTIME_QA.md",
+            **({"extraFrames": extra_frames} if extra_frames else {}),
         }
         print(f"character {cid}: corner {entry['frameWidth']}x{entry['frameHeight']} stage {entry['stage']['frameWidth']}x{entry['stage']['frameHeight']} decoded {sum(entry['decodedBytes'].values()) / 2**20:.1f} MiB files {entry['bytes'] / 1024:.0f} KB")
     return manifest

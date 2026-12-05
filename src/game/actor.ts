@@ -13,6 +13,12 @@
  * A reaction whose atlas is not loaded yet is loaded first, then played if it
  * is still wanted.
  *
+ * Painted breakdowns (§2.1 C2; the Tiny pilot, manifest `extraFrames`): a
+ * friend whose loaded atlases hold every frame of a C2 chart plays it (wave
+ * and celebration with breakdowns, the half-open mouth between the plate and
+ * an open-mouth pose); everyone else plays the C1 charts. `awe(holdMs)` is
+ * the gift-reveal pose (A6), with the content smile as the fallback.
+ *
  * Blink as a layer: a friend whose manifest entry lists eye patches
  * (`blink`: half, closed, half, packed on the full frame canvas in the idle
  * and stage atlases) blinks with a small image drawn over the plate, so the
@@ -39,10 +45,13 @@ import { ASSETS, type Reaction } from './assets';
 import {
   anticipation,
   approach,
-  BLINK_OUT,
+  armsDown,
+  ARMS_UP,
+  AWE_1,
+  aweChart,
   blinkSteps,
   breath,
-  CELEBRATION,
+  celebrationChart,
   chartDuration,
   dip,
   DRAWING,
@@ -55,23 +64,26 @@ import {
   leanLimits,
   nextBlinkDelay,
   nextGlanceDelay,
+  joyOut,
   PLATE,
-  RECHEER,
+  recheerChart,
   settle,
-  STAGE_WAVE,
   stepAt,
   stepStart,
   talkSteps,
-  WAVE,
+  waveChart,
   type Eyes,
   type Step,
 } from './actorTiming';
-import { atlasKey, cornerGroupOf, type CharacterTextures } from './characterTextures';
+import { atlasKey, cornerGroupOf, hasAtlas, hasPaintedFrame, stageGroupOf, type CharacterTextures } from './characterTextures';
 
 export type { Reaction };
 export type Tier = 'corner' | 'stage';
 
-const PRIORITY: Record<Reaction, number> = { idle: 0, drawing: 1, talk: 2, encouragement: 2, celebration: 3 };
+/** What she is doing: a reaction, or the awe pose (actor.awe). */
+type Pose = Reaction | 'awe';
+
+const PRIORITY: Record<Pose, number> = { idle: 0, drawing: 1, talk: 2, encouragement: 2, awe: 2, celebration: 3 };
 const COOLDOWN: Partial<Record<Reaction, number>> = { drawing: 6000, encouragement: 4000 };
 /** Static expressions for reduced motion. */
 const STATIC_FRAME: Record<Reaction, string> = {
@@ -85,7 +97,7 @@ const STAGE_STATIC: Partial<Record<Reaction, string>> = { idle: 'idle-00', encou
 /** The breath and lean pause for a reaction's first 300 ms. */
 const AMBIENT_PAUSE = 300;
 
-type Clip = 'idle' | 'blink' | 'glance' | Reaction;
+type Clip = 'idle' | 'blink' | 'glance' | Pose;
 
 interface Playing {
   clip: Clip;
@@ -104,7 +116,7 @@ export class CharacterActor {
   private textures: CharacterTextures;
   private reduced: boolean;
   private tier: Tier;
-  private current: Reaction = 'idle';
+  private current: Pose = 'idle';
   private destroyed = false;
   private last: Partial<Record<Reaction, number>> = {};
   private talkUntil = 0;
@@ -147,6 +159,7 @@ export class CharacterActor {
     this.lastTick = now;
     this.nextBlinkAt = now + 600 + Math.random() * 2500;
     this.nextGlanceAt = now + nextGlanceDelay(Math.random);
+    if (tier === 'stage') this.fetchStageExtra();
     scene.events.on('postupdate', this.onPostUpdate);
     scene.events.once('shutdown', () => this.destroy());
   }
@@ -180,6 +193,7 @@ export class CharacterActor {
     this.show(PLATE);
     this.patch?.destroy();
     this.patch = null;
+    if (tier === 'stage') this.fetchStageExtra();
   }
 
   setReduced(reduced: boolean): void {
@@ -187,7 +201,7 @@ export class CharacterActor {
     if (reduced) {
       this.playing = null;
       this.eyes = null;
-      this.show(this.staticFrame(this.current));
+      this.show(this.current === 'awe' ? this.aweStatic() : this.staticFrame(this.current));
       this.staticUntil = this.current === 'idle' ? 0 : this.scene.time.now + 1400;
       this.nextBlinkAt = this.scene.time.now + nextBlinkDelay(Math.random, true);
     }
@@ -214,7 +228,7 @@ export class CharacterActor {
     }
     if (this.tier === 'stage' && kind !== 'encouragement') return false;
     this.last[kind] = now;
-    const group = this.tier === 'stage' ? 'stage' : cornerGroupOf(this.chart(kind)[0]?.frame ?? PLATE);
+    const group = this.tier === 'stage' ? 'stage' : cornerGroupOf(this.chart(kind, this.current === 'idle')[0]?.frame ?? PLATE);
     if (!this.textures.has(this.id, group)) {
       void this.textures.ensure([[this.id, group]]).then(() => {
         if (!this.destroyed && this.textures.has(this.id, group)) this.start(kind);
@@ -242,6 +256,53 @@ export class CharacterActor {
   holdJoy(until: number): void {
     this.joyUntil = Math.max(this.joyUntil, until);
     if (this.reduced && this.current === 'celebration') this.staticUntil = Math.max(this.staticUntil, until);
+  }
+
+  /**
+   * Awe: she receives the gift with the child (docs/TRAILER_POLISH.md §4b A6,
+   * addendum §2). From the plate a blink turns her eyes up, from another pose
+   * a soft dip; a cheer in progress first brings its arms down (C-c → C-d →
+   * 30). Then `awe-1` (looking up, hands together), a delighted inhale to
+   * `awe-2` and back, held with breath (and a smaller inhale every few
+   * seconds) until `holdMs` from now, then a blink back onto the plate and
+   * idle. A friend without awe frames holds the content smile
+   * (`celebration-31`) instead. Any reaction may cut in (awe ranks with the
+   * wave); a celebration always does. Reduced motion: the static awe (or
+   * smile) pose for `holdMs`. Corner tier only.
+   */
+  awe(holdMs: number): void {
+    if (this.destroyed || this.tier !== 'corner') return;
+    const until = this.scene.time.now + holdMs;
+    // Her awe frames live in `more` (loaded on play): load first, then start with what is left.
+    if (hasPaintedFrame(this.id, AWE_1) && !this.textures.has(this.id, 'more')) {
+      void this.textures.ensure([[this.id, 'more']]).then(() => {
+        const left = until - this.scene.time.now;
+        if (!this.destroyed && this.textures.has(this.id, 'more') && left > 300) this.awe(left);
+      });
+      return;
+    }
+    const now = this.scene.time.now;
+    const from = this.currentFrame();
+    const fromPlate = this.current === 'idle' || this.sleeping || from === PLATE;
+    this.sleeping = false;
+    this.current = 'awe';
+    this.joyUntil = 0;
+    if (this.reduced) {
+      this.playing = null;
+      this.eyes = null;
+      this.show(this.aweStatic());
+      this.staticUntil = until;
+      return;
+    }
+    const has = (f: string): boolean => this.hasFrame(f);
+    const lead = !fromPlate && ARMS_UP.has(from) ? armsDown(has) : [];
+    const steps = aweChart(has, holdMs - chartDuration(lead), Math.random, fromPlate);
+    if (!steps.every((s) => has(s.frame))) {
+      this.toIdle();
+      return;
+    }
+    this.reactionAt = now;
+    this.play('awe', [...lead, ...steps], () => this.toIdle());
   }
 
   /** Mouth poses for about `ms` while the speech bubble is up (corner tier). `envelope`: loudness 0..1 every 66 ms. */
@@ -302,13 +363,15 @@ export class CharacterActor {
   // ---------------------------------------------------------------------------
   // Charts
 
-  private chart(kind: Reaction): Step[] {
-    if (this.tier === 'stage') return kind === 'encouragement' ? [...STAGE_WAVE] : [];
+  /** The chart for a reaction, with this friend's painted breakdowns where she has them loaded. */
+  private chart(kind: Reaction, fromPlate: boolean): Step[] {
+    const has = (f: string): boolean => this.hasFrame(f);
+    if (this.tier === 'stage') return kind === 'encouragement' ? waveChart(has, 'stage', fromPlate) : [];
     switch (kind) {
       case 'encouragement':
-        return [...WAVE];
+        return waveChart(has, 'corner', fromPlate);
       case 'celebration':
-        return [...CELEBRATION];
+        return celebrationChart(has);
       case 'drawing':
         return [...DRAWING];
       case 'talk':
@@ -333,7 +396,7 @@ export class CharacterActor {
       this.staticUntil = now + hold;
       return;
     }
-    const steps = this.chart(kind);
+    const steps = this.chart(kind, fromIdle);
     if (steps.length === 0 || !steps.every((s) => this.hasFrame(s.frame))) {
       this.toIdle();
       return;
@@ -375,7 +438,8 @@ export class CharacterActor {
     const p = this.playing;
     const holding = p?.clip === 'celebration' && p.steps.length === 1 && p.steps[0]?.frame === JOY_FRAME;
     if (p?.clip === 'celebration' && !holding) return; // still cheering: it continues
-    if (!holding || !RECHEER.every((s) => this.hasFrame(s.frame))) {
+    const again = recheerChart((f) => this.hasFrame(f));
+    if (!holding || !again.every((s) => this.hasFrame(s.frame))) {
       // Closing back onto the plate (or frames missing): a fresh cheer.
       this.current = 'idle';
       this.react('celebration', true);
@@ -384,11 +448,11 @@ export class CharacterActor {
     this.reactionAt = now;
     this.squashAt = now;
     this.squashHold = 80;
-    this.play('celebration', [{ frame: JOY_FRAME, ms: 80 }, ...RECHEER], () => this.afterReaction('celebration'));
+    this.play('celebration', [{ frame: JOY_FRAME, ms: 80 }, ...again], () => this.afterReaction('celebration'));
   }
 
   private backToPlate(): void {
-    this.play('idle', [...BLINK_OUT], () => this.toIdle());
+    this.play('idle', joyOut((f) => this.hasFrame(f)), () => this.toIdle());
   }
 
   private toIdle(): void {
@@ -441,7 +505,24 @@ export class CharacterActor {
   // Frames and the eye patch
 
   private keyFor(frame: string): string {
-    return atlasKey(this.id, this.tier === 'stage' ? 'stage' : cornerGroupOf(frame));
+    return atlasKey(this.id, this.tier === 'stage' ? stageGroupOf(this.id, frame) : cornerGroupOf(frame));
+  }
+
+  /**
+   * The stage tier's painted breakdowns (`stageExtra`) are fetched once the
+   * quest pose is on screen, never before it; until they arrive, the stage
+   * wave plays without them.
+   */
+  private fetchStageExtra(): void {
+    if (!hasAtlas(this.id, 'stageExtra') || this.textures.has(this.id, 'stageExtra')) return;
+    this.scene.time.delayedCall(700, () => {
+      if (!this.destroyed && this.tier === 'stage') void this.textures.ensure([[this.id, 'stageExtra']]);
+    });
+  }
+
+  /** Reduced motion's awe: the first awe frame, or the content smile. */
+  private aweStatic(): string {
+    return this.hasFrame(AWE_1) ? AWE_1 : JOY_FRAME;
   }
 
   private hasFrame(frame: string): boolean {
