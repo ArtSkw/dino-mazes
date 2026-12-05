@@ -14,7 +14,7 @@ import { CharacterActor } from './actor';
 import { ASSETS, CAST_SCALE, assetUrl, baseHidden, friendFrame, rigFor, grainTexture, handTexture, pawTexture, ringTexture, sparkTexture, starTexture } from './assets';
 import { AmbientWorld } from './ambient';
 import { footprint, paintBoard } from './boardPainter';
-import { CharacterTextures, type AtlasRef } from './characterTextures';
+import { atlasKey, CharacterTextures, cornerGroupOf, type AtlasRef } from './characterTextures';
 import { popUp, spring } from './motion';
 import { PartRig, RIG_ATLAS_KEY, RigFollowers } from './rig';
 import { HOPPERS, STAR_FLARE, TURNERS } from './rigMotion';
@@ -1112,7 +1112,30 @@ export class GameScene extends Phaser.Scene {
   private ensureCompanionCorner(): void {
     const id = this.ctrl.state.session?.characterId;
     if (!id) return;
-    void this.chars.ensure([[id, 'idle'], [id, 'wave'], [id, 'more']]).then(() => this.scheduleRelease(900));
+    void this.chars.ensure([[id, 'idle'], [id, 'wave'], [id, 'more']]).then(() => {
+      this.scheduleRelease(900);
+      this.sendFriendFrames(id);
+    });
+  }
+
+  /** The host's painted poses as data URLs, so she can celebrate inside the collection (act 2). */
+  private friendFramesFor: CharacterId | null = null;
+  private sendFriendFrames(id: CharacterId): void {
+    if (!this.ui.setFriendFrames || this.friendFramesFor === id) return;
+    const url = (frame: string): string | null => {
+      const key = atlasKey(id, cornerGroupOf(frame));
+      if (!this.textures.exists(key) || !this.textures.get(key).has(frame)) return null;
+      const data = this.textures.getBase64(key, frame);
+      return typeof data === 'string' && data.startsWith('data:') ? data : null;
+    };
+    const idle = url('idle-00');
+    const blink = url('idle-04');
+    const cheer = url('celebration-28');
+    const cheer2 = url('celebration-29') ?? cheer;
+    const content = url('celebration-31') ?? idle;
+    if (!idle || !blink || !cheer || !cheer2 || !content) return;
+    this.friendFramesFor = id;
+    this.ui.setFriendFrames({ id, idle, blink, cheer, cheer2, content });
   }
 
   private setOriginKeepingPlace(sprite: Phaser.GameObjects.Sprite, originX: number): void {
