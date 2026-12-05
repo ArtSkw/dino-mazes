@@ -29,11 +29,11 @@ export interface UiBridge {
   /** The "New treasure!" banner over the board; it leaves by itself after `holdMs`. */
   celebrationBanner(reward: Reward, holdMs?: number): void;
   /** The stage chest left its button (the button shows its empty disc) or came home. */
-  setChestAway?(away: boolean): void;
+  setChestAway(away: boolean): void;
   /** Act 2 of a new treasure: the collection opens out of the stage chest at `from`. */
-  rewardJourney?(j: { treasureId: TreasureId; from: { x: number; y: number; size: number } }): void;
+  rewardJourney(j: { treasureId: TreasureId; from: { x: number; y: number; size: number } }): void;
   /** The host's painted frames as data URLs, for the friend in the collection. */
-  setFriendFrames?(f: { id: CharacterId; idle: string; blink: string; cheer: string; cheer2: string; content: string } | null): void;
+  setFriendFrames(f: { id: CharacterId; idle: string; blink: string; cheer: string; cheer2: string; content: string } | null): void;
   /** The arriving butterfly has landed beside the friend: reveal the hint button. */
   hintLanded(): void;
   /** Screen rect of the corner companion's frame (null while it is not on the board). */
@@ -1121,7 +1121,7 @@ export class GameScene extends Phaser.Scene {
   /** The host's painted poses as data URLs, so she can celebrate inside the collection (act 2). */
   private friendFramesFor: CharacterId | null = null;
   private sendFriendFrames(id: CharacterId): void {
-    if (!this.ui.setFriendFrames || this.friendFramesFor === id) return;
+    if (this.friendFramesFor === id) return;
     const url = (frame: string): string | null => {
       const key = atlasKey(id, cornerGroupOf(frame));
       if (!this.textures.exists(key) || !this.textures.get(key).has(frame)) return null;
@@ -1971,7 +1971,7 @@ export class GameScene extends Phaser.Scene {
     const from = btn ? { x: btn.x + btn.width / 2, y: btn.y + btn.height * 0.85, s: (btn.width * 0.9) / stage.width } : { x: this.vw - 40, y: 60, s: s1 * 0.3 };
     const to = { x: spots.chest.x, y: spots.chest.bottom };
     chest.setPosition(from.x, from.y).setScale(from.s);
-    this.ui.setChestAway?.(true);
+    this.ui.setChestAway(true);
     this.ctrl.sfx('pop');
     const k = { t: 0 };
     const peak = Math.min(from.y, to.y) - spots.chest.h * 0.6;
@@ -2092,13 +2092,13 @@ export class GameScene extends Phaser.Scene {
   private chestHome(instant: boolean): void {
     const chest = this.chest;
     if (!chest) {
-      this.ui.setChestAway?.(false);
+      this.ui.setChestAway(false);
       return;
     }
     const done = (): void => {
       if (this.chest === chest) this.chest = null;
       chest.destroy();
-      this.ui.setChestAway?.(false);
+      this.ui.setChestAway(false);
       this.ui.pulse('collection');
     };
     const btn = this.ui.rectOf('collection');
@@ -2138,7 +2138,7 @@ export class GameScene extends Phaser.Scene {
     c.journey = true;
     const reward = c.reward;
     const from = t ? { x: t.x, y: t.y, size: Math.max(t.displayWidth, t.displayHeight) } : null;
-    if (!this.ui.rewardJourney || !from) {
+    if (!from) {
       // No act 2 available: shut the lid on it and take it home.
       this.chestCatch(true);
       this.time.delayedCall(200, () => this.chestHome(false));
@@ -2285,7 +2285,7 @@ export class GameScene extends Phaser.Scene {
   private finishCelebration(skipped: boolean, resized = false): void {
     const c = this.celebration;
     if (!c || c.done) return;
-    if (skipped && !resized && c.reward.firstFind && !c.journey && !this.reduced && this.ui.rewardJourney && this.chestReady()) {
+    if (skipped && !resized && c.reward.firstFind && !c.journey && !this.reduced && this.chestReady()) {
       for (const t of c.timers) t.remove();
       c.timers = [];
       const spots = this.stageSpots();
