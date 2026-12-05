@@ -8,13 +8,19 @@ import { FRIEND_SIZE, type CellCut, type FriendFrame } from '../platform/layout'
 import type { RigAsset } from './rigData';
 
 export type Reaction = 'idle' | 'drawing' | 'encouragement' | 'celebration' | 'talk';
-/** Corner-tier atlas groups (loaded and released independently) and the stage tier. */
-export type AtlasGroup = 'idle' | 'wave' | 'more' | 'stage';
+/**
+ * Corner-tier atlas groups (loaded and released independently), the stage
+ * tier, and the stage tier's painted breakdowns (`stageExtra`: only friends
+ * with pilot frames; fetched after the quest pose is on screen).
+ */
+export type AtlasGroup = 'idle' | 'wave' | 'more' | 'stage' | 'stageExtra';
+/** The groups every friend has. */
+export type BaseAtlasGroup = Exclude<AtlasGroup, 'stageExtra'>;
 
 export interface CharacterAsset {
   /** Multiatlas JSON per group (tools/art/v3.py). */
-  atlases: Record<AtlasGroup, string>;
-  decodedBytes: Record<AtlasGroup, number>;
+  atlases: Record<BaseAtlasGroup, string> & Partial<Record<'stageExtra', string>>;
+  decodedBytes: Record<BaseAtlasGroup, number> & Partial<Record<'stageExtra', number>>;
   bytes: number;
   /** Corner-tier frame (untrimmed canvas) size. */
   frameWidth: number;
@@ -37,6 +43,13 @@ export interface CharacterAsset {
   blink?: [string, string, string] | null;
   /** Key poses available in the stage tier. */
   stageSequences: Record<'idle' | 'encouragement', string[]>;
+  /**
+   * Painted pilot frames this friend has (docs/TRAILER_POLISH.md §2.1 C2, §4b
+   * A1/A6), by the atlas that holds them: `wave-a/b/c`, `mouth-a` (wave),
+   * `cel-a/b/c/d`, `awe-1/2` (more), and the stage tier's wave and mouth
+   * breakdowns (stageExtra). Absent for friends without them.
+   */
+  extraFrames?: Partial<Record<'wave' | 'more' | 'stageExtra', string[]>>;
 }
 
 export interface ItemAsset {
@@ -88,13 +101,27 @@ export interface IntroAssets {
   vine: ItemAsset & { bottomX: number; stem: ItemAsset };
 }
 
+/** docs/TRAILER_POLISH.md §4b: A3 paw print and mini friends from above, A7 collection nests. */
+export interface TrailerAssets {
+  /** Painted sand paw print (toes up), ≈ 128 px, alpha. */
+  paw?: ItemAsset;
+  /** A friend seen from above, head up, ≈ 192 px, alpha (pilot: Tiny only). */
+  minis?: Partial<Record<CharacterId, ItemAsset>>;
+  /** ≈ 256 px, alpha. `empty` and `gold` share one canvas (they swap in place); `goldLarge` is Giganto's three. */
+  nests?: { empty: ItemAsset; gold: ItemAsset; goldLarge: ItemAsset };
+}
+
 interface Manifest {
   characters: Record<CharacterId, CharacterAsset>;
   /** Treasures with art; new ones join when Codex delivers them (treasureHasArt). */
   treasures: Partial<Record<TreasureId, ItemAsset>>;
   foliage: Record<string, ItemAsset>;
   ui: Record<string, ItemAsset>;
-  backgrounds: Record<'jungle' | 'collection' | 'ground', ItemAsset>;
+  backgrounds: Record<'jungle' | 'collection' | 'ground', ItemAsset> &
+    /** Backdrops v2 at 2400 × 1600 (A4), swapped in after first play; boot keeps `jungle`/`collection`. */
+    Partial<Record<'jungleHd' | 'collectionHd', ItemAsset & { bytes: number }>>;
+  /** Trailer polish art, all loaded lazily after first play (docs/TRAILER_POLISH.md §4b). */
+  trailer?: TrailerAssets;
   intro: IntroAssets;
   entry: EntryAssets;
   /** Painted parts of the treasures and the butterfly, one atlas (tools/art/rigs.py). */

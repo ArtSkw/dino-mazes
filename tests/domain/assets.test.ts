@@ -14,8 +14,9 @@ const atlas = (path: string): Atlas => JSON.parse(readFileSync(resolve(ROOT, 'pu
 const names = (a: Atlas): Set<string> => new Set(a.textures.flatMap((t) => t.frames.map((f) => f.filename)));
 const MiB = 2 ** 20;
 const chars = manifest.characters as Record<string, {
-  atlases: Record<'idle' | 'wave' | 'more' | 'stage', string>;
-  decodedBytes: Record<'idle' | 'wave' | 'more' | 'stage', number>;
+  atlases: Record<'idle' | 'wave' | 'more' | 'stage', string> & { stageExtra?: string };
+  decodedBytes: Record<'idle' | 'wave' | 'more' | 'stage', number> & { stageExtra?: number };
+  extraFrames?: Partial<Record<'wave' | 'more' | 'stageExtra', string[]>>;
   frameWidth: number;
   frameHeight: number;
   stage: { frameWidth: number; frameHeight: number };
@@ -52,6 +53,45 @@ describe('character atlases (V3)', () => {
     });
   }
 
+  for (const [id, c] of Object.entries(chars)) {
+    if (!c.extraFrames) continue;
+    it(`${id}: the painted pilot frames are in their atlases, on the friend's frame canvas`, () => {
+      const extra = c.extraFrames ?? {};
+      for (const g of ['wave', 'more'] as const) for (const f of extra[g] ?? []) expect(names(atlas(c.atlases[g])).has(f), `${g} ${f}`).toBe(true);
+      if (extra.stageExtra?.length) {
+        expect(c.atlases.stageExtra).toBeTruthy();
+        const a = atlas(c.atlases.stageExtra as string);
+        expect([...names(a)].sort()).toEqual(extra.stageExtra.slice().sort());
+        for (const t of a.textures) {
+          expect(Math.max(t.size.w, t.size.h)).toBeLessThanOrEqual(2048);
+          for (const f of t.frames) expect(f.sourceSize).toEqual({ w: c.stage.frameWidth, h: c.stage.frameHeight });
+        }
+      }
+    });
+  }
+
+  it('trailer art: HD backdrops within budget, items at their sizes', () => {
+    const m = manifest as unknown as {
+      backgrounds: Record<string, { image: string; width: number; height: number; bytes: number }>;
+      trailer?: { paw?: { width: number; height: number }; minis?: Record<string, { width: number; height: number }>; nests?: Record<'empty' | 'gold' | 'goldLarge', { width: number; height: number }> };
+    };
+    for (const key of ['jungleHd', 'collectionHd']) {
+      const b = m.backgrounds[key];
+      if (!b) continue;
+      expect(b.width).toBe(2400);
+      expect(b.bytes).toBeLessThanOrEqual(450 * 1024);
+      expect(readFileSync(resolve(ROOT, 'public', b.image)).length).toBe(b.bytes);
+    }
+    const t = m.trailer;
+    if (t?.paw) expect(Math.max(t.paw.width, t.paw.height)).toBe(128);
+    for (const v of Object.values(t?.minis ?? {})) expect(Math.max(v.width, v.height)).toBe(192);
+    if (t?.nests) {
+      // The empty and the lit nest swap in place: one canvas.
+      expect(t.nests.gold).toMatchObject({ width: t.nests.empty.width, height: t.nests.empty.height });
+      for (const v of Object.values(t.nests)) expect(Math.max(v.width, v.height)).toBe(256);
+    }
+  });
+
   it('intro atlases hold the frames the opening plays', () => {
     const intro = manifest.intro;
     expect([...names(atlas(intro.gigantoPeek.atlas))].sort()).toEqual(intro.gigantoPeek.frames.slice().sort());
@@ -77,7 +117,7 @@ describe('GPU memory per screen (PRD §9: ≤ 96 MiB)', () => {
     ((manifest as { rigs?: { decodedBytes?: number } }).rigs?.decodedBytes ?? 0);
   const BOARD = 2048 * 2048 * 4; // painted maze texture, capped at 2048 px
   const ids = Object.keys(chars);
-  const sum = (id: string, groups: Array<'idle' | 'wave' | 'more' | 'stage'>): number => groups.reduce((a, g) => a + (chars[id]?.decodedBytes[g] ?? 0), 0);
+  const sum = (id: string, groups: Array<'idle' | 'wave' | 'more' | 'stage' | 'stageExtra'>): number => groups.reduce((a, g) => a + (chars[id]?.decodedBytes[g] ?? 0), 0);
 
   it('welcome with the full opening playing', () => {
     const cast = ids.reduce((a, id) => a + sum(id, ['idle']), 0);
@@ -87,7 +127,8 @@ describe('GPU memory per screen (PRD §9: ≤ 96 MiB)', () => {
   });
 
   it('quest intro (stage pose + corner idle for the reveal), worst friend', () => {
-    const worst = Math.max(...ids.map((id) => sum(id, ['stage', 'idle'])));
+    // The stage breakdowns (stageExtra) join the stage pose once it is on screen.
+    const worst = Math.max(...ids.map((id) => sum(id, ['stage', 'stageExtra', 'idle'])));
     expect((baseline + BOARD + worst) / MiB).toBeLessThanOrEqual(96);
   });
 

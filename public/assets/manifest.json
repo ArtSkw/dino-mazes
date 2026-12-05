@@ -111,15 +111,17 @@
     "idle": "assets/characters/tiny/idle.json",
     "wave": "assets/characters/tiny/wave.json",
     "more": "assets/characters/tiny/more.json",
-    "stage": "assets/characters/tiny/stage.json"
+    "stage": "assets/characters/tiny/stage.json",
+    "stageExtra": "assets/characters/tiny/stage-extra.json"
    },
    "decodedBytes": {
     "idle": 7248152,
-    "wave": 7255040,
-    "more": 18556624,
-    "stage": 26127584
+    "wave": 10863112,
+    "more": 24403864,
+    "stage": 26127584,
+    "stageExtra": 8719936
    },
-   "bytes": 1632765,
+   "bytes": 2160294,
    "pivot": {
     "x": 0.4782,
     "y": 1.0
@@ -201,6 +203,28 @@
      "encouragement-20",
      "encouragement-21",
      "encouragement-22"
+    ]
+   },
+   "extraFrames": {
+    "wave": [
+     "wave-a",
+     "wave-b",
+     "wave-c",
+     "mouth-a"
+    ],
+    "more": [
+     "cel-a",
+     "cel-b",
+     "cel-c",
+     "cel-d",
+     "awe-1",
+     "awe-2"
+    ],
+    "stageExtra": [
+     "wave-a",
+     "wave-b",
+     "wave-c",
+     "mouth-a"
     ]
    },
    "frameWidth": 508,
@@ -767,6 +791,18 @@
    "height": 1254,
    "bytes": 87814,
    "sourceSha256": "9c623da4b1a42a4da70b762f61a14e15652624822382e1fdf84fa809ee9fe2c7"
+  },
+  "jungleHd": {
+   "image": "assets/bg/jungle-hd.webp",
+   "width": 2400,
+   "height": 1600,
+   "bytes": 452744
+  },
+  "collectionHd": {
+   "image": "assets/bg/collection-hd.webp",
+   "width": 2400,
+   "height": 1600,
+   "bytes": 410648
   }
  },
  "rigs": {
@@ -1810,6 +1846,42 @@
    "height": 497
   }
  },
+ "trailer": {
+  "paw": {
+   "image": "assets/trailer/paw.webp",
+   "width": 113,
+   "height": 128,
+   "bytes": 6578
+  },
+  "minis": {
+   "tiny": {
+    "image": "assets/trailer/mini-tiny.webp",
+    "width": 124,
+    "height": 192,
+    "bytes": 9900
+   }
+  },
+  "nests": {
+   "empty": {
+    "image": "assets/trailer/nest-empty.webp",
+    "width": 256,
+    "height": 188,
+    "bytes": 22196
+   },
+   "gold": {
+    "image": "assets/trailer/nest-gold.webp",
+    "width": 256,
+    "height": 188,
+    "bytes": 21096
+   },
+   "goldLarge": {
+    "image": "assets/trailer/nest-gold-large.webp",
+    "width": 256,
+    "height": 230,
+    "bytes": 28524
+   }
+  }
+ },
  "entry": {
   "canvas": [
    1024,
@@ -2022,5 +2094,5 @@
    "bytes": 15130
   }
  },
- "totalBytes": 10422069
+ "totalBytes": 11891206
 }

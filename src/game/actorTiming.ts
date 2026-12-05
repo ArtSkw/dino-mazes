@@ -156,6 +156,177 @@ export const DRAWING: readonly Step[] = [
   { frame: 'drawing-15', ms: 100 },
 ];
 
+// ---------------------------------------------------------------------------
+// Painted breakdowns and the awe pose (§2.1 C2, §4b A1/A6; the Tiny pilot).
+// A friend that has every frame of a C2 chart plays it; otherwise the C1
+// chart above. `has` answers for the friend and tier at hand (loaded frames).
+
+export type Has = (frame: string) => boolean;
+
+/** Breakdown frame names (tools/art/v3.py EXTRA_GROUPS). */
+export const W_A = 'wave-a';
+export const W_B = 'wave-b';
+export const W_C = 'wave-c';
+export const C_A = 'cel-a';
+export const C_B = 'cel-b';
+export const C_C = 'cel-c';
+export const C_D = 'cel-d';
+/** Half-open smile on the idle pose: between the plate and an open-mouth pose, both ways. */
+export const M_A = 'mouth-a';
+export const AWE_1 = 'awe-1';
+export const AWE_2 = 'awe-2';
+
+/** Wave with breakdowns (§2.1 C2): 16 → W-a → 17 → 18 → W-b → 19 … 22 → W-c → 23. */
+export const WAVE_C2: readonly Step[] = [
+  { frame: 'encouragement-16', ms: 50 },
+  { frame: W_A, ms: 33 },
+  { frame: 'encouragement-17', ms: 50 },
+  { frame: 'encouragement-18', ms: 50 },
+  { frame: W_B, ms: 33 },
+  { frame: 'encouragement-19', ms: 66, stretch: 0.03 },
+  { frame: 'encouragement-20', ms: 83 },
+  { frame: 'encouragement-21', ms: 83 },
+  { frame: 'encouragement-20', ms: 83 },
+  { frame: 'encouragement-21', ms: 83 },
+  { frame: 'encouragement-22', ms: 66 },
+  { frame: W_C, ms: 50 },
+  { frame: 'encouragement-23', ms: 100 },
+];
+
+/** Stage wave with breakdowns: the stage has no 17 or 23, so W-a bridges 16 → 18 and W-c ends it. */
+export const STAGE_WAVE_C2: readonly Step[] = [
+  { frame: 'encouragement-16', ms: 66 },
+  { frame: W_A, ms: 33 },
+  { frame: 'encouragement-18', ms: 66 },
+  { frame: W_B, ms: 33 },
+  { frame: 'encouragement-19', ms: 100, stretch: 0.03 },
+  { frame: 'encouragement-20', ms: 100 },
+  { frame: 'encouragement-21', ms: 100 },
+  { frame: 'encouragement-20', ms: 100 },
+  { frame: 'encouragement-21', ms: 100 },
+  { frame: 'encouragement-22', ms: 100 },
+  { frame: W_C, ms: 66 },
+];
+
+/**
+ * Celebration with breakdowns (§2.1 C2): the anticipation crouch, the smear
+ * on the way up, the arms-up pose with three pumps, arms down past rest.
+ */
+export const CELEBRATION_C2: readonly Step[] = [
+  { frame: C_A, ms: 100 },
+  { frame: 'celebration-24', ms: 33 },
+  { frame: 'celebration-25', ms: 33 },
+  { frame: 'celebration-26', ms: 50 },
+  { frame: C_B, ms: 33 },
+  { frame: 'celebration-27', ms: 33 },
+  { frame: 'celebration-28', ms: 130, stretch: 0.06 },
+  { frame: 'celebration-29', ms: 83 },
+  { frame: 'celebration-28', ms: 83 },
+  { frame: 'celebration-29', ms: 83 },
+  { frame: 'celebration-28', ms: 83 },
+  { frame: 'celebration-29', ms: 83 },
+  { frame: 'celebration-28', ms: 83 },
+  { frame: C_C, ms: 50 },
+  { frame: C_D, ms: 66 },
+  { frame: 'celebration-30', ms: 83 },
+];
+
+/** A cheer again from the held pose, with breakdowns: 26 → C-b → 27 → 28 (the addendum's "caught"). */
+export const RECHEER_C2: readonly Step[] = [
+  { frame: 'celebration-26', ms: 33 },
+  { frame: C_B, ms: 33 },
+  { frame: 'celebration-27', ms: 33 },
+  { frame: 'celebration-28', ms: 130, stretch: 0.05 },
+  { frame: 'celebration-29', ms: 83 },
+  { frame: 'celebration-28', ms: 83 },
+  { frame: 'celebration-29', ms: 83 },
+  { frame: 'celebration-28', ms: 83 },
+  { frame: C_C, ms: 50 },
+  { frame: C_D, ms: 66 },
+  { frame: 'celebration-30', ms: 83 },
+];
+
+/** Arms down from the cheer (cutting a celebration short, e.g. into awe). */
+export const ARMS_DOWN: readonly Step[] = [{ frame: 'celebration-30', ms: 100 }];
+export const ARMS_DOWN_C2: readonly Step[] = [
+  { frame: C_C, ms: 50 },
+  { frame: C_D, ms: 66 },
+  { frame: 'celebration-30', ms: 83 },
+];
+
+/** Frames of the celebration with the arms up (a cut from them comes down through ARMS_DOWN). */
+export const ARMS_UP: ReadonlySet<string> = new Set(['celebration-26', 'celebration-27', 'celebration-28', 'celebration-29', C_B]);
+
+const every = (steps: readonly Step[], has: Has): boolean => steps.every((s) => has(s.frame));
+const pick = (c2: readonly Step[], c1: readonly Step[], has: Has): Step[] => (every(c2, has) ? c2 : c1).map((s) => ({ ...s }));
+
+/** M-a before an open-mouth pose when coming from the plate (if the friend has it). */
+export function mouthIn(steps: Step[], has: Has): Step[] {
+  return has(M_A) ? [{ frame: M_A, ms: 33 }, ...steps] : steps;
+}
+
+/** Wave chart for a friend: C2 when she has every breakdown, M-a first when it starts from the plate. */
+export function waveChart(has: Has, tier: 'corner' | 'stage', fromPlate: boolean): Step[] {
+  const steps = tier === 'stage' ? pick(STAGE_WAVE_C2, STAGE_WAVE, has) : pick(WAVE_C2, WAVE, has);
+  return fromPlate ? mouthIn(steps, has) : steps;
+}
+
+export function celebrationChart(has: Has): Step[] {
+  return pick(CELEBRATION_C2, CELEBRATION, has);
+}
+
+export function recheerChart(has: Has): Step[] {
+  return pick(RECHEER_C2, RECHEER, has);
+}
+
+/** From an arms-up celebration frame down to `celebration-30`. */
+export function armsDown(has: Has): Step[] {
+  return pick(ARMS_DOWN_C2, ARMS_DOWN, has);
+}
+
+/** The way back to the plate from the held happy pose: mouth half-closed (M-a), then a blink onto the plate. */
+export function joyOut(has: Has): Step[] {
+  return has(M_A) ? [{ frame: M_A, ms: 50 }, ...BLINK_OUT] : [...BLINK_OUT];
+}
+
+/**
+ * Awe (§4b A6, addendum §2): receiving the gift. In: a blink from the plate
+ * (her eyes turn up under the lid) or a soft dip from another pose; awe-1
+ * (looking up, hands together) 350 ms; a delighted inhale to awe-2 (450 ms,
+ * a small lift) and back; awe-1 held with breath, with a smaller inhale every
+ * 2.6–3.8 s so a long hold is never a still. The chart's in + hold last
+ * `holdMs` (at least the in and one inhale); then a blink back onto the plate.
+ * Without awe frames: the held content smile (`celebration-31`), then back to
+ * the plate the way the celebration ends.
+ */
+export const AWE = { in: 350, inhale: 450, again: 380, min: 2600, max: 3800, lift: 0.015 } as const;
+
+export function aweChart(has: Has, holdMs: number, rand: Rand, fromPlate: boolean): Step[] {
+  if (!has(AWE_1) || !has(AWE_2)) {
+    const lead = fromPlate ? [...LEAD_IN] : [];
+    const hold = Math.max(400, Math.round(holdMs - chartDuration(lead)));
+    return [...lead, { frame: JOY_FRAME, ms: hold }, ...joyOut(has)];
+  }
+  const lead: Step[] = fromPlate ? [...LEAD_IN] : [];
+  const body: Step[] = [
+    { frame: AWE_1, ms: AWE.in, dip: !fromPlate },
+    { frame: AWE_2, ms: AWE.inhale, stretch: AWE.lift },
+  ];
+  const total = Math.max(holdMs, chartDuration(lead) + chartDuration(body) + 300);
+  let left = total - chartDuration(lead) - chartDuration(body);
+  // Held awe-1 with a smaller inhale every so often; the last hold takes the rest.
+  for (;;) {
+    const wait = Math.round(between(rand, AWE.min, AWE.max));
+    if (left < wait + AWE.again + 600) {
+      body.push({ frame: AWE_1, ms: Math.round(left) });
+      break;
+    }
+    body.push({ frame: AWE_1, ms: wait }, { frame: AWE_2, ms: AWE.again, stretch: AWE.lift * 0.6 });
+    left -= wait + AWE.again;
+  }
+  return [...lead, ...body, ...BLINK_OUT];
+}
+
 /** Mouth frames by opening: closed, half, open (and a round "o" for variety). */
 const MOUTH = ['talk-32', 'talk-33', 'talk-34'] as const;
 const MOUTH_ROUND = 'talk-35';

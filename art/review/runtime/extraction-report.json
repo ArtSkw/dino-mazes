@@ -42,12 +42,35 @@
   ],
   "decodedBytes": {
    "idle": 7248152,
-   "wave": 7255040,
-   "more": 18556624,
-   "stage": 26127584
+   "wave": 10863112,
+   "more": 24403864,
+   "stage": 26127584,
+   "stageExtra": 8719936
   },
-  "bytes": 1632765,
-  "registration": "Codex canvas kept (no automatic shift); see RUNTIME_QA.md"
+  "bytes": 2160294,
+  "registration": "Codex canvas kept (no automatic shift); see RUNTIME_QA.md",
+  "extraFrames": {
+   "wave": [
+    "wave-a",
+    "wave-b",
+    "wave-c",
+    "mouth-a"
+   ],
+   "more": [
+    "cel-a",
+    "cel-b",
+    "cel-c",
+    "cel-d",
+    "awe-1",
+    "awe-2"
+   ],
+   "stageExtra": [
+    "wave-a",
+    "wave-b",
+    "wave-c",
+    "mouth-a"
+   ]
+  }
  },
  "character-mazu-v3": {
   "unionBoxSource": [
@@ -429,6 +452,24 @@
   "lidPivot": [
    0.9166,
    0.4244
+  ],
+  "stage": {
+   "base": "assets/ui/chest-base-512.webp",
+   "lid": "assets/ui/chest-lid-512.webp",
+   "open": "assets/ui/chest-open-512.webp",
+   "width": 512,
+   "height": 497
+  }
+ },
+ "chest-512": {
+  "width": 512,
+  "height": 497,
+  "base": "assets/ui/chest-base-512.webp",
+  "lid": "assets/ui/chest-lid-512.webp",
+  "open": "assets/ui/chest-open-512.webp",
+  "lidPivot": [
+   0.9166,
+   0.4244
   ]
  },
  "ui-surfaces-v1.png": {
@@ -533,8 +574,74 @@
   "bytes": 87814,
   "sourceSha256": "9c623da4b1a42a4da70b762f61a14e15652624822382e1fdf84fa809ee9fe2c7"
  },
+ "trailer/jungle-backdrop-v2.png": {
+  "image": "assets/bg/jungle-hd.webp",
+  "width": 2400,
+  "height": 1600,
+  "bytes": 452744,
+  "quality": 78,
+  "sourceSha256": "86da93085ad03bfca69573646d81114af63c04adb4d061fdbdf3ffe5b54c0fce"
+ },
+ "trailer/collection-backdrop-v2.png": {
+  "image": "assets/bg/collection-hd.webp",
+  "width": 2400,
+  "height": 1600,
+  "bytes": 410648,
+  "quality": 80,
+  "sourceSha256": "86edae682a5aa71def5f44316dd359d3793aa35ab9cdf2106ca32fe1ed66a277"
+ },
+ "trailer/nests/nest-empty.png": {
+  "image": "assets/trailer/nest-empty.webp",
+  "width": 256,
+  "height": 188,
+  "bytes": 22196,
+  "sourceSha256": "b5d44956444e468f10beda48c98d30511703dcab083ac1025d505cfa914fca3c"
+ },
+ "trailer/nests/nest-gold.png": {
+  "image": "assets/trailer/nest-gold.webp",
+  "width": 256,
+  "height": 188,
+  "bytes": 21096,
+  "sourceSha256": "4b90275b2b06fe5cd4cdf833bc5f4ebf1a74533230049f70f40c2942d174ae50"
+ },
+ "trailer": {
+  "paw": {
+   "image": "assets/trailer/paw.webp",
+   "width": 113,
+   "height": 128,
+   "bytes": 6578
+  },
+  "minis": {
+   "tiny": {
+    "image": "assets/trailer/mini-tiny.webp",
+    "width": 124,
+    "height": 192,
+    "bytes": 9900
+   }
+  },
+  "nests": {
+   "empty": {
+    "image": "assets/trailer/nest-empty.webp",
+    "width": 256,
+    "height": 188,
+    "bytes": 22196
+   },
+   "gold": {
+    "image": "assets/trailer/nest-gold.webp",
+    "width": 256,
+    "height": 188,
+    "bytes": 21096
+   },
+   "goldLarge": {
+    "image": "assets/trailer/nest-gold-large.webp",
+    "width": 256,
+    "height": 230,
+    "bytes": 28524
+   }
+  }
+ },
  "entry": {
-  "bytes": 1355636,
+  "bytes": 1400474,
   "layers": {
    "left": [
     105854,
@@ -579,8 +686,8 @@
   },
   "vine": {
    "width": 146,
-   "height": 734,
-   "bytes": 37908
+   "height": 302,
+   "bytes": 15130
   }
  }
 }
