@@ -58,6 +58,14 @@ const D = {
   fly: 60,
 } as const;
 
+/** Trailer art (docs/TRAILER_POLISH.md §4b), present once exported into the manifest. */
+interface TrailerArt {
+  paw?: { image: string; width: number; height: number };
+  minis?: Partial<Record<CharacterId, { image: string; width: number; height: number }>>;
+}
+const TRAILER = (): TrailerArt => (ASSETS as unknown as { trailer?: TrailerArt }).trailer ?? {};
+const HD_BACKDROP = (): { image: string } | undefined => (ASSETS.backgrounds as unknown as { jungleHd?: { image: string } }).jungleHd;
+
 const TRAIL = { outline: 0x8a4f12, core: 0xffc93c, glowCore: 0xffe46b, highlight: 0xfff4c4, glow: 0xffe17a };
 const CAST_ORDER: CharacterId[] = ['giganto', 'rocky', 'tiny', 'mazu', 'bill'];
 
@@ -1558,15 +1566,20 @@ export class GameScene extends Phaser.Scene {
       return;
     }
     this.drawTrail(true);
-    if (friend) later(330, () => this.hop(friend.sprite, 0.05));
-    // 1. A light runs the line from the entrance; the friend's prints appear in its wake.
-    later(300, () => this.runLight(750));
+    // 1. A light runs the line from the entrance and the friend's prints appear
+    // in its wake; in the "friend runs" trial (A3) she runs it herself.
+    const mini = this.ctrl.state.friendRuns && friend && this.textures.exists(`mini-${friend.id}`);
+    if (mini && friend) later(300, () => this.runFriend(friend));
+    else {
+      later(300, () => this.runLight(750));
+      if (friend) later(330, () => this.hop(friend.sprite, 0.05));
+    }
     // 2. Found (peak 1): the treasure performs, and the clearing answers outward.
     const FOUND = 1200;
     later(FOUND + 16, () => this.ctrl.sfx(`treasure-${reward.treasureId}`));
     later(FOUND, () => {
       this.treasureFound(reward, first);
-      if (friend) this.hop(friend.sprite, 0.05);
+      if (friend && !mini) this.hop(friend.sprite, 0.05);
     });
     const staged = this.chestReady();
     if (!staged) {
@@ -1627,14 +1640,39 @@ export class GameScene extends Phaser.Scene {
     return !!ASSETS.chest?.stage && this.textures.exists('chest-stage-base') && this.textures.exists('chest-stage-lid') && this.textures.exists('chest-stage-open');
   }
 
-  /** Load the stage chest after the first maze is drawable (never before first play). */
+  /**
+   * Art for the reward and the sharper backdrop load once a maze is drawable
+   * (never before first play): the stage chest, the painted paw print, the
+   * host's mini (when the "friend runs" trial is on) and the HD jungle.
+   */
   private loadStageChest(): void {
+    if (this.load.isLoading()) return;
+    const want = (key: string, url: string | undefined): void => {
+      if (url && !this.textures.exists(key)) this.load.image(key, assetUrl(url));
+    };
     const st = ASSETS.chest?.stage;
-    if (!st || this.textures.exists('chest-stage-base') || this.load.isLoading()) return;
-    this.load.image('chest-stage-base', assetUrl(st.base));
-    this.load.image('chest-stage-lid', assetUrl(st.lid));
-    this.load.image('chest-stage-open', assetUrl(st.open));
+    want('chest-stage-base', st?.base);
+    want('chest-stage-lid', st?.lid);
+    want('chest-stage-open', st?.open);
+    want('paw-painted', TRAILER().paw?.image);
+    const id = this.ctrl.state.session?.characterId;
+    if (id && this.ctrl.state.friendRuns) want(`mini-${id}`, TRAILER().minis?.[id]?.image);
+    const hd = HD_BACKDROP();
+    const hdWanted = !!hd && !this.textures.exists('bg-jungle-hd');
+    want('bg-jungle-hd', hd?.image);
+    if (!this.load.list.size) return;
+    if (hdWanted) this.load.once('filecomplete-image-bg-jungle-hd', () => this.swapBackdrop());
     this.load.start();
+  }
+
+  /** The sharp backdrop replaces the soft one with a 600 ms blend (a static picture getting sharper). */
+  private swapBackdrop(): void {
+    if (!this.textures.exists('bg-jungle-hd') || this.bg.texture.key === 'bg-jungle-hd') return;
+    const old = this.add.image(this.bg.x, this.bg.y, this.bg.texture.key).setOrigin(0.5).setDepth(D.bg + 0.5).setScale(this.bg.scaleX);
+    this.bg.setTexture('bg-jungle-hd');
+    const s = Math.max(this.vw / this.bg.width, this.vh / this.bg.height);
+    this.bg.setScale(s);
+    this.tweens.add({ targets: old, alpha: 0, duration: this.reduced ? 0 : 600, ease: 'Sine.easeInOut', onComplete: () => old.destroy() });
   }
 
   /** The light runs the solved line; prints are pressed into the sand in its wake. */
@@ -1681,10 +1719,98 @@ export class GameScene extends Phaser.Scene {
     });
   }
 
+  /**
+   * The trial variant (A3): the corner bust ducks, a small top-down painted
+   * friend pops up at the entrance and trots the child's line (waddle, bob,
+   * smooth turns), pressing prints under her feet; at the clearing she hops,
+   * slips behind the hedge, and the bust pops back up in her corner.
+   */
+  private runFriend(friend: CharacterActor): void {
+    const pts = this.solvedTrail;
+    const { layout, session, maze } = this.ctrl.state;
+    if (pts.length < 2 || !layout || !maze) {
+      this.runLight(750);
+      return;
+    }
+    const pitch = layout.transform.pitch;
+    const plants = this.companionPlants;
+    this.duckPlants(plants);
+    this.duckCompanion(friend, () => undefined);
+    const lens = [0];
+    for (let i = 1; i < pts.length; i++) lens.push((lens[i - 1] as number) + Math.hypot((pts[i] as Point).x - (pts[i - 1] as Point).x, (pts[i] as Point).y - (pts[i - 1] as Point).y));
+    const total = lens[lens.length - 1] ?? 0;
+    const cells = maze.metrics.solution.length + 1;
+    const dur = Phaser.Math.Clamp(90 * cells, 700, 880);
+    const img = this.add.image(pts[0]!.x, pts[0]!.y, `mini-${friend.id}`).setDepth(D.fx - 1);
+    const size = pitch * 0.9;
+    const s = size / Math.max(img.width, img.height);
+    img.setScale(s * 1.15);
+    this.tweens.add({ targets: img, scale: s, duration: 160, ease: 'Back.easeOut' });
+    const stamps = printStamps(pts, pitch, session?.characterId === 'giganto');
+    let next = 0;
+    let lastPat = -Infinity;
+    let idx = 1;
+    let heading = Math.atan2(pts[1]!.y - pts[0]!.y, pts[1]!.x - pts[0]!.x);
+    let lastT = this.time.now;
+    this.tweens.addCounter({
+      from: 0,
+      to: total,
+      delay: 160,
+      duration: dur,
+      ease: 'Sine.easeInOut',
+      onUpdate: (tw) => {
+        const d = tw.getValue() ?? 0;
+        while (idx < pts.length - 1 && (lens[idx] as number) < d) idx++;
+        const a = pts[idx - 1] as Point;
+        const b = pts[idx] as Point;
+        const seg = Math.max(1e-6, (lens[idx] as number) - (lens[idx - 1] as number));
+        const t = Math.min(1, Math.max(0, (d - (lens[idx - 1] as number)) / seg));
+        // The body turns to the path over ~120 ms, never snapping at a corner.
+        const now = this.time.now;
+        const want = Math.atan2(b.y - a.y, b.x - a.x);
+        const k = 1 - Math.exp(-(now - lastT) / 45);
+        lastT = now;
+        heading = Phaser.Math.Angle.RotateTo(heading, want, Math.abs(Phaser.Math.Angle.Wrap(want - heading)) * k + 1e-4);
+        const stepPhase = (now / 1000) * 5.5 * Math.PI * 2;
+        img.setPosition(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t).setRotation(heading + Math.PI / 2 + Phaser.Math.DegToRad(7) * Math.sin(stepPhase / 2));
+        img.setScale(s * (1 + 0.06 * Math.abs(Math.sin(stepPhase / 2))));
+        while (next < stamps.length && (stamps[next] as PrintStamp).d <= d) {
+          const pat = now - lastPat > 166;
+          if (pat) lastPat = now;
+          this.pressPrint(stamps[next] as PrintStamp, next, pat);
+          next++;
+        }
+      },
+      onComplete: () => {
+        while (next < stamps.length) this.pressPrint(stamps[next] as PrintStamp, next++, false);
+        // A hop at the clearing, then she slips behind the hedge.
+        const y = img.y;
+        this.ctrl.sfx('hop', 0.26);
+        this.tweens.chain({
+          targets: img,
+          tweens: [
+            { y: y - pitch * 0.3, scale: s * 1.12, duration: 140, ease: 'Quad.easeOut' },
+            { y, scale: s, duration: 130, ease: 'Quad.easeIn' },
+            { y: y + pitch * 0.3, scale: s * 0.8, alpha: 0, duration: 160, delay: 120, ease: 'Cubic.easeIn' },
+          ],
+          onComplete: () => img.destroy(),
+        });
+        this.time.delayedCall(560, () => {
+          if (friend !== this.companion) return;
+          this.growPlants(plants);
+          this.popCompanion(friend, 180);
+          friend.cheer(2600);
+        });
+      },
+    });
+  }
+
   /** One print pressed into the sand: no fade-in, a 25 % press that settles, two grains, a soft pat. */
   private pressPrint(st: PrintStamp, i: number, pat: boolean): void {
-    const img = this.add.image(st.x, st.y, 'paw').setDepth(D.trail + 1).setRotation(st.a + Math.PI / 2).setAlpha(0.9);
-    const scale = st.size / img.width;
+    const painted = this.textures.exists('paw-painted');
+    const img = this.add.image(st.x, st.y, painted ? 'paw-painted' : 'paw').setDepth(D.trail + 1).setRotation(st.a + Math.PI / 2).setAlpha(painted ? 1 : 0.9);
+    // The painted impression carries its own sand rim, so it is drawn a little larger.
+    const scale = (st.size * (painted ? 1.35 : 1)) / img.width;
     img.setScale(scale * 1.25);
     this.prints.push(img);
     this.tweens.add({ targets: img, scale, duration: 110, ease: 'Back.easeOut' });
