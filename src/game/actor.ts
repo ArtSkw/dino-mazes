@@ -64,14 +64,19 @@ import {
   leanLimits,
   nextBlinkDelay,
   nextGlanceDelay,
+  joyHold,
   joyOut,
+  lookChart,
   PLATE,
   recheerChart,
   settle,
   stepAt,
   stepStart,
   talkSteps,
+  temperCheer,
+  temperOf,
   waveChart,
+  type Temperament,
   type Eyes,
   type Step,
 } from './actorTiming';
@@ -138,6 +143,14 @@ export class CharacterActor {
   private reactionAt = -Infinity;
   private squashAt = -Infinity;
   private squashHold = 0;
+  private squashDepth: number | undefined;
+  /** How this friend moves through her frames (actorTiming TEMPERS). */
+  private readonly temper: Temperament;
+  /**
+   * Called when the arms land up in a cheer ('land') and on each later pump
+   * ('pump'), with the temperament (the scene adds the sparkles).
+   */
+  onAccent: ((kind: 'land' | 'pump', temper: Temperament) => void) | null = null;
   private stretchAt = -Infinity;
   private stretchAmount = 0;
   private dipAt = -Infinity;
@@ -153,6 +166,7 @@ export class CharacterActor {
     this.reduced = reduced;
     this.textures = textures;
     this.tier = tier;
+    this.temper = temperOf(id);
     this.sprite = scene.add.sprite(0, 0, this.keyFor(PLATE), PLATE);
     this.sprite.setOrigin(ASSETS.characters[id].pivot.x, 1);
     const now = scene.time.now;
@@ -296,7 +310,9 @@ export class CharacterActor {
     }
     const has = (f: string): boolean => this.hasFrame(f);
     const lead = !fromPlate && ARMS_UP.has(from) ? armsDown(has) : [];
-    const steps = aweChart(has, holdMs - chartDuration(lead), Math.random, fromPlate);
+    const steps =
+      (!has(AWE_1) && lookChart(has, holdMs - chartDuration(lead), this.temper, fromPlate)) ||
+      aweChart(has, holdMs - chartDuration(lead), Math.random, fromPlate);
     if (!steps.every((s) => has(s.frame))) {
       this.toIdle();
       return;
@@ -328,6 +344,7 @@ export class CharacterActor {
     if (this.reduced) return;
     this.squashAt = this.scene.time.now;
     this.squashHold = holdMs;
+    this.squashDepth = undefined;
   }
 
   /** Doze off: eyes closed, held until woken. */
@@ -371,7 +388,7 @@ export class CharacterActor {
       case 'encouragement':
         return waveChart(has, 'corner', fromPlate);
       case 'celebration':
-        return celebrationChart(has);
+        return this.cheerChart(has);
       case 'drawing':
         return [...DRAWING];
       case 'talk':
@@ -379,6 +396,12 @@ export class CharacterActor {
       default:
         return [];
     }
+  }
+
+  /** The cheer: with breakdowns as painted; without, in this friend's temperament. */
+  private cheerChart(has: (f: string) => boolean): Step[] {
+    const steps = celebrationChart(has);
+    return steps.some((s) => s.frame === 'cel-a') ? steps : temperCheer(steps, this.temper);
   }
 
   private start(kind: Reaction): void {
@@ -405,9 +428,15 @@ export class CharacterActor {
     // pose the anticipation squash alone hides the cut.
     const lead = fromIdle && kind !== 'talk' ? [...LEAD_IN] : [];
     this.reactionAt = now;
+    // A cheer winds up in the friend's temperament (a longer, deeper squash before the arms rise).
+    const windup = kind === 'celebration' ? Math.max(80, this.temper.windup) : 80;
     if (kind !== 'talk') {
       this.squashAt = now;
-      this.squashHold = lead.length ? chartDuration(lead) : 80;
+      this.squashHold = Math.max(lead.length ? chartDuration(lead) : 80, windup);
+      this.squashDepth = kind === 'celebration' ? this.temper.squash : undefined;
+    }
+    if (kind === 'celebration' && windup > chartDuration(lead)) {
+      lead.push({ frame: lead.length ? 'idle-04' : this.currentFrame(), ms: windup - chartDuration(lead) - (lead.length ? 0 : 80) });
     }
     if (!lead.length && kind !== 'talk') steps.unshift({ frame: this.currentFrame(), ms: 80 });
     this.play(kind, [...lead, ...steps], () => this.afterReaction(kind));
@@ -422,7 +451,7 @@ export class CharacterActor {
       // The happy pose holds, then the eyes close back onto the plate.
       const hold = Math.max(JOY_HOLD, this.joyUntil - this.scene.time.now);
       this.joyUntil = this.scene.time.now + hold;
-      this.play('celebration', [{ frame: JOY_FRAME, ms: hold }], () => this.backToPlate());
+      this.play('celebration', joyHold(hold, this.temper), () => this.backToPlate());
       return;
     }
     this.toIdle();
@@ -436,9 +465,10 @@ export class CharacterActor {
       return;
     }
     const p = this.playing;
-    const holding = p?.clip === 'celebration' && p.steps.length === 1 && p.steps[0]?.frame === JOY_FRAME;
+    const holding = p?.clip === 'celebration' && p.steps.every((s) => s.frame === JOY_FRAME);
     if (p?.clip === 'celebration' && !holding) return; // still cheering: it continues
-    const again = recheerChart((f) => this.hasFrame(f));
+    const has = (f: string): boolean => this.hasFrame(f);
+    const again = has('cel-a') ? recheerChart(has) : temperCheer(recheerChart(has), this.temper);
     if (!holding || !again.every((s) => this.hasFrame(s.frame))) {
       // Closing back onto the plate (or frames missing): a fresh cheer.
       this.current = 'idle';
@@ -448,6 +478,7 @@ export class CharacterActor {
     this.reactionAt = now;
     this.squashAt = now;
     this.squashHold = 80;
+    this.squashDepth = undefined;
     this.play('celebration', [{ frame: JOY_FRAME, ms: 80 }, ...again], () => this.afterReaction('celebration'));
   }
 
@@ -497,6 +528,10 @@ export class CharacterActor {
     if (s.stretch && !this.reduced) {
       this.stretchAt = p.start + stepStart(p.steps, i);
       this.stretchAmount = s.stretch;
+      if (p.clip === 'celebration' && s.frame === 'celebration-28') {
+        const first = p.steps.findIndex((x) => x.frame === 'celebration-28') === i;
+        this.onAccent?.(first ? 'land' : 'pump', this.temper);
+      }
     }
     if (s.dip && !this.reduced) this.dipAt = p.start + stepStart(p.steps, i);
   }
@@ -679,7 +714,7 @@ export class CharacterActor {
 
     const b = breath(now + this.phase);
     const w = ease(this.wBreath);
-    const squash = anticipation(now - this.squashAt, this.squashHold);
+    const squash = anticipation(now - this.squashAt, this.squashHold, this.squashDepth);
     const stretch = settle(now - this.stretchAt, this.stretchAmount);
     const d = dip(now - this.dipAt);
     const y = 1 + b.y * w + squash + stretch + d;

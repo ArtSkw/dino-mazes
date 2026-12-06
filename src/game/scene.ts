@@ -11,6 +11,7 @@ import type { Hint } from '../domain/trail';
 import type { CharacterId, Point, TreasureId } from '../domain/types';
 import { castSlots, introCharacterRect, toScreen, type Rect } from '../platform/layout';
 import { CharacterActor } from './actor';
+import { temperOf, type Temperament } from './actorTiming';
 import { ASSETS, CAST_SCALE, assetUrl, baseHidden, friendFrame, rigFor, grainTexture, handTexture, pawTexture, ringTexture, sparkTexture, starTexture } from './assets';
 import { AmbientWorld } from './ambient';
 import { footprint, paintBoard } from './boardPainter';
@@ -120,6 +121,8 @@ export class GameScene extends Phaser.Scene {
   private lastActivity = 0;
   private zTimer: Phaser.Time.TimerEvent | null = null;
   private sparkle!: Phaser.GameObjects.Particles.ParticleEmitter;
+  /** The glow behind the friend at the gift (destroyed when it fades or the ceremony is cut). */
+  private friendGlowImg: Phaser.GameObjects.Image | null = null;
   private celebration: Celebration | null = null;
   /** Stops the solve light's run (a resize or a new maze). */
   private stopRun: (() => void) | null = null;
@@ -1049,6 +1052,7 @@ export class GameScene extends Phaser.Scene {
       const tier = screen === 'intro' && this.chars.has(id, 'stage') ? 'stage' : 'corner';
       const actor = new CharacterActor(this, id, this.reduced, this.chars, tier);
       actor.sprite.setDepth(D.companion);
+      actor.onAccent = (kind, t) => this.friendSparkle(actor, kind, t);
       this.companion = actor;
       if (screen === 'intro') this.introEntrance(actor);
       else if (screen === 'play' || screen === 'reward') {
@@ -1642,6 +1646,7 @@ export class GameScene extends Phaser.Scene {
         // The gift: she holds her breath with the child until the chest has it (awe, A6;
         // others hold the content smile).
         friend?.awe(2100);
+        if (friend) this.friendGlow(friend, 2100);
       });
       later(2200, () => this.ui.celebrationBanner(reward, 1500));
       later(2500, () => this.chestToStage());
@@ -2330,6 +2335,7 @@ export class GameScene extends Phaser.Scene {
     this.stopRun = null;
     this.celebration = null;
     if (this.chest) this.chestHome(true);
+    this.clearFriendGlow();
     this.undim();
   }
 
@@ -2412,6 +2418,70 @@ export class GameScene extends Phaser.Scene {
    * below the screen; the rest of the hop's height comes from the stretch.
    * Always starts from the resting pose, and never stacks on a running hop.
    */
+  /** Where a friend's head is on screen (the top of her painted content). */
+  private friendHead(a: CharacterActor): { x: number; y: number; r: number } {
+    const s = a.sprite;
+    const c = ASSETS.characters[a.id].content;
+    const dir = s.flipX ? -1 : 1;
+    const x = s.x + dir * (c.x + c.w / 2 - s.originX) * s.displayWidth;
+    const y = s.y - s.displayHeight * (1 - c.y) + s.displayHeight * 0.16;
+    return { x, y, r: c.w * s.displayWidth * 0.5 };
+  }
+
+  /**
+   * Sparkles around the friend's head when her cheer lands, and a few on each
+   * later pump, in her temperament (count, spread, tint). Code-drawn star only.
+   */
+  private friendSparkle(a: CharacterActor, kind: 'land' | 'pump', t: Temperament): void {
+    if (this.reduced || t.sparkles <= 0 || !a.sprite.visible || a.sprite.alpha < 0.5 || a !== this.companion) return;
+    const head = this.friendHead(a);
+    const n = kind === 'land' ? t.sparkles : Math.max(1, Math.round(t.sparkles / 5));
+    for (let i = 0; i < n; i++) {
+      const ang = -Math.PI / 2 + (Math.random() - 0.5) * Math.PI * 1.3;
+      const d = head.r * (0.55 + Math.random() * 0.6);
+      this.sparkle.emitParticleAt(head.x + Math.cos(ang) * d, head.y + Math.sin(ang) * d * 0.8, 1);
+    }
+    if (kind === 'land') this.cheerRing(head.x, head.y, head.r * 1.1 * t.spark, t.tint);
+  }
+
+  /** A soft, expanding light ring (the land of a cheer). */
+  private cheerRing(x: number, y: number, r: number, tint: number): void {
+    const img = this.add.image(x, y, 'spark').setDepth(D.companion - 1).setBlendMode(Phaser.BlendModes.ADD).setTint(tint).setAlpha(0.55);
+    const size = (r * 2) / img.width;
+    img.setScale(size * 0.6);
+    this.tweens.add({ targets: img, scale: size * 1.25, alpha: 0, duration: 520, ease: 'Quad.easeOut', onComplete: () => img.destroy() });
+  }
+
+  /** The glow behind her while she takes in the gift: in over 400 ms, held, out over 500 ms. */
+  private friendGlow(a: CharacterActor, holdMs: number): void {
+    if (this.reduced || a.currentTier !== 'corner') return;
+    const head = this.friendHead(a);
+    const t = temperOf(a.id);
+    const img = this.add.image(head.x, head.y + head.r * 0.4, 'spark').setDepth(D.companion - 1).setBlendMode(Phaser.BlendModes.ADD).setTint(t.tint).setAlpha(0);
+    const size = (head.r * 3.2) / img.width;
+    img.setScale(size * 0.8);
+    this.clearFriendGlow();
+    this.friendGlowImg = img;
+    this.tweens.add({ targets: img, alpha: 0.42, scale: size, duration: 400, ease: 'Sine.easeOut' });
+    // A slow swell while it holds (two breaths), then out; never longer than the hold.
+    this.tweens.add({ targets: img, scale: size * 1.06, duration: 900, delay: 400, yoyo: true, repeat: 0, ease: 'Sine.easeInOut' });
+    this.tweens.add({ targets: img, alpha: 0, duration: 500, delay: holdMs + 400, onComplete: () => this.clearFriendGlow(img) });
+  }
+
+  /** Remove the glow behind the friend (all of it, or only `img` if it is still the current one). */
+  private clearFriendGlow(img: Phaser.GameObjects.Image | null = this.friendGlowImg): void {
+    if (!img || img !== this.friendGlowImg) {
+      if (img) {
+        this.tweens.killTweensOf(img);
+        img.destroy();
+      }
+      return;
+    }
+    this.tweens.killTweensOf(img);
+    img.destroy();
+    this.friendGlowImg = null;
+  }
+
   private hop(sprite: Phaser.GameObjects.Sprite, height: number): void {
     const now = this.time.now;
     if (now < ((sprite.getData('hopUntil') as number | undefined) ?? 0)) return;

@@ -426,8 +426,8 @@ export function leanLimits(originX: number, width: number, margin: number): { lo
 /** Anticipation: squash 4 % in 80 ms (ease-out), hold to `holdMs`, release in 120 ms. Negative = squash. */
 export const ANTICIPATION = { depth: 0.04, down: 80, release: 120 } as const;
 
-export function anticipation(t: number, holdMs: number = ANTICIPATION.down): number {
-  const { depth, down, release } = ANTICIPATION;
+export function anticipation(t: number, holdMs: number = ANTICIPATION.down, depth: number = ANTICIPATION.depth): number {
+  const { down, release } = ANTICIPATION;
   if (t <= 0) return 0;
   if (t < down) {
     const u = t / down;
@@ -475,4 +475,118 @@ export function approach(w: number, target: number, dt: number, upMs = 400, down
 export function ease(w: number): number {
   const u = Math.min(1, Math.max(0, w));
   return u * u * (3 - 2 * u);
+}
+
+// ---------------------------------------------------------------------------
+// Temperament: how a friend moves through the same painted frames (owner,
+// 6 December 2026). Without breakdown art the joy is carried by timing and
+// code accents alone: a wind-up before the cheer, the landing of the arms,
+// a beat on every pump, happy bounces on the held smile, and, at the gift, a
+// look at it before the smile. The default leaves a friend exactly as before.
+
+export interface Temperament {
+  /** Chart time multiplier for the C1 cheer (< 1 is quicker). */
+  tempo: number;
+  /** Anticipation hold before the cheer (ms) and its depth (fraction of height). */
+  windup: number;
+  squash: number;
+  /** Settle stretch when the arms land up, and on each later pump. */
+  land: number;
+  pump: number;
+  /** Happy bounces at the start of the held smile: count, spacing (ms), size. */
+  bounces: number;
+  bounceMs: number;
+  bounce: number;
+  /** At the gift: look at it (drawing-09 → 10) and breathe in, then smile. */
+  look: boolean;
+  /** Sparkles around the head when the arms land: count, speed scale, tint. */
+  sparkles: number;
+  spark: number;
+  tint: number;
+}
+
+export const TEMPER_DEFAULT: Temperament = {
+  tempo: 1,
+  windup: 80,
+  squash: ANTICIPATION.depth,
+  land: 0.06,
+  pump: 0,
+  bounces: 0,
+  bounceMs: 0,
+  bounce: 0,
+  look: false,
+  sparkles: 0,
+  spark: 1,
+  tint: 0xfff2b0,
+};
+
+/**
+ * Mazu: quick and bright, a snappy wind-up and three springy bounces.
+ * Rocky: big and bold, a deep wind-up, a heavy landing, the longest pumps.
+ * Bill: gentle, a slower rise, one soft bounce, a few slow sparkles.
+ */
+export const TEMPERS: Partial<Record<string, Temperament>> = {
+  mazu: { tempo: 0.88, windup: 120, squash: 0.055, land: 0.075, pump: 0.028, bounces: 3, bounceMs: 230, bounce: 0.022, look: true, sparkles: 10, spark: 1.1, tint: 0xfff2b0 },
+  rocky: { tempo: 1, windup: 180, squash: 0.075, land: 0.095, pump: 0.038, bounces: 2, bounceMs: 320, bounce: 0.032, look: true, sparkles: 14, spark: 1.35, tint: 0xffd98a },
+  bill: { tempo: 1.18, windup: 160, squash: 0.035, land: 0.045, pump: 0.016, bounces: 1, bounceMs: 480, bounce: 0.018, look: true, sparkles: 6, spark: 0.7, tint: 0xf4ffd0 },
+};
+
+export function temperOf(id: string): Temperament {
+  return TEMPERS[id] ?? TEMPER_DEFAULT;
+}
+
+/** The C1 cheer in a friend's temperament: tempo, the landing, a beat on each later pump. */
+export function temperCheer(steps: readonly Step[], t: Temperament): Step[] {
+  let landed = false;
+  return steps.map((s) => {
+    const out: Step = { ...s, ms: Math.max(33, Math.round(s.ms * t.tempo)) };
+    if (s.frame === 'celebration-28') {
+      if (!landed) {
+        out.stretch = t.land;
+        landed = true;
+      } else if (t.pump > 0) out.stretch = t.pump;
+    }
+    return out;
+  });
+}
+
+/** The held smile, opened with the temperament's happy bounces; `holdMs` in all. */
+export function joyHold(holdMs: number, t: Temperament): Step[] {
+  const steps: Step[] = [];
+  let left = holdMs;
+  for (let i = 0; i < t.bounces && left > t.bounceMs + 300; i++) {
+    steps.push({ frame: JOY_FRAME, ms: t.bounceMs, stretch: t.bounce * (1 - i * 0.25) });
+    left -= t.bounceMs;
+  }
+  steps.push({ frame: JOY_FRAME, ms: Math.max(0, Math.round(left)) });
+  return steps;
+}
+
+/** Frames of the look at the gift (the drawing reaction's watch). */
+export const LOOK_IN = 'drawing-09';
+export const LOOK = 'drawing-10';
+export const LOOK_OUT = 'drawing-11';
+
+/**
+ * Awe without awe art, for a friend whose temperament looks: she turns to the
+ * gift (09 → 10), breathes in at it (a lift on arrival and again midway), turns
+ * back (11) and lands on the content smile with a bounce, held to the end.
+ * About 55 % of the time on the gift, the rest smiling. Null when she cannot.
+ */
+export function lookChart(has: Has, holdMs: number, t: Temperament, fromPlate: boolean): Step[] | null {
+  if (!t.look || ![LOOK_IN, LOOK, LOOK_OUT, JOY_FRAME].every(has)) return null;
+  const lead = fromPlate ? [...LEAD_IN] : [];
+  const total = Math.max(1400, holdMs - chartDuration(lead));
+  const watch = Math.round(total * 0.55);
+  const half = Math.round(watch / 2);
+  const smile = total - 66 - watch - 66;
+  return [
+    ...lead,
+    { frame: LOOK_IN, ms: 66, dip: !fromPlate },
+    { frame: LOOK, ms: half, stretch: AWE.lift },
+    { frame: LOOK, ms: watch - half, stretch: AWE.lift * 0.6 },
+    { frame: LOOK_OUT, ms: 66 },
+    ...joyHold(smile, { ...t, bounces: Math.min(1, t.bounces) }).map((s, i) => (i === 0 ? { ...s, dip: true } : s)),
+    ...joyOut(has),
+  ];
 }
