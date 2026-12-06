@@ -121,6 +121,8 @@ export class GameScene extends Phaser.Scene {
   private zTimer: Phaser.Time.TimerEvent | null = null;
   private sparkle!: Phaser.GameObjects.Particles.ParticleEmitter;
   private celebration: Celebration | null = null;
+  /** Stops the solve light's run (a resize or a new maze). */
+  private stopRun: (() => void) | null = null;
   /** The chest on the reward stage (painted layers at 512 px, A5). */
   private chest: Phaser.GameObjects.Container | null = null;
   /** The solved line in screen points, kept for its retreat when the next maze comes. */
@@ -1135,14 +1137,29 @@ export class GameScene extends Phaser.Scene {
       g.drawImage(src, f.cutX, f.cutY, f.cutWidth, f.cutHeight, f.x, f.y, f.cutWidth, f.cutHeight);
       return canvas.toDataURL('image/webp', 0.9);
     };
-    const idle = url('idle-00');
-    const blink = url('idle-04');
-    const cheer = url('celebration-28');
-    const cheer2 = url('celebration-29') ?? cheer;
-    const content = url('celebration-31') ?? idle;
-    if (!idle || !blink || !cheer || !cheer2 || !content) return;
+    // The collection only shows her resting face, her blink and her content smile (she never
+    // cheers there). One encode per idle moment, never in the maze's reveal frame.
     this.friendFramesFor = id;
-    this.ui.setFriendFrames({ id, idle, blink, cheer, cheer2, content });
+    const names = ['idle-00', 'idle-04', 'celebration-31'];
+    const urls: (string | null)[] = [];
+    const idle = (fn: () => void): void => {
+      const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number };
+      if (w.requestIdleCallback) w.requestIdleCallback(fn, { timeout: 1500 });
+      else window.setTimeout(fn, 200);
+    };
+    const step = (): void => {
+      if (this.friendFramesFor !== id || this.companion?.id !== id) return;
+      urls.push(url(names[urls.length] as string));
+      if (urls.length < names.length) return idle(step);
+      const [rest, blink, content] = urls;
+      if (!rest || !blink) {
+        this.friendFramesFor = null;
+        return;
+      }
+      const smile = content ?? rest;
+      this.ui.setFriendFrames({ id, idle: rest, blink, cheer: smile, cheer2: smile, content: smile });
+    };
+    this.time.delayedCall(1200, () => idle(step));
   }
 
   private setOriginKeepingPlace(sprite: Phaser.GameObjects.Sprite, originX: number): void {
@@ -1702,9 +1719,14 @@ export class GameScene extends Phaser.Scene {
     const hdWanted = !!hd && !this.textures.exists('bg-jungle-hd');
     want('bg-jungle-hd', hd?.image);
     if (!this.load.list.size) return;
-    if (hdWanted) this.load.once('filecomplete-image-bg-jungle-hd', () => this.swapBackdrop());
+    if (hdWanted && !this.hdListening) {
+      this.hdListening = true;
+      this.load.once('filecomplete-image-bg-jungle-hd', () => this.swapBackdrop());
+    }
     this.load.start();
   }
+
+  private hdListening = false;
 
   /** The sharp backdrop replaces the soft one with a 600 ms blend (a static picture getting sharper). */
   private swapBackdrop(): void {
@@ -1713,7 +1735,17 @@ export class GameScene extends Phaser.Scene {
     this.bg.setTexture('bg-jungle-hd');
     const s = Math.max(this.vw / this.bg.width, this.vh / this.bg.height);
     this.bg.setScale(s);
-    this.tweens.add({ targets: old, alpha: 0, duration: this.reduced ? 0 : 600, ease: 'Sine.easeInOut', onComplete: () => old.destroy() });
+    const oldKey = old.texture.key;
+    this.tweens.add({
+      targets: old,
+      alpha: 0,
+      duration: this.reduced ? 0 : 600,
+      ease: 'Sine.easeInOut',
+      onComplete: () => {
+        old.destroy();
+        if (oldKey !== 'bg-jungle-hd' && this.textures.exists(oldKey)) this.textures.remove(oldKey);
+      },
+    });
   }
 
   /** The light runs the solved line; prints are pressed into the sand in its wake. */
@@ -1729,7 +1761,11 @@ export class GameScene extends Phaser.Scene {
     const stamps = printStamps(pts, layout.transform.pitch, session?.characterId === 'giganto');
     let next = 0;
     let idx = 1;
-    this.tweens.addCounter({
+    this.stopRun = (): void => {
+      tw.remove();
+      runner.destroy();
+    };
+    const tw = this.tweens.addCounter({
       from: 0,
       to: total,
       duration: ms,
@@ -1750,6 +1786,7 @@ export class GameScene extends Phaser.Scene {
         }
       },
       onComplete: () => {
+        this.stopRun = null;
         while (next < stamps.length) this.pressPrint(stamps[next++] as PrintStamp);
         this.tweens.add({ targets: runner, alpha: 0, scale: runner.scale * 2, duration: 300, onComplete: () => runner.destroy() });
       },
@@ -1829,10 +1866,11 @@ export class GameScene extends Phaser.Scene {
           onComplete: () => img.destroy(),
         });
         this.time.delayedCall(560, () => {
-          if (friend !== this.companion) return;
+          // Not under the open collection (act 2 ducked her already), and one cheer only.
+          if (friend !== this.companion || this.friendAwayForCollection) return;
           this.growPlants(plants);
           this.popCompanion(friend, 180);
-          friend.cheer(2600);
+          if (this.celebration && !this.celebration.done) friend.cheer(2600);
         });
       },
     });
@@ -1943,12 +1981,15 @@ export class GameScene extends Phaser.Scene {
     this.dimBoard(0.82, 300);
   }
 
+  private dimTween: Phaser.Tweens.Tween | null = null;
+
   private dimBoard(to: number, ms: number): void {
     const board = this.board;
     if (!board) return;
+    this.dimTween?.stop();
     const from = (board.getData('dim') as number | undefined) ?? 1;
     const k = { v: from };
-    this.tweens.add({
+    this.dimTween = this.tweens.add({
       targets: k,
       v: to,
       duration: ms,
@@ -1957,6 +1998,12 @@ export class GameScene extends Phaser.Scene {
         board.setTint(Phaser.Display.Color.GetColor(c, c, c)).setData('dim', k.v);
       },
     });
+  }
+
+  private undim(): void {
+    this.dimTween?.stop();
+    this.dimTween = null;
+    this.board?.clearTint().setData('dim', 1);
   }
 
   /** The chest hops down from its button to the stage and opens on landing. */
@@ -2279,9 +2326,11 @@ export class GameScene extends Phaser.Scene {
     if (!c) return;
     for (const t of c.timers) t.remove();
     c.flyer?.destroy();
+    this.stopRun?.();
+    this.stopRun = null;
     this.celebration = null;
     if (this.chest) this.chestHome(true);
-    this.board?.clearTint().setData('dim', 1);
+    this.undim();
   }
 
   /**
@@ -2297,7 +2346,7 @@ export class GameScene extends Phaser.Scene {
       const spots = this.stageSpots();
       const t = this.treasure;
       if (t) this.tweens.killTweensOf(t);
-      this.board?.clearTint().setData('dim', 1);
+      this.undim();
       if (spots && t) t.setPosition(spots.hero.x, spots.hero.y).setScale(spots.hero.size / Math.max(t.width, t.height)).setAngle(0);
       this.stampAllPrints();
       this.startJourney();
@@ -2314,9 +2363,16 @@ export class GameScene extends Phaser.Scene {
       this.treasureFlown = true;
       this.treasure?.setVisible(false);
       this.treasureGlow?.setVisible(false);
-      this.board?.clearTint().setData('dim', 1);
+      this.undim();
       this.chestHome(true);
       if (!this.chest) this.ui.pulse('collection');
+      if (resized) {
+        // The board moved: prints and the line are read again in the new layout.
+        this.stopRun?.();
+        this.stopRun = null;
+        this.clearPrints();
+        this.solvedTrail = this.trailPointsOnScreen();
+      }
       if (!this.reduced) this.stampAllPrints();
     }
     // The solved line's glow eases off instead of going out in one frame.

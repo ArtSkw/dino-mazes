@@ -665,7 +665,8 @@ export class CharacterActor {
     this.wLean = approach(this.wLean, paused ? 0 : 1, dt, 400, 200);
 
     // Lean: never lift the base into view (origin and margin as placed now).
-    const vh = this.scene.scale.height;
+    // World coordinates are CSS px (the camera zooms by the DPR); the game's height is in device px.
+    const vh = window.innerHeight;
     const fade = (ASSETS.characters[this.id].cutFade ?? 0) * s.displayHeight;
     const margin = s.y - vh - fade * 0.5;
     const { lo, hi } = leanLimits(s.originX, s.displayWidth, margin);

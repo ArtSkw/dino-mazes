@@ -312,6 +312,12 @@ export class Ui implements UiBridge {
 
     this.badge = h('span', { class: 'badge', 'aria-hidden': 'true' });
     this.collectionBtn = this.button('btn-round collection-btn', () => {
+      // During the ceremony the chest is a skip: a new treasure goes straight to act 2 (which
+      // opens the collection itself); a repeat find ends and the collection opens as usual.
+      if (c.state.celebrating) {
+        c.skipCelebration();
+        if (c.state.overlay) return;
+      }
       c.sfx('ui-wood');
       this.openOverlay('collection');
       this.life.openFrom(this.chestPoint());
