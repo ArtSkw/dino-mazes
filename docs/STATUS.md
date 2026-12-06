@@ -60,6 +60,14 @@ on `main` (waiting for the owner's look). **Live on `main` 6 December 2026** aft
 review (one cheer per treasure, one-line buttons, no sound rattle) and a pre-release security and
 performance review (no must-fix; six should-fix items fixed).
 
+**Friend temperaments, live on `main` 6 December 2026** (6942216). Mazu, Rocky and Bill now play
+their existing frames in their own temperament (`TEMPERS` in `src/game/actorTiming.ts`): tempo,
+wind-up squash, landing and pump beats, happy bounces on the held smile, and a look at the gift
+before smiling. At the landing there are sparkles and a light ring; at the gift, a soft glow
+(the existing `spark` texture). No new art and no change in tablet load time (drawable ~3.6–4.0 s,
+4.76 MB, same as before). Tiny and Giganto are unchanged. Checks: 359 unit tests; e2e 96 passed,
+2 skipped (Chromium + WebKit).
+
 - **Friends.** A new actor (`actor.ts`, `actorTiming.ts`) plays painted frames on timing charts:
   breath, glances, blinks (33/83/50 ms), anticipation; the corner swap happens hidden: she ducks
   behind her bush and pops up through it in the corner, plants grow and duck with her.
