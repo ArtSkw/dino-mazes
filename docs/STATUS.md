@@ -56,7 +56,9 @@ Measured visible-content boxes per character frame are now part of the asset man
 
 The owner's trailer brief and its reward addendum; direction in
 [TRAILER_POLISH.md](TRAILER_POLISH.md). Branch `game-fixes-repo-onboardin-2c67120e`, not yet
-on `main` (waiting for the owner's look).
+on `main` (waiting for the owner's look). **Live on `main` 6 December 2026** after the owner's
+review (one cheer per treasure, one-line buttons, no sound rattle) and a pre-release security and
+performance review (no must-fix; six should-fix items fixed).
 
 - **Friends.** A new actor (`actor.ts`, `actorTiming.ts`) plays painted frames on timing charts:
   breath, glances, blinks (33/83/50 ms), anticipation; the corner swap happens hidden: she ducks
