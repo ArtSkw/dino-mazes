@@ -20,7 +20,7 @@
    "output": "art/source/trailer/tiny/wave-a.png",
    "prompt": "Use case: identity-preserve. Make a minimal localized edit of Image 1 (Tiny, young green triceratops); Image 2 is the locked master for identity. Change ONLY the hand on the RIGHT SIDE OF THE IMAGE: lift it off the belly by about 4% of the canvas height (about 50 px), so it now rests at the LOWER chest, the wrist slightly raised and leading, the curled fingers relaxed and still facing the body. Its forearm angles up a little more. The other hand, the face, open smile, eyes, head and body stay pixel-identical to Image 1. Keep Tiny's frill, horns, blue beak, spots and markings exactly identical. Preserve identity, face width, eye spacing, neck/body proportions, belly plates, hand anatomy (chunky three-finger hands with thumb, exactly as in the references), colours, warm upper-left light, outline weight, brush texture, scale and camera. REGISTRATION: the head (horns, frill, eyes, beak) stays at exactly the same canvas position and size as in Image 1 unless a small move is named below; only the parts named below change. DO NOT zoom, reframe, enlarge the head, shift the character or redesign. Same square 1254x1254 canvas. Waist stays cut on the bottom edge, same transparent side and top margins, nothing clipped. Truly transparent alpha background (no checkerboard, no colour behind). Clean edges, no halo, speckles or stray pixels. Soft dimensional painted 2D cartoon art exactly as the references. No text, grid, sprite sheet, extra characters, props, scene, floor or cast shadow, confetti. ONE frame only.",
    "note": "chart: 16 -> W-a -> 17",
-   "status": "candidate",
+   "status": "accepted-weak",
    "attempts": [
     {
      "n": 1,
@@ -63,8 +63,30 @@
      ],
      "mode": "RGBA",
      "codexFile": "/Users/arturskwarek/.codex/generated_images/01a24377-41b3-7240-88ed-62c5c4a30b1b/exec-5a95651a-0d23-462b-a9c1-f6a8ac2f90ac.png"
+    },
+    {
+     "n": 3,
+     "date": "2026-12-05 01:00",
+     "seconds": 100,
+     "exit": 0,
+     "revisionNote": "Approach changed: edit of frame 16 alone (the 16+17 in-between twice copied 17).",
+     "generated": 1,
+     "refs": [
+      "art/source/character-tiny-v3/encouragement-16.png",
+      "art/source/character-tiny-v3/master.png"
+     ],
+     "prompt": "Use case: identity-preserve. Make a minimal localized edit of Image 1 (Tiny, young green triceratops); Image 2 is the locked master for identity. Change ONLY the hand on the RIGHT SIDE OF THE IMAGE: lift it off the belly by about 4% of the canvas height (about 50 px), so it now rests at the LOWER chest, the wrist slightly raised and leading, the curled fingers relaxed and still facing the body. Its forearm angles up a little more. The other hand, the face, open smile, eyes, head and body stay pixel-identical to Image 1. Keep Tiny's frill, horns, blue beak, spots and markings exactly identical. Preserve identity, face width, eye spacing, neck/body proportions, belly plates, hand anatomy (chunky three-finger hands with thumb, exactly as in the references), colours, warm upper-left light, outline weight, brush texture, scale and camera. REGISTRATION: the head (horns, frill, eyes, beak) stays at exactly the same canvas position and size as in Image 1 unless a small move is named below; only the parts named below change. DO NOT zoom, reframe, enlarge the head, shift the character or redesign. Same square 1254x1254 canvas. Waist stays cut on the bottom edge, same transparent side and top margins, nothing clipped. Truly transparent alpha background (no checkerboard, no colour behind). Clean edges, no halo, speckles or stray pixels. Soft dimensional painted 2D cartoon art exactly as the references. No text, grid, sprite sheet, extra characters, props, scene, floor or cast shadow, confetti. ONE frame only. REVISION NOTE: Approach changed: edit of frame 16 alone (the 16+17 in-between twice copied 17).",
+     "file": "art/source/trailer/tiny/candidates/wave-a-r3.png",
+     "size": [
+      1254,
+      1254
+     ],
+     "mode": "RGBA",
+     "codexFile": "/Users/arturskwarek/.codex/generated_images/01a2437e-b477-79f3-8e62-7d89afcac70e/exec-43ab91b2-f21f-4b4e-ade8-6e308605af76.png"
     }
-   ]
+   ],
+   "review": "r1, r2 copied frame 17 (in-between of 16+17 collapsed onto 17). r3 (edit of 16 alone) sits slightly below 17 but is still close to it; the 16->17 travel is small for Tiny, so this breakdown adds little. Head registration 0 px, frill 0.999.",
+   "selected": "art/source/trailer/tiny/candidates/wave-a-r3.png"
   },
   {
    "id": "tiny-wave-b",
@@ -83,7 +105,7 @@
    "output": "art/source/trailer/tiny/wave-b.png",
    "prompt": "Use case: identity-preserve. Create ONE breakdown animation frame 'W-b (arm mid-raise, hand trailing)' for Tiny (young green triceratops, Gigantosaurus). Image 1 is the frame BEFORE, Image 2 is the frame AFTER, Image 3 is the locked neutral master. Paint the in-between pose that sits exactly halfway between Image 1 and Image 2. EXACT POSE: The hand on the RIGHT SIDE OF THE IMAGE is mid-raise: forearm swinging up from the chest toward the shoulder-height wave of Image 2, the hand at about collar-bone height beside the neck, the WRIST LEADING upward and the open fingers trailing behind and slightly bent back (drag), palm turning toward the viewer. The other hand stays on the belly exactly as in both images. Open smile as both images. Keep Tiny's frill, horns, blue beak, spots and markings exactly identical. Preserve identity, face width, eye spacing, neck/body proportions, belly plates, hand anatomy (chunky three-finger hands with thumb, exactly as in the references), colours, warm upper-left light, outline weight, brush texture, scale and camera. REGISTRATION: the head (horns, frill, eyes, beak) stays at exactly the same canvas position and size as in Image 1 unless a small move is named below; only the parts named below change. DO NOT zoom, reframe, enlarge the head, shift the character or redesign. Same square 1254x1254 canvas. Waist stays cut on the bottom edge, same transparent side and top margins, nothing clipped. Truly transparent alpha background (no checkerboard, no colour behind). Clean edges, no halo, speckles or stray pixels. Soft dimensional painted 2D cartoon art exactly as the references. No text, grid, sprite sheet, extra characters, props, scene, floor or cast shadow, confetti. ONE frame only.",
    "note": "chart: 18 -> W-b -> 19",
-   "status": "candidate",
+   "status": "accepted",
    "attempts": [
     {
      "n": 1,
@@ -106,7 +128,9 @@
      ],
      "prompt": "Use case: identity-preserve. Create ONE breakdown animation frame 'W-b (arm mid-raise, hand trailing)' for Tiny (young green triceratops, Gigantosaurus). Image 1 is the frame BEFORE, Image 2 is the frame AFTER, Image 3 is the locked neutral master. Paint the in-between pose that sits exactly halfway between Image 1 and Image 2. EXACT POSE: The hand on the RIGHT SIDE OF THE IMAGE is mid-raise: forearm swinging up from the chest toward the shoulder-height wave of Image 2, the hand at about collar-bone height beside the neck, the WRIST LEADING upward and the open fingers trailing behind and slightly bent back (drag), palm turning toward the viewer. The other hand stays on the belly exactly as in both images. Open smile as both images. Keep Tiny's frill, horns, blue beak, spots and markings exactly identical. Preserve identity, face width, eye spacing, neck/body proportions, belly plates, hand anatomy (chunky three-finger hands with thumb, exactly as in the references), colours, warm upper-left light, outline weight, brush texture, scale and camera. REGISTRATION: the head (horns, frill, eyes, beak) stays at exactly the same canvas position and size as in Image 1 unless a small move is named below; only the parts named below change. DO NOT zoom, reframe, enlarge the head, shift the character or redesign. Same square 1254x1254 canvas. Waist stays cut on the bottom edge, same transparent side and top margins, nothing clipped. Truly transparent alpha background (no checkerboard, no colour behind). Clean edges, no halo, speckles or stray pixels. Soft dimensional painted 2D cartoon art exactly as the references. No text, grid, sprite sheet, extra characters, props, scene, floor or cast shadow, confetti. ONE frame only."
     }
-   ]
+   ],
+   "review": "Hand at collar height between 18 and 19, head 1 px. Reads more like a lower copy of 19's open palm than a true drag with trailing fingers.",
+   "selected": "art/source/trailer/tiny/candidates/wave-b-r1.png"
   },
   {
    "id": "tiny-wave-c",
@@ -125,7 +149,7 @@
    "output": "art/source/trailer/tiny/wave-c.png",
    "prompt": "Use case: identity-preserve. Create ONE breakdown animation frame 'W-c (arm settling, mouth closing)' for Tiny (young green triceratops, Gigantosaurus). Image 1 is the frame BEFORE, Image 2 is the frame AFTER, Image 3 is the locked neutral master. Paint the in-between pose that sits exactly halfway between Image 1 and Image 2. EXACT POSE: Both hands settle onto the chest between Image 1 and Image 2 (the hand on the RIGHT SIDE OF THE IMAGE is a touch higher, just arriving). The mouth is closing: beak HALF open, a small soft smile, the pink tongue barely visible; eyes as both images. Keep Tiny's frill, horns, blue beak, spots and markings exactly identical. Preserve identity, face width, eye spacing, neck/body proportions, belly plates, hand anatomy (chunky three-finger hands with thumb, exactly as in the references), colours, warm upper-left light, outline weight, brush texture, scale and camera. REGISTRATION: the head (horns, frill, eyes, beak) stays at exactly the same canvas position and size as in Image 1 unless a small move is named below; only the parts named below change. DO NOT zoom, reframe, enlarge the head, shift the character or redesign. Same square 1254x1254 canvas. Waist stays cut on the bottom edge, same transparent side and top margins, nothing clipped. Truly transparent alpha background (no checkerboard, no colour behind). Clean edges, no halo, speckles or stray pixels. Soft dimensional painted 2D cartoon art exactly as the references. No text, grid, sprite sheet, extra characters, props, scene, floor or cast shadow, confetti. ONE frame only.",
    "note": "chart: 22 -> W-c -> 23. For Tiny the arm already drops in 21 -> 22; see report.",
-   "status": "candidate",
+   "status": "accepted",
    "attempts": [
     {
      "n": 1,
@@ -148,7 +172,9 @@
      ],
      "prompt": "Use case: identity-preserve. Create ONE breakdown animation frame 'W-c (arm settling, mouth closing)' for Tiny (young green triceratops, Gigantosaurus). Image 1 is the frame BEFORE, Image 2 is the frame AFTER, Image 3 is the locked neutral master. Paint the in-between pose that sits exactly halfway between Image 1 and Image 2. EXACT POSE: Both hands settle onto the chest between Image 1 and Image 2 (the hand on the RIGHT SIDE OF THE IMAGE is a touch higher, just arriving). The mouth is closing: beak HALF open, a small soft smile, the pink tongue barely visible; eyes as both images. Keep Tiny's frill, horns, blue beak, spots and markings exactly identical. Preserve identity, face width, eye spacing, neck/body proportions, belly plates, hand anatomy (chunky three-finger hands with thumb, exactly as in the references), colours, warm upper-left light, outline weight, brush texture, scale and camera. REGISTRATION: the head (horns, frill, eyes, beak) stays at exactly the same canvas position and size as in Image 1 unless a small move is named below; only the parts named below change. DO NOT zoom, reframe, enlarge the head, shift the character or redesign. Same square 1254x1254 canvas. Waist stays cut on the bottom edge, same transparent side and top margins, nothing clipped. Truly transparent alpha background (no checkerboard, no colour behind). Clean edges, no halo, speckles or stray pixels. Soft dimensional painted 2D cartoon art exactly as the references. No text, grid, sprite sheet, extra characters, props, scene, floor or cast shadow, confetti. ONE frame only."
     }
-   ]
+   ],
+   "review": "Beak half-closed, hands settling; head 0 px. For Tiny the arm already drops in 21->22, which the chart leaves as a jump.",
+   "selected": "art/source/trailer/tiny/candidates/wave-c-r1.png"
   },
   {
    "id": "tiny-cel-a",
@@ -166,7 +192,7 @@
    "output": "art/source/trailer/tiny/cel-a.png",
    "prompt": "Use case: identity-preserve. Make an edit of Image 1 (Tiny, young green triceratops); Image 2 is the locked master for identity. Paint the anticipation crouch right before a big cheer: shoulders pulled UP toward the cheeks, both hands balled into small fists tucked tight against the upper chest, elbows in; eyes WIDE open and bright with excitement, beak CLOSED in a tight, pressed, excited smile. The head keeps EXACTLY the same size, shape and horizontal position as in Image 1 and sits only about 1% of the canvas LOWER. Keep Tiny's frill, horns, blue beak, spots and markings exactly identical. Preserve identity, face width, eye spacing, neck/body proportions, belly plates, hand anatomy (chunky three-finger hands with thumb, exactly as in the references), colours, warm upper-left light, outline weight, brush texture, scale and camera. REGISTRATION: the head (horns, frill, eyes, beak) stays at exactly the same canvas position and size as in Image 1 unless a small move is named below; only the parts named below change. DO NOT zoom, reframe, enlarge the head, shift the character or redesign. Same square 1254x1254 canvas. Waist stays cut on the bottom edge, same transparent side and top margins, nothing clipped. Truly transparent alpha background (no checkerboard, no colour behind). Clean edges, no halo, speckles or stray pixels. Soft dimensional painted 2D cartoon art exactly as the references. No text, grid, sprite sheet, extra characters, props, scene, floor or cast shadow, confetti. ONE frame only.",
    "note": "chart: idle plate -> C-a -> 24",
-   "status": "candidate",
+   "status": "accepted",
    "attempts": [
     {
      "n": 1,
@@ -209,8 +235,30 @@
      ],
      "mode": "RGBA",
      "codexFile": "/Users/arturskwarek/.codex/generated_images/01a24378-7873-7793-9235-2b57da741b58/exec-6661aed7-adef-464c-9dde-56b4fbbe17ec.png"
+    },
+    {
+     "n": 3,
+     "date": "2026-12-05 01:01",
+     "seconds": 88,
+     "exit": 0,
+     "revisionNote": "Approach changed: edit of idle-00 alone, without celebration-24 as a second input.",
+     "generated": 1,
+     "refs": [
+      "art/source/character-tiny-v3/idle-00.png",
+      "art/source/character-tiny-v3/master.png"
+     ],
+     "prompt": "Use case: identity-preserve. Make an edit of Image 1 (Tiny, young green triceratops); Image 2 is the locked master for identity. Paint the anticipation crouch right before a big cheer: shoulders pulled UP toward the cheeks, both hands balled into small fists tucked tight against the upper chest, elbows in; eyes WIDE open and bright with excitement, beak CLOSED in a tight, pressed, excited smile. The head keeps EXACTLY the same size, shape and horizontal position as in Image 1 and sits only about 1% of the canvas LOWER. Keep Tiny's frill, horns, blue beak, spots and markings exactly identical. Preserve identity, face width, eye spacing, neck/body proportions, belly plates, hand anatomy (chunky three-finger hands with thumb, exactly as in the references), colours, warm upper-left light, outline weight, brush texture, scale and camera. REGISTRATION: the head (horns, frill, eyes, beak) stays at exactly the same canvas position and size as in Image 1 unless a small move is named below; only the parts named below change. DO NOT zoom, reframe, enlarge the head, shift the character or redesign. Same square 1254x1254 canvas. Waist stays cut on the bottom edge, same transparent side and top margins, nothing clipped. Truly transparent alpha background (no checkerboard, no colour behind). Clean edges, no halo, speckles or stray pixels. Soft dimensional painted 2D cartoon art exactly as the references. No text, grid, sprite sheet, extra characters, props, scene, floor or cast shadow, confetti. ONE frame only. REVISION NOTE: Approach changed: edit of idle-00 alone, without celebration-24 as a second input.",
+     "file": "art/source/trailer/tiny/candidates/cel-a-r3.png",
+     "size": [
+      1254,
+      1254
+     ],
+     "mode": "RGBA",
+     "codexFile": "/Users/arturskwarek/.codex/generated_images/01a24380-3be8-7242-91e1-8c236bf26a10/exec-d73feab6-22a0-40a5-b03c-903ffb5e642a.png"
     }
-   ]
+   ],
+   "review": "r1: head 12 px lower but 2.3% smaller (pop). r2: head 10% smaller, 33 px lower (rejected). r3 (edit of idle-00 alone): head registered within 2 px and same size; the 'sink' is now left to the code squash.",
+   "selected": "art/source/trailer/tiny/candidates/cel-a-r3.png"
   },
   {
    "id": "tiny-cel-b",
@@ -229,7 +277,7 @@
    "output": "art/source/trailer/tiny/cel-b.png",
    "prompt": "Use case: identity-preserve. Create ONE breakdown animation frame 'C-b (fists mid-rise, smear)' for Tiny (young green triceratops, Gigantosaurus). Image 1 is the frame BEFORE, Image 2 is the frame AFTER, Image 3 is the locked neutral master. Paint the in-between pose that sits exactly halfway between Image 1 and Image 2. EXACT POSE: Both fists are mid-rise, halfway between their height in Image 1 and Image 2, moving fast upward. Paint a classic hand-drawn cartoon SMEAR on each forearm: the arm and fist slightly stretched along the direction of motion, with two or three soft painted drag streaks in the arm's own green trailing BELOW each fist (no white speed lines, no blur filter, painted in the same brush). Eyes halfway between open and happy crescents (squinting), open smile as both images. Keep Tiny's frill, horns, blue beak, spots and markings exactly identical. Preserve identity, face width, eye spacing, neck/body proportions, belly plates, hand anatomy (chunky three-finger hands with thumb, exactly as in the references), colours, warm upper-left light, outline weight, brush texture, scale and camera. REGISTRATION: the head (horns, frill, eyes, beak) stays at exactly the same canvas position and size as in Image 1 unless a small move is named below; only the parts named below change. DO NOT zoom, reframe, enlarge the head, shift the character or redesign. Same square 1254x1254 canvas. Waist stays cut on the bottom edge, same transparent side and top margins, nothing clipped. Truly transparent alpha background (no checkerboard, no colour behind). Clean edges, no halo, speckles or stray pixels. Soft dimensional painted 2D cartoon art exactly as the references. No text, grid, sprite sheet, extra characters, props, scene, floor or cast shadow, confetti. ONE frame only.",
    "note": "chart: 26 -> C-b -> 27",
-   "status": "candidate",
+   "status": "accepted",
    "attempts": [
     {
      "n": 1,
@@ -252,7 +300,9 @@
      ],
      "prompt": "Use case: identity-preserve. Create ONE breakdown animation frame 'C-b (fists mid-rise, smear)' for Tiny (young green triceratops, Gigantosaurus). Image 1 is the frame BEFORE, Image 2 is the frame AFTER, Image 3 is the locked neutral master. Paint the in-between pose that sits exactly halfway between Image 1 and Image 2. EXACT POSE: Both fists are mid-rise, halfway between their height in Image 1 and Image 2, moving fast upward. Paint a classic hand-drawn cartoon SMEAR on each forearm: the arm and fist slightly stretched along the direction of motion, with two or three soft painted drag streaks in the arm's own green trailing BELOW each fist (no white speed lines, no blur filter, painted in the same brush). Eyes halfway between open and happy crescents (squinting), open smile as both images. Keep Tiny's frill, horns, blue beak, spots and markings exactly identical. Preserve identity, face width, eye spacing, neck/body proportions, belly plates, hand anatomy (chunky three-finger hands with thumb, exactly as in the references), colours, warm upper-left light, outline weight, brush texture, scale and camera. REGISTRATION: the head (horns, frill, eyes, beak) stays at exactly the same canvas position and size as in Image 1 unless a small move is named below; only the parts named below change. DO NOT zoom, reframe, enlarge the head, shift the character or redesign. Same square 1254x1254 canvas. Waist stays cut on the bottom edge, same transparent side and top margins, nothing clipped. Truly transparent alpha background (no checkerboard, no colour behind). Clean edges, no halo, speckles or stray pixels. Soft dimensional painted 2D cartoon art exactly as the references. No text, grid, sprite sheet, extra characters, props, scene, floor or cast shadow, confetti. ONE frame only."
     }
-   ]
+   ],
+   "review": "Painted green smear trails under both fists, eyes half-squint; head 0 px.",
+   "selected": "art/source/trailer/tiny/candidates/cel-b-r1.png"
   },
   {
    "id": "tiny-cel-c",
@@ -271,7 +321,7 @@
    "output": "art/source/trailer/tiny/cel-c.png",
    "prompt": "Use case: identity-preserve. Create ONE breakdown animation frame 'C-c (arms halfway down, eyes opening)' for Tiny (young green triceratops, Gigantosaurus). Image 1 is the frame BEFORE, Image 2 is the frame AFTER, Image 3 is the locked neutral master. Paint the in-between pose that sits exactly halfway between Image 1 and Image 2. EXACT POSE: Both arms are coming down from the peak cheer: fists opening, hands at shoulder/collar height, elbows bent out. Eyes OPENING from happy crescents: half-open, bright and happy. Big open smile as both images. Keep Tiny's frill, horns, blue beak, spots and markings exactly identical. Preserve identity, face width, eye spacing, neck/body proportions, belly plates, hand anatomy (chunky three-finger hands with thumb, exactly as in the references), colours, warm upper-left light, outline weight, brush texture, scale and camera. REGISTRATION: the head (horns, frill, eyes, beak) stays at exactly the same canvas position and size as in Image 1 unless a small move is named below; only the parts named below change. DO NOT zoom, reframe, enlarge the head, shift the character or redesign. Same square 1254x1254 canvas. Waist stays cut on the bottom edge, same transparent side and top margins, nothing clipped. Truly transparent alpha background (no checkerboard, no colour behind). Clean edges, no halo, speckles or stray pixels. Soft dimensional painted 2D cartoon art exactly as the references. No text, grid, sprite sheet, extra characters, props, scene, floor or cast shadow, confetti. ONE frame only.",
    "note": "chart: 29/28 -> C-c -> C-d -> 30",
-   "status": "candidate",
+   "status": "accepted",
    "attempts": [
     {
      "n": 1,
@@ -294,7 +344,9 @@
      ],
      "prompt": "Use case: identity-preserve. Create ONE breakdown animation frame 'C-c (arms halfway down, eyes opening)' for Tiny (young green triceratops, Gigantosaurus). Image 1 is the frame BEFORE, Image 2 is the frame AFTER, Image 3 is the locked neutral master. Paint the in-between pose that sits exactly halfway between Image 1 and Image 2. EXACT POSE: Both arms are coming down from the peak cheer: fists opening, hands at shoulder/collar height, elbows bent out. Eyes OPENING from happy crescents: half-open, bright and happy. Big open smile as both images. Keep Tiny's frill, horns, blue beak, spots and markings exactly identical. Preserve identity, face width, eye spacing, neck/body proportions, belly plates, hand anatomy (chunky three-finger hands with thumb, exactly as in the references), colours, warm upper-left light, outline weight, brush texture, scale and camera. REGISTRATION: the head (horns, frill, eyes, beak) stays at exactly the same canvas position and size as in Image 1 unless a small move is named below; only the parts named below change. DO NOT zoom, reframe, enlarge the head, shift the character or redesign. Same square 1254x1254 canvas. Waist stays cut on the bottom edge, same transparent side and top margins, nothing clipped. Truly transparent alpha background (no checkerboard, no colour behind). Clean edges, no halo, speckles or stray pixels. Soft dimensional painted 2D cartoon art exactly as the references. No text, grid, sprite sheet, extra characters, props, scene, floor or cast shadow, confetti. ONE frame only."
     }
-   ]
+   ],
+   "review": "Arms bent out at shoulder height, eyes half-open; head 0 px.",
+   "selected": "art/source/trailer/tiny/candidates/cel-c-r1.png"
   },
   {
    "id": "tiny-cel-d",
@@ -313,7 +365,7 @@
    "output": "art/source/trailer/tiny/cel-d.png",
    "prompt": "Use case: identity-preserve. Create ONE breakdown animation frame 'C-d (overshoot past rest)' for Tiny (young green triceratops, Gigantosaurus). Image 1 is the frame BEFORE, Image 2 is the frame AFTER, Image 3 is the locked neutral master. Paint the in-between pose that sits just after Image 1, as a small overshoot that goes slightly PAST the rest pose of Image 2, between Image 1 and Image 2. EXACT POSE: The arms have dropped slightly past their rest: both hands sit a little LOWER on the belly than in Image 2 (about 2% of the canvas), shoulders slightly dropped, as if settling with a soft bounce. The head stays at the position of Image 2. Eyes open and happy, big smile with mouth open as Image 1. Keep Tiny's frill, horns, blue beak, spots and markings exactly identical. Preserve identity, face width, eye spacing, neck/body proportions, belly plates, hand anatomy (chunky three-finger hands with thumb, exactly as in the references), colours, warm upper-left light, outline weight, brush texture, scale and camera. REGISTRATION: the head (horns, frill, eyes, beak) stays at exactly the same canvas position and size as in Image 1 unless a small move is named below; only the parts named below change. DO NOT zoom, reframe, enlarge the head, shift the character or redesign. Same square 1254x1254 canvas. Waist stays cut on the bottom edge, same transparent side and top margins, nothing clipped. Truly transparent alpha background (no checkerboard, no colour behind). Clean edges, no halo, speckles or stray pixels. Soft dimensional painted 2D cartoon art exactly as the references. No text, grid, sprite sheet, extra characters, props, scene, floor or cast shadow, confetti. ONE frame only.",
    "note": "chart: C-c -> C-d -> 30 (overshoot). Neighbour images given: 30 and 31 (rest).",
-   "status": "candidate",
+   "status": "accepted",
    "attempts": [
     {
      "n": 1,
@@ -336,7 +388,9 @@
      ],
      "prompt": "Use case: identity-preserve. Create ONE breakdown animation frame 'C-d (overshoot past rest)' for Tiny (young green triceratops, Gigantosaurus). Image 1 is the frame BEFORE, Image 2 is the frame AFTER, Image 3 is the locked neutral master. Paint the in-between pose that sits just after Image 1, as a small overshoot that goes slightly PAST the rest pose of Image 2, between Image 1 and Image 2. EXACT POSE: The arms have dropped slightly past their rest: both hands sit a little LOWER on the belly than in Image 2 (about 2% of the canvas), shoulders slightly dropped, as if settling with a soft bounce. The head stays at the position of Image 2. Eyes open and happy, big smile with mouth open as Image 1. Keep Tiny's frill, horns, blue beak, spots and markings exactly identical. Preserve identity, face width, eye spacing, neck/body proportions, belly plates, hand anatomy (chunky three-finger hands with thumb, exactly as in the references), colours, warm upper-left light, outline weight, brush texture, scale and camera. REGISTRATION: the head (horns, frill, eyes, beak) stays at exactly the same canvas position and size as in Image 1 unless a small move is named below; only the parts named below change. DO NOT zoom, reframe, enlarge the head, shift the character or redesign. Same square 1254x1254 canvas. Waist stays cut on the bottom edge, same transparent side and top margins, nothing clipped. Truly transparent alpha background (no checkerboard, no colour behind). Clean edges, no halo, speckles or stray pixels. Soft dimensional painted 2D cartoon art exactly as the references. No text, grid, sprite sheet, extra characters, props, scene, floor or cast shadow, confetti. ONE frame only."
     }
-   ]
+   ],
+   "review": "Hands a little lower than 30/31 (overshoot); head 0 px. Subtle: the overshoot is about 2% of the canvas.",
+   "selected": "art/source/trailer/tiny/candidates/cel-d-r1.png"
   },
   {
    "id": "tiny-mouth-a",
@@ -355,7 +409,7 @@
    "output": "art/source/trailer/tiny/mouth-a.png",
    "prompt": "Use case: identity-preserve. Create ONE breakdown animation frame 'M-a (half-open smile)' for Tiny (young green triceratops, Gigantosaurus). Image 1 is the frame BEFORE, Image 2 is the frame AFTER, Image 3 is the locked neutral master. Paint the in-between pose that sits exactly halfway between Image 1 and Image 2. EXACT POSE: Body, hands, eyes and head EXACTLY as Image 1. Only the mouth changes: a HALF-open smile, halfway between the closed smile of Image 1 and the wide open smile of Image 2 (beak parted about half as far, a little pink inside, tongue just visible). Keep Tiny's frill, horns, blue beak, spots and markings exactly identical. Preserve identity, face width, eye spacing, neck/body proportions, belly plates, hand anatomy (chunky three-finger hands with thumb, exactly as in the references), colours, warm upper-left light, outline weight, brush texture, scale and camera. REGISTRATION: the head (horns, frill, eyes, beak) stays at exactly the same canvas position and size as in Image 1 unless a small move is named below; only the parts named below change. DO NOT zoom, reframe, enlarge the head, shift the character or redesign. Same square 1254x1254 canvas. Waist stays cut on the bottom edge, same transparent side and top margins, nothing clipped. Truly transparent alpha background (no checkerboard, no colour behind). Clean edges, no halo, speckles or stray pixels. Soft dimensional painted 2D cartoon art exactly as the references. No text, grid, sprite sheet, extra characters, props, scene, floor or cast shadow, confetti. ONE frame only.",
    "note": "between idle plate and any open-mouth pose, both directions",
-   "status": "candidate",
+   "status": "accepted",
    "attempts": [
     {
      "n": 1,
@@ -378,7 +432,9 @@
      ],
      "prompt": "Use case: identity-preserve. Create ONE breakdown animation frame 'M-a (half-open smile)' for Tiny (young green triceratops, Gigantosaurus). Image 1 is the frame BEFORE, Image 2 is the frame AFTER, Image 3 is the locked neutral master. Paint the in-between pose that sits exactly halfway between Image 1 and Image 2. EXACT POSE: Body, hands, eyes and head EXACTLY as Image 1. Only the mouth changes: a HALF-open smile, halfway between the closed smile of Image 1 and the wide open smile of Image 2 (beak parted about half as far, a little pink inside, tongue just visible). Keep Tiny's frill, horns, blue beak, spots and markings exactly identical. Preserve identity, face width, eye spacing, neck/body proportions, belly plates, hand anatomy (chunky three-finger hands with thumb, exactly as in the references), colours, warm upper-left light, outline weight, brush texture, scale and camera. REGISTRATION: the head (horns, frill, eyes, beak) stays at exactly the same canvas position and size as in Image 1 unless a small move is named below; only the parts named below change. DO NOT zoom, reframe, enlarge the head, shift the character or redesign. Same square 1254x1254 canvas. Waist stays cut on the bottom edge, same transparent side and top margins, nothing clipped. Truly transparent alpha background (no checkerboard, no colour behind). Clean edges, no halo, speckles or stray pixels. Soft dimensional painted 2D cartoon art exactly as the references. No text, grid, sprite sheet, extra characters, props, scene, floor or cast shadow, confetti. ONE frame only."
     }
-   ]
+   ],
+   "review": "Half-open smile, body identical to idle-00; head 1 px.",
+   "selected": "art/source/trailer/tiny/candidates/mouth-a-r1.png"
   },
   {
    "id": "tiny-awe-1",
@@ -394,7 +450,7 @@
     "idle-00"
    ],
    "prompt": "Use case: identity-preserve. Create ONE new pose frame 'awe-1' for Tiny (young green triceratops, Gigantosaurus). Image 1 is the neutral idle frame: keep its canvas, head size and head position (registration). Image 2 is the locked master for identity. EXACT POSE: AWE, receiving a little gift that floats ABOVE her: head tilted up a little (chin up, about 3 degrees; head stays the same size and almost the same place), both pupils looking UP and slightly toward the RIGHT SIDE OF THE IMAGE, eyes WIDE open with big bright highlights, brow ridges raised in wonder. Both hands brought TOGETHER under the chin, fingers interlaced or palms pressed together, elbows in. Beak closed in a soft amazed smile. Keep Tiny's frill, horns, blue beak, spots and markings exactly identical. Preserve identity, face width, eye spacing, neck/body proportions, belly plates, hand anatomy (chunky three-finger hands with thumb, exactly as in the references), colours, warm upper-left light, outline weight, brush texture, scale and camera. REGISTRATION: the head (horns, frill, eyes, beak) stays at exactly the same canvas position and size as in Image 1 unless a small move is named below; only the parts named below change. DO NOT zoom, reframe, enlarge the head, shift the character or redesign. Same square 1254x1254 canvas. Waist stays cut on the bottom edge, same transparent side and top margins, nothing clipped. Truly transparent alpha background (no checkerboard, no colour behind). Clean edges, no halo, speckles or stray pixels. Soft dimensional painted 2D cartoon art exactly as the references. No text, grid, sprite sheet, extra characters, props, scene, floor or cast shadow, confetti. ONE frame only.",
-   "status": "candidate",
+   "status": "accepted",
    "attempts": [
     {
      "n": 1,
@@ -416,7 +472,9 @@
      ],
      "prompt": "Use case: identity-preserve. Create ONE new pose frame 'awe-1' for Tiny (young green triceratops, Gigantosaurus). Image 1 is the neutral idle frame: keep its canvas, head size and head position (registration). Image 2 is the locked master for identity. EXACT POSE: AWE, receiving a little gift that floats ABOVE her: head tilted up a little (chin up, about 3 degrees; head stays the same size and almost the same place), both pupils looking UP and slightly toward the RIGHT SIDE OF THE IMAGE, eyes WIDE open with big bright highlights, brow ridges raised in wonder. Both hands brought TOGETHER under the chin, fingers interlaced or palms pressed together, elbows in. Beak closed in a soft amazed smile. Keep Tiny's frill, horns, blue beak, spots and markings exactly identical. Preserve identity, face width, eye spacing, neck/body proportions, belly plates, hand anatomy (chunky three-finger hands with thumb, exactly as in the references), colours, warm upper-left light, outline weight, brush texture, scale and camera. REGISTRATION: the head (horns, frill, eyes, beak) stays at exactly the same canvas position and size as in Image 1 unless a small move is named below; only the parts named below change. DO NOT zoom, reframe, enlarge the head, shift the character or redesign. Same square 1254x1254 canvas. Waist stays cut on the bottom edge, same transparent side and top margins, nothing clipped. Truly transparent alpha background (no checkerboard, no colour behind). Clean edges, no halo, speckles or stray pixels. Soft dimensional painted 2D cartoon art exactly as the references. No text, grid, sprite sheet, extra characters, props, scene, floor or cast shadow, confetti. ONE frame only."
     }
-   ]
+   ],
+   "review": "Head tilted up (a real head turn, beak rotates), hands clasped under chin, pupils up-right. Frill registered 1 px; the head turn itself is a pose change that the code squash should cover.",
+   "selected": "art/source/trailer/tiny/candidates/awe-1-r1.png"
   },
   {
    "id": "tiny-awe-2",
@@ -433,7 +491,7 @@
     "awe-1"
    ],
    "prompt": "Use case: identity-preserve. Create ONE new pose frame 'awe-2' for Tiny (young green triceratops, Gigantosaurus). Image 1 is the frame before (awe-1): keep its canvas, head size and head position. Image 2 is the neutral idle frame; Image 3 the locked master for identity. EXACT POSE: A minimal edit of Image 1: a small DELIGHTED INHALE. Shoulders and chest rise about 1.5% of the canvas, the head rises with them by the same amount, hands stay clasped under the chin. Eyes still wide and looking up, now with an extra sparkle; beak opens slightly into a small round delighted 'oh' smile. Keep Tiny's frill, horns, blue beak, spots and markings exactly identical. Preserve identity, face width, eye spacing, neck/body proportions, belly plates, hand anatomy (chunky three-finger hands with thumb, exactly as in the references), colours, warm upper-left light, outline weight, brush texture, scale and camera. REGISTRATION: the head (horns, frill, eyes, beak) stays at exactly the same canvas position and size as in Image 1 unless a small move is named below; only the parts named below change. DO NOT zoom, reframe, enlarge the head, shift the character or redesign. Same square 1254x1254 canvas. Waist stays cut on the bottom edge, same transparent side and top margins, nothing clipped. Truly transparent alpha background (no checkerboard, no colour behind). Clean edges, no halo, speckles or stray pixels. Soft dimensional painted 2D cartoon art exactly as the references. No text, grid, sprite sheet, extra characters, props, scene, floor or cast shadow, confetti. ONE frame only.",
-   "status": "candidate",
+   "status": "accepted",
    "attempts": [
     {
      "n": 1,
@@ -456,7 +514,9 @@
      "mode": "RGBA",
      "codexFile": "/Users/arturskwarek/.codex/generated_images/01a24379-a18e-70d2-88ca-707752e55df6/exec-1856d95b-709f-4bed-ba66-c2d4469629af.png"
     }
-   ]
+   ],
+   "review": "Inhale: head 5 px up, 1% larger, small round 'oh', sparkle in the eyes.",
+   "selected": "art/source/trailer/tiny/candidates/awe-2-r1.png"
   },
   {
    "id": "tiny-mini",
@@ -470,7 +530,7 @@
    ],
    "output": "art/source/trailer/tiny/mini-top.png",
    "prompt": "Use case: style-transfer. Asset type: a tiny game sprite that walks along a maze path and is ROTATED by code to face the path direction, shown at 48 px. Image 1 and Image 2: Tiny, the young green triceratops from Gigantosaurus (lime-green skin with darker green spots, a big rounded green frill with small cream-yellow spikes around its edge, two cream brow horns, slate-blue beak, cream belly; she walks UPRIGHT on two legs). Image 3: the painted top-down maze board she walks on (camera and style). Paint Tiny seen from DIRECTLY ABOVE (bird's-eye, camera straight overhead, like the board in Image 3), walking toward the TOP of the image. We see the TOP of her head: the slate-blue beak tip and the two cream horns point toward the top edge, the big round frill spreads behind the head like a fan and is the largest, most readable shape; below it her shoulders and short arms, two feet (one stepping forward, one back) and a short tail pointing toward the bottom edge. Her face is NOT turned to the camera; the eyes are just visible at the sides of the head. Compact, chibi proportions, wide and bold silhouette so it reads at 48 px: frill + horns dominant, clear dark outline, simple painted shading in the palette of Images 1-2, warm upper-left light. Centred on a square canvas, the figure filling about 85% of the canvas height. Truly transparent background. NO ground shadow, no ground, no sand, no grass, no text, no props, one figure only.",
-   "status": "candidate",
+   "status": "accepted-candidate",
    "attempts": [
     {
      "n": 1,
@@ -492,8 +552,31 @@
       "art/source/style-anchor-v2.png"
      ],
      "prompt": "Use case: style-transfer. Asset type: a tiny game sprite that trots along a maze path, shown at 48 px. Image 1 and Image 2: Tiny, the young green triceratops (identity: lime-green skin with darker green spots, big rounded green frill with small cream-yellow spikes around its edge, two cream horns, slate-blue beak, cream belly). Image 3: the painted top-down jungle maze board this sprite walks on (style and camera). Paint Tiny as a FULL-BODY figure seen from ABOVE in a three-quarter top view (camera high, looking down at about 60 degrees), walking on four legs toward the TOP of the image: head and frill LEADING at the top, body and short tail behind toward the bottom, one front leg forward mid-step. Big readable shapes for 48 px: the frill and horns large and clear, a bold dark outline, simple flat-ish painted shading in the same brush and palette as Images 1-2, warm upper-left light. Centred on a square 1024x1024 canvas, the figure about 70% of the canvas height. Truly transparent background. NO ground shadow, no ground, no sand, no grass, no text, no props, one figure only."
+    },
+    {
+     "n": 2,
+     "date": "2026-12-05 00:55",
+     "seconds": 82,
+     "exit": 0,
+     "revisionNote": "Attempt 1 showed a rear view with the face craned back toward the camera; it must be a true overhead view.",
+     "generated": 1,
+     "refs": [
+      "art/source/character-tiny-v3/master.png",
+      "art/source/character-tiny-v3/celebration-28.png",
+      "art/source/style-anchor-v2.png"
+     ],
+     "prompt": "Use case: style-transfer. Asset type: a tiny game sprite that walks along a maze path and is ROTATED by code to face the path direction, shown at 48 px. Image 1 and Image 2: Tiny, the young green triceratops from Gigantosaurus (lime-green skin with darker green spots, a big rounded green frill with small cream-yellow spikes around its edge, two cream brow horns, slate-blue beak, cream belly; she walks UPRIGHT on two legs). Image 3: the painted top-down maze board she walks on (camera and style). Paint Tiny seen from DIRECTLY ABOVE (bird's-eye, camera straight overhead, like the board in Image 3), walking toward the TOP of the image. We see the TOP of her head: the slate-blue beak tip and the two cream horns point toward the top edge, the big round frill spreads behind the head like a fan and is the largest, most readable shape; below it her shoulders and short arms, two feet (one stepping forward, one back) and a short tail pointing toward the bottom edge. Her face is NOT turned to the camera; the eyes are just visible at the sides of the head. Compact, chibi proportions, wide and bold silhouette so it reads at 48 px: frill + horns dominant, clear dark outline, simple painted shading in the palette of Images 1-2, warm upper-left light. Centred on a square canvas, the figure filling about 85% of the canvas height. Truly transparent background. NO ground shadow, no ground, no sand, no grass, no text, no props, one figure only. REVISION NOTE: Attempt 1 showed a rear view with the face craned back toward the camera; it must be a true overhead view.",
+     "file": "art/source/trailer/tiny/candidates/mini-top-r2.png",
+     "size": [
+      1254,
+      1254
+     ],
+     "mode": "RGBA",
+     "codexFile": "/Users/arturskwarek/.codex/generated_images/01a2437a-f2a5-7da0-9f3d-4bcfb8ef0b69/exec-38d38a8c-3035-4694-9359-9422a14e8bbf.png"
     }
-   ]
+   ],
+   "review": "r1 was a rear view with the face craned back at the camera (not usable when rotated). r2 is a true overhead view: beak, horns and frill lead. Reads as a triceratops at 48 px but the face (eyes) is hidden, so it reads less as 'Tiny' than her bust does. Delivered at 1024² (downscaled from 1254²).",
+   "selected": "art/source/trailer/tiny/candidates/mini-top-r2.png"
   },
   {
    "id": "paw-print",
@@ -506,7 +589,7 @@
    ],
    "output": "art/source/trailer/paw-print.png",
    "prompt": "Use case: stylized-concept. Asset type: a game decal stamped on the sand board, seen straight from above. Image 1 is the board's sand (match its colour, grain and painted look exactly). Image 2 is the painted maze board for style. Paint ONE small dinosaur footprint pressed into that sand: a rounded oval heel pad and three short rounded toe prints in front, pointing UP. It is an IMPRESSION, not a drawn shape: the inside is the same sand, slightly darker and cooler, with a soft inner shadow along the upper-left inside wall and a lit, slightly raised sand rim on the lower-right edge (light from upper left), a few loose sand grains on the rim. Soft, painterly, child-friendly. Centred on a square 512x512 canvas, the print about 60% of the canvas. Transparent background OUTSIDE the print and its rim: the rim fades softly to transparent so it can sit on the sand board. No outline, no text, no shadow on the background.",
-   "status": "candidate",
+   "status": "accepted",
    "attempts": [
     {
      "n": 1,
@@ -528,7 +611,9 @@
      ],
      "prompt": "Use case: stylized-concept. Asset type: a game decal stamped on the sand board, seen straight from above. Image 1 is the board's sand (match its colour, grain and painted look exactly). Image 2 is the painted maze board for style. Paint ONE small dinosaur footprint pressed into that sand: a rounded oval heel pad and three short rounded toe prints in front, pointing UP. It is an IMPRESSION, not a drawn shape: the inside is the same sand, slightly darker and cooler, with a soft inner shadow along the upper-left inside wall and a lit, slightly raised sand rim on the lower-right edge (light from upper left), a few loose sand grains on the rim. Soft, painterly, child-friendly. Centred on a square 512x512 canvas, the print about 60% of the canvas. Transparent background OUTSIDE the print and its rim: the rim fades softly to transparent so it can sit on the sand board. No outline, no text, no shadow on the background."
     }
-   ]
+   ],
+   "review": "Sand impression with inner shadow upper-left and lit rim lower-right; soft alpha edge blends on ground.webp. Delivered at 512² (downscaled).",
+   "selected": "art/source/trailer/candidates/paw-print-r1.png"
   },
   {
    "id": "nest-empty",
@@ -540,7 +625,7 @@
    ],
    "output": "art/source/trailer/nests/nest-empty.png",
    "prompt": "Use case: stylized-concept. Asset type: a collection-screen slot for a children's game. Image 1 is the collection screen background (match its painted style, palette, warm light and texture exactly). Image 2 is the game's style anchor. Paint an EMPTY little nest: a round, shallow bowl of soft sand ringed by layered jungle leaves (two or three greens, like the leaves in Image 1) and a few twigs, the sand inside smooth and slightly cool in tone, a promise of something to come. Calm, unlit. Seen from the front and slightly above (three-quarter top view, about 35 degrees), centred on a square 1024x1024 canvas, about 72% of the canvas wide, the hollow facing the viewer and EMPTY (a treasure is placed in it later by code). Warm upper-left light, soft painted shading, gentle dark outline like the leaves in Image 1. Truly transparent background, NO cast or floor shadow, no text, no treasure, no props.",
-   "status": "candidate",
+   "status": "accepted-candidate",
    "attempts": [
     {
      "n": 1,
@@ -562,7 +647,9 @@
      ],
      "prompt": "Use case: stylized-concept. Asset type: a collection-screen slot for a children's game. Image 1 is the collection screen background (match its painted style, palette, warm light and texture exactly). Image 2 is the game's style anchor. Paint an EMPTY little nest: a round, shallow bowl of soft sand ringed by layered jungle leaves (two or three greens, like the leaves in Image 1) and a few twigs, the sand inside smooth and slightly cool in tone, a promise of something to come. Calm, unlit. Seen from the front and slightly above (three-quarter top view, about 35 degrees), centred on a square 1024x1024 canvas, about 72% of the canvas wide, the hollow facing the viewer and EMPTY (a treasure is placed in it later by code). Warm upper-left light, soft painted shading, gentle dark outline like the leaves in Image 1. Truly transparent background, NO cast or floor shadow, no text, no treasure, no props."
     }
-   ]
+   ],
+   "review": "Leaf-and-vine ring, pale sand hollow. Delivered at 1024².",
+   "selected": "art/source/trailer/nests/candidates/nest-empty-r1.png"
   },
   {
    "id": "nest-gold",
@@ -574,7 +661,7 @@
    ],
    "output": "art/source/trailer/nests/nest-gold.png",
    "prompt": "Use case: precise-object-edit. Image 1 is the EMPTY nest for the collection screen; Image 2 the collection background for style. Make the LIT version of exactly this nest, for a 300 ms cross-fade from empty to lit: keep every leaf, twig, vine, the shape, size, position and canvas EXACTLY as Image 1. Change only the light: the sand in the hollow glows warm gold from within, the inner rim catches golden light, the leaf edges facing the hollow get a soft warm golden rim light, and three or four tiny painted golden sparkles float just above the hollow. Do not add flowers or leaves. Truly transparent background, no cast or floor shadow, no text, no treasure.",
-   "status": "candidate",
+   "status": "accepted-candidate",
    "attempts": [
     {
      "n": 1,
@@ -595,8 +682,30 @@
       "art/source/style-anchor-v2.png"
      ],
      "prompt": "Use case: stylized-concept. Asset type: a collection-screen slot for a children's game. Image 1 is the collection screen background (match its painted style, palette, warm light and texture exactly). Image 2 is the game's style anchor. Paint the SAME kind of little leaf-and-sand nest as an empty one, but LIT: the sand in the hollow glows warm gold, the inner rim catches golden light, a soft warm glow on the leaf tips and three or four tiny painted sparkles above the hollow. Festive but soft. Seen from the front and slightly above (three-quarter top view, about 35 degrees), centred on a square 1024x1024 canvas, about 72% of the canvas wide, the hollow facing the viewer and EMPTY (a treasure is placed in it later by code). Warm upper-left light, soft painted shading, gentle dark outline like the leaves in Image 1. Truly transparent background, NO cast or floor shadow, no text, no treasure, no props."
+    },
+    {
+     "n": 2,
+     "date": "2026-12-05 00:57",
+     "seconds": 82,
+     "exit": 0,
+     "revisionNote": "Attempt 1 was a different nest design; the lit nest must be the same nest as the empty one.",
+     "generated": 1,
+     "refs": [
+      "art/source/trailer/nests/nest-empty-full.png",
+      "art/source/collection-background-v1.png"
+     ],
+     "prompt": "Use case: precise-object-edit. Image 1 is the EMPTY nest for the collection screen; Image 2 the collection background for style. Make the LIT version of exactly this nest, for a 300 ms cross-fade from empty to lit: keep every leaf, twig, vine, the shape, size, position and canvas EXACTLY as Image 1. Change only the light: the sand in the hollow glows warm gold from within, the inner rim catches golden light, the leaf edges facing the hollow get a soft warm golden rim light, and three or four tiny painted golden sparkles float just above the hollow. Do not add flowers or leaves. Truly transparent background, no cast or floor shadow, no text, no treasure. REVISION NOTE: Attempt 1 was a different nest design; the lit nest must be the same nest as the empty one.",
+     "file": "art/source/trailer/nests/candidates/nest-gold-r2.png",
+     "size": [
+      1254,
+      1254
+     ],
+     "mode": "RGBA",
+     "codexFile": "/Users/arturskwarek/.codex/generated_images/01a2437c-323a-7a90-949d-c3122d228cf0/exec-fa627024-29cd-4196-8594-9091fab86467.png"
     }
-   ]
+   ],
+   "review": "r1 was a different nest design. r2 is an edit of the empty nest: silhouette IoU 0.989, so empty->lit can cross-fade. Delivered at 1024².",
+   "selected": "art/source/trailer/nests/candidates/nest-gold-r2.png"
   },
   {
    "id": "nest-gold-large",
@@ -608,7 +717,7 @@
    ],
    "output": "art/source/trailer/nests/nest-gold-large.png",
    "prompt": "Use case: precise-object-edit. Image 1 is the EMPTY nest for the collection screen; Image 2 the collection background for style. Paint a LARGER golden version of the SAME nest family for three treasures of the big dinosaur Giganto: the same leaves, twigs and vine ring, the same brush and palette, but stretched into a wider oval about 1.6 times as wide as it is deep, with a few bigger, bolder leaves and two small mossy stones added to the ring. The sand in the wide hollow glows warm gold from within, the inner rim catches golden light, three or four tiny painted golden sparkles above the hollow. Centred on a square canvas, about 85% of the canvas wide. Truly transparent background, no cast or floor shadow, no text, no treasure, no flowers.",
-   "status": "candidate",
+   "status": "accepted-candidate",
    "attempts": [
     {
      "n": 1,
@@ -629,8 +738,597 @@
       "art/source/style-anchor-v2.png"
      ],
      "prompt": "Use case: stylized-concept. Asset type: a collection-screen slot for a children's game. Image 1 is the collection screen background (match its painted style, palette, warm light and texture exactly). Image 2 is the game's style anchor. Paint a LARGER, wider golden nest for three treasures of the big dinosaur Giganto: an oval leaf-and-sand nest about 1.6 times as wide as it is deep, with bigger, bolder leaves, a few stones and a fern frond, the wide hollow glowing warm gold. Oval, so it reads as 'bigger' next to a round nest. Seen from the front and slightly above (three-quarter top view, about 35 degrees), centred on a square 1024x1024 canvas, about 72% of the canvas wide, the hollow facing the viewer and EMPTY (a treasure is placed in it later by code). Warm upper-left light, soft painted shading, gentle dark outline like the leaves in Image 1. Truly transparent background, NO cast or floor shadow, no text, no treasure, no props."
+    },
+    {
+     "n": 2,
+     "date": "2026-12-05 00:58",
+     "seconds": 82,
+     "exit": 0,
+     "revisionNote": "Attempt 1 did not match the small nests' family and looked plain sand rather than golden.",
+     "generated": 1,
+     "refs": [
+      "art/source/trailer/nests/nest-empty-full.png",
+      "art/source/collection-background-v1.png"
+     ],
+     "prompt": "Use case: precise-object-edit. Image 1 is the EMPTY nest for the collection screen; Image 2 the collection background for style. Paint a LARGER golden version of the SAME nest family for three treasures of the big dinosaur Giganto: the same leaves, twigs and vine ring, the same brush and palette, but stretched into a wider oval about 1.6 times as wide as it is deep, with a few bigger, bolder leaves and two small mossy stones added to the ring. The sand in the wide hollow glows warm gold from within, the inner rim catches golden light, three or four tiny painted golden sparkles above the hollow. Centred on a square canvas, about 85% of the canvas wide. Truly transparent background, no cast or floor shadow, no text, no treasure, no flowers. REVISION NOTE: Attempt 1 did not match the small nests' family and looked plain sand rather than golden.",
+     "file": "art/source/trailer/nests/candidates/nest-gold-large-r2.png",
+     "size": [
+      1536,
+      1024
+     ],
+     "mode": "RGBA",
+     "codexFile": "/Users/arturskwarek/.codex/generated_images/01a2437d-7296-7861-a1b6-4b1431f41421/exec-887230b8-48be-42b8-a8d0-8fcfc87243bb.png"
     }
-   ]
+   ],
+   "review": "r1 was off-family and not golden. r2 is the same family, bigger, with two mossy stones; it is rounder than the asked 1.6:1 oval and its gold is more saturated than nest-gold. Delivered at 1024².",
+   "selected": "art/source/trailer/nests/candidates/nest-gold-large-r2.png"
+  },
+  {
+   "id": "backdrop-jungle-direct",
+   "job": "A4",
+   "name": "jungle backdrop direct 3:2",
+   "refs": [
+    "art/source/jungle-backdrop-v1.png"
+   ],
+   "output": "art/source/trailer/backdrops/jungle-direct.png",
+   "prompt": "Use case: precise-object-edit. Image 1 is the overhead jungle backdrop: a sand clearing in the middle framed by jungle plants, ferns, monstera and banana leaves, red flowers, mossy stones and tree trunks along the edges, painted for a children's game. Re-paint Image 1 as a crisper, more detailed version at the LARGEST landscape 3:2 size you can output. Keep the composition EXACTLY: every trunk, stone, plant, flower and the edges of the sand area stay at the same place and size; same palette, same warm light, same painted style. Add painted detail where the eye lands: leaf veins, flower centres, moss and cracks on the stones, fine sand grain. Do not add, remove or move anything. No text, no characters, no maze, no UI.",
+   "status": "probe-failed-size",
+   "attempts": [
+    {
+     "n": 1,
+     "date": "2026-12-05 01:02",
+     "seconds": 71,
+     "exit": 0,
+     "revisionNote": null,
+     "generated": 1,
+     "refs": [
+      "art/source/jungle-backdrop-v1.png"
+     ],
+     "prompt": "Use case: precise-object-edit. Image 1 is the overhead jungle backdrop: a sand clearing in the middle framed by jungle plants, ferns, monstera and banana leaves, red flowers, mossy stones and tree trunks along the edges, painted for a children's game. Re-paint Image 1 as a crisper, more detailed version at the LARGEST landscape 3:2 size you can output. Keep the composition EXACTLY: every trunk, stone, plant, flower and the edges of the sand area stay at the same place and size; same palette, same warm light, same painted style. Add painted detail where the eye lands: leaf veins, flower centres, moss and cracks on the stones, fine sand grain. Do not add, remove or move anything. No text, no characters, no maze, no UI.",
+     "file": "art/source/trailer/backdrops/candidates/jungle-direct-r1.png",
+     "size": [
+      1536,
+      1024
+     ],
+     "mode": "RGB",
+     "codexFile": "/Users/arturskwarek/.codex/generated_images/01a24381-9581-7dd1-b72b-775ed74332a6/exec-69f79bc6-bcab-4b1b-86a4-6d899e911d51.png"
+    }
+   ],
+   "review": "Direct re-render returns 1536x1024 (the tool's landscape maximum), so 2400x1600 needs tiling (§2.8).",
+   "selected": "art/source/trailer/backdrops/candidates/jungle-direct-r1.png"
+  },
+  {
+   "id": "backdrop-jungle-tile-00",
+   "job": "A4",
+   "name": "jungle tile r0c0",
+   "refs": [
+    "art/source/trailer/backdrops/jungle-tiles/ref-00.png"
+   ],
+   "output": "art/source/trailer/backdrops/jungle-tiles/tile-00.png",
+   "prompt": "Use case: precise-object-edit. Image 1 is a soft, low-resolution square crop of the overhead jungle backdrop: a sand clearing in the middle framed by jungle plants, ferns, monstera and banana leaves, red flowers, mossy stones and tree trunks along the edges, painted for a children's game; it is one tile of a larger painting that will be stitched with its neighbours, so the composition must not change at all. Re-paint Image 1 as the SAME square crop at full crisp detail: every shape, edge, leaf, stone, trunk, flower and the boundary of the sand stays at EXACTLY the same position and size, nothing is added, removed, moved, cropped or zoomed, shapes running off the edges continue off the edges. Same palette, warm upper-left light and painted style; sharpen and add fine painted detail only (leaf veins, flower centres, moss and cracks on stones, wood grain, fine sand grain). Plain sand stays plain sand with a subtle grain. Square output. No text, no characters, no border, no vignette.",
+   "status": "accepted",
+   "attempts": [
+    {
+     "n": 1,
+     "date": "2026-12-05 01:03",
+     "seconds": 68,
+     "exit": 0,
+     "revisionNote": null,
+     "generated": 1,
+     "refs": [
+      "art/source/trailer/backdrops/jungle-tiles/ref-00.png"
+     ],
+     "prompt": "Use case: precise-object-edit. Image 1 is a soft, low-resolution square crop of the overhead jungle backdrop: a sand clearing in the middle framed by jungle plants, ferns, monstera and banana leaves, red flowers, mossy stones and tree trunks along the edges, painted for a children's game; it is one tile of a larger painting that will be stitched with its neighbours, so the composition must not change at all. Re-paint Image 1 as the SAME square crop at full crisp detail: every shape, edge, leaf, stone, trunk, flower and the boundary of the sand stays at EXACTLY the same position and size, nothing is added, removed, moved, cropped or zoomed, shapes running off the edges continue off the edges. Same palette, warm upper-left light and painted style; sharpen and add fine painted detail only (leaf veins, flower centres, moss and cracks on stones, wood grain, fine sand grain). Plain sand stays plain sand with a subtle grain. Square output. No text, no characters, no border, no vignette.",
+     "file": "art/source/trailer/backdrops/jungle-tiles/candidates/tile-00-r1.png",
+     "size": [
+      1254,
+      1254
+     ],
+     "mode": "RGB",
+     "codexFile": "/Users/arturskwarek/.codex/generated_images/01a24382-aad0-7171-9b4d-a894534aa135/exec-a6b8046c-fa97-4414-b16e-ef7c5e08b0bf.png"
+    }
+   ],
+   "selected": "art/source/trailer/backdrops/jungle-tiles/candidates/tile-00-r1.png",
+   "review": "Stitched (3x2 tiles, 960 px, 240/320 px overlap, feathered); registered by phase correlation; low frequencies locked to v1 (24 px blur)."
+  },
+  {
+   "id": "backdrop-jungle-tile-01",
+   "job": "A4",
+   "name": "jungle tile r0c1",
+   "refs": [
+    "art/source/trailer/backdrops/jungle-tiles/ref-01.png"
+   ],
+   "output": "art/source/trailer/backdrops/jungle-tiles/tile-01.png",
+   "prompt": "Use case: precise-object-edit. Image 1 is a soft, low-resolution square crop of the overhead jungle backdrop: a sand clearing in the middle framed by jungle plants, ferns, monstera and banana leaves, red flowers, mossy stones and tree trunks along the edges, painted for a children's game; it is one tile of a larger painting that will be stitched with its neighbours, so the composition must not change at all. Re-paint Image 1 as the SAME square crop at full crisp detail: every shape, edge, leaf, stone, trunk, flower and the boundary of the sand stays at EXACTLY the same position and size, nothing is added, removed, moved, cropped or zoomed, shapes running off the edges continue off the edges. Same palette, warm upper-left light and painted style; sharpen and add fine painted detail only (leaf veins, flower centres, moss and cracks on stones, wood grain, fine sand grain). Plain sand stays plain sand with a subtle grain. Square output. No text, no characters, no border, no vignette.",
+   "status": "accepted",
+   "attempts": [
+    {
+     "n": 1,
+     "date": "2026-12-05 01:04",
+     "seconds": 65,
+     "exit": 0,
+     "revisionNote": null,
+     "generated": 1,
+     "refs": [
+      "art/source/trailer/backdrops/jungle-tiles/ref-01.png"
+     ],
+     "prompt": "Use case: precise-object-edit. Image 1 is a soft, low-resolution square crop of the overhead jungle backdrop: a sand clearing in the middle framed by jungle plants, ferns, monstera and banana leaves, red flowers, mossy stones and tree trunks along the edges, painted for a children's game; it is one tile of a larger painting that will be stitched with its neighbours, so the composition must not change at all. Re-paint Image 1 as the SAME square crop at full crisp detail: every shape, edge, leaf, stone, trunk, flower and the boundary of the sand stays at EXACTLY the same position and size, nothing is added, removed, moved, cropped or zoomed, shapes running off the edges continue off the edges. Same palette, warm upper-left light and painted style; sharpen and add fine painted detail only (leaf veins, flower centres, moss and cracks on stones, wood grain, fine sand grain). Plain sand stays plain sand with a subtle grain. Square output. No text, no characters, no border, no vignette.",
+     "file": "art/source/trailer/backdrops/jungle-tiles/candidates/tile-01-r1.png",
+     "size": [
+      1254,
+      1254
+     ],
+     "mode": "RGB",
+     "codexFile": "/Users/arturskwarek/.codex/generated_images/01a24383-b509-7bd2-9cdd-d1bc1d0538b6/exec-55e71ad4-b08b-4916-9fcc-a1965fceefb1.png"
+    }
+   ],
+   "selected": "art/source/trailer/backdrops/jungle-tiles/candidates/tile-01-r1.png",
+   "review": "Stitched (3x2 tiles, 960 px, 240/320 px overlap, feathered); registered by phase correlation; low frequencies locked to v1 (24 px blur)."
+  },
+  {
+   "id": "backdrop-jungle-tile-02",
+   "job": "A4",
+   "name": "jungle tile r0c2",
+   "refs": [
+    "art/source/trailer/backdrops/jungle-tiles/ref-02.png"
+   ],
+   "output": "art/source/trailer/backdrops/jungle-tiles/tile-02.png",
+   "prompt": "Use case: precise-object-edit. Image 1 is a soft, low-resolution square crop of the overhead jungle backdrop: a sand clearing in the middle framed by jungle plants, ferns, monstera and banana leaves, red flowers, mossy stones and tree trunks along the edges, painted for a children's game; it is one tile of a larger painting that will be stitched with its neighbours, so the composition must not change at all. Re-paint Image 1 as the SAME square crop at full crisp detail: every shape, edge, leaf, stone, trunk, flower and the boundary of the sand stays at EXACTLY the same position and size, nothing is added, removed, moved, cropped or zoomed, shapes running off the edges continue off the edges. Same palette, warm upper-left light and painted style; sharpen and add fine painted detail only (leaf veins, flower centres, moss and cracks on stones, wood grain, fine sand grain). Plain sand stays plain sand with a subtle grain. Square output. No text, no characters, no border, no vignette.",
+   "status": "accepted",
+   "attempts": [
+    {
+     "n": 1,
+     "date": "2026-12-05 01:05",
+     "seconds": 56,
+     "exit": 0,
+     "revisionNote": null,
+     "generated": 1,
+     "refs": [
+      "art/source/trailer/backdrops/jungle-tiles/ref-02.png"
+     ],
+     "prompt": "Use case: precise-object-edit. Image 1 is a soft, low-resolution square crop of the overhead jungle backdrop: a sand clearing in the middle framed by jungle plants, ferns, monstera and banana leaves, red flowers, mossy stones and tree trunks along the edges, painted for a children's game; it is one tile of a larger painting that will be stitched with its neighbours, so the composition must not change at all. Re-paint Image 1 as the SAME square crop at full crisp detail: every shape, edge, leaf, stone, trunk, flower and the boundary of the sand stays at EXACTLY the same position and size, nothing is added, removed, moved, cropped or zoomed, shapes running off the edges continue off the edges. Same palette, warm upper-left light and painted style; sharpen and add fine painted detail only (leaf veins, flower centres, moss and cracks on stones, wood grain, fine sand grain). Plain sand stays plain sand with a subtle grain. Square output. No text, no characters, no border, no vignette.",
+     "file": "art/source/trailer/backdrops/jungle-tiles/candidates/tile-02-r1.png",
+     "size": [
+      1254,
+      1254
+     ],
+     "mode": "RGB",
+     "codexFile": "/Users/arturskwarek/.codex/generated_images/01a24384-b2e4-7f00-ab2a-d293276657b7/exec-7a05e63c-582f-43c9-bb4f-1229b62763cc.png"
+    }
+   ],
+   "selected": "art/source/trailer/backdrops/jungle-tiles/candidates/tile-02-r1.png",
+   "review": "Stitched (3x2 tiles, 960 px, 240/320 px overlap, feathered); registered by phase correlation; low frequencies locked to v1 (24 px blur)."
+  },
+  {
+   "id": "backdrop-jungle-tile-10",
+   "job": "A4",
+   "name": "jungle tile r1c0",
+   "refs": [
+    "art/source/trailer/backdrops/jungle-tiles/ref-10.png"
+   ],
+   "output": "art/source/trailer/backdrops/jungle-tiles/tile-10.png",
+   "prompt": "Use case: precise-object-edit. Image 1 is a soft, low-resolution square crop of the overhead jungle backdrop: a sand clearing in the middle framed by jungle plants, ferns, monstera and banana leaves, red flowers, mossy stones and tree trunks along the edges, painted for a children's game; it is one tile of a larger painting that will be stitched with its neighbours, so the composition must not change at all. Re-paint Image 1 as the SAME square crop at full crisp detail: every shape, edge, leaf, stone, trunk, flower and the boundary of the sand stays at EXACTLY the same position and size, nothing is added, removed, moved, cropped or zoomed, shapes running off the edges continue off the edges. Same palette, warm upper-left light and painted style; sharpen and add fine painted detail only (leaf veins, flower centres, moss and cracks on stones, wood grain, fine sand grain). Plain sand stays plain sand with a subtle grain. Square output. No text, no characters, no border, no vignette.",
+   "status": "accepted",
+   "attempts": [
+    {
+     "n": 1,
+     "date": "2026-12-05 01:06",
+     "seconds": 57,
+     "exit": 0,
+     "revisionNote": null,
+     "generated": 1,
+     "refs": [
+      "art/source/trailer/backdrops/jungle-tiles/ref-10.png"
+     ],
+     "prompt": "Use case: precise-object-edit. Image 1 is a soft, low-resolution square crop of the overhead jungle backdrop: a sand clearing in the middle framed by jungle plants, ferns, monstera and banana leaves, red flowers, mossy stones and tree trunks along the edges, painted for a children's game; it is one tile of a larger painting that will be stitched with its neighbours, so the composition must not change at all. Re-paint Image 1 as the SAME square crop at full crisp detail: every shape, edge, leaf, stone, trunk, flower and the boundary of the sand stays at EXACTLY the same position and size, nothing is added, removed, moved, cropped or zoomed, shapes running off the edges continue off the edges. Same palette, warm upper-left light and painted style; sharpen and add fine painted detail only (leaf veins, flower centres, moss and cracks on stones, wood grain, fine sand grain). Plain sand stays plain sand with a subtle grain. Square output. No text, no characters, no border, no vignette.",
+     "file": "art/source/trailer/backdrops/jungle-tiles/candidates/tile-10-r1.png",
+     "size": [
+      1254,
+      1254
+     ],
+     "mode": "RGB",
+     "codexFile": "/Users/arturskwarek/.codex/generated_images/01a24385-8dfe-75e2-ad82-cf762ec3f171/exec-7e93313b-5711-4a86-8723-f073a1c37cbf.png"
+    }
+   ],
+   "selected": "art/source/trailer/backdrops/jungle-tiles/candidates/tile-10-r1.png",
+   "review": "Stitched (3x2 tiles, 960 px, 240/320 px overlap, feathered); registered by phase correlation; low frequencies locked to v1 (24 px blur)."
+  },
+  {
+   "id": "backdrop-jungle-tile-11",
+   "job": "A4",
+   "name": "jungle tile r1c1",
+   "refs": [
+    "art/source/trailer/backdrops/jungle-tiles/ref-11.png"
+   ],
+   "output": "art/source/trailer/backdrops/jungle-tiles/tile-11.png",
+   "prompt": "Use case: precise-object-edit. Image 1 is a soft, low-resolution square crop of the overhead jungle backdrop: a sand clearing in the middle framed by jungle plants, ferns, monstera and banana leaves, red flowers, mossy stones and tree trunks along the edges, painted for a children's game; it is one tile of a larger painting that will be stitched with its neighbours, so the composition must not change at all. Re-paint Image 1 as the SAME square crop at full crisp detail: every shape, edge, leaf, stone, trunk, flower and the boundary of the sand stays at EXACTLY the same position and size, nothing is added, removed, moved, cropped or zoomed, shapes running off the edges continue off the edges. Same palette, warm upper-left light and painted style; sharpen and add fine painted detail only (leaf veins, flower centres, moss and cracks on stones, wood grain, fine sand grain). Plain sand stays plain sand with a subtle grain. Square output. No text, no characters, no border, no vignette.",
+   "status": "accepted",
+   "attempts": [
+    {
+     "n": 1,
+     "date": "2026-12-05 01:07",
+     "seconds": 62,
+     "exit": 0,
+     "revisionNote": null,
+     "generated": 1,
+     "refs": [
+      "art/source/trailer/backdrops/jungle-tiles/ref-11.png"
+     ],
+     "prompt": "Use case: precise-object-edit. Image 1 is a soft, low-resolution square crop of the overhead jungle backdrop: a sand clearing in the middle framed by jungle plants, ferns, monstera and banana leaves, red flowers, mossy stones and tree trunks along the edges, painted for a children's game; it is one tile of a larger painting that will be stitched with its neighbours, so the composition must not change at all. Re-paint Image 1 as the SAME square crop at full crisp detail: every shape, edge, leaf, stone, trunk, flower and the boundary of the sand stays at EXACTLY the same position and size, nothing is added, removed, moved, cropped or zoomed, shapes running off the edges continue off the edges. Same palette, warm upper-left light and painted style; sharpen and add fine painted detail only (leaf veins, flower centres, moss and cracks on stones, wood grain, fine sand grain). Plain sand stays plain sand with a subtle grain. Square output. No text, no characters, no border, no vignette.",
+     "file": "art/source/trailer/backdrops/jungle-tiles/candidates/tile-11-r1.png",
+     "size": [
+      1254,
+      1254
+     ],
+     "mode": "RGB",
+     "codexFile": "/Users/arturskwarek/.codex/generated_images/01a24386-6d78-7fb3-b753-663cb5ee4937/exec-b3abfc0e-8f5d-48ad-a507-534fcfdccf81.png"
+    }
+   ],
+   "selected": "art/source/trailer/backdrops/jungle-tiles/candidates/tile-11-r1.png",
+   "review": "Stitched (3x2 tiles, 960 px, 240/320 px overlap, feathered); registered by phase correlation; low frequencies locked to v1 (24 px blur)."
+  },
+  {
+   "id": "backdrop-jungle-tile-12",
+   "job": "A4",
+   "name": "jungle tile r1c2",
+   "refs": [
+    "art/source/trailer/backdrops/jungle-tiles/ref-12.png"
+   ],
+   "output": "art/source/trailer/backdrops/jungle-tiles/tile-12.png",
+   "prompt": "Use case: precise-object-edit. Image 1 is a soft, low-resolution square crop of the overhead jungle backdrop: a sand clearing in the middle framed by jungle plants, ferns, monstera and banana leaves, red flowers, mossy stones and tree trunks along the edges, painted for a children's game; it is one tile of a larger painting that will be stitched with its neighbours, so the composition must not change at all. Re-paint Image 1 as the SAME square crop at full crisp detail: every shape, edge, leaf, stone, trunk, flower and the boundary of the sand stays at EXACTLY the same position and size, nothing is added, removed, moved, cropped or zoomed, shapes running off the edges continue off the edges. Same palette, warm upper-left light and painted style; sharpen and add fine painted detail only (leaf veins, flower centres, moss and cracks on stones, wood grain, fine sand grain). Plain sand stays plain sand with a subtle grain. Square output. No text, no characters, no border, no vignette.",
+   "status": "accepted",
+   "attempts": [
+    {
+     "n": 1,
+     "date": "2026-12-05 01:08",
+     "seconds": 61,
+     "exit": 0,
+     "revisionNote": null,
+     "generated": 1,
+     "refs": [
+      "art/source/trailer/backdrops/jungle-tiles/ref-12.png"
+     ],
+     "prompt": "Use case: precise-object-edit. Image 1 is a soft, low-resolution square crop of the overhead jungle backdrop: a sand clearing in the middle framed by jungle plants, ferns, monstera and banana leaves, red flowers, mossy stones and tree trunks along the edges, painted for a children's game; it is one tile of a larger painting that will be stitched with its neighbours, so the composition must not change at all. Re-paint Image 1 as the SAME square crop at full crisp detail: every shape, edge, leaf, stone, trunk, flower and the boundary of the sand stays at EXACTLY the same position and size, nothing is added, removed, moved, cropped or zoomed, shapes running off the edges continue off the edges. Same palette, warm upper-left light and painted style; sharpen and add fine painted detail only (leaf veins, flower centres, moss and cracks on stones, wood grain, fine sand grain). Plain sand stays plain sand with a subtle grain. Square output. No text, no characters, no border, no vignette.",
+     "file": "art/source/trailer/backdrops/jungle-tiles/candidates/tile-12-r1.png",
+     "size": [
+      1254,
+      1254
+     ],
+     "mode": "RGB",
+     "codexFile": "/Users/arturskwarek/.codex/generated_images/01a24387-5ffe-76b1-82f4-86ae0e409b0f/exec-651cfe4e-6b93-4717-8abc-21caf4f65741.png"
+    }
+   ],
+   "selected": "art/source/trailer/backdrops/jungle-tiles/candidates/tile-12-r1.png",
+   "review": "Stitched (3x2 tiles, 960 px, 240/320 px overlap, feathered); registered by phase correlation; low frequencies locked to v1 (24 px blur)."
+  },
+  {
+   "id": "backdrop-collection-direct",
+   "job": "A4",
+   "name": "collection backdrop direct 3:2",
+   "refs": [
+    "art/source/collection-background-v1.png"
+   ],
+   "output": "art/source/trailer/backdrops/collection-direct.png",
+   "prompt": "Use case: precise-object-edit. Image 1 is the collection-screen background: a large pale parchment-sand panel framed by a thin wooden branch frame, jungle leaves and red flowers at the corners, stones at the bottom left, a soft sky with distant cliffs, trees and a waterfall above, painted for a children's game. Re-paint Image 1 as a crisper, more detailed version at the LARGEST landscape 3:2 size you can output. Keep the composition EXACTLY: every trunk, stone, plant, flower and the edges of the sand area stay at the same place and size; same palette, same warm light, same painted style. Add painted detail where the eye lands: leaf veins, flower centres, moss and cracks on the stones, fine sand grain. Do not add, remove or move anything. No text, no characters, no maze, no UI.",
+   "status": "skipped",
+   "attempts": [],
+   "review": "Not run: the jungle probe already showed the 1536x1024 output limit."
+  },
+  {
+   "id": "backdrop-collection-tile-00",
+   "job": "A4",
+   "name": "collection tile r0c0",
+   "refs": [
+    "art/source/trailer/backdrops/collection-tiles/ref-00.png"
+   ],
+   "output": "art/source/trailer/backdrops/collection-tiles/tile-00.png",
+   "prompt": "Use case: precise-object-edit. Image 1 is a soft, low-resolution square crop of the collection-screen background: a large pale parchment-sand panel framed by a thin wooden branch frame, jungle leaves and red flowers at the corners, stones at the bottom left, a soft sky with distant cliffs, trees and a waterfall above, painted for a children's game; it is one tile of a larger painting that will be stitched with its neighbours, so the composition must not change at all. Re-paint Image 1 as the SAME square crop at full crisp detail: every shape, edge, leaf, stone, trunk, flower and the boundary of the sand stays at EXACTLY the same position and size, nothing is added, removed, moved, cropped or zoomed, shapes running off the edges continue off the edges. Same palette, warm upper-left light and painted style; sharpen and add fine painted detail only (leaf veins, flower centres, moss and cracks on stones, wood grain, fine sand grain). Plain sand stays plain sand with a subtle grain. Square output. No text, no characters, no border, no vignette.",
+   "status": "accepted",
+   "attempts": [
+    {
+     "n": 1,
+     "date": "2026-12-05 01:09",
+     "seconds": 61,
+     "exit": 0,
+     "revisionNote": null,
+     "generated": 1,
+     "refs": [
+      "art/source/trailer/backdrops/collection-tiles/ref-00.png"
+     ],
+     "prompt": "Use case: precise-object-edit. Image 1 is a soft, low-resolution square crop of the collection-screen background: a large pale parchment-sand panel framed by a thin wooden branch frame, jungle leaves and red flowers at the corners, stones at the bottom left, a soft sky with distant cliffs, trees and a waterfall above, painted for a children's game; it is one tile of a larger painting that will be stitched with its neighbours, so the composition must not change at all. Re-paint Image 1 as the SAME square crop at full crisp detail: every shape, edge, leaf, stone, trunk, flower and the boundary of the sand stays at EXACTLY the same position and size, nothing is added, removed, moved, cropped or zoomed, shapes running off the edges continue off the edges. Same palette, warm upper-left light and painted style; sharpen and add fine painted detail only (leaf veins, flower centres, moss and cracks on stones, wood grain, fine sand grain). Plain sand stays plain sand with a subtle grain. Square output. No text, no characters, no border, no vignette.",
+     "file": "art/source/trailer/backdrops/collection-tiles/candidates/tile-00-r1.png",
+     "size": [
+      1254,
+      1254
+     ],
+     "mode": "RGB",
+     "codexFile": "/Users/arturskwarek/.codex/generated_images/01a24388-503f-7af3-8ca1-ac43debfedf8/exec-cda3a2ee-f1cf-4f6f-a350-929b27819148.png"
+    }
+   ],
+   "selected": "art/source/trailer/backdrops/collection-tiles/candidates/tile-00-r1.png",
+   "review": "Stitched (3x2 tiles, 960 px, 240/320 px overlap, feathered); registered by phase correlation; low frequencies locked to v1 (24 px blur)."
+  },
+  {
+   "id": "backdrop-collection-tile-01",
+   "job": "A4",
+   "name": "collection tile r0c1",
+   "refs": [
+    "art/source/trailer/backdrops/collection-tiles/ref-01.png"
+   ],
+   "output": "art/source/trailer/backdrops/collection-tiles/tile-01.png",
+   "prompt": "Use case: precise-object-edit. Image 1 is a soft, low-resolution square crop of the collection-screen background: a large pale parchment-sand panel framed by a thin wooden branch frame, jungle leaves and red flowers at the corners, stones at the bottom left, a soft sky with distant cliffs, trees and a waterfall above, painted for a children's game; it is one tile of a larger painting that will be stitched with its neighbours, so the composition must not change at all. Re-paint Image 1 as the SAME square crop at full crisp detail: every shape, edge, leaf, stone, trunk, flower and the boundary of the sand stays at EXACTLY the same position and size, nothing is added, removed, moved, cropped or zoomed, shapes running off the edges continue off the edges. Same palette, warm upper-left light and painted style; sharpen and add fine painted detail only (leaf veins, flower centres, moss and cracks on stones, wood grain, fine sand grain). Plain sand stays plain sand with a subtle grain. Square output. No text, no characters, no border, no vignette.",
+   "status": "accepted",
+   "attempts": [
+    {
+     "n": 1,
+     "date": "2026-12-05 01:10",
+     "seconds": 62,
+     "exit": 0,
+     "revisionNote": null,
+     "generated": 1,
+     "refs": [
+      "art/source/trailer/backdrops/collection-tiles/ref-01.png"
+     ],
+     "prompt": "Use case: precise-object-edit. Image 1 is a soft, low-resolution square crop of the collection-screen background: a large pale parchment-sand panel framed by a thin wooden branch frame, jungle leaves and red flowers at the corners, stones at the bottom left, a soft sky with distant cliffs, trees and a waterfall above, painted for a children's game; it is one tile of a larger painting that will be stitched with its neighbours, so the composition must not change at all. Re-paint Image 1 as the SAME square crop at full crisp detail: every shape, edge, leaf, stone, trunk, flower and the boundary of the sand stays at EXACTLY the same position and size, nothing is added, removed, moved, cropped or zoomed, shapes running off the edges continue off the edges. Same palette, warm upper-left light and painted style; sharpen and add fine painted detail only (leaf veins, flower centres, moss and cracks on stones, wood grain, fine sand grain). Plain sand stays plain sand with a subtle grain. Square output. No text, no characters, no border, no vignette.",
+     "file": "art/source/trailer/backdrops/collection-tiles/candidates/tile-01-r1.png",
+     "size": [
+      1254,
+      1254
+     ],
+     "mode": "RGB",
+     "codexFile": "/Users/arturskwarek/.codex/generated_images/01a24389-3eca-7ee0-a54f-4889949bf54e/exec-459b252e-8220-4f6c-a928-62cae99e7f4f.png"
+    }
+   ],
+   "selected": "art/source/trailer/backdrops/collection-tiles/candidates/tile-01-r1.png",
+   "review": "Stitched (3x2 tiles, 960 px, 240/320 px overlap, feathered); registered by phase correlation; low frequencies locked to v1 (24 px blur)."
+  },
+  {
+   "id": "backdrop-collection-tile-02",
+   "job": "A4",
+   "name": "collection tile r0c2",
+   "refs": [
+    "art/source/trailer/backdrops/collection-tiles/ref-02.png"
+   ],
+   "output": "art/source/trailer/backdrops/collection-tiles/tile-02.png",
+   "prompt": "Use case: precise-object-edit. Image 1 is a soft, low-resolution square crop of the collection-screen background: a large pale parchment-sand panel framed by a thin wooden branch frame, jungle leaves and red flowers at the corners, stones at the bottom left, a soft sky with distant cliffs, trees and a waterfall above, painted for a children's game; it is one tile of a larger painting that will be stitched with its neighbours, so the composition must not change at all. Re-paint Image 1 as the SAME square crop at full crisp detail: every shape, edge, leaf, stone, trunk, flower and the boundary of the sand stays at EXACTLY the same position and size, nothing is added, removed, moved, cropped or zoomed, shapes running off the edges continue off the edges. Same palette, warm upper-left light and painted style; sharpen and add fine painted detail only (leaf veins, flower centres, moss and cracks on stones, wood grain, fine sand grain). Plain sand stays plain sand with a subtle grain. Square output. No text, no characters, no border, no vignette.",
+   "status": "accepted",
+   "attempts": [
+    {
+     "n": 1,
+     "date": "2026-12-05 01:12",
+     "seconds": 67,
+     "exit": 0,
+     "revisionNote": null,
+     "generated": 2,
+     "refs": [
+      "art/source/trailer/backdrops/collection-tiles/ref-02.png"
+     ],
+     "prompt": "Use case: precise-object-edit. Image 1 is a soft, low-resolution square crop of the collection-screen background: a large pale parchment-sand panel framed by a thin wooden branch frame, jungle leaves and red flowers at the corners, stones at the bottom left, a soft sky with distant cliffs, trees and a waterfall above, painted for a children's game; it is one tile of a larger painting that will be stitched with its neighbours, so the composition must not change at all. Re-paint Image 1 as the SAME square crop at full crisp detail: every shape, edge, leaf, stone, trunk, flower and the boundary of the sand stays at EXACTLY the same position and size, nothing is added, removed, moved, cropped or zoomed, shapes running off the edges continue off the edges. Same palette, warm upper-left light and painted style; sharpen and add fine painted detail only (leaf veins, flower centres, moss and cracks on stones, wood grain, fine sand grain). Plain sand stays plain sand with a subtle grain. Square output. No text, no characters, no border, no vignette.",
+     "file": "art/source/trailer/backdrops/collection-tiles/candidates/tile-02-r1.png",
+     "size": [
+      1254,
+      1254
+     ],
+     "mode": "RGB",
+     "codexFile": "/Users/arturskwarek/.codex/generated_images/01a2438a-3016-75e3-8fbc-cd2606c88c8b/exec-d8aeacae-119d-4a11-a833-ae32ce7a8526.png"
+    }
+   ],
+   "selected": "art/source/trailer/backdrops/collection-tiles/candidates/tile-02-r1.png",
+   "review": "Stitched (3x2 tiles, 960 px, 240/320 px overlap, feathered); registered by phase correlation; low frequencies locked to v1 (24 px blur)."
+  },
+  {
+   "id": "backdrop-collection-tile-10",
+   "job": "A4",
+   "name": "collection tile r1c0",
+   "refs": [
+    "art/source/trailer/backdrops/collection-tiles/ref-10.png"
+   ],
+   "output": "art/source/trailer/backdrops/collection-tiles/tile-10.png",
+   "prompt": "Use case: precise-object-edit. Image 1 is a soft, low-resolution square crop of the collection-screen background: a large pale parchment-sand panel framed by a thin wooden branch frame, jungle leaves and red flowers at the corners, stones at the bottom left, a soft sky with distant cliffs, trees and a waterfall above, painted for a children's game; it is one tile of a larger painting that will be stitched with its neighbours, so the composition must not change at all. Re-paint Image 1 as the SAME square crop at full crisp detail: every shape, edge, leaf, stone, trunk, flower and the boundary of the sand stays at EXACTLY the same position and size, nothing is added, removed, moved, cropped or zoomed, shapes running off the edges continue off the edges. Same palette, warm upper-left light and painted style; sharpen and add fine painted detail only (leaf veins, flower centres, moss and cracks on stones, wood grain, fine sand grain). Plain sand stays plain sand with a subtle grain. Square output. No text, no characters, no border, no vignette.",
+   "status": "accepted",
+   "attempts": [
+    {
+     "n": 1,
+     "date": "2026-12-05 01:13",
+     "seconds": 60,
+     "exit": 0,
+     "revisionNote": null,
+     "generated": 1,
+     "refs": [
+      "art/source/trailer/backdrops/collection-tiles/ref-10.png"
+     ],
+     "prompt": "Use case: precise-object-edit. Image 1 is a soft, low-resolution square crop of the collection-screen background: a large pale parchment-sand panel framed by a thin wooden branch frame, jungle leaves and red flowers at the corners, stones at the bottom left, a soft sky with distant cliffs, trees and a waterfall above, painted for a children's game; it is one tile of a larger painting that will be stitched with its neighbours, so the composition must not change at all. Re-paint Image 1 as the SAME square crop at full crisp detail: every shape, edge, leaf, stone, trunk, flower and the boundary of the sand stays at EXACTLY the same position and size, nothing is added, removed, moved, cropped or zoomed, shapes running off the edges continue off the edges. Same palette, warm upper-left light and painted style; sharpen and add fine painted detail only (leaf veins, flower centres, moss and cracks on stones, wood grain, fine sand grain). Plain sand stays plain sand with a subtle grain. Square output. No text, no characters, no border, no vignette.",
+     "file": "art/source/trailer/backdrops/collection-tiles/candidates/tile-10-r1.png",
+     "size": [
+      1254,
+      1254
+     ],
+     "mode": "RGB",
+     "codexFile": "/Users/arturskwarek/.codex/generated_images/01a2438b-33ee-7692-b3f8-d003096fe7b3/exec-59c9c5ad-51fb-4bfe-927b-9c2905607edb.png"
+    }
+   ],
+   "selected": "art/source/trailer/backdrops/collection-tiles/candidates/tile-10-r1.png",
+   "review": "Stitched (3x2 tiles, 960 px, 240/320 px overlap, feathered); registered by phase correlation; low frequencies locked to v1 (24 px blur)."
+  },
+  {
+   "id": "backdrop-collection-tile-11",
+   "job": "A4",
+   "name": "collection tile r1c1",
+   "refs": [
+    "art/source/trailer/backdrops/collection-tiles/ref-11.png"
+   ],
+   "output": "art/source/trailer/backdrops/collection-tiles/tile-11.png",
+   "prompt": "Use case: precise-object-edit. Image 1 is a soft, low-resolution square crop of the collection-screen background: a large pale parchment-sand panel framed by a thin wooden branch frame, jungle leaves and red flowers at the corners, stones at the bottom left, a soft sky with distant cliffs, trees and a waterfall above, painted for a children's game; it is one tile of a larger painting that will be stitched with its neighbours, so the composition must not change at all. Re-paint Image 1 as the SAME square crop at full crisp detail: every shape, edge, leaf, stone, trunk, flower and the boundary of the sand stays at EXACTLY the same position and size, nothing is added, removed, moved, cropped or zoomed, shapes running off the edges continue off the edges. Same palette, warm upper-left light and painted style; sharpen and add fine painted detail only (leaf veins, flower centres, moss and cracks on stones, wood grain, fine sand grain). Plain sand stays plain sand with a subtle grain. Square output. No text, no characters, no border, no vignette.",
+   "status": "accepted",
+   "attempts": [
+    {
+     "n": 1,
+     "date": "2026-12-05 01:13",
+     "seconds": 47,
+     "exit": 0,
+     "revisionNote": null,
+     "generated": 1,
+     "refs": [
+      "art/source/trailer/backdrops/collection-tiles/ref-11.png"
+     ],
+     "prompt": "Use case: precise-object-edit. Image 1 is a soft, low-resolution square crop of the collection-screen background: a large pale parchment-sand panel framed by a thin wooden branch frame, jungle leaves and red flowers at the corners, stones at the bottom left, a soft sky with distant cliffs, trees and a waterfall above, painted for a children's game; it is one tile of a larger painting that will be stitched with its neighbours, so the composition must not change at all. Re-paint Image 1 as the SAME square crop at full crisp detail: every shape, edge, leaf, stone, trunk, flower and the boundary of the sand stays at EXACTLY the same position and size, nothing is added, removed, moved, cropped or zoomed, shapes running off the edges continue off the edges. Same palette, warm upper-left light and painted style; sharpen and add fine painted detail only (leaf veins, flower centres, moss and cracks on stones, wood grain, fine sand grain). Plain sand stays plain sand with a subtle grain. Square output. No text, no characters, no border, no vignette.",
+     "file": "art/source/trailer/backdrops/collection-tiles/candidates/tile-11-r1.png",
+     "size": [
+      1254,
+      1254
+     ],
+     "mode": "RGB",
+     "codexFile": "/Users/arturskwarek/.codex/generated_images/01a2438c-1db1-76b1-a6ef-480a2feed191/exec-3f6d550c-6333-4b5b-b0dd-5c558c44e90e.png"
+    }
+   ],
+   "selected": "art/source/trailer/backdrops/collection-tiles/candidates/tile-11-r1.png",
+   "review": "Stitched (3x2 tiles, 960 px, 240/320 px overlap, feathered); registered by phase correlation; low frequencies locked to v1 (24 px blur)."
+  },
+  {
+   "id": "backdrop-collection-tile-12",
+   "job": "A4",
+   "name": "collection tile r1c2",
+   "refs": [
+    "art/source/trailer/backdrops/collection-tiles/ref-12.png"
+   ],
+   "output": "art/source/trailer/backdrops/collection-tiles/tile-12.png",
+   "prompt": "Use case: precise-object-edit. Image 1 is a soft, low-resolution square crop of the collection-screen background: a large pale parchment-sand panel framed by a thin wooden branch frame, jungle leaves and red flowers at the corners, stones at the bottom left, a soft sky with distant cliffs, trees and a waterfall above, painted for a children's game; it is one tile of a larger painting that will be stitched with its neighbours, so the composition must not change at all. Re-paint Image 1 as the SAME square crop at full crisp detail: every shape, edge, leaf, stone, trunk, flower and the boundary of the sand stays at EXACTLY the same position and size, nothing is added, removed, moved, cropped or zoomed, shapes running off the edges continue off the edges. Same palette, warm upper-left light and painted style; sharpen and add fine painted detail only (leaf veins, flower centres, moss and cracks on stones, wood grain, fine sand grain). Plain sand stays plain sand with a subtle grain. Square output. No text, no characters, no border, no vignette.",
+   "status": "accepted",
+   "attempts": [
+    {
+     "n": 1,
+     "date": "2026-12-05 01:14",
+     "seconds": 56,
+     "exit": 0,
+     "revisionNote": null,
+     "generated": 1,
+     "refs": [
+      "art/source/trailer/backdrops/collection-tiles/ref-12.png"
+     ],
+     "prompt": "Use case: precise-object-edit. Image 1 is a soft, low-resolution square crop of the collection-screen background: a large pale parchment-sand panel framed by a thin wooden branch frame, jungle leaves and red flowers at the corners, stones at the bottom left, a soft sky with distant cliffs, trees and a waterfall above, painted for a children's game; it is one tile of a larger painting that will be stitched with its neighbours, so the composition must not change at all. Re-paint Image 1 as the SAME square crop at full crisp detail: every shape, edge, leaf, stone, trunk, flower and the boundary of the sand stays at EXACTLY the same position and size, nothing is added, removed, moved, cropped or zoomed, shapes running off the edges continue off the edges. Same palette, warm upper-left light and painted style; sharpen and add fine painted detail only (leaf veins, flower centres, moss and cracks on stones, wood grain, fine sand grain). Plain sand stays plain sand with a subtle grain. Square output. No text, no characters, no border, no vignette.",
+     "file": "art/source/trailer/backdrops/collection-tiles/candidates/tile-12-r1.png",
+     "size": [
+      1254,
+      1254
+     ],
+     "mode": "RGB",
+     "codexFile": "/Users/arturskwarek/.codex/generated_images/01a2438c-d7c2-7650-a2e3-8e70cb85c322/exec-d1b99af6-e1df-4d13-9839-7b50486ee4ed.png"
+    }
+   ],
+   "selected": "art/source/trailer/backdrops/collection-tiles/candidates/tile-12-r1.png",
+   "review": "Stitched (3x2 tiles, 960 px, 240/320 px overlap, feathered); registered by phase correlation; low frequencies locked to v1 (24 px blur)."
   }
- ]
+ ],
+ "summary": {
+  "codexRuns": 36,
+  "note": "+1 = the initial probe (test leaf), not in this file"
+ },
+ "a4Stitch": {
+  "jungle": {
+   "00": {
+    "shift": [
+     0,
+     0
+    ],
+    "lowFreqDiff": 11.9
+   },
+   "01": {
+    "shift": [
+     1,
+     0
+    ],
+    "lowFreqDiff": 7.9
+   },
+   "02": {
+    "shift": [
+     1,
+     0
+    ],
+    "lowFreqDiff": 10.8
+   },
+   "10": {
+    "shift": [
+     0,
+     1
+    ],
+    "lowFreqDiff": 11.3
+   },
+   "11": {
+    "shift": [
+     0,
+     0
+    ],
+    "lowFreqDiff": 8.6
+   },
+   "12": {
+    "shift": [
+     0,
+     0
+    ],
+    "lowFreqDiff": 10.4
+   },
+   "downscaleVsV1": {
+    "meanAbsDiff": 2.94,
+    "corr": 0.9976,
+    "globalShift": [
+     0,
+     0
+    ]
+   }
+  },
+  "collection": {
+   "00": {
+    "shift": [
+     0,
+     0
+    ],
+    "lowFreqDiff": 12.7
+   },
+   "01": {
+    "shift": [
+     0,
+     0
+    ],
+    "lowFreqDiff": 13.1
+   },
+   "02": {
+    "shift": [
+     0,
+     0
+    ],
+    "lowFreqDiff": 11.2
+   },
+   "10": {
+    "shift": [
+     0,
+     0
+    ],
+    "lowFreqDiff": 8.3
+   },
+   "11": {
+    "shift": [
+     0,
+     0
+    ],
+    "lowFreqDiff": 9.8
+   },
+   "12": {
+    "shift": [
+     0,
+     0
+    ],
+    "lowFreqDiff": 11.9
+   },
+   "downscaleVsV1": {
+    "meanAbsDiff": 2.6,
+    "corr": 0.9969,
+    "globalShift": [
+     0,
+     0
+    ]
+   }
+  },
+  "localDrift": "max 2 px at 2400 wide in every textured 240 px block (0 blocks over the 1 % = 24 px limit), both plates",
+  "method": "3x2 tiles of 960x960 target px at x 0/720/1440, y 0/640; v1 crop upscaled to 1254 as Image 1; output downscaled to 960, registered by phase correlation, low frequencies (Gaussian 24 px) replaced by v1's, linear feather 160 px in overlaps."
+ }
 }

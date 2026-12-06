@@ -11,11 +11,11 @@ button[aria-pressed=true]{background:#28644a;color:#fff;border-color:#28644a}
 .dark .cell{background:#153b2e}.cell img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
 .cell span{position:absolute;left:8px;top:6px;padding:1px 6px;background:#f5efde;border-radius:5px;font-size:12px;z-index:2}
 .cell.new{outline:3px solid #df9d24;outline-offset:-3px}.cell .meta{top:auto;bottom:6px;font-size:11px}
-.players{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
-.player{border:1px solid #cbd3c2;border-radius:14px;overflow:hidden;background:#fff}
+.players{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start}
+.player{max-width:100%;border:1px solid #cbd3c2;border-radius:14px;overflow:hidden;background:#fff}
 .player .cell{border:0;border-radius:0}.player p{margin:8px 12px;font-size:13px}.player strong{font-variant-numeric:tabular-nums}
 .sand{background:url(../../../public/assets/bg/ground.webp) center/1024px;border-radius:14px;padding:24px;display:flex;gap:40px;align-items:center;flex-wrap:wrap}
-.sand figure{margin:0;text-align:center;font-size:12px}.trail{position:relative;width:520px;height:120px}
+.sand figure{margin:0;text-align:center;font-size:12px}.trail{position:relative;width:520px;max-width:100%;height:120px;overflow:hidden}
 .trail img{position:absolute}
 .nests{background:url(../../source/collection-background-v1.png) center/cover;border-radius:14px;padding:30px;display:flex;gap:30px;flex-wrap:wrap;justify-content:center}
 .nests figure{margin:0;text-align:center;font-size:12px;background:#f5efdecc;border-radius:8px;padding:4px}
