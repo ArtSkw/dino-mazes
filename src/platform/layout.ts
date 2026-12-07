@@ -533,6 +533,30 @@ export function introLayout(vw: number, vh: number, friend: Pick<FriendFrame, 'a
 const INTRO_DEFAULT = { aspect: 0.9, content: { x: 0.11, y: 0, w: 0.78, h: 1 } };
 
 /** Large character pose on the quest intro screen: the exact frame rect, bottom-anchored. */
+/**
+ * A plant in a friend's bush must never cover her face (owner, 7 December
+ * 2026: Miłka's fern hid her beak). `plant` is the plant's box (x = its
+ * centre, bottom = its base), `face` the face's box on screen. A plant that
+ * reaches into the face moves outward first (up to `maxShift` px, away from
+ * the face's centre), then down until its top clears the face by `gap`.
+ * Plants are painted with soft margins, so 10 % of each side does not count.
+ */
+export function plantClearOfFace(
+  plant: { x: number; bottom: number; w: number; h: number },
+  face: Rect,
+  maxShift: number,
+  gap = 4,
+): { dx: number; dy: number } {
+  const half = plant.w * 0.4;
+  const top = plant.bottom - plant.h * 0.9;
+  const clearTop = face.y + face.h + gap;
+  if (top >= clearTop || plant.x + half <= face.x || plant.x - half >= face.x + face.w) return { dx: 0, dy: 0 };
+  const left = plant.x < face.x + face.w / 2;
+  const need = left ? plant.x + half - face.x : face.x + face.w - (plant.x - half);
+  if (need <= maxShift) return { dx: left ? -need : need, dy: 0 };
+  return { dx: left ? -maxShift : maxShift, dy: clearTop - top };
+}
+
 export function introCharacterRect(vw: number, vh: number, friend?: Pick<FriendFrame, 'aspect' | 'content'>): Rect {
   return introLayout(vw, vh, friend).character;
 }

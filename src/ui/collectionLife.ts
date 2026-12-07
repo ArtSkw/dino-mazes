@@ -16,8 +16,9 @@
  */
 import type { Controller } from '../app/controller';
 import type { CharacterId, TreasureId } from '../domain/types';
-import { ASSETS, assetUrl, friendFrame, type ItemAsset } from '../game/assets';
-import type { FriendFrame, Rect } from '../platform/layout';
+import { passageOf, SINK_SETTLE, temperOf } from '../game/actorTiming';
+import { ASSETS, assetUrl, faceRect, friendFrame, type ItemAsset } from '../game/assets';
+import { plantClearOfFace, type FriendFrame, type Rect } from '../platform/layout';
 import { h, place } from './dom';
 
 export type ArtRef = ItemAsset;
@@ -321,6 +322,9 @@ export class CollectionLife {
   /** The circle folds back into the chest on its button, then `then` runs (e.g. the next quest). */
   close(to: Pt, then?: () => void): void {
     if (this.closing) return;
+    // After a reward journey the friend on the maze has ducked under the collection; after
+    // an ordinary open she still stands there, and this one stays put over her.
+    const journey = !!this.j;
     this.finishJourney();
     this.closing = true;
     // Taps go straight through to what the folding circle uncovers.
@@ -343,14 +347,25 @@ export class CollectionLife {
       return;
     }
     this.d.chest.classList.add('lid-open');
-    this.iris('close', to, 240, false, () => {
+    // She sinks into her bush first (a settle squash, then down, ease-in), and the
+    // folding circle reaches her corner only as she is gone (decision 11). It starts
+    // at the chest, top right, so the lower-left corner is the first thing it uncovers.
+    let irisAt = 0;
+    if (journey) {
+      const corner = this.friend.getBoundingClientRect();
+      const sink = this.sinkFriend();
+      const far = Math.hypot(to.x - Math.max(0, corner.left), window.innerHeight - to.y);
+      const reach = 300 * Math.cbrt(Math.max(0, 1 - far / this.irisRadius(to)));
+      irisAt = Math.max(0, sink * 0.9 - reach);
+    }
+    this.iris('close', to, 300, false, () => {
       done();
       // The lid snaps shut on its treasures.
       this.d.chest.classList.remove('lid-shut');
       void this.d.chest.offsetWidth;
       this.d.chest.classList.add('lid-shut');
       window.setTimeout(() => this.d.chest.classList.remove('lid-shut'), 420);
-    });
+    }, irisAt);
   }
 
   /** A resize during act 2 ends in the solved maze, collection closed. */
@@ -406,14 +421,12 @@ export class CollectionLife {
   // ---------------------------------------------------------------------------
   // The circle
 
-  private iris(mode: 'open' | 'close', at: Pt, ms: number, rim: boolean, onDone?: () => void): void {
+  private iris(mode: 'open' | 'close', at: Pt, ms: number, rim: boolean, onDone?: () => void, delay = 0): void {
     this.finishIris();
     const o = this.d.overlay;
-    const vw = window.innerWidth;
-    const vh = window.innerHeight;
-    const R = Math.max(Math.hypot(at.x, at.y), Math.hypot(vw - at.x, at.y), Math.hypot(at.x, vh - at.y), Math.hypot(vw - at.x, vh - at.y)) + 6;
+    const R = this.irisRadius(at);
     const ease = mode === 'open' ? easeOutCubic : easeInCubic;
-    const t0 = performance.now();
+    const t0 = performance.now() + delay;
     const set = (r: number): void => {
       o.style.clipPath = `circle(${r.toFixed(1)}px at ${at.x.toFixed(1)}px ${at.y.toFixed(1)}px)`;
       if (rim) place(this.rim, { x: at.x - r, y: at.y - r, w: 2 * r, h: 2 * r });
@@ -430,6 +443,11 @@ export class CollectionLife {
     };
     this.irisDone = finish;
     const step = (now: number): void => {
+      // While it waits (delay), the circle is already set: no style writes.
+      if (now < t0) {
+        this.irisFrame = requestAnimationFrame(step);
+        return;
+      }
       const t = Math.min(1, (now - t0) / ms);
       const e = ease(t);
       set(mode === 'open' ? R * e : R * (1 - e));
@@ -437,6 +455,13 @@ export class CollectionLife {
       else finish();
     };
     this.irisFrame = requestAnimationFrame(step);
+  }
+
+  /** The circle's full radius around `at`: just past the farthest screen corner. */
+  private irisRadius(at: Pt): number {
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    return Math.max(Math.hypot(at.x, at.y), Math.hypot(vw - at.x, at.y), Math.hypot(at.x, vh - at.y), Math.hypot(vw - at.x, vh - at.y)) + 6;
   }
 
   private finishIris(): void {
@@ -564,15 +589,17 @@ export class CollectionLife {
     this.leaf.hidden = !on;
     if (!on || !frame || !this.frames) return;
     const cut = ASSETS.characters[this.frames.id].cutFade ?? 0;
-    place(this.friend, { ...frame, y: frame.y + Math.ceil(frame.h * cut) + 2 });
+    const at = { ...frame, y: frame.y + Math.ceil(frame.h * cut) + 2 };
+    place(this.friend, at);
+    const face = faceRect(this.frames.id, at);
     // Her bush, as on the maze: the fern at the screen's edge, the monstera leaf in front of her base.
     const vh = window.innerHeight;
     const fw = Math.max(70, frame.w * 0.5);
     const fh = fw * ((ASSETS.foliage['fern']?.height ?? 384) / (ASSETS.foliage['fern']?.width ?? 362));
-    place(this.fern, { x: fw * 0.32 - fw / 2, y: vh + fw * 0.12 - fh, w: fw, h: fh });
+    place(this.fern, clear({ x: fw * 0.32 - fw / 2, y: vh + fw * 0.12 - fh, w: fw, h: fh }, face, frame.w * 0.12));
     const lw = frame.w * 0.42;
     const lh = lw * ((ASSETS.foliage['monstera']?.height ?? 360) / (ASSETS.foliage['monstera']?.width ?? 384));
-    place(this.leaf, { x: frame.x + frame.w / 2 + frame.w * 0.42 - lw / 2, y: vh + frame.w * 0.14 - lh, w: lw, h: lh });
+    place(this.leaf, clear({ x: frame.x + frame.w / 2 + frame.w * 0.42 - lw / 2, y: vh + frame.w * 0.14 - lh, w: lw, h: lh }, face, frame.w * 0.12));
     for (const img of [this.fern, this.leaf]) {
       if (img.dataset['src']) {
         img.src = img.dataset['src'];
@@ -588,9 +615,34 @@ export class CollectionLife {
     this.setPose(pose);
     this.scheduleBlink();
     if (how === 'pop' && !this.reduced) {
-      // Pinned pop-up through her bush: up in 190 ms, a little overshoot, settled.
-      this.play(this.friendBody, [{ transform: 'translateY(105%)' }, { transform: 'translateY(-3%)', offset: 0.6 }, { transform: 'translateY(1%)', offset: 0.8 }, { transform: 'translateY(0)' }], { duration: 320, easing: 'cubic-bezier(0.25, 0.8, 0.4, 1)' });
+      // She rises through her bush (decision 11): a long ease-out, then one 1.5 %
+      // stretch settling at the top; Giganto slower and without the stretch.
+      const giant = !!this.frames && !!temperOf(this.frames.id).greet;
+      const rise = 'cubic-bezier(0.22, 0.9, 0.3, 1)';
+      const frames: Keyframe[] = giant
+        ? [{ transform: 'translateY(105%)', easing: rise }, { transform: 'none' }]
+        : [{ transform: 'translateY(105%)', easing: rise }, { transform: 'scaleY(1.015)', offset: 0.7, easing: 'ease-in-out' }, { transform: 'none' }];
+      this.play(this.friendBody, frames, { duration: giant ? 760 : 560 });
     }
+  }
+
+  /** She sinks into her bush (closing): returns how long it takes, 0 when she is not up. */
+  private sinkFriend(): number {
+    if (this.friendState !== 'up' || this.friend.hidden || !this.frames || this.reduced) return 0;
+    window.clearTimeout(this.blinkTimer);
+    const ms = SINK_SETTLE.ms + passageOf(this.frames.id).sinkMs;
+    const d = SINK_SETTLE.depth;
+    this.friendBody.getAnimations().forEach((a) => a.cancel());
+    this.play(
+      this.friendBody,
+      [
+        { transform: 'none', easing: 'cubic-bezier(0.39, 0.575, 0.565, 1)' },
+        { transform: `scale(${1 + d * 0.6}, ${1 - d})`, offset: SINK_SETTLE.ms / ms, easing: 'cubic-bezier(0.55, 0.085, 0.68, 0.53)' },
+        { transform: 'translateY(105%)' },
+      ],
+      { duration: ms, fill: 'forwards' },
+    );
+    return ms;
   }
 
   private setPose(p: Pose): void {
@@ -693,4 +745,10 @@ function springFrames(amount: number, zeta: number, hz: number, ms: number): Key
     out.push({ transform: `translateY(${(v * 50).toFixed(2)}%) scale(${(1 + v).toFixed(4)}, ${(1 - v).toFixed(4)})`, offset: i / n });
   }
   return out;
+}
+
+/** A plant of her bush, moved so it never covers her face (plantClearOfFace). */
+function clear(r: Rect, face: Rect, maxShift: number): Rect {
+  const { dx, dy } = plantClearOfFace({ x: r.x + r.w / 2, bottom: r.y + r.h, w: r.w, h: r.h }, face, maxShift);
+  return { ...r, x: r.x + dx, y: r.y + dy };
 }

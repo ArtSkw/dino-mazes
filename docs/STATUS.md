@@ -68,6 +68,21 @@ before smiling. At the landing there are sparkles and a light ring; at the gift,
 4.76 MB, same as before). Tiny and Giganto are unchanged. Checks: 359 unit tests; e2e 96 passed,
 2 skipped (Chromium + WebKit).
 
+**Calmer passages and Giganto's greeting, live on `main` 7 December 2026** (after the owner played
+it). Owner decisions 11 and 12 in [TRAILER_POLISH.md](TRAILER_POLISH.md): the bush
+parts first and the friend rises through it on a calmer spring per temperament, she sinks with a
+settle squash and the bush closes after her; the welcome cast sinks and rises in order; in the
+collection she sinks before the circle folds shut. Giganto answers a tap with one slow raised hand
+(≈ 2 s) instead of the quick double wave. Bug fixed on the way: after "Kolejna przygoda" the old
+friend popped up for a moment at the lower left and vanished (closing the collection scheduled her
+return; the next maze's duck did not cancel it). Decision 13: no plant covers a friend's face
+(Miłka's fern hid her beak on the quest stage). Pre-release performance, leak and security review:
+no must-fix; four minor items fixed (a stale cast-drop handler, ducks on destroyed sprites, idle
+iris style writes, a forced layout on every close); the sinking cast keeps breathing. Checks: 372
+unit tests; e2e 98 passed on Chromium and WebKit (the known "Kolejna przygoda" position flake 1/8
+on a repeat); real-time captures of every passage (1180×820); game bundle +2.2 kB gzip, no new
+assets. Not checked: tablets and phones at their real frame rate.
+
 **A1 + A6 for the friends, live on `main` 7 December 2026** (bcc1a8a, after the owner played
 it locally). Owner decisions 8 and 9 in [TRAILER_POLISH.md](TRAILER_POLISH.md): Bill, Mazu and
 Rocky get Tiny's ten pilot frames; Giganto stays minimal and gets only the wave breakdowns and

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { FRIEND_CORNER, FRIEND_KEEP, FRIEND_SIZE, MIN_CONTROL_PX, MIN_CORRIDOR_PX, MIN_PHONE_CORRIDOR_PX, PHONE_CORRIDOR_SHARE, bannerRect, castSlots, clusterSpec, collectionFrame, popupSpots, computeLayout, fitGrid, introLayout, isPhone, peekRest, portraitTopBar, toLogical, toScreen, type Layout, type Rect } from '../../src/platform/layout';
+import { FRIEND_CORNER, FRIEND_KEEP, FRIEND_SIZE, MIN_CONTROL_PX, MIN_CORRIDOR_PX, MIN_PHONE_CORRIDOR_PX, PHONE_CORRIDOR_SHARE, bannerRect, castSlots, clusterSpec, collectionFrame, popupSpots, computeLayout, fitGrid, introCharacterRect, introLayout, isPhone, plantClearOfFace, peekRest, portraitTopBar, toLogical, toScreen, type Layout, type Rect } from '../../src/platform/layout';
 import type { Difficulty } from '../../src/domain/types';
 import { CORRIDOR_RADIUS, ENTRANCE_REACH, FRAME_MARGIN, LEVELS, entranceAxes } from '../../src/domain/maze';
-import { ASSETS, FACING, friendFrame } from '../../src/game/assets';
+import { ASSETS, FACING, baseHidden, faceRect, friendFrame } from '../../src/game/assets';
 import { PHONE_LEVEL, capDifficulty } from '../../src/domain/progress';
 import type { GridSpec, Side } from '../../src/domain/types';
 
@@ -448,6 +448,39 @@ describe('the reward journey (TRAILER_POLISH addendum §4)', () => {
         expect(c.friend!.y + c.friend!.h, tag).toBeCloseTo(vh, 5);
         expect(c.friendVisible!.x + c.friendVisible!.w / 2, tag).toBeLessThan(vw / 2);
       }
+    }
+  });
+});
+
+describe('a bush never covers a face (owner, 7 December 2026)', () => {
+  const face = { x: 100, y: 100, w: 200, h: 200 };
+  it('leaves a plant that is clear of the face alone', () => {
+    expect(plantClearOfFace({ x: 50, bottom: 600, w: 80, h: 200 }, face, 40)).toEqual({ dx: 0, dy: 0 });
+    expect(plantClearOfFace({ x: 200, bottom: 600, w: 300, h: 290 }, face, 40)).toEqual({ dx: 0, dy: 0 });
+  });
+  it('moves a plant aside when that is enough, away from the middle of the face', () => {
+    const p = plantClearOfFace({ x: 90, bottom: 400, w: 100, h: 300 }, face, 40);
+    expect(p).toEqual({ dx: -30, dy: 0 });
+    const q = plantClearOfFace({ x: 310, bottom: 400, w: 100, h: 300 }, face, 40);
+    expect(q).toEqual({ dx: 30, dy: 0 });
+  });
+  it('otherwise moves it aside as far as allowed and then down until its top clears the face', () => {
+    const plant = { x: 180, bottom: 400, w: 100, h: 300 };
+    const { dx, dy } = plantClearOfFace(plant, face, 20, 4);
+    expect(dx).toBe(-20);
+    expect(plant.bottom + dy - plant.h * 0.9).toBeCloseTo(face.y + face.h + 4);
+  });
+  it("keeps every friend's quest-stage bush off her face", () => {
+    for (const id of ['tiny', 'bill', 'mazu', 'rocky', 'giganto'] as const) {
+      const box = introCharacterRect(1180, 820, friendFrame(id));
+      const top = 820 + baseHidden(id, box.h) + Math.round(box.h * 0.05) - box.h;
+      const f = faceRect(id, { x: box.x, y: top, w: box.w, h: box.h });
+      const fw = Math.max(70, box.w * 0.5);
+      const fern = { x: box.x + box.w * 0.12 + fw * 0.32, bottom: 820 + fw * 0.12, w: fw, h: fw * (384 / 362) };
+      const { dx, dy } = plantClearOfFace(fern, f, box.w * 0.12);
+      const x = fern.x + dx;
+      const clearSide = x + fern.w * 0.4 <= f.x || x - fern.w * 0.4 >= f.x + f.w;
+      expect(clearSide || fern.bottom + dy - fern.h * 0.9 >= f.y + f.h).toBe(true);
     }
   });
 });

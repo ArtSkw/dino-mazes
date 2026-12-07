@@ -171,6 +171,25 @@ export const FACING: Record<CharacterId, 'left' | 'right' | 'front'> = {
   tiny: 'front',
 };
 
+/**
+ * Where each friend's face is in her frame (fractions of the frame: eyes, snout,
+ * horns' base and jaw), measured on the V3 idle pose on the quest stage (7 Dec
+ * 2026). No plant of her bush may cover it (plantClearOfFace).
+ */
+export const FACE: Record<CharacterId, { x: number; y: number; w: number; h: number }> = {
+  tiny: { x: 0.17, y: 0.15, w: 0.56, h: 0.54 },
+  bill: { x: 0.25, y: 0.03, w: 0.45, h: 0.33 },
+  mazu: { x: 0.24, y: 0, w: 0.52, h: 0.42 },
+  rocky: { x: 0.24, y: 0.1, w: 0.42, h: 0.42 },
+  giganto: { x: 0.25, y: 0.08, w: 0.75, h: 0.62 },
+};
+
+/** The face's box on screen for a friend shown in the frame rect `box` (top-left, size). */
+export function faceRect(id: CharacterId, box: { x: number; y: number; w: number; h: number }): { x: number; y: number; w: number; h: number } {
+  const f = FACE[id];
+  return { x: box.x + f.x * box.w, y: box.y + f.y * box.h, w: f.w * box.w, h: f.h * box.h };
+}
+
 /** Welcome cast height relative to the base: Giganto a bit taller than the friends. */
 export const CAST_SCALE: Record<CharacterId, number> = { giganto: 1.08, bill: 0.88, tiny: 0.88, mazu: 0.88, rocky: 0.88 };
 

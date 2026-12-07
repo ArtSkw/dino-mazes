@@ -58,6 +58,8 @@ import {
   DRAWING,
   ease,
   glanceSteps,
+  GREET,
+  greetChart,
   JOY_FRAME,
   JOY_HOLD,
   LEAD_IN,
@@ -386,10 +388,10 @@ export class CharacterActor {
   /** The chart for a reaction, with this friend's painted breakdowns where she has them loaded. */
   private chart(kind: Reaction, fromPlate: boolean): Step[] {
     const has = (f: string): boolean => this.hasFrame(f);
-    if (this.tier === 'stage') return kind === 'encouragement' ? waveChart(has, 'stage', fromPlate, this.id) : [];
+    if (this.tier === 'stage') return kind === 'encouragement' ? this.waveOrGreet(has, 'stage', fromPlate) : [];
     switch (kind) {
       case 'encouragement':
-        return waveChart(has, 'corner', fromPlate, this.id);
+        return this.waveOrGreet(has, 'corner', fromPlate);
       case 'celebration':
         return this.cheerChart(has);
       case 'drawing':
@@ -399,6 +401,11 @@ export class CharacterActor {
       default:
         return [];
     }
+  }
+
+  /** The wave, or Giganto's one slow raised hand (greetChart) when he has its frames. */
+  private waveOrGreet(has: (f: string) => boolean, tier: 'corner' | 'stage', fromPlate: boolean): Step[] {
+    return (this.temper.greet && greetChart(has, tier, fromPlate)) || waveChart(has, tier, fromPlate, this.id);
   }
 
   /**
@@ -423,7 +430,8 @@ export class CharacterActor {
       this.playing = null;
       this.eyes = null;
       this.show(this.staticFrame(kind));
-      const hold = kind === 'celebration' ? Math.max(2600, this.joyUntil - now) : kind === 'talk' ? Math.max(800, this.talkUntil - now) : 1400;
+      const greet = kind === 'encouragement' && this.temper.greet;
+      const hold = kind === 'celebration' ? Math.max(2600, this.joyUntil - now) : kind === 'talk' ? Math.max(800, this.talkUntil - now) : greet ? 600 : 1400;
       this.staticUntil = now + hold;
       return;
     }
@@ -439,9 +447,11 @@ export class CharacterActor {
     // A cheer winds up in the friend's temperament (a longer, deeper squash before the arms rise).
     const windup = kind === 'celebration' ? Math.max(80, this.temper.windup) : 80;
     if (kind !== 'talk') {
+      // Giganto's greeting starts with a slow, shallow press instead of the quick 4 % squash.
+      const greet = kind === 'encouragement' && this.temper.greet;
       this.squashAt = now;
-      this.squashHold = Math.max(lead.length ? chartDuration(lead) : 80, windup);
-      this.squashDepth = kind === 'celebration' ? this.temper.squash : undefined;
+      this.squashHold = Math.max(lead.length ? chartDuration(lead) : 80, windup, greet ? GREET.pressMs : 0);
+      this.squashDepth = kind === 'celebration' ? this.temper.squash : greet ? GREET.press : undefined;
     }
     if (kind === 'celebration' && windup > chartDuration(lead)) {
       lead.push({ frame: lead.length ? 'idle-04' : this.currentFrame(), ms: windup - chartDuration(lead) - (lead.length ? 0 : 80) });
@@ -588,6 +598,8 @@ export class CharacterActor {
 
   private staticFrame(kind: Reaction): string {
     if (kind === 'celebration' && this.temper.stomp && this.tier === 'corner') return JOY_FRAME;
+    // Giganto's greeting, still: the hand up.
+    if (kind === 'encouragement' && this.temper.greet && this.hasFrame('encouragement-20')) return 'encouragement-20';
     return this.tier === 'stage' ? (STAGE_STATIC[kind] ?? PLATE) : STATIC_FRAME[kind];
   }
 

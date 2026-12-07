@@ -88,3 +88,56 @@ describe('temperament (motion only, no new frames)', () => {
     for (const id of ['tiny', 'bill', 'mazu', 'rocky']) expect(temperOf(id).stomp).toBeFalsy();
   });
 });
+
+describe('passages and Giganto greeting (decisions 11 and 12, 7 December 2026)', () => {
+  const all = (): boolean => true;
+
+  it('every friend rises on a calm spring: no faster than 350 ms to arrive (300 ms at the quicker pace), Giganto slowest', async () => {
+    const { pinnedPopUp } = await import('../../src/game/motion');
+    const { passageOf, PASSAGE_PACE } = await import('../../src/game/actorTiming');
+    const arrive = (id: string, tier: 'stageHz' | 'cornerHz'): number => {
+      const p = passageOf(id);
+      return pinnedPopUp(p.zeta, p[tier], p.amount).arrival;
+    };
+    for (const id of ['tiny', 'mazu', 'rocky', 'bill', 'giganto']) {
+      expect(arrive(id, 'cornerHz')).toBeGreaterThanOrEqual(350);
+      expect(arrive(id, 'stageHz')).toBeGreaterThanOrEqual(arrive(id, 'cornerHz'));
+      expect(passageOf(id).zeta).toBeGreaterThanOrEqual(0.7);
+    }
+    for (const id of ['tiny', 'mazu', 'rocky', 'bill']) expect(arrive('giganto', 'stageHz')).toBeGreaterThan(arrive(id, 'stageHz'));
+    // From the second maze on, passages run at PASSAGE_PACE: still never a snap.
+    for (const id of ['tiny', 'mazu', 'rocky', 'bill', 'giganto']) {
+      const p = passageOf(id);
+      expect(pinnedPopUp(p.zeta, p.cornerHz / PASSAGE_PACE, p.amount).arrival).toBeGreaterThanOrEqual(300);
+    }
+    expect(passageOf('giganto').sinkMs).toBeGreaterThan(passageOf('bill').sinkMs);
+    expect(passageOf('bill').sinkMs).toBeGreaterThan(passageOf('tiny').sinkMs);
+  });
+
+  it('Giganto greets with one slow raised hand: about 2 s, held up, never the quick double wave', async () => {
+    const { greetChart, waveChart } = await import('../../src/game/actorTiming');
+    const corner = greetChart(all, 'corner', true)!;
+    expect(corner[0]?.frame).toBe('mouth-a');
+    expect(chartDuration(corner)).toBeGreaterThan(1800);
+    expect(chartDuration(corner)).toBeGreaterThan(2 * chartDuration(waveChart(all, 'corner', true, 'giganto')));
+    // One beat: 20 → 21 once, and the hand-up pose holds longest.
+    expect(corner.filter((s) => s.frame === 'encouragement-21')).toHaveLength(1);
+    const longest = corner.reduce((a, b) => (b.ms > a.ms ? b : a));
+    expect(longest.frame).toBe('encouragement-20');
+    // No frame flickers by: every step holds at least 100 ms.
+    expect(Math.min(...corner.map((s) => s.ms))).toBeGreaterThanOrEqual(100);
+    // The stage tier has no 17 or 23; the greeting keeps its length without them.
+    const stageFrames = new Set(['encouragement-16', 'encouragement-18', 'encouragement-19', 'encouragement-20', 'encouragement-21', 'encouragement-22', 'mouth-a', 'wave-a', 'wave-b', 'wave-c']);
+    const stage = greetChart((f) => stageFrames.has(f), 'stage', false)!;
+    expect(stage.every((s) => stageFrames.has(s.frame))).toBe(true);
+    expect(Math.abs(chartDuration(stage) - (chartDuration(corner) - 100))).toBeLessThan(10);
+    // Breakdowns not loaded yet: the same slow greeting, their time on the frame before.
+    const early = greetChart((f) => !f.startsWith('wave-'), 'corner', false)!;
+    expect(early.some((s) => s.frame.startsWith('wave-'))).toBe(false);
+    expect(chartDuration(early)).toBe(chartDuration(greetChart(all, 'corner', false)!));
+    // Without a V3 pose there is no greeting (the actor falls back to the wave).
+    expect(greetChart((f) => f !== 'encouragement-20', 'corner', true)).toBeNull();
+    expect(temperOf('giganto').greet).toBe(true);
+    for (const id of ['tiny', 'mazu', 'rocky', 'bill']) expect(temperOf(id).greet).toBeFalsy();
+  });
+});

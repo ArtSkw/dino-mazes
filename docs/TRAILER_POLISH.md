@@ -51,6 +51,44 @@ Owner review of the build, 5–6 December 2026:
     no shake. Code: `TEMPERS.giganto`, `stompChart` (`src/game/actorTiming.ts`), `friendStomp`
     (`src/game/scene.ts`). There is no growl in the sound set; the "bum" carries it.
 
+11. **The bush breathes her out** (owner, 7 December 2026, direction C of three after the owner
+    found the friends' entrances and exits "fast and nervous"; directions by Fable 5.2: retuned
+    springs / peek-a-boo / one overlapped action). Bush and friend are one action: the bush parts
+    first (spring ζ 0.65, 2 Hz, 700 ms, ±4° swing), she rises 140 ms later on a nearly critically
+    damped spring whose overshoot becomes a little stretch, and the bush sways once away from her
+    (3°, 450 ms) as she arrives. She sinks with a 2.5 % settle squash (110 ms), then down ease-in;
+    the bush closes 90 ms after her descent starts (to 35 %, 260 ms). Per friend
+    (`PASSAGES` in `src/game/actorTiming.ts`): Miłka ζ 0.75, 1.1 Hz on the stage / 1.3 Hz in the
+    corner, sink 300 ms; Rudzia and Czupur ζ 0.7, quicker; Dudek ζ 0.8, slower, sink 340 ms;
+    Giganto ζ 0.85, 1 Hz, no visible bounce, sink 420 ms. The hello wave waits 320 ms after
+    she arrives. Choreography: the welcome cast sinks from the middle outward (50 ms apart) and
+    the host rises once it is down; "Szukajmy!" sinks her, a rustle, the corner bush parts 90 ms
+    later; after a reward journey the collection's copy of her sinks first and the circle
+    (300 ms, from the chest at the top right) reaches her corner only as she is gone, so it never
+    slices her; the friend on the maze then rises again (✕) or the next friend rises on an empty
+    glade ("Kolejna przygoda"); after an ordinary open she stays put over the friend standing
+    beneath. Home again, the cast rises left to right (110 ms apart), after any cast still sinking.
+    A tap or a neighbour's hop never cuts a rise or a sink short. The owner accepted that the friend is fully up ≈ 0.4 s later
+    than before; nothing waits for her ("Szukajmy!" and the board are live at once). From the
+    second maze of a visit every passage runs at 0.85×. Reduced motion is unchanged.
+
+12. **Giganto acknowledges you instead of waving** (owner, 7 December 2026, direction B of three:
+    the same wave slower / one raised hand / no wave). His V3 wave opens and shuts a jaw as big as
+    the small friends' heads twelve times in 0.8 s, which read as nervous. A tap now plays
+    `greetChart`: the jaw opens once, the hand rises slowly (a breath in on 19), holds up (420 ms),
+    makes one unhurried beat (20 → 21) and goes down, ≈ 2 s, on the frames he has (no new art).
+    No boop squash, only a slow 2 % press; his neighbours keep still (the small friends' neighbours
+    still hop, now smaller). The quest intro uses the same greeting. Reduced motion: the hand up
+    (encouragement-20) for 600 ms.
+
+13. **No plant ever covers a friend's face** (owner, 7 December 2026, after Miłka's fern hid her
+    beak on the quest stage; it happened before this round too). Each friend has a face box in
+    her frame (`FACE` in `src/game/assets.ts`, measured on the V3 idle pose); a plant of her bush
+    that would reach into it moves a little to the side (up to 12 % of her width) and then lower
+    (`plantClearOfFace` in `src/platform/layout.ts`), so she still stands among the leaves. It
+    applies on the quest stage, in the maze corner, in the collection and to the welcome cast's
+    seam plants (those only go lower).
+
 Everything else in section 4a (code only) is approved to build. New art in 4b other than A1/A3/A6
 follows the same rule: pilot, then owner review.
 

@@ -9,14 +9,14 @@ import { TREASURES } from '../data/content';
 import { nodePos } from '../domain/maze';
 import type { Hint } from '../domain/trail';
 import type { CharacterId, Point, TreasureId } from '../domain/types';
-import { castSlots, introCharacterRect, toScreen, type Rect } from '../platform/layout';
+import { castSlots, introCharacterRect, plantClearOfFace, toScreen, type Rect } from '../platform/layout';
 import { CharacterActor } from './actor';
-import { temperOf, type Temperament } from './actorTiming';
-import { ASSETS, CAST_SCALE, assetUrl, baseHidden, friendFrame, rigFor, grainTexture, handTexture, pawTexture, ringTexture, sparkTexture, starTexture } from './assets';
+import { BUSH_LEAD, PASSAGE_PACE, passageOf, SINK_SETTLE, temperOf, WAVE_AFTER_ARRIVAL, type Temperament } from './actorTiming';
+import { ASSETS, CAST_SCALE, assetUrl, baseHidden, faceRect, friendFrame, rigFor, grainTexture, handTexture, pawTexture, ringTexture, sparkTexture, starTexture } from './assets';
 import { AmbientWorld } from './ambient';
 import { footprint, paintBoard } from './boardPainter';
 import { atlasKey, CharacterTextures, cornerGroupOf, type AtlasRef } from './characterTextures';
-import { popUp, spring } from './motion';
+import { pinnedPopUp, popUp, spring } from './motion';
 import { PartRig, RIG_ATLAS_KEY, RigFollowers } from './rig';
 import { HOPPERS, STAR_FLARE, TURNERS } from './rigMotion';
 import { canopyShower, confettiBurst } from './confetti';
@@ -99,9 +99,18 @@ export class GameScene extends Phaser.Scene {
   private companionMoving = false;
   /** When the stage is free again after the previous friend ducked away. */
   private stageFreeAt = 0;
+  /** Mazes started since the welcome screen: from the second one on, passages run a little quicker. */
+  private visitMazes = 0;
   /** Until then the maze is still growing in: the entrance marker and the demo hand wait. */
   private revealUntil = 0;
   private cast: CharacterActor[] = [];
+  /** The next welcome cast rises through its bushes (home from a maze). */
+  private castRise = false;
+  /** The welcome cast while it sinks away (its atlases stay until it is gone). */
+  private castLeaving: CharacterActor[] = [];
+  /** When the leaving cast is gone, and how to drop it at once (a resize). */
+  private castGoneAt = 0;
+  private dropLeavingCast: (() => void) | null = null;
   private castPlants: Phaser.GameObjects.Image[] = [];
   private hand!: Phaser.GameObjects.Image;
   /** Frames of the painted hand (up, pressing) and its height in still pixels. */
@@ -261,10 +270,16 @@ export class GameScene extends Phaser.Scene {
       case 'state': {
         this.applyScreen();
         // The collection closed over the reward screen: she pops up again in her corner.
+        // Decided on the next tick: "Kolejna przygoda" closes the collection and starts the
+        // next quest in one go, and then she stays down (the next quest ducks her away).
         if (this.friendAwayForCollection && !this.ctrl.state.overlay && this.companion) {
           this.friendAwayForCollection = false;
-          this.growPlants(this.companionPlants);
-          this.popCompanion(this.companion, 180);
+          const friend = this.companion;
+          this.time.delayedCall(0, () => {
+            if (this.companion !== friend || this.ctrl.state.screen !== 'reward' || this.ctrl.state.overlay) return;
+            // The collection's copy of her sinks first (collectionLife.close): never two of her.
+            this.riseCompanion(friend, this.companionPlants, SINK_SETTLE.ms + passageOf(friend.id).sinkMs);
+          });
         }
         // Reduced motion switched: the treasure goes back to its still (or to its rig).
         const id = this.ctrl.state.session?.treasureId;
@@ -313,12 +328,14 @@ export class GameScene extends Phaser.Scene {
         break;
       case 'wave': {
         const actor = this.cast.find((a) => a.id === e.characterId) ?? (this.companion?.id === e.characterId ? this.companion : null);
-        this.boop(actor?.sprite);
+        // Giganto answers with one slow raised hand (decision 12): no boop, and his
+        // neighbours keep still; the small friends' neighbours notice with a little hop.
+        const giant = !!actor && !!temperOf(actor.id).greet;
+        if (!giant) this.boop(actor?.sprite);
         actor?.react('encouragement', true);
-        // The neighbours notice: a small hop each, one after the other.
         const i = actor ? this.cast.indexOf(actor) : -1;
-        if (i >= 0 && !this.reduced) {
-          [this.cast[i - 1], this.cast[i + 1]].forEach((n, k) => n && this.time.delayedCall(140 + k * 90, () => this.hop(n.sprite, 0.035)));
+        if (i >= 0 && !giant && !this.reduced) {
+          [this.cast[i - 1], this.cast[i + 1]].forEach((n, k) => n && this.time.delayedCall(140 + k * 90, () => this.hop(n.sprite, 0.025)));
         }
         // The wave atlas is loaded for this tap only; let it go again afterwards.
         this.scheduleRelease(6000);
@@ -380,6 +397,8 @@ export class GameScene extends Phaser.Scene {
   }
 
   private placeEverything(): void {
+    // A new screen size: a cast still sinking toward the old edge goes at once.
+    this.dropLeavingCast?.();
     this.placeBoard();
     this.placeTreasure();
     this.placeCompanion(false);
@@ -399,6 +418,7 @@ export class GameScene extends Phaser.Scene {
     this.sinkPrints();
     this.retractTrail();
     this.friendAwayForCollection = false;
+    this.visitMazes++;
     this.zTimer?.remove();
     this.zTimer = null;
     // Old objects drift away gently.
@@ -443,10 +463,12 @@ export class GameScene extends Phaser.Scene {
     if (oldCompanion) {
       this.companionMoving = false;
       this.duckPlants(oldPlants);
-      this.duckCompanion(oldCompanion, () => oldCompanion.destroy());
-      this.stageFreeAt = this.time.now + (this.reduced ? 0 : 270 + 80);
+      this.duckCompanion(oldCompanion, () => this.leaveStage(oldCompanion));
+      // The next bush parts a beat after she is down: never two of her. (From the
+      // collection she is already down; its copy of her sinks over the same time.)
+      this.stageFreeAt = this.time.now + (this.reduced ? 0 : this.sinkMs(oldCompanion) + 90 * this.pace());
     }
-    this.time.delayedCall(this.reduced ? 0 : 300, () => oldPlants.forEach((p) => p.destroy()));
+    this.time.delayedCall(this.reduced ? 0 : this.plantsOutMs() + 40, () => oldPlants.forEach((p) => this.destroyPlant(p)));
     this.companion = null;
     this.createCompanionPlants();
     for (const p of this.companionPlants) p.setVisible(false);
@@ -548,7 +570,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private createCompanionPlants(): void {
-    for (const p of this.companionPlants) p.destroy();
+    for (const p of this.companionPlants) this.destroyPlant(p);
     this.companionPlants = [
       this.add.image(0, 0, 'fol-fern').setOrigin(0.5, 1).setDepth(D.foreground),
       this.add.image(0, 0, 'fol-monstera').setOrigin(0.5, 1).setDepth(D.foreground),
@@ -602,68 +624,155 @@ export class GameScene extends Phaser.Scene {
       const outer = intro ? box.x + box.w * 0.12 : layout.corner === 'right' ? this.vw : 0;
       fern.setScale(fw / fern.width).setPosition(outer + inward * fw * 0.32, this.vh + fw * 0.12).setFlipX(layout.corner === 'right');
       leaf.setScale((box.w * 0.42) / leaf.width).setPosition(box.x + box.w / 2 + inward * box.w * 0.42, this.vh + box.w * 0.14).setFlipX(layout.corner === 'left').setAngle(inward * -8);
+      // Never over her face: a little to the side first, then lower (plantClearOfFace).
+      const face = faceRect(actor.id, { x: box.x, y: y - box.h, w: box.w, h: box.h });
+      for (const p of [fern, leaf]) {
+        const { dx, dy } = plantClearOfFace({ x: p.x, bottom: p.y, w: Math.abs(p.displayWidth), h: Math.abs(p.displayHeight) }, face, box.w * 0.12);
+        p.setPosition(p.x + dx, p.y + dy);
+      }
       // The breeze (ambient.ts) moves them around their resting angles.
-      fern.setData('baseAngle', 0).setData('flex', 1.1).setData('restScale', fern.scaleY);
-      leaf.setData('baseAngle', inward * -8).setData('flex', 1.4).setData('restScale', leaf.scaleY);
+      fern.setData('baseAngle', 0).setData('restAngle', 0).setData('flex', 1.1).setData('restScale', fern.scaleY);
+      leaf.setData('baseAngle', inward * -8).setData('restAngle', inward * -8).setData('flex', 1.4).setData('restScale', leaf.scaleY);
       for (const p of this.companionPlants) {
         if (!p.getData('growing')) p.setVisible(!this.companionMoving);
       }
     }
   }
 
-  /** Her bush grows up from the root (a spring with a little swing that hands over to the breeze). */
+  /** A friend who has sunk out of sight is gone; her atlases can go now (none is released while in use). */
+  private leaveStage(actor: CharacterActor): void {
+    actor.destroy();
+    this.scheduleRelease(100);
+  }
+
+  /** From the second maze of a visit on, every passage runs at PASSAGE_PACE (shorter). */
+  private pace(): number {
+    return this.visitMazes > 1 ? PASSAGE_PACE : 1;
+  }
+
+  /** How long a friend takes to sink out of sight (settle squash + descent). */
+  private sinkMs(actor: CharacterActor): number {
+    return (SINK_SETTLE.ms + passageOf(actor.id).sinkMs) * this.pace();
+  }
+
+  /** When a bush that leaves with her is gone (it follows 90 ms after her descent starts). */
+  private plantsOutMs(): number {
+    return (SINK_SETTLE.ms + 90 + 260) * this.pace();
+  }
+
+  /** A plant's own motion tween (growing, swaying), stopped when another takes over. */
+  private stopPlant(p: Phaser.GameObjects.Image): void {
+    this.tweens.killTweensOf(p);
+    for (const k of ['motion', 'swayTween']) {
+      (p.getData(k) as Phaser.Tweens.Tween | undefined)?.remove();
+      p.setData(k, undefined);
+    }
+    p.setData('sway', 0);
+  }
+
+  private destroyPlant(p: Phaser.GameObjects.Image): void {
+    this.stopPlant(p);
+    p.destroy();
+  }
+
+  /**
+   * Her bush parts: it grows up from the root on a spring (ζ 0.65, 2 Hz) with
+   * a ±4° swing that hands over to the breeze (decision 11: the bush leads,
+   * she follows BUSH_LEAD later).
+   */
   private growPlants(plants: Phaser.GameObjects.Image[], delay = 0): void {
+    const pace = this.pace();
     plants.forEach((p, i) => {
-      const s = (p.getData('restScale') as number | undefined) ?? p.scaleY;
-      const sign = p.flipX ? -1 : 1;
-      const rest = (p.getData('baseAngle') as number | undefined) ?? 0;
-      this.tweens.killTweensOf(p);
+      const s = (p.getData('restScale') as number | undefined) ?? Math.abs(p.scaleY);
+      const sign = Math.sign(p.scaleX) || 1;
+      const rest = (p.getData('restAngle') as number | undefined) ?? (p.getData('baseAngle') as number | undefined) ?? 0;
+      p.setData('restAngle', rest);
+      this.stopPlant(p);
       if (this.reduced) {
-        p.setScale(sign * s, s).setVisible(true).setData('growing', false);
+        p.setScale(sign * s, s).setVisible(true).setData('baseAngle', rest).setData('growing', false);
         return;
       }
       p.setData('growing', true).setVisible(true).setScale(sign * s * 0.7, s * 0.2);
       const k = { t: 0 };
-      this.tweens.add({
-        targets: k,
-        t: 1,
-        delay: delay + i * 90,
-        duration: 620,
-        onUpdate: () => {
-          const g = spring(k.t * 0.62, 0.5, 2.4);
-          const ms = k.t * 620;
-          p.setScale(sign * s * (0.7 + 0.3 * g), s * (0.2 + 0.8 * g));
-          // A ±6° swing that decays and blends into the breeze's resting angle.
-          p.setData('baseAngle', rest + 6 * Math.sin(ms / 70) * Math.exp(-ms / 170) * (i % 2 ? -1 : 1));
-        },
-        onComplete: () => {
-          p.setScale(sign * s, s).setData('baseAngle', rest).setData('growing', false);
-        },
-      });
+      const duration = 700 * pace;
+      p.setData(
+        'motion',
+        this.tweens.add({
+          targets: k,
+          t: 1,
+          delay: delay + i * 90 * pace,
+          duration,
+          onUpdate: () => {
+            const ms = k.t * duration;
+            const g = spring(ms / 1000, 0.65, 2 / pace);
+            p.setScale(sign * s * (0.7 + 0.3 * g), s * (0.2 + 0.8 * g));
+            const sway = (p.getData('sway') as number | undefined) ?? 0;
+            p.setData('baseAngle', rest + sway + 4 * Math.sin(ms / (70 * pace)) * Math.exp(-ms / (170 * pace)) * (i % 2 ? -1 : 1));
+          },
+          onComplete: () => {
+            p.setScale(sign * s, s).setData('baseAngle', rest + ((p.getData('sway') as number | undefined) ?? 0)).setData('growing', false).setData('motion', undefined);
+          },
+        }),
+      );
     });
   }
 
-  /** The bush ducks down with her (180 ms, ease-in). */
-  private duckPlants(plants: Phaser.GameObjects.Image[]): void {
+  /** Follow-through: as she arrives, her bush sways once away from her (3°) and settles into the breeze. */
+  private swayPlants(plants: Phaser.GameObjects.Image[], sprite: Phaser.GameObjects.Sprite): void {
+    if (this.reduced || !sprite.active) return;
+    const b = sprite.getBounds();
     for (const p of plants) {
-      const s = (p.getData('restScale') as number | undefined) ?? p.scaleY;
-      this.tweens.killTweensOf(p);
+      // Only the bush at her own feet, and only one sway at a time.
+      if (!p.active || !p.visible || p.getData('swayTween')) continue;
+      if (p.x < b.left - b.width * 0.3 || p.x > b.right + b.width * 0.3) continue;
+      const rest = (p.getData('restAngle') as number | undefined) ?? 0;
+      const away = p.x < b.centerX ? -1 : 1;
+      const k = { t: 0 };
+      // While the bush is still growing, its growth adds this sway to its own swing.
+      const apply = (v: number): void => {
+        p.setData('sway', v);
+        if (!p.getData('growing')) p.setData('baseAngle', rest + v);
+      };
+      p.setData(
+        'swayTween',
+        this.tweens.add({
+          targets: k,
+          t: 1,
+          duration: 450 * this.pace(),
+          onUpdate: () => apply(away * 3 * Math.sin(Math.PI * k.t) * (1 - k.t)),
+          onComplete: () => {
+            apply(0);
+            p.setData('swayTween', undefined);
+          },
+        }),
+      );
+    }
+  }
+
+  /** The bush closes over her: it starts 90 ms after her descent and goes down to 35 % (260 ms, ease-in). */
+  private duckPlants(plants: Phaser.GameObjects.Image[], delay = (SINK_SETTLE.ms + 90) * this.pace()): void {
+    for (const p of plants) {
+      const s = (p.getData('restScale') as number | undefined) ?? Math.abs(p.scaleY);
+      this.stopPlant(p);
       if (this.reduced) {
         p.setVisible(false);
         continue;
       }
       p.setData('growing', true);
-      this.tweens.add({ targets: p, scaleY: s * 0.15, duration: 180, ease: 'Cubic.easeIn', onComplete: () => p.setVisible(false).setData('growing', false) });
+      this.tweens.add({ targets: p, scaleY: s * 0.35, delay, duration: 260 * this.pace(), ease: 'Quad.easeIn', onComplete: () => p.setVisible(false).setData('growing', false) });
     }
   }
 
   /**
-   * A friend never fades, cross-fades or changes size on screen: she ducks
-   * below the edge (a 4 % squash, then down, ease-in), and `then` runs once
-   * she is hidden.
+   * A friend never fades, cross-fades or changes size on screen: she sinks
+   * below the edge (a 2.5 % settle squash, then down, ease-in, slower for the
+   * bigger, calmer friends: passageOf), and `then` runs once she is hidden.
    */
   private duckCompanion(actor: CharacterActor, then: () => void): void {
     const s = actor.sprite;
+    // A pop still waiting for its beat is called off (e.g. the collection closed
+    // into the next quest: she must not rise for a moment and vanish again).
+    (s.getData('popTimer') as Phaser.Time.TimerEvent | undefined)?.remove();
     this.tweens.killTweensOf(s);
     if (this.reduced) {
       s.setY(this.vh + s.displayHeight + 4);
@@ -672,38 +781,68 @@ export class GameScene extends Phaser.Scene {
     }
     const base = (s.getData('baseScale') as number | undefined) ?? s.scaleY;
     const sign = Math.sign(s.scaleX) || 1;
+    const pace = this.pace();
+    const d = SINK_SETTLE.depth;
     this.tweens.chain({
       targets: s,
       tweens: [
-        { scaleX: sign * base * 1.03, scaleY: base * 0.96, duration: 70, ease: 'Sine.easeOut' },
-        { y: this.vh + s.displayHeight + 4, scaleX: sign * base, scaleY: base, duration: 200, ease: 'Cubic.easeIn' },
+        { scaleX: sign * base * (1 + d * 0.6), scaleY: base * (1 - d), duration: SINK_SETTLE.ms * pace, ease: 'Sine.easeOut' },
+        { y: this.vh + base * actor.frameHeight + 4, scaleX: sign * base, scaleY: base, duration: passageOf(actor.id).sinkMs * pace, ease: 'Quad.easeIn' },
       ],
       onComplete: then,
     });
   }
 
-  /** She pops up where `placeCompanion` put her, base pinned (motion.ts). */
-  private popCompanion(actor: CharacterActor, delay = 0): void {
+  /**
+   * She rises where `placeCompanion` put her, base pinned (motion.ts), on her
+   * own spring (passageOf: tier and temperament). Returns when she arrives
+   * (ms from now); her bush then sways once (`plants`).
+   */
+  private popCompanion(actor: CharacterActor, delay = 0, plants?: Phaser.GameObjects.Image[]): number {
     const s = actor.sprite;
     const restY = (s.getData('restY') as number | undefined) ?? s.y;
     const scale = (s.getData('baseScale') as number | undefined) ?? s.scaleY;
     this.tweens.killTweensOf(s);
+    (s.getData('popTimer') as Phaser.Time.TimerEvent | undefined)?.remove();
     s.setAlpha(1);
     if (this.reduced) {
       s.setY(restY).setScale(scale);
-      return;
+      return 0;
     }
+    const pass = passageOf(actor.id);
+    const freq = (actor.currentTier === 'stage' ? pass.stageHz : pass.cornerHz) / this.pace();
+    const arrival = pinnedPopUp(pass.zeta, freq, pass.amount).arrival;
     // Fully below the edge until she goes (the pop starts from where she is).
-    s.setScale(scale).setY(restY + s.displayHeight + 4);
-    this.time.delayedCall(delay, () => {
-      if (!s.active) return;
-      popUp(this, s, { restY, scale, zeta: 0.55, freq: 1.8, amount: 0.4 });
-    });
+    s.setScale(scale).setY(restY + scale * actor.frameHeight + 4);
+    s.setData(
+      'popTimer',
+      this.time.delayedCall(delay, () => {
+        if (!s.active) return;
+        popUp(this, s, { restY, scale, zeta: pass.zeta, freq, amount: pass.amount });
+        if (plants) this.time.delayedCall(arrival, () => this.swayPlants(plants, s));
+      }),
+    );
+    return delay + arrival;
+  }
+
+  /** Her bush parts, and BUSH_LEAD later she rises through it. Returns when she arrives (ms from now). */
+  private riseCompanion(actor: CharacterActor, plants: Phaser.GameObjects.Image[], delay = 0): number {
+    this.growPlants(plants, delay);
+    return this.popCompanion(actor, delay + (this.reduced ? 0 : BUSH_LEAD * this.pace()), plants);
+  }
+
+  /** She stands at her resting place (not rising, sinking or waiting below the edge). */
+  private atRest(sprite: Phaser.GameObjects.Sprite): boolean {
+    const restY = sprite.getData('restY') as number | undefined;
+    const timer = sprite.getData('popTimer') as Phaser.Time.TimerEvent | undefined;
+    if (timer && timer.getProgress() < 1) return false;
+    // Below her place means rising, sinking or hidden (a hop goes above it and has its own guard).
+    return restY === undefined || sprite.y <= restY + 2;
   }
 
   /** Immediate tactile answer to a tap on the friend: a tiny squash and stretch. */
   private boop(sprite: Phaser.GameObjects.Sprite | undefined): void {
-    if (!sprite || this.reduced) return;
+    if (!sprite || this.reduced || !this.atRest(sprite)) return;
     const base = (sprite.getData('baseScale') as number | undefined) ?? sprite.scaleX;
     const restY = sprite.getData('restY') as number | undefined;
     this.tweens.killTweensOf(sprite);
@@ -728,6 +867,9 @@ export class GameScene extends Phaser.Scene {
     if (screen === from) return;
     this.shownScreen = screen;
     const boardVisible = screen === 'play' || screen === 'reward';
+    // Home from a maze: the cast rises again (the first welcome has the opening instead).
+    this.castRise = screen === 'welcome' && (from === 'intro' || from === 'play' || from === 'reward');
+    if (screen === 'welcome') this.visitMazes = 0;
     this.setCastVisible(screen === 'welcome');
     this.scheduleRelease(900);
 
@@ -739,7 +881,7 @@ export class GameScene extends Phaser.Scene {
       this.companionSerial++;
       const host = this.companion;
       this.companion = null;
-      if (host) this.duckCompanion(host, () => host.destroy());
+      if (host) this.duckCompanion(host, () => this.leaveStage(host));
       this.companionMoving = false;
       this.duckPlants(this.companionPlants);
       this.trailGfx.setVisible(false);
@@ -921,11 +1063,44 @@ export class GameScene extends Phaser.Scene {
   private setCastVisible(visible: boolean): void {
     if (!visible) {
       this.castSerial++;
-      for (const a of this.cast) a.destroy();
-      for (const p of this.castPlants) p.destroy();
+      const leaving = this.cast;
+      const plants = this.castPlants;
       this.cast = [];
       this.castPlants = [];
       this.ui.setCastRects([]);
+      if (!leaving.length) return;
+      if (this.reduced || this.opening) {
+        for (const a of leaving) a.destroy();
+        for (const p of plants) this.destroyPlant(p);
+        return;
+      }
+      // Decision 11: the cast sinks back into its bushes from the middle outward,
+      // 50 ms apart (Giganto, the slowest, with the outermost); the quest's host
+      // parts her bush as the last of them goes down, and rises once they are gone.
+      this.castLeaving = leaving;
+      const mid = (leaving.length - 1) / 2;
+      let end = 0;
+      leaving.forEach((a, i) => {
+        const at = Math.ceil(Math.abs(i - mid)) * 50;
+        end = Math.max(end, at + this.sinkMs(a));
+        this.time.delayedCall(at, () => a.sprite.active && this.duckCompanion(a, () => a.destroy()));
+      });
+      this.duckPlants(plants, SINK_SETTLE.ms + 90);
+      const gone = Math.max(end, this.plantsOutMs()) + 40;
+      this.castGoneAt = this.time.now + gone;
+      let dropped = false;
+      const drop = (): void => {
+        if (dropped) return;
+        dropped = true;
+        for (const a of leaving) a.destroy();
+        for (const p of plants) this.destroyPlant(p);
+        if (this.castLeaving === leaving) this.castLeaving = [];
+        if (this.dropLeavingCast === drop) this.dropLeavingCast = null;
+        this.scheduleRelease(100);
+      };
+      this.dropLeavingCast = drop;
+      this.time.delayedCall(gone, drop);
+      this.stageFreeAt = Math.max(this.stageFreeAt, this.time.now + end - BUSH_LEAD);
       return;
     }
     if (this.cast.length) {
@@ -938,7 +1113,21 @@ export class GameScene extends Phaser.Scene {
       this.createCast();
       this.placeCast();
       if (this.ctrl.state.opening && !this.opening) this.startOpening();
+      else if (this.castRise && !this.reduced) this.castEntrance();
+      this.castRise = false;
     });
+  }
+
+  /**
+   * Home again (decision 11): the seam plants part from left to right, 60 ms
+   * apart, and the friends rise through them 110 ms apart on their corner
+   * springs; Giganto, flush left, starts first and, slowest, arrives last.
+   */
+  private castEntrance(): void {
+    // Home again before the last cast had sunk: they go down first (never two of a friend).
+    const wait = Math.max(0, this.castGoneAt - this.time.now);
+    this.castPlants.forEach((p, i) => this.growPlants([p], wait + 300 + i * 60));
+    this.cast.forEach((a, i) => this.popCompanion(a, wait + 420 + i * 110, this.castPlants));
   }
 
   private createCast(): void {
@@ -992,7 +1181,15 @@ export class GameScene extends Phaser.Scene {
       p.setScale(w / p.width);
       p.setPosition(seams[i % seams.length] as number, this.vh + w * 0.32);
       p.setFlipX(i % 2 === 1);
-      p.setData('baseAngle', 0).setData('flex', 0.9 + (i % 3) * 0.25);
+      p.setData('baseAngle', 0).setData('restAngle', 0).setData('flex', 0.9 + (i % 3) * 0.25);
+      // Never over a face: a seam plant goes lower where it would reach one.
+      let dy = 0;
+      this.cast.forEach((a, k) => {
+        const r = slots[k] as Rect;
+        const face = faceRect(a.id, { x: r.x, y: this.vh + baseHidden(a.id, r.h) - r.h, w: r.w, h: r.h });
+        dy = Math.max(dy, plantClearOfFace({ x: p.x, bottom: p.y, w: Math.abs(p.displayWidth), h: Math.abs(p.displayHeight) }, face, 0).dy);
+      });
+      p.setY(p.y + dy);
     });
     this.ui.setCastRects(this.castRects());
   }
@@ -1031,10 +1228,11 @@ export class GameScene extends Phaser.Scene {
   private wantedAtlases(): AtlasRef[] {
     const { screen, session } = this.ctrl.state;
     if (screen === 'welcome' || screen === 'loading') return CAST_ORDER.map((id) => [id, 'idle'] as const);
-    if (!session) return [];
+    const leaving = this.castLeaving.flatMap((a) => [[a.id, 'idle'], [a.id, 'wave']] as AtlasRef[]);
+    if (!session) return leaving;
     const id = session.characterId;
-    if (screen === 'intro') return [[id, 'stage'], [id, 'idle']];
-    return [[id, 'idle'], [id, 'wave'], [id, 'more']];
+    if (screen === 'intro') return [[id, 'stage'], [id, 'idle'], ...leaving];
+    return [[id, 'idle'], [id, 'wave'], [id, 'more'], ...leaving];
   }
 
   private scheduleRelease(ms: number): void {
@@ -1072,10 +1270,10 @@ export class GameScene extends Phaser.Scene {
     this.companionMoving = true;
     this.placeCompanion(false);
     this.companionMoving = false;
-    this.growPlants(this.companionPlants, wait);
-    this.popCompanion(actor, wait + (this.reduced ? 0 : 180));
+    const arrival = this.riseCompanion(actor, this.companionPlants, wait);
     // Not forced: a solve in the meantime (a cheer, Giganto's stomp) outranks the hello wave.
-    this.time.delayedCall(this.reduced ? 0 : wait + 680, () => actor.react('encouragement'));
+    // It waits until she has settled (never during the arrival).
+    this.time.delayedCall(this.reduced ? 0 : arrival + WAVE_AFTER_ARRIVAL * this.pace(), () => actor.react('encouragement'));
   }
 
   /**
@@ -1087,19 +1285,19 @@ export class GameScene extends Phaser.Scene {
     const from = { x: actor.sprite.x + actor.sprite.displayWidth * 0.5, y: this.vh };
     this.companionMoving = true;
     this.duckPlants(plants);
-    this.duckCompanion(actor, () => {
+    this.duckCompanion(actor, () => this.time.delayedCall(Math.max(0, this.plantsOutMs() - this.sinkMs(actor)), () => {
+      // (The bush closes a little after her: it moves only once it is down too.)
       if (actor !== this.companion) return;
       this.toCornerTier(actor);
       this.placeCompanion(false);
       // A rustle where she went down…
       confettiBurst(this, rigFor('confetti'), from.x, from.y - 10, 26, D.foreground + 1, 3);
-      this.time.delayedCall(160, () => {
+      this.time.delayedCall(90 * this.pace(), () => {
         if (actor !== this.companion) return;
         this.companionMoving = false;
-        this.growPlants(plants);
-        this.popCompanion(actor, 180);
+        this.riseCompanion(actor, plants);
       });
-    });
+    }));
   }
 
   /** Swap the large intro pose for corner frames without a visible jump. */
@@ -1875,8 +2073,7 @@ export class GameScene extends Phaser.Scene {
         this.time.delayedCall(560, () => {
           // Not under the open collection (act 2 ducked her already), and one cheer only.
           if (friend !== this.companion || this.friendAwayForCollection) return;
-          this.growPlants(plants);
-          this.popCompanion(friend, 180);
+          this.riseCompanion(friend, plants, 40);
           if (this.celebration && !this.celebration.done) friend.cheer(2600);
         });
       },
@@ -2507,6 +2704,8 @@ export class GameScene extends Phaser.Scene {
   }
 
   private hop(sprite: Phaser.GameObjects.Sprite, height: number): void {
+    // A friend rising through or sinking into her bush finishes that first.
+    if (!this.atRest(sprite)) return;
     const now = this.time.now;
     if (now < ((sprite.getData('hopUntil') as number | undefined) ?? 0)) return;
     sprite.setData('hopUntil', now + 520);
@@ -2686,6 +2885,7 @@ export class GameScene extends Phaser.Scene {
     this.sleepyFriend(time);
     this.companion?.update(time);
     for (const a of this.cast) if (a.sprite.visible) a.update(time);
+    for (const a of this.castLeaving) if (a.sprite.active) a.update(time);
     if (this.ring.visible) {
       const size = (this.ring.getData('size') as number) || 60;
       const phase = (time % 1600) / 1600;

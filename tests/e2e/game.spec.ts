@@ -836,12 +836,13 @@ test.describe('opening animation and V3 characters (14 October 2026)', () => {
     await page.getByRole('button', { name: /^(Graj|Play)$/ }).click({ force: true });
     await page.waitForFunction(() => (window as never as { __dino: { ctrl: { state: { screen: string } } } }).__dino.ctrl.state.screen === 'intro');
     // Quest intro: the host's large stage pose (with its painted breakdowns, once the
-    // pose is on screen) + corner idle only.
+    // pose is on screen) + corner idle only. The cast keeps its atlases until it has sunk
+    // away (decision 11, ≈ 0.8 s; game time runs slower in a headless browser).
     await page.waitForFunction(() => {
       const k = (window as never as { __dino: { game: { textures: { getTextureKeys(): string[] } } } }).__dino.game.textures.getTextureKeys().filter((x) => x.startsWith('char-'));
       const allowed = ['char-bill-stage', 'char-bill-stageExtra', 'char-bill-idle'];
       return k.includes('char-bill-stage') && k.includes('char-bill-idle') && k.every((x) => allowed.includes(x));
-    }, null, { timeout: 5_000 });
+    }, null, { timeout: 8_000 });
     await page.getByRole('button', { name: /Szukajmy/ }).click({ force: true });
     // Play: the corner set; the stage pose is released after the reveal.
     await page.waitForFunction(() => {
@@ -1053,12 +1054,38 @@ test.describe('the reward journey (5 December 2026)', () => {
     const label = await next.locator('.label').evaluate((l) => ({ h: l.getBoundingClientRect().height, lh: parseFloat(getComputedStyle(l).lineHeight) || parseFloat(getComputedStyle(l).fontSize) * 1.05 }));
     expect(label.h).toBeLessThan(label.lh * 1.5);
     const id0 = await state<string>(page, 'c.state.session.id');
+    // The host waits below the edge under the collection; on the way on she must not pop up
+    // again for a moment (the collection closing) before the next quest ducks her away.
+    type Scene = {
+      companion: { sprite: unknown } | null;
+      friendAwayForCollection: boolean;
+      duckCompanion(a: unknown, then: () => void): void;
+      popCompanion(a: { sprite: unknown }, delay?: number): void;
+    };
+    await page.evaluate(() => {
+      const g = (window as never as { __dino: { game: { scene: { getScene(k: string): Scene } } } }).__dino.game.scene.getScene('game');
+      // As act 2 does when the scene opens it (act2() may open it directly): she has ducked.
+      if (!g.friendAwayForCollection) {
+        g.friendAwayForCollection = true;
+        g.duckCompanion(g.companion, () => undefined);
+      }
+      const old = g.companion!;
+      const w = window as never as { __oldPops: number };
+      w.__oldPops = 0;
+      const pop = g.popCompanion.bind(g);
+      g.popCompanion = (a, delay) => {
+        if (a === old) w.__oldPops++;
+        pop(a, delay);
+      };
+    });
     await next.click();
     await page.waitForFunction(() => (window as never as { __dino: { ctrl: { state: { screen: string } } } }).__dino.ctrl.state.screen === 'intro');
     expect(await state<string>(page, 'c.state.session.id')).not.toBe(id0);
     expect(await state<string | null>(page, 'c.state.overlay')).toBeNull();
     // The circle folds back into the chest, then the collection is gone.
     await expect(collection).toBeHidden({ timeout: 1_500 });
+    await page.waitForTimeout(300);
+    expect(await page.evaluate(() => (window as never as { __oldPops: number }).__oldPops)).toBe(0);
     expect(await state<number>(page, 's.get().totalCompleted')).toBe(1);
   });
 
@@ -1073,10 +1100,46 @@ test.describe('the reward journey (5 December 2026)', () => {
     await expect(next).toBeVisible({ timeout: 400 });
     await expect(page.locator('.slot.found .slot-name')).toHaveText('Kokos');
     expect(await state<string>(page, 'c.state.screen')).toBe('reward');
+    type G = {
+      companion: { sprite: { y: number; getData(k: string): number } } | null;
+      friendAwayForCollection: boolean;
+      duckCompanion(a: unknown, then: () => void): void;
+      popCompanion(a: unknown, delay?: number, plants?: unknown): number;
+      time: { now: number };
+    };
+    // As act 2 does when the scene opens it (act2() may open it directly): she has ducked.
+    // Her rise back is spied on: it may start only once the collection's copy has sunk.
+    await page.evaluate(() => {
+      const g = (window as never as { __dino: { game: { scene: { getScene(k: string): G } } } }).__dino.game.scene.getScene('game');
+      if (!g.friendAwayForCollection) {
+        g.friendAwayForCollection = true;
+        g.duckCompanion(g.companion, () => undefined);
+      }
+      const w = window as never as { __riseAt: number[]; __closeAt: number };
+      w.__riseAt = [];
+      const pop = g.popCompanion.bind(g);
+      g.popCompanion = (a, delay = 0, plants) => {
+        w.__riseAt.push(g.time.now + delay);
+        return pop(a, delay, plants);
+      };
+      document.querySelector('.collection .close-btn')!.addEventListener('click', () => (w.__closeAt = g.time.now), { capture: true });
+    });
     await page.locator('.collection .close-btn').click();
     await expect(page.locator('.collection')).toBeHidden({ timeout: 1_500 });
     expect(await state<string>(page, 'c.state.screen')).toBe('reward');
     await expect(page.locator('.hud .next-btn')).toBeVisible();
+    // ...and she comes back up in her corner.
+    await page.waitForFunction(() => {
+      const s = (window as never as { __dino: { game: { scene: { getScene(k: string): G } } } }).__dino.game.scene.getScene('game').companion?.sprite;
+      return !!s && Math.abs(s.y - s.getData('restY')) < 2;
+    }, null, { timeout: 3_000 });
+    // Never two of her: the collection's copy sinks (≥ 410 ms) before this one rises.
+    const rise = await page.evaluate(() => {
+      const w = window as never as { __riseAt: number[]; __closeAt: number };
+      return w.__riseAt.map((t) => t - w.__closeAt);
+    });
+    expect(rise).toHaveLength(1);
+    expect(rise[0]).toBeGreaterThanOrEqual(400);
   });
 
   test('a treasure found before keeps the short version: the collection stays closed', async ({ page }) => {

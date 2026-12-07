@@ -553,6 +553,8 @@ export interface Temperament {
   tint: number;
   /** Instead of a cheer: a look over the board and one heavy stomp (stompChart). */
   stomp?: boolean;
+  /** Instead of a wave: one slow raised hand, held (greetChart). */
+  greet?: boolean;
 }
 
 export const TEMPER_DEFAULT: Temperament = {
@@ -583,7 +585,7 @@ export const TEMPERS: Partial<Record<string, Temperament>> = {
   mazu: { tempo: 0.88, windup: 120, squash: 0.055, land: 0.075, pump: 0.028, bounces: 3, bounceMs: 230, bounce: 0.022, look: true, sparkles: 10, spark: 1.1, tint: 0xfff2b0 },
   rocky: { tempo: 1, windup: 180, squash: 0.075, land: 0.095, pump: 0.038, bounces: 2, bounceMs: 320, bounce: 0.032, look: true, sparkles: 14, spark: 1.35, tint: 0xffd98a },
   bill: { tempo: 1.18, windup: 160, squash: 0.035, land: 0.045, pump: 0.016, bounces: 1, bounceMs: 480, bounce: 0.018, look: true, sparkles: 6, spark: 0.7, tint: 0xf4ffd0 },
-  giganto: { tempo: 1, windup: 80, squash: 0, land: 0, pump: 0, bounces: 0, bounceMs: 0, bounce: 0, look: true, sparkles: 0, spark: 1, tint: 0xfff2b0, stomp: true },
+  giganto: { tempo: 1, windup: 80, squash: 0, land: 0, pump: 0, bounces: 0, bounceMs: 0, bounce: 0, look: true, sparkles: 0, spark: 1, tint: 0xfff2b0, stomp: true, greet: true },
 };
 
 /**
@@ -604,6 +606,78 @@ export function stompChart(has: Has): Step[] | null {
     { frame: JOY_FRAME, ms: STOMP.lift, lift: STOMP.rise },
     { frame: JOY_FRAME, ms: 300, stretch: STOMP.land, accent: 'stomp' },
   ];
+}
+
+/**
+ * Giganto's greeting, in place of the wave (owner, 7 December 2026, decision
+ * 12): the giant acknowledges you. The jaw opens once, the hand rises slowly
+ * (a breath in on 19), holds up, makes one unhurried beat (20 → 21) and goes
+ * down: about 2 s, where the small friends wave twice in 0.8 s. The stage tier
+ * has no 17 or 23; their time goes to their neighbours. Null without the V3 frames.
+ */
+export const GREET = { press: 0.02, pressMs: 160, breath: 0.012, hold: 0.01 } as const;
+export function greetChart(has: Has, tier: 'corner' | 'stage', fromPlate: boolean): Step[] | null {
+  const corner = tier === 'corner';
+  const steps: Step[] = [
+    { frame: 'encouragement-16', ms: corner ? 120 : 220 },
+    ...(corner ? [{ frame: 'encouragement-17', ms: 100 }] : []),
+    { frame: 'encouragement-19', ms: 260, lift: GREET.breath },
+    { frame: W_A, ms: 100 },
+    { frame: W_B, ms: 120 },
+    { frame: 'encouragement-20', ms: 420, stretch: GREET.hold },
+    { frame: 'encouragement-21', ms: 360 },
+    { frame: W_C, ms: 120 },
+    { frame: 'encouragement-22', ms: corner ? 140 : 380 },
+    ...(corner ? [{ frame: 'encouragement-23', ms: 240, stretch: GREET.hold }] : []),
+  ];
+  if (fromPlate && has(M_A)) steps.unshift({ frame: M_A, ms: 100 });
+  // The painted breakdowns load a moment after him (stage-extra): until then their
+  // time stays on the frame before, so it is the same slow greeting, never the quick wave.
+  const out: Step[] = [];
+  for (const st of steps) {
+    if (has(st.frame)) out.push(st);
+    else if ([W_A, W_B, W_C].includes(st.frame) && out.length) (out[out.length - 1] as Step).ms += st.ms;
+    else return null;
+  }
+  return out;
+}
+
+/**
+ * How a friend rises through her bush and sinks back into it (owner, 7
+ * December 2026, decision 11, "the bush breathes her out"): a nearly
+ * critically damped spring whose overshoot turns into a little stretch
+ * (`amount`, motion.ts pinnedPopUp), and a sink of a 2.5 % settle squash
+ * (110 ms) then `sinkMs` down, ease-in. Bigger and calmer friends are slower;
+ * Giganto has no visible bounce at all.
+ */
+export interface Passage {
+  zeta: number;
+  /** Spring frequency (Hz) on the big quest stage and in the maze corner. */
+  stageHz: number;
+  cornerHz: number;
+  amount: number;
+  sinkMs: number;
+}
+
+export const PASSAGE_DEFAULT: Passage = { zeta: 0.75, stageHz: 1.1, cornerHz: 1.3, amount: 0.6, sinkMs: 300 };
+const QUICK: Passage = { zeta: 0.7, stageHz: 1.25, cornerHz: 1.45, amount: 0.6, sinkMs: 300 };
+export const PASSAGES: Partial<Record<string, Passage>> = {
+  mazu: QUICK,
+  rocky: QUICK,
+  bill: { zeta: 0.8, stageHz: 1, cornerHz: 1.2, amount: 0.5, sinkMs: 340 },
+  giganto: { zeta: 0.85, stageHz: 1, cornerHz: 1, amount: 0.3, sinkMs: 420 },
+};
+/** The settle squash before a friend sinks (fraction of height, ms). */
+export const SINK_SETTLE = { depth: 0.025, ms: 110 } as const;
+/** The bush parts this long before she rises; she rises this long after. */
+export const BUSH_LEAD = 140;
+/** The hello wave waits this long after she has arrived (never during the settle). */
+export const WAVE_AFTER_ARRIVAL = 320;
+/** From the second maze of a visit on, every passage runs at this pace (shorter). */
+export const PASSAGE_PACE = 0.85;
+
+export function passageOf(id: string): Passage {
+  return PASSAGES[id] ?? PASSAGE_DEFAULT;
 }
 
 export function temperOf(id: string): Temperament {
