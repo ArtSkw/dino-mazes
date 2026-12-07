@@ -68,6 +68,25 @@ before smiling. At the landing there are sparkles and a light ring; at the gift,
 4.76 MB, same as before). Tiny and Giganto are unchanged. Checks: 359 unit tests; e2e 96 passed,
 2 skipped (Chromium + WebKit).
 
+**Navigation icons "stamped wood", live on `main` 7 December 2026** (after the owner played it;
+pre-release security and performance review: no must-fix, two minor items fixed). Decision 14 in [TRAILER_POLISH.md](TRAILER_POLISH.md): home, settings, Wróć, Kolejna
+przygoda, ✕ and Graj use the game's own chunky glyphs (`src/ui/icons.ts`) instead of thin Phosphor
+outlines; the painted chest is smaller (70 % of the disc) and its reward flight measures the chest's
+resting box. Each button has one gesture on hover (mouse) and press. A fresh-context review found
+three must-fix items (hover hid the press, reduced motion stripped the cog's teeth and the press
+feedback) and two should-fix (the chest landing 14 % small on its stepped-back disc, the cog
+jumping back on a mouse click); all fixed, with e2e checks. Button sounds (`ui-home`, `ui-gear`,
+`ui-back`, `ui-chest`) are in `audio/cues.json` but not generated: the ElevenLabs account returned
+"payment_required" (failed or incomplete invoice). Owner round 2 the same evening: chest 70 % of the disc;
+on the hover its lid lifts off the base (the hinge turn looked like caving in) and on the press it
+shows its painted open pose; every arrow beside a label is the label's ink and weight (the cream
+arrows on Wróć and Kolejna przygoda were their own colour), now one shared rule with an e2e gate
+("glyph ink matches its label", proven to fail on the old arrows). Checks: 372 unit tests; e2e 104
+passed on Chromium and WebKit (in the last full run three known timing flakes; on a repeat 17/18,
+the "Kolejna przygoda" position flake once); one sheet of every button on every screen; real-time hover/press
+captures at 1180×820; the next label stays on one line at 390 px. Not checked: iPad and phone at their real frame
+rate, `:active` on a real iOS device.
+
 **Calmer passages and Giganto's greeting, live on `main` 7 December 2026** (after the owner played
 it). Owner decisions 11 and 12 in [TRAILER_POLISH.md](TRAILER_POLISH.md): the bush
 parts first and the friend rises through it on a calmer spring per temperament, she sinks with a

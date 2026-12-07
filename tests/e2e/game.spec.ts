@@ -1227,3 +1227,63 @@ test.describe('the reward journey (5 December 2026)', () => {
     expect(log).not.toContain('sfx:hop');
   });
 });
+
+test.describe('navigation icons, direction A (7 December 2026)', () => {
+  test('the chest flies from and lands on its resting box, even while its disc steps back', async ({ page }) => {
+    await boot(page);
+    await startQuest(page);
+    type Ui = { rectOf(n: string): DOMRect | null; setChestAway(a: boolean): void };
+    const box = (): Promise<number[]> =>
+      page.evaluate(() => {
+        const r = (window as never as { __dino: { ui: Ui } }).__dino.ui.rectOf('chest')!;
+        return [r.x, r.y, r.width, r.height];
+      });
+    const rest = await box();
+    const btn = (await page.locator('.cluster .collection-btn').boundingBox())!;
+    await page.evaluate(() => (window as never as { __dino: { ui: Ui } }).__dino.ui.setChestAway(true));
+    await page.waitForTimeout(500);
+    const away = await box();
+    away.forEach((v, i) => expect(Math.abs(v - (rest[i] as number))).toBeLessThan(1));
+    // The chest is smaller than the disc, with air around it.
+    expect(rest[2]).toBeLessThan(btn.width * 0.75);
+  });
+
+  // Rule (owner, 7 Dec 2026): a glyph beside a label is the label's ink, never its own colour.
+  // Every labelled button on every screen, hidden ones too (their styles still resolve).
+  test('glyph ink matches its label on every labelled button', async ({ page }) => {
+    await boot(page);
+    await startQuest(page);
+    const bad = await page.evaluate(() => {
+      const out: string[] = [];
+      const detail = '.hl, .cut, .doorway, .door, .inlay-edge';
+      for (const b of document.querySelectorAll<HTMLElement>('button, .btn')) {
+        const svg = b.querySelector('svg');
+        const label = b.querySelector<HTMLElement>('.label') ?? (b.textContent?.trim() ? b : null);
+        if (!svg || !label) continue;
+        const ink = getComputedStyle(label).color;
+        for (const el of svg.querySelectorAll<SVGElement>('path, rect, circle, line, polyline, polygon')) {
+          if (el.closest(detail)) continue;
+          const cs = getComputedStyle(el);
+          for (const paint of [cs.fill, cs.stroke]) {
+            if (paint === 'none' || paint === 'transparent' || paint === 'rgba(0, 0, 0, 0)') continue;
+            if (paint !== ink) out.push(`${b.className}: ${paint} ≠ ${ink}`);
+          }
+        }
+      }
+      return [...new Set(out)];
+    });
+    expect(bad).toEqual([]);
+  });
+
+  test('a tap plays its gesture once; the cog keeps all eight teeth in reduced motion', async ({ page }) => {
+    await boot(page);
+    await startQuest(page);
+    const reset = page.locator('.reset-btn');
+    await reset.click({ force: true });
+    await expect(reset).toHaveClass(/tapped/);
+    await expect(reset).not.toHaveClass(/tapped/, { timeout: 2_000 });
+    await page.evaluate(() => document.documentElement.classList.add('reduced-motion'));
+    const teeth = await page.locator('.settings-btn .g-gear rect').evaluateAll((rs) => new Set(rs.map((r) => { const b = r.getBoundingClientRect(); return `${Math.round(b.x)},${Math.round(b.y)}`; })).size);
+    expect(teeth).toBe(8);
+  });
+});

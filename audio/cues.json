@@ -520,6 +520,54 @@
       "pick": 2
     },
     {
+      "id": "ui-home",
+      "label": "Przycisk domku",
+      "event": "the home button (its little door opens)",
+      "prompt": "A tiny wooden toy-house door opening: one soft, short wooden creak and a gentle clean 'tok' as it swings. Close, cosy and natural. Nothing else: no echo, no reverb, no music, no rattle.",
+      "seconds": 0.5,
+      "influence": 0.8,
+      "takes": 3,
+      "plain": true,
+      "maxSeconds": 0.35,
+      "note": "Owner, 7 Dec 2026: icons in direction A move on hover and click; each button its own small sound in the family of ui-wood."
+    },
+    {
+      "id": "ui-gear",
+      "label": "Przycisk ustawień (zębatka)",
+      "event": "the settings button (its wooden cog turns one notch)",
+      "prompt": "A small smooth wooden cog turning exactly one notch: one single soft, clean wooden 'tick'. Gentle and pleasant. Nothing else: no second click, no ratchet run, no echo, no reverb, no music.",
+      "seconds": 0.5,
+      "influence": 0.8,
+      "takes": 3,
+      "plain": true,
+      "maxSeconds": 0.25,
+      "note": "Owner, 7 Dec 2026: direction A, one soft tick per tap (no rattles)."
+    },
+    {
+      "id": "ui-back",
+      "label": "Przycisk „Wróć”",
+      "event": "the Wróć button (the arrow winds back and springs)",
+      "prompt": "Two soft wooden knocks, the second a little lower, quick and close together, like a fingertip tapping a small hardwood block twice. Clean, gentle, cosy. Nothing else: no echo, no reverb, no music, no rattle.",
+      "seconds": 0.5,
+      "influence": 0.8,
+      "takes": 3,
+      "plain": true,
+      "maxSeconds": 0.3,
+      "note": "Owner, 7 Dec 2026: direction A."
+    },
+    {
+      "id": "ui-chest",
+      "label": "Przycisk skrzyni",
+      "event": "the chest button (its lid lifts)",
+      "prompt": "The lid of a small wooden treasure chest lifting: one soft wooden creak with a tiny, sweet brass 'tink' of the latch. Short, gentle and magical-cosy. Nothing else: no echo, no reverb, no music, no rattle.",
+      "seconds": 0.6,
+      "influence": 0.7,
+      "takes": 3,
+      "plain": true,
+      "maxSeconds": 0.4,
+      "note": "Owner, 7 Dec 2026: direction A."
+    },
+    {
       "id": "visitor-ladybug",
       "label": "Biedronka odlatuje",
       "event": "the ladybug opens its wings and flies off",

@@ -141,7 +141,16 @@ export class Ui implements UiBridge {
 
   private button(cls: string, onClick: () => void, ...children: Array<Node | string>): HTMLButtonElement {
     const b = h('button', { class: cls, type: 'button' }, ...children);
+    // One gesture per tap (styles.css, navigation glyphs): restarted on a quick second tap.
+    let tap = 0;
     b.addEventListener('click', () => {
+      if (b.querySelector('.glyph')) {
+        b.classList.remove('tapped');
+        void b.offsetWidth;
+        b.classList.add('tapped');
+        window.clearTimeout(tap);
+        tap = window.setTimeout(() => b.classList.remove('tapped'), 600);
+      }
       this.ctrl.gesture();
       onClick();
     });
@@ -818,9 +827,26 @@ export class Ui implements UiBridge {
   // ---------------------------------------------------------------------------
   // UiBridge (used by the renderer)
 
-  rectOf(name: 'collection' | 'reset' | 'hint' | 'quest-treasure'): DOMRect | null {
+  rectOf(name: 'collection' | 'chest' | 'reset' | 'hint' | 'quest-treasure'): DOMRect | null {
     // The card is gone by the time the maze is revealed: its treasure's last rect.
     if (name === 'quest-treasure') return this.questTreasureRect;
+    if (name === 'chest') {
+      const btn = this.rectOf('collection');
+      const r = btn && this.collectionBtn.querySelector<HTMLElement>('.chest')?.getBoundingClientRect();
+      if (!btn || !r) return btn;
+      // Where the chest sits at rest: undo the button's own scale and lift (the
+      // empty disc steps back while the chest is away; the hover lifts it).
+      const cs = getComputedStyle(this.collectionBtn);
+      const scale = cs.scale || 'none';
+      const k = scale === 'none' ? 1 : Number.parseFloat(scale) || 1;
+      const shift = cs.translate || 'none';
+      const [tx = 0, ty = 0] = shift === 'none' ? [] : shift.split(' ').map((v) => Number.parseFloat(v) || 0);
+      const ox = btn.x + btn.width / 2 - tx;
+      const oy = btn.y + btn.height / 2 - ty;
+      const x = ox + (r.x - ox - tx) / k;
+      const y = oy + (r.y - oy - ty) / k;
+      return new DOMRect(x, y, r.width / k, r.height / k);
+    }
     const el = name === 'collection' ? this.collectionBtn : name === 'reset' ? this.resetBtn : this.hintBtn;
     if (el.offsetParent === null && getComputedStyle(el).position !== 'fixed') return null;
     return el.getBoundingClientRect();

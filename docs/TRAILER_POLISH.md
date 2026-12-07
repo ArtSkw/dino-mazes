@@ -89,6 +89,24 @@ Owner review of the build, 5–6 December 2026:
     applies on the quest stage, in the maze corner, in the collection and to the welcome cast's
     seam plants (those only go lower).
 
+14. **Navigation icons, direction A: "stamped wood"** (owner, 7 December 2026, from three Codex
+    concept mocks: A carved glyphs, B painted trinkets, C living cut-outs). The painted chest was
+    the only button with character; home and settings were thin Phosphor outlines. Now the
+    navigation glyphs (home, settings, Wróć, Kolejna przygoda, ✕, Graj) are the game's own set in
+    `src/ui/icons.ts`: solid chunky rounded shapes in warm brown (`--glyph-ink`) with one cream
+    cut-out and a soft top-left highlight; on the wooden buttons the arrows are in their label's
+    ink with its light emboss (rule: a glyph beside a label is the label's ink, never its own
+    colour; e2e "glyph ink matches its label" checks every labelled button). The
+    chest stays the one painted button, smaller (70 % of the disc) so it sits with the glyphs.
+    Each button has one gesture, hover (mouse only) shows its start, a press finishes it, once per
+    tap: the house's door opens on warm light, the cog turns a notch, the chest lid lifts off its
+    base on the hover and the chest opens (its painted open pose) on the press, the Wróć
+    arrow winds back and springs, the next arrow (ink like its label) dashes, ✕ turns or pinches, the play triangle
+    swells. Nothing moves on its own; reduced motion keeps only the press. The parents' settings
+    toggles stay Phosphor. Sounds per button (`ui-home`, `ui-gear`, `ui-back`, `ui-chest` in
+    `audio/cues.json`) are written but not generated yet (the ElevenLabs account had a payment
+    issue); the buttons keep `ui-wood` until the owner picks takes.
+
 Everything else in section 4a (code only) is approved to build. New art in 4b other than A1/A3/A6
 follows the same rule: pilot, then owner review.
 

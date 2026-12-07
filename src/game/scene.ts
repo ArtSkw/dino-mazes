@@ -24,7 +24,7 @@ import { Visitors } from './visitors';
 import { OpeningDirector, preloadOpening, type OpeningStep } from './opening';
 
 export interface UiBridge {
-  rectOf(name: 'collection' | 'reset' | 'hint' | 'quest-treasure'): DOMRect | null;
+  rectOf(name: 'collection' | 'chest' | 'reset' | 'hint' | 'quest-treasure'): DOMRect | null;
   pulse(name: 'collection' | 'reset'): void;
   setCastRects(rects: Array<{ id: CharacterId; rect: Rect }>): void;
   /** The "New treasure!" banner over the board; it leaves by itself after `holdMs`. */
@@ -2224,8 +2224,9 @@ export class GameScene extends Phaser.Scene {
     chest.setData('open', open).setData('lid', lid).setData('base', base);
     this.chest = chest;
     const s1 = spots.chest.w / stage.width;
-    const btn = this.ui.rectOf('collection');
-    const from = btn ? { x: btn.x + btn.width / 2, y: btn.y + btn.height * 0.85, s: (btn.width * 0.9) / stage.width } : { x: this.vw - 40, y: 60, s: s1 * 0.3 };
+    // From the chest's own box in the button (painted margins: 0.9 of its width).
+    const btn = this.ui.rectOf('chest');
+    const from = btn ? { x: btn.x + btn.width / 2, y: btn.bottom, s: (btn.width * 0.9) / stage.width } : { x: this.vw - 40, y: 60, s: s1 * 0.3 };
     const to = { x: spots.chest.x, y: spots.chest.bottom };
     chest.setPosition(from.x, from.y).setScale(from.s);
     this.ui.setChestAway(true);
@@ -2358,7 +2359,7 @@ export class GameScene extends Phaser.Scene {
       this.ui.setChestAway(false);
       this.ui.pulse('collection');
     };
-    const btn = this.ui.rectOf('collection');
+    const btn = this.ui.rectOf('chest');
     if (instant || !btn || this.reduced) {
       done();
       return;
@@ -2366,7 +2367,7 @@ export class GameScene extends Phaser.Scene {
     this.chestOpen(false);
     const stage = ASSETS.chest?.stage;
     const from = { x: chest.x, y: chest.y, s: chest.scaleX };
-    const to = { x: btn.x + btn.width / 2, y: btn.y + btn.height * 0.85, s: (btn.width * 0.9) / (stage?.width ?? 512) };
+    const to = { x: btn.x + btn.width / 2, y: btn.bottom, s: (btn.width * 0.9) / (stage?.width ?? 512) };
     const peak = Math.min(from.y, to.y) - 60;
     const k = { t: 0 };
     this.tweens.add({
