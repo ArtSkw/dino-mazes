@@ -10,6 +10,8 @@ import {
   temperCheer,
   temperOf,
   anticipation,
+  stompChart,
+  STOMP,
 } from '../../src/game/actorTiming';
 
 const all = (): boolean => true;
@@ -58,5 +60,31 @@ describe('temperament (motion only, no new frames)', () => {
   it('anticipation takes a depth', () => {
     expect(anticipation(100, 180, 0.075)).toBeCloseTo(-0.075, 6);
     expect(anticipation(80)).toBeCloseTo(-0.04, 6);
+  });
+
+  it('Giganto does not cheer: he looks over the board and stomps once, before the treasure performs', () => {
+    const t = temperOf('giganto');
+    expect(t.stomp).toBe(true);
+    expect([t.sparkles, t.bounces, t.pump, t.squash]).toEqual([0, 0, 0, 0]);
+    const chart = stompChart(all);
+    expect(chart).not.toBeNull();
+    const steps = chart ?? [];
+    // Only V3 frames he has (no arms-up pose, no painted breakdowns).
+    expect(steps.every((s) => /^(drawing-(09|10|11)|celebration-31)$/.test(s.frame))).toBe(true);
+    const stomps = steps.filter((s) => s.accent === 'stomp');
+    expect(stomps).toHaveLength(1);
+    expect(stomps[0]?.stretch).toBe(STOMP.land);
+    expect(stomps[0]?.stretch).toBeLessThan(0);
+    // With the lead-in from the plate (116 ms) the stomp lands before the treasure performs at 1.2 s.
+    const at = steps.slice(0, steps.indexOf(stomps[0]!)).reduce((a, s) => a + s.ms, 0);
+    expect(116 + at).toBeLessThan(1000);
+    expect(steps.filter((s) => s.lift).map((s) => s.lift)).toEqual([STOMP.rise]);
+    expect(steps.at(-1)?.frame).toBe(JOY_FRAME);
+    // Without the look frames there is no stomp (the plain cheer plays instead).
+    expect(stompChart((f) => f !== LOOK)).toBeNull();
+  });
+
+  it('nobody else stomps', () => {
+    for (const id of ['tiny', 'bill', 'mazu', 'rocky']) expect(temperOf(id).stomp).toBeFalsy();
   });
 });

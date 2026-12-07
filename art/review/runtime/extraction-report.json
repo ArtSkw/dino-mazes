@@ -17,12 +17,35 @@
   ],
   "decodedBytes": {
    "idle": 7573256,
-   "wave": 8349672,
-   "more": 12569172,
-   "stage": 14036596
+   "wave": 7493268,
+   "more": 14962048,
+   "stage": 14036596,
+   "stageExtra": 5681856
   },
-  "bytes": 827127,
-  "registration": "Codex canvas kept (no automatic shift); see RUNTIME_QA.md"
+  "bytes": 1106443,
+  "registration": "Codex canvas kept (no automatic shift); see RUNTIME_QA.md",
+  "extraFrames": {
+   "wave": [
+    "wave-a",
+    "wave-b",
+    "wave-c",
+    "mouth-a"
+   ],
+   "more": [
+    "cel-a",
+    "cel-b",
+    "cel-c",
+    "cel-d",
+    "awe-1",
+    "awe-2"
+   ],
+   "stageExtra": [
+    "wave-a",
+    "wave-b",
+    "wave-c",
+    "mouth-a"
+   ]
+  }
  },
  "character-tiny-v3": {
   "unionBoxSource": [
@@ -90,12 +113,35 @@
   ],
   "decodedBytes": {
    "idle": 7461888,
-   "wave": 8110928,
-   "more": 19667296,
-   "stage": 23434832
+   "wave": 12103872,
+   "more": 24914796,
+   "stage": 23434832,
+   "stageExtra": 9452352
   },
-  "bytes": 1347065,
-  "registration": "Codex canvas kept (no automatic shift); see RUNTIME_QA.md"
+  "bytes": 1788979,
+  "registration": "Codex canvas kept (no automatic shift); see RUNTIME_QA.md",
+  "extraFrames": {
+   "wave": [
+    "wave-a",
+    "wave-b",
+    "wave-c",
+    "mouth-a"
+   ],
+   "more": [
+    "cel-a",
+    "cel-b",
+    "cel-c",
+    "cel-d",
+    "awe-1",
+    "awe-2"
+   ],
+   "stageExtra": [
+    "wave-a",
+    "wave-b",
+    "wave-c",
+    "mouth-a"
+   ]
+  }
  },
  "character-rocky-v3": {
   "unionBoxSource": [
@@ -115,12 +161,35 @@
   ],
   "decodedBytes": {
    "idle": 7366116,
-   "wave": 8449320,
-   "more": 13114412,
-   "stage": 14762448
+   "wave": 8332780,
+   "more": 19961052,
+   "stage": 14762448,
+   "stageExtra": 6196344
   },
-  "bytes": 887302,
-  "registration": "Codex canvas kept (no automatic shift); see RUNTIME_QA.md"
+  "bytes": 1176558,
+  "registration": "Codex canvas kept (no automatic shift); see RUNTIME_QA.md",
+  "extraFrames": {
+   "wave": [
+    "wave-a",
+    "wave-b",
+    "wave-c",
+    "mouth-a"
+   ],
+   "more": [
+    "cel-a",
+    "cel-b",
+    "cel-c",
+    "cel-d",
+    "awe-1",
+    "awe-2"
+   ],
+   "stageExtra": [
+    "wave-a",
+    "wave-b",
+    "wave-c",
+    "mouth-a"
+   ]
+  }
  },
  "character-giganto-v3": {
   "unionBoxSource": [
@@ -140,12 +209,27 @@
   ],
   "decodedBytes": {
    "idle": 9784060,
-   "wave": 9834240,
+   "wave": 13072880,
    "more": 22003632,
-   "stage": 26272584
+   "stage": 26272584,
+   "stageExtra": 10594800
   },
-  "bytes": 2056876,
-  "registration": "Codex canvas kept (no automatic shift); see RUNTIME_QA.md"
+  "bytes": 2493140,
+  "registration": "Codex canvas kept (no automatic shift); see RUNTIME_QA.md",
+  "extraFrames": {
+   "wave": [
+    "wave-a",
+    "wave-b",
+    "wave-c",
+    "mouth-a"
+   ],
+   "stageExtra": [
+    "wave-a",
+    "wave-b",
+    "wave-c",
+    "mouth-a"
+   ]
+  }
  },
  "treasure-kit-v1.png": {
   "coconut": {

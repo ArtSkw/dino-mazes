@@ -79,6 +79,12 @@ EXTRA_GROUPS = {
     "more": ["cel-a", "cel-b", "cel-c", "cel-d", "awe-1", "awe-2"],
 }
 STAGE_EXTRA = ["wave-a", "wave-b", "wave-c", "mouth-a"]
+# Pilot frames a friend does not get even when the files exist. Giganto is an
+# enigmatic, slightly frightening giant with a minimal range of emotion and
+# motion: the smoother wave and half-open jaw only, no bouncy cheer
+# breakdowns and no clasped-hands awe (owner, 7 December 2026;
+# docs/TRAILER_POLISH.md decision 9).
+EXTRA_SKIP = {"giganto": {"cel-a", "cel-b", "cel-c", "cel-d", "awe-1", "awe-2"}}
 
 
 def _premul_resize(im: Image.Image, size: tuple[int, int]) -> Image.Image:
@@ -207,7 +213,7 @@ def process_characters(src_root: str, public_root: str, review_root: str, report
         extras = {
             n: _floor_alpha(np.array(Image.open(os.path.join(extra_dir, f"{n}.png")).convert("RGBA")))
             for n in [n for g in EXTRA_GROUPS.values() for n in g]
-            if os.path.exists(os.path.join(extra_dir, f"{n}.png"))
+            if n not in EXTRA_SKIP.get(cid, set()) and os.path.exists(os.path.join(extra_dir, f"{n}.png"))
         }
         for n, f in extras.items():
             if f.shape[:2] != (H, W):

@@ -7,15 +7,17 @@
     "idle": "assets/characters/bill/idle.json",
     "wave": "assets/characters/bill/wave.json",
     "more": "assets/characters/bill/more.json",
-    "stage": "assets/characters/bill/stage.json"
+    "stage": "assets/characters/bill/stage.json",
+    "stageExtra": "assets/characters/bill/stage-extra.json"
    },
    "decodedBytes": {
     "idle": 7573256,
-    "wave": 8349672,
-    "more": 12569172,
-    "stage": 14036596
+    "wave": 7493268,
+    "more": 14962048,
+    "stage": 14036596,
+    "stageExtra": 5681856
    },
-   "bytes": 827127,
+   "bytes": 1106443,
    "pivot": {
     "x": 0.4374,
     "y": 1.0
@@ -97,6 +99,28 @@
      "encouragement-20",
      "encouragement-21",
      "encouragement-22"
+    ]
+   },
+   "extraFrames": {
+    "wave": [
+     "wave-a",
+     "wave-b",
+     "wave-c",
+     "mouth-a"
+    ],
+    "more": [
+     "cel-a",
+     "cel-b",
+     "cel-c",
+     "cel-d",
+     "awe-1",
+     "awe-2"
+    ],
+    "stageExtra": [
+     "wave-a",
+     "wave-b",
+     "wave-c",
+     "mouth-a"
     ]
    },
    "frameWidth": 391,
@@ -239,15 +263,17 @@
     "idle": "assets/characters/mazu/idle.json",
     "wave": "assets/characters/mazu/wave.json",
     "more": "assets/characters/mazu/more.json",
-    "stage": "assets/characters/mazu/stage.json"
+    "stage": "assets/characters/mazu/stage.json",
+    "stageExtra": "assets/characters/mazu/stage-extra.json"
    },
    "decodedBytes": {
     "idle": 7461888,
-    "wave": 8110928,
-    "more": 19667296,
-    "stage": 23434832
+    "wave": 12103872,
+    "more": 24914796,
+    "stage": 23434832,
+    "stageExtra": 9452352
    },
-   "bytes": 1347065,
+   "bytes": 1788979,
    "pivot": {
     "x": 0.4883,
     "y": 1.0
@@ -331,6 +357,28 @@
      "encouragement-22"
     ]
    },
+   "extraFrames": {
+    "wave": [
+     "wave-a",
+     "wave-b",
+     "wave-c",
+     "mouth-a"
+    ],
+    "more": [
+     "cel-a",
+     "cel-b",
+     "cel-c",
+     "cel-d",
+     "awe-1",
+     "awe-2"
+    ],
+    "stageExtra": [
+     "wave-a",
+     "wave-b",
+     "wave-c",
+     "mouth-a"
+    ]
+   },
    "frameWidth": 546,
    "frameHeight": 523,
    "stage": {
@@ -343,15 +391,17 @@
     "idle": "assets/characters/rocky/idle.json",
     "wave": "assets/characters/rocky/wave.json",
     "more": "assets/characters/rocky/more.json",
-    "stage": "assets/characters/rocky/stage.json"
+    "stage": "assets/characters/rocky/stage.json",
+    "stageExtra": "assets/characters/rocky/stage-extra.json"
    },
    "decodedBytes": {
     "idle": 7366116,
-    "wave": 8449320,
-    "more": 13114412,
-    "stage": 14762448
+    "wave": 8332780,
+    "more": 19961052,
+    "stage": 14762448,
+    "stageExtra": 6196344
    },
-   "bytes": 887302,
+   "bytes": 1176558,
    "pivot": {
     "x": 0.4666,
     "y": 1.0
@@ -435,6 +485,28 @@
      "encouragement-22"
     ]
    },
+   "extraFrames": {
+    "wave": [
+     "wave-a",
+     "wave-b",
+     "wave-c",
+     "mouth-a"
+    ],
+    "more": [
+     "cel-a",
+     "cel-b",
+     "cel-c",
+     "cel-d",
+     "awe-1",
+     "awe-2"
+    ],
+    "stageExtra": [
+     "wave-a",
+     "wave-b",
+     "wave-c",
+     "mouth-a"
+    ]
+   },
    "frameWidth": 445,
    "frameHeight": 522,
    "stage": {
@@ -447,15 +519,17 @@
     "idle": "assets/characters/giganto/idle.json",
     "wave": "assets/characters/giganto/wave.json",
     "more": "assets/characters/giganto/more.json",
-    "stage": "assets/characters/giganto/stage.json"
+    "stage": "assets/characters/giganto/stage.json",
+    "stageExtra": "assets/characters/giganto/stage-extra.json"
    },
    "decodedBytes": {
     "idle": 9784060,
-    "wave": 9834240,
+    "wave": 13072880,
     "more": 22003632,
-    "stage": 26272584
+    "stage": 26272584,
+    "stageExtra": 10594800
    },
-   "bytes": 2056876,
+   "bytes": 2493140,
    "pivot": {
     "x": 0.318,
     "y": 1.0
@@ -537,6 +611,20 @@
      "encouragement-20",
      "encouragement-21",
      "encouragement-22"
+    ]
+   },
+   "extraFrames": {
+    "wave": [
+     "wave-a",
+     "wave-b",
+     "wave-c",
+     "mouth-a"
+    ],
+    "stageExtra": [
+     "wave-a",
+     "wave-b",
+     "wave-c",
+     "mouth-a"
     ]
    },
    "frameWidth": 547,
@@ -2094,5 +2182,5 @@
    "bytes": 15130
   }
  },
- "totalBytes": 11891206
+ "totalBytes": 13337956
 }

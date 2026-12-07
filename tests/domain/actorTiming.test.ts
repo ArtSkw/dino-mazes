@@ -271,6 +271,30 @@ describe('painted breakdowns and awe (§2.1 C2, §4b A1/A6)', () => {
     for (const s of [...WAVE_C2, ...STAGE_WAVE_C2, ...CELEBRATION_C2, ...RECHEER_C2]) if (C2_FRAMES.includes(s.frame)) expect(s.ms).toBeLessThanOrEqual(100);
   });
 
+  it("places each friend's wave breakdowns where her own arm travels", () => {
+    const wave = (id: string, tier: 'corner' | 'stage'): string => frames(waveChart(pilot, tier, false, id)).join(' ').replaceAll('encouragement-', '');
+    expect(wave('bill', 'corner')).toBe('16 wave-a 17 18 wave-b 19 20 21 20 21 wave-c 22 23');
+    expect(wave('mazu', 'corner')).toBe('16 wave-a wave-b 17 18 19 20 21 20 21 wave-c 22 23');
+    expect(wave('rocky', 'corner')).toBe('16 wave-a 17 18 wave-b 19 20 21 20 21 22 wave-c 23');
+    expect(wave('giganto', 'corner')).toBe('16 17 18 19 wave-a wave-b 20 21 20 21 wave-c 22 23');
+    // The stage has no 17 or 23: a raise out of 16 bridges to 18, a drop out of the last frame ends the chart.
+    expect(wave('mazu', 'stage')).toBe('16 wave-a wave-b 18 19 20 21 20 21 wave-c 22');
+    expect(wave('rocky', 'stage')).toBe('16 wave-a 18 wave-b 19 20 21 20 21 22 wave-c');
+    // Miłka keeps her hand-timed pilot chart; a friend without the frames plays C1.
+    expect(waveChart(pilot, 'corner', false, 'tiny')).toEqual([...WAVE_C2]);
+    expect(waveChart(plain, 'corner', false, 'bill')).toEqual([...WAVE]);
+    for (const id of ['bill', 'mazu', 'rocky', 'giganto']) {
+      for (const tier of ['corner', 'stage'] as const) {
+        const steps = waveChart(pilot, tier, false, id);
+        // Every breakdown once, each a quick in-between; the chart stays within 15 % of the plain wave.
+        for (const b of ['wave-a', 'wave-b', 'wave-c']) expect(steps.filter((s) => s.frame === b), `${id} ${tier} ${b}`).toHaveLength(1);
+        for (const s of steps) if (s.frame.startsWith('wave-')) expect(s.ms).toBeLessThanOrEqual(66);
+        const plainMs = chartDuration(tier === 'stage' ? STAGE_WAVE : WAVE);
+        expect(Math.abs(chartDuration(steps) - plainMs) / plainMs).toBeLessThan(0.15);
+      }
+    }
+  });
+
   it('falls back as a whole: a chart with one missing breakdown plays C1', () => {
     expect(waveChart(friend('wave-a', 'wave-b'), 'corner', false)).toEqual([...WAVE]);
     expect(celebrationChart(friend('cel-a', 'cel-b', 'cel-c'))).toEqual([...CELEBRATION]);
@@ -334,7 +358,8 @@ describe('painted breakdowns and awe (§2.1 C2, §4b A1/A6)', () => {
       for (const f of [...(extra.wave ?? []), ...(extra.more ?? [])]) expect(hasPaintedFrame(id, f), f).toBe(true);
     }
     expect(hasPaintedFrame('tiny', 'awe-1')).toBe(!!ASSETS.characters.tiny.extraFrames?.more?.includes('awe-1'));
-    expect(hasPaintedFrame('giganto', 'awe-1')).toBe(false);
+    expect(hasPaintedFrame('giganto', 'awe-1')).toBe(!!ASSETS.characters.giganto.extraFrames?.more?.includes('awe-1'));
+    expect(hasPaintedFrame('giganto', 'awe-3')).toBe(false);
     expect(hasPaintedFrame('giganto', 'celebration-31')).toBe(true);
     expect(stageGroupOf('giganto', 'encouragement-16')).toBe('stage');
   });

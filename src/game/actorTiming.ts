@@ -23,6 +23,10 @@ export interface Step {
   stretch?: number;
   /** A tiny code dip at the start of this step (stands in for a missing in-between frame). */
   dip?: boolean;
+  /** A slow rise held through this step, then released (fraction of height): a giant lifting a foot. */
+  lift?: number;
+  /** A scene accent when this step starts (Giganto's stomp: the ground answers). */
+  accent?: 'stomp';
 }
 
 export const PLATE = 'idle-00';
@@ -157,7 +161,7 @@ export const DRAWING: readonly Step[] = [
 ];
 
 // ---------------------------------------------------------------------------
-// Painted breakdowns and the awe pose (§2.1 C2, §4b A1/A6; the Tiny pilot).
+// Painted breakdowns and the awe pose (§2.1 C2, §4b A1/A6; piloted on Miłka, then all five).
 // A friend that has every frame of a C2 chart plays it; otherwise the C1
 // chart above. `has` answers for the friend and tier at hand (loaded frames).
 
@@ -265,9 +269,53 @@ export function mouthIn(steps: Step[], has: Has): Step[] {
   return has(M_A) ? [{ frame: M_A, ms: 33 }, ...steps] : steps;
 }
 
+/**
+ * Where the other friends' wave breakdowns sit (owner, 6 December 2026: the
+ * pilot for all five). Each friend's arm travels between different V3 frames,
+ * so each breakdown names the frame it follows (art/prompts/jobs-trailer-friends.json):
+ * Bill and Mazu drop the arm at 21 → 22, Rocky at 22 → 23; Mazu's and
+ * Giganto's raise is one big move (16 → 17, 19 → 20), so it gets both W-a and
+ * W-b. Miłka (Tiny) keeps her hand-timed WAVE_C2 / STAGE_WAVE_C2.
+ */
+export const WAVE_PLACES: Partial<Record<string, readonly (readonly [frame: string, after: number])[]>> = {
+  bill: [[W_A, 16], [W_B, 18], [W_C, 21]],
+  mazu: [[W_A, 16], [W_B, 16], [W_C, 21]],
+  rocky: [[W_A, 16], [W_B, 18], [W_C, 22]],
+  giganto: [[W_A, 19], [W_B, 19], [W_C, 21]],
+};
+
+const frameNo = (frame: string): number => Number(frame.slice(frame.lastIndexOf('-') + 1));
+
+/**
+ * A wave with breakdowns placed for one friend: each goes after the first
+ * forward step out of its frame (21 → 22, not the wave's 21 → 20), or at the
+ * end when the chart ends on that frame (the stage tier has no 17 or 23).
+ * Like the pilot's chart, an in-between is 33 ms and takes 16 ms from the
+ * pose it leads into; one that ends the chart holds 66 ms.
+ */
+export function placeBreakdowns(base: readonly Step[], places: readonly (readonly [string, number])[]): Step[] {
+  const out: Step[] = [];
+  const left = [...places];
+  let trim = false;
+  base.forEach((s, i) => {
+    out.push({ ...s, ms: trim ? Math.max(33, s.ms - 16) : s.ms });
+    trim = false;
+    const next = base[i + 1];
+    if (next && frameNo(next.frame) <= frameNo(s.frame)) return;
+    const here = left.filter(([, after]) => after === frameNo(s.frame));
+    for (const p of here) left.splice(left.indexOf(p), 1);
+    for (const [frame] of here) out.push({ frame, ms: next ? 33 : 66 });
+    trim = here.length > 0;
+  });
+  return out;
+}
+
 /** Wave chart for a friend: C2 when she has every breakdown, M-a first when it starts from the plate. */
-export function waveChart(has: Has, tier: 'corner' | 'stage', fromPlate: boolean): Step[] {
-  const steps = tier === 'stage' ? pick(STAGE_WAVE_C2, STAGE_WAVE, has) : pick(WAVE_C2, WAVE, has);
+export function waveChart(has: Has, tier: 'corner' | 'stage', fromPlate: boolean, id = 'tiny'): Step[] {
+  const places = WAVE_PLACES[id];
+  const base = tier === 'stage' ? STAGE_WAVE : WAVE;
+  const c2 = places ? placeBreakdowns(base, places) : tier === 'stage' ? STAGE_WAVE_C2 : WAVE_C2;
+  const steps = pick(c2, base, has);
   return fromPlate ? mouthIn(steps, has) : steps;
 }
 
@@ -503,6 +551,8 @@ export interface Temperament {
   sparkles: number;
   spark: number;
   tint: number;
+  /** Instead of a cheer: a look over the board and one heavy stomp (stompChart). */
+  stomp?: boolean;
 }
 
 export const TEMPER_DEFAULT: Temperament = {
@@ -524,12 +574,37 @@ export const TEMPER_DEFAULT: Temperament = {
  * Mazu: quick and bright, a snappy wind-up and three springy bounces.
  * Rocky: big and bold, a deep wind-up, a heavy landing, the longest pumps.
  * Bill: gentle, a slower rise, one soft bounce, a few slow sparkles.
+ * Giganto: no cheer at all. An enigmatic giant with a minimal range: he looks
+ * over the board, lifts and stomps once (the scene shakes the ground), and
+ * holds a closed smile; at the gift he only looks (owner, 7 December 2026,
+ * docs/TRAILER_POLISH.md decision 10).
  */
 export const TEMPERS: Partial<Record<string, Temperament>> = {
   mazu: { tempo: 0.88, windup: 120, squash: 0.055, land: 0.075, pump: 0.028, bounces: 3, bounceMs: 230, bounce: 0.022, look: true, sparkles: 10, spark: 1.1, tint: 0xfff2b0 },
   rocky: { tempo: 1, windup: 180, squash: 0.075, land: 0.095, pump: 0.038, bounces: 2, bounceMs: 320, bounce: 0.032, look: true, sparkles: 14, spark: 1.35, tint: 0xffd98a },
   bill: { tempo: 1.18, windup: 160, squash: 0.035, land: 0.045, pump: 0.016, bounces: 1, bounceMs: 480, bounce: 0.018, look: true, sparkles: 6, spark: 0.7, tint: 0xf4ffd0 },
+  giganto: { tempo: 1, windup: 80, squash: 0, land: 0, pump: 0, bounces: 0, bounceMs: 0, bounce: 0, look: true, sparkles: 0, spark: 1, tint: 0xfff2b0, stomp: true },
 };
+
+/**
+ * Giganto's answer to a solved maze, in place of the cheer (TRAILER_POLISH.md
+ * decision 10): he turns to the board and studies it (drawing-09 → 10, a slow
+ * breath in), turns back (11), rises onto the closed smile as he lifts a foot,
+ * and stomps: a hard squash that rings out, and the scene's ground shake on
+ * the same frame. The stomp lands about 0.75 s after the solve, before the
+ * treasure performs (1.2 s), so the ground seems to wake it. Null without the frames.
+ */
+export const STOMP = { look: 420, lift: 260, rise: 0.025, land: -0.07 } as const;
+export function stompChart(has: Has): Step[] | null {
+  if (![LOOK_IN, LOOK, LOOK_OUT, JOY_FRAME].every(has)) return null;
+  return [
+    { frame: LOOK_IN, ms: 66, dip: true },
+    { frame: LOOK, ms: STOMP.look, stretch: 0.01 },
+    { frame: LOOK_OUT, ms: 66 },
+    { frame: JOY_FRAME, ms: STOMP.lift, lift: STOMP.rise },
+    { frame: JOY_FRAME, ms: 300, stretch: STOMP.land, accent: 'stomp' },
+  ];
+}
 
 export function temperOf(id: string): Temperament {
   return TEMPERS[id] ?? TEMPER_DEFAULT;

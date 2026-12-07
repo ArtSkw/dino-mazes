@@ -835,10 +835,12 @@ test.describe('opening animation and V3 characters (14 October 2026)', () => {
     expect(await textures(page)).toEqual(['char-bill-idle', 'char-giganto-idle', 'char-mazu-idle', 'char-rocky-idle', 'char-tiny-idle']);
     await page.getByRole('button', { name: /^(Graj|Play)$/ }).click({ force: true });
     await page.waitForFunction(() => (window as never as { __dino: { ctrl: { state: { screen: string } } } }).__dino.ctrl.state.screen === 'intro');
-    // Quest intro: the host's large stage pose + corner idle only.
+    // Quest intro: the host's large stage pose (with its painted breakdowns, once the
+    // pose is on screen) + corner idle only.
     await page.waitForFunction(() => {
       const k = (window as never as { __dino: { game: { textures: { getTextureKeys(): string[] } } } }).__dino.game.textures.getTextureKeys().filter((x) => x.startsWith('char-'));
-      return k.length === 2 && k.includes('char-bill-stage') && k.includes('char-bill-idle');
+      const allowed = ['char-bill-stage', 'char-bill-stageExtra', 'char-bill-idle'];
+      return k.includes('char-bill-stage') && k.includes('char-bill-idle') && k.every((x) => allowed.includes(x));
     }, null, { timeout: 5_000 });
     await page.getByRole('button', { name: /Szukajmy/ }).click({ force: true });
     // Play: the corner set; the stage pose is released after the reveal.
@@ -1112,5 +1114,53 @@ test.describe('the reward journey (5 December 2026)', () => {
     await page.reload();
     await page.waitForFunction(() => (window as never as { __dino?: { ctrl: { state: { screen: string } } } }).__dino?.ctrl.state.screen === 'welcome', null, { timeout: 30_000 });
     expect(await state<boolean>(page, 'c.state.friendRuns')).toBe(true);
+  });
+
+  test('Giganto does not cheer: he looks over the board and stomps once, and the ground answers', async ({ page }) => {
+    await boot(page);
+    await startQuest(page);
+    await page.evaluate(() => {
+      const c = (window as never as { __dino: { ctrl: { state: { session: object }; newSession(o: object): void } } }).__dino.ctrl;
+      c.newSession({ keepQuestOf: { ...c.state.session, characterId: 'giganto', questId: 'giganto-gigaflower', treasureId: 'gigaflower', intro: false, special: true }, difficultyOverride: 'easy' });
+    });
+    // His corner set is loaded (the look frames live in `more`).
+    await page.waitForFunction(() => {
+      const d = (window as never as { __dino: { game: { textures: { exists(k: string): boolean }; scene: { getScene(k: string): { companion: { id: string } | null } } } } }).__dino;
+      return d.game.scene.getScene('game').companion?.id === 'giganto' && d.game.textures.exists('char-giganto-more');
+    }, null, { timeout: 10_000 });
+    await page.evaluate(() => {
+      const d = (window as never as { __dino: { ctrl: { sfx(n: string): void }; game: { scene: { getScene(k: string): { cameras: { main: { shake(...a: unknown[]): unknown } }; companion: { sprite: { frame: { name: string } } } | null; events: { on(e: string, f: () => void): void } } } } } }).__dino;
+      const log: string[] = [];
+      (window as never as { __stompLog: string[] }).__stompLog = log;
+      const scene = d.game.scene.getScene('game');
+      const sfx = d.ctrl.sfx.bind(d.ctrl);
+      d.ctrl.sfx = (n: string) => {
+        log.push(`sfx:${n}`);
+        sfx(n);
+      };
+      const cam = scene.cameras.main;
+      const shake = cam.shake.bind(cam);
+      cam.shake = (...a: unknown[]) => {
+        log.push('shake');
+        return shake(...a);
+      };
+      scene.events.on('postupdate', () => {
+        const f = scene.companion?.sprite.frame.name;
+        if (f && log.at(-1) !== `frame:${f}`) log.push(`frame:${f}`);
+      });
+    });
+    await solveByKeyboard(page);
+    await page.waitForFunction(() => (window as never as { __stompLog: string[] }).__stompLog.includes('sfx:bum'), null, { timeout: 4_000 });
+    const log = await page.evaluate(() => (window as never as { __stompLog: string[] }).__stompLog);
+    const frames = log.filter((x) => x.startsWith('frame:')).map((x) => x.slice(6));
+    // He studies the board, then holds his closed smile; the arms never go up.
+    expect(frames).toContain('drawing-10');
+    expect(frames).toContain('celebration-31');
+    expect(frames.some((f) => /^celebration-2[4-9]$/.test(f))).toBe(false);
+    // One stomp: the near "bum" and a shake, once each, the shake right with the sound.
+    expect(log.filter((x) => x === 'sfx:bum')).toHaveLength(1);
+    expect(log.filter((x) => x === 'shake')).toHaveLength(1);
+    expect(Math.abs(log.indexOf('shake') - log.indexOf('sfx:bum'))).toBe(1);
+    expect(log).not.toContain('sfx:hop');
   });
 });

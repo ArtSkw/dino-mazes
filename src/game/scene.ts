@@ -1074,7 +1074,8 @@ export class GameScene extends Phaser.Scene {
     this.companionMoving = false;
     this.growPlants(this.companionPlants, wait);
     this.popCompanion(actor, wait + (this.reduced ? 0 : 180));
-    this.time.delayedCall(this.reduced ? 0 : wait + 680, () => actor.react('encouragement', true));
+    // Not forced: a solve in the meantime (a cheer, Giganto's stomp) outranks the hello wave.
+    this.time.delayedCall(this.reduced ? 0 : wait + 680, () => actor.react('encouragement'));
   }
 
   /**
@@ -1630,7 +1631,8 @@ export class GameScene extends Phaser.Scene {
     later(FOUND + 16, () => this.ctrl.sfx(`treasure-${reward.treasureId}`));
     later(FOUND, () => {
       this.treasureFound(reward, first);
-      if (friend && !mini) this.hop(friend.sprite, 0.05);
+      // Giganto does not hop: his stomp has already shaken the ground (decision 10).
+      if (friend && !mini && !temperOf(friend.id).stomp) this.hop(friend.sprite, 0.05);
     });
     const staged = this.chestReady();
     if (!staged) {
@@ -2432,7 +2434,11 @@ export class GameScene extends Phaser.Scene {
    * Sparkles around the friend's head when her cheer lands, and a few on each
    * later pump, in her temperament (count, spread, tint). Code-drawn star only.
    */
-  private friendSparkle(a: CharacterActor, kind: 'land' | 'pump', t: Temperament): void {
+  private friendSparkle(a: CharacterActor, kind: 'land' | 'pump' | 'stomp', t: Temperament): void {
+    if (kind === 'stomp') {
+      this.friendStomp(a);
+      return;
+    }
     if (this.reduced || t.sparkles <= 0 || !a.sprite.visible || a.sprite.alpha < 0.5 || a !== this.companion) return;
     const head = this.friendHead(a);
     const n = kind === 'land' ? t.sparkles : Math.max(1, Math.round(t.sparkles / 5));
@@ -2442,6 +2448,24 @@ export class GameScene extends Phaser.Scene {
       this.sparkle.emitParticleAt(head.x + Math.cos(ang) * d, head.y + Math.sin(ang) * d * 0.8, 1);
     }
     if (kind === 'land') this.cheerRing(head.x, head.y, head.r * 1.1 * t.spark, t.tint);
+  }
+
+  /**
+   * Giganto's stomp at the solve: the ground answers, like his footsteps on the
+   * welcome screen but close by. A short shake, the near "bum", every plant
+   * shivers, and a few leaves jump at his feet. No light, no sparkles.
+   */
+  private friendStomp(a: CharacterActor): void {
+    if (this.reduced || a !== this.companion || !a.sprite.visible || a.sprite.alpha < 0.5) return;
+    this.cameras.main.shake(200, 0.004);
+    this.ctrl.sfx('bum');
+    this.ambient.shiver(4.2);
+    const b = a.sprite.getBounds();
+    const y = this.vh - 10;
+    for (const k of [-0.2, 0.2]) {
+      const x = Math.min(this.vw - 24, Math.max(24, b.centerX + b.width * k));
+      confettiBurst(this, rigFor('confetti'), x, y, 26, D.foreground + 1, 4);
+    }
   }
 
   /** A soft, expanding light ring (the land of a cheer). */

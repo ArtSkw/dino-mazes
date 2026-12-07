@@ -14,7 +14,7 @@ ones the series establishes; the lines in the game are original, written for thi
 | Miłka / Tiny | triceratops | Playful, can't stay serious, tells jokes, paints, sings and makes music, far stronger than she looks. Two horns in our art, so lines never count horns. |
 | Rudzia / Mazu | ankylosaurus | The scientist and inventor (phones made of coconuts), studies stars, comets and a meteorite, keeps the Gigantopedia about Giganto, gentle with insects, hates rushing. Named after a comet. Tail club. |
 | Czupur / Rocky | parasaurolophus | Brave, the fastest, impatient, wants to break records, can't pronounce his own species, his crest toots like a horn, Giganto's biggest fan. |
-| Giganto | giganotosaurus | Huge, looks fierce but watches over the little ones. Roars and growls; speaks rarely, a word or two ("Thank you", "You're welcome"). Kept warm and funny, never scary. |
+| Giganto | giganotosaurus | Huge, looks fierce but watches over the little ones. Roars and growls; speaks rarely, a word or two ("Thank you", "You're welcome"). Enigmatic and a little frightening, with a minimal range of emotion and motion: not a small cheerful hero (owner, 7 December 2026; [TRAILER_POLISH.md](TRAILER_POLISH.md) decision 9). |
 
 Sources:
 [Gigantosaurus (TV series), Wikipedia](https://en.wikipedia.org/wiki/Gigantosaurus_(TV_series)),

@@ -25,6 +25,32 @@ Owner review of the build, 5–6 December 2026:
    or the friend in the collection only makes her blink. Repetitive, low-effort triggers of the
    same effect are not wanted (owner, 6 December 2026).
 
+8. **A1 and A6 for all five** (owner, 6 December 2026, after the Tiny pilot): Bill, Mazu, Rocky and
+   Giganto get the same ten frames, built and tested locally first (not on `main` until the owner
+   has played them). Each friend's wave breakdowns sit where *their* arm travels
+   (`WAVE_PLACES` in `src/game/actorTiming.ts`; jobs in `art/prompts/jobs-trailer-friends.json`).
+   The temperaments stay and play with the breakdowns; Miłka's charts are unchanged.
+
+9. **Giganto is minimal** (owner, 7 December 2026, after playing decision 8 locally): he is not a
+   small cheerful hero but an enigmatic, slightly frightening giant, and his range of emotion and
+   motion stays small to match. He keeps only the breakdowns that smooth moves he already had
+   (W-a/W-b/W-c, M-a); the bouncy cheer breakdowns (C-a…C-d) and the clasped-hands awe are left
+   out (`EXTRA_SKIP` in `tools/art/v3.py`; the painted files stay in `art/source`). Bill, Mazu and
+   Rocky keep all ten frames ("the rest look great"). This also brings play and reward back under
+   PRD §9's 96 MiB.
+
+10. **Giganto stomps instead of cheering** (owner, 7 December 2026, direction C of three: heavy and
+    slow / no cheer, a nod / a stomp). At the solve he turns to the board and studies it
+    (drawing-09 → 10, 0.4 s), turns back, rises slowly onto his closed smile as he lifts a foot,
+    and stomps: a hard squash (−7 %) that rings out, and on the same frame the ground answers like
+    his footsteps on the welcome screen but close by: a short shake (200 ms, 0.004), the near
+    "bum", every plant shivers, a few leaves jump at his feet. No arms up, no hop at the find, no
+    sparkles, no light ring, no bounces; he never stomps twice for one treasure. The stomp lands
+    ≈ 0.9 s after the solve, before the treasure performs (1.2 s), so the ground seems to wake
+    it. At the gift he only looks at it, then holds the smile. Reduced motion: the closed smile,
+    no shake. Code: `TEMPERS.giganto`, `stompChart` (`src/game/actorTiming.ts`), `friendStomp`
+    (`src/game/scene.ts`). There is no growl in the sound set; the "bum" carries it.
+
 Everything else in section 4a (code only) is approved to build. New art in 4b other than A1/A3/A6
 follows the same rule: pilot, then owner review.
 

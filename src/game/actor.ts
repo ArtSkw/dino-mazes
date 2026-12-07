@@ -13,7 +13,7 @@
  * A reaction whose atlas is not loaded yet is loaded first, then played if it
  * is still wanted.
  *
- * Painted breakdowns (§2.1 C2; the Tiny pilot, manifest `extraFrames`): a
+ * Painted breakdowns (§2.1 C2; piloted on Miłka, then all five; manifest `extraFrames`): a
  * friend whose loaded atlases hold every frame of a C2 chart plays it (wave
  * and celebration with breakdowns, the half-open mouth between the plate and
  * an open-mouth pose); everyone else plays the C1 charts. `awe(holdMs)` is
@@ -48,6 +48,7 @@ import {
   armsDown,
   ARMS_UP,
   AWE_1,
+  AWE_2,
   aweChart,
   blinkSteps,
   breath,
@@ -71,8 +72,10 @@ import {
   recheerChart,
   settle,
   stepAt,
+  stompChart,
   stepStart,
   talkSteps,
+  TEMPER_DEFAULT,
   temperCheer,
   temperOf,
   waveChart,
@@ -150,7 +153,7 @@ export class CharacterActor {
    * Called when the arms land up in a cheer ('land') and on each later pump
    * ('pump'), with the temperament (the scene adds the sparkles).
    */
-  onAccent: ((kind: 'land' | 'pump', temper: Temperament) => void) | null = null;
+  onAccent: ((kind: 'land' | 'pump' | 'stomp', temper: Temperament) => void) | null = null;
   private stretchAt = -Infinity;
   private stretchAmount = 0;
   private dipAt = -Infinity;
@@ -311,7 +314,7 @@ export class CharacterActor {
     const has = (f: string): boolean => this.hasFrame(f);
     const lead = !fromPlate && ARMS_UP.has(from) ? armsDown(has) : [];
     const steps =
-      (!has(AWE_1) && lookChart(has, holdMs - chartDuration(lead), this.temper, fromPlate)) ||
+      (!(has(AWE_1) && has(AWE_2)) && lookChart(has, holdMs - chartDuration(lead), this.temper, fromPlate)) ||
       aweChart(has, holdMs - chartDuration(lead), Math.random, fromPlate);
     if (!steps.every((s) => has(s.frame))) {
       this.toIdle();
@@ -383,10 +386,10 @@ export class CharacterActor {
   /** The chart for a reaction, with this friend's painted breakdowns where she has them loaded. */
   private chart(kind: Reaction, fromPlate: boolean): Step[] {
     const has = (f: string): boolean => this.hasFrame(f);
-    if (this.tier === 'stage') return kind === 'encouragement' ? waveChart(has, 'stage', fromPlate) : [];
+    if (this.tier === 'stage') return kind === 'encouragement' ? waveChart(has, 'stage', fromPlate, this.id) : [];
     switch (kind) {
       case 'encouragement':
-        return waveChart(has, 'corner', fromPlate);
+        return waveChart(has, 'corner', fromPlate, this.id);
       case 'celebration':
         return this.cheerChart(has);
       case 'drawing':
@@ -398,10 +401,15 @@ export class CharacterActor {
     }
   }
 
-  /** The cheer: with breakdowns as painted; without, in this friend's temperament. */
+  /**
+   * The cheer in this friend's temperament, with or without her painted
+   * breakdowns. Miłka (the default temperament) plays the pilot chart as timed.
+   */
   private cheerChart(has: (f: string) => boolean): Step[] {
+    const stomp = this.temper.stomp ? stompChart(has) : null;
+    if (stomp) return stomp;
     const steps = celebrationChart(has);
-    return steps.some((s) => s.frame === 'cel-a') ? steps : temperCheer(steps, this.temper);
+    return this.temper === TEMPER_DEFAULT && has('cel-a') ? steps : temperCheer(steps, this.temper);
   }
 
   private start(kind: Reaction): void {
@@ -464,11 +472,13 @@ export class CharacterActor {
       this.staticUntil = Math.max(this.staticUntil, now + 2600);
       return;
     }
+    // Giganto stomps once; asked again, he only holds his smile longer (cheer() extended it).
+    if (this.temper.stomp) return;
     const p = this.playing;
     const holding = p?.clip === 'celebration' && p.steps.every((s) => s.frame === JOY_FRAME);
     if (p?.clip === 'celebration' && !holding) return; // still cheering: it continues
     const has = (f: string): boolean => this.hasFrame(f);
-    const again = has('cel-a') ? recheerChart(has) : temperCheer(recheerChart(has), this.temper);
+    const again = this.temper === TEMPER_DEFAULT && has('cel-a') ? recheerChart(has) : temperCheer(recheerChart(has), this.temper);
     if (!holding || !again.every((s) => this.hasFrame(s.frame))) {
       // Closing back onto the plate (or frames missing): a fresh cheer.
       this.current = 'idle';
@@ -534,6 +544,13 @@ export class CharacterActor {
       }
     }
     if (s.dip && !this.reduced) this.dipAt = p.start + stepStart(p.steps, i);
+    if (s.lift && !this.reduced) {
+      // The anticipation curve upside down: rise, hold for the step, release into the next.
+      this.squashAt = p.start + stepStart(p.steps, i);
+      this.squashHold = s.ms;
+      this.squashDepth = -s.lift;
+    }
+    if (s.accent && !this.reduced) this.onAccent?.(s.accent, this.temper);
   }
 
   // ---------------------------------------------------------------------------
@@ -570,6 +587,7 @@ export class CharacterActor {
   }
 
   private staticFrame(kind: Reaction): string {
+    if (kind === 'celebration' && this.temper.stomp && this.tier === 'corner') return JOY_FRAME;
     return this.tier === 'stage' ? (STAGE_STATIC[kind] ?? PLATE) : STATIC_FRAME[kind];
   }
 
