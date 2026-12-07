@@ -68,8 +68,8 @@ before smiling. At the landing there are sparkles and a light ring; at the gift,
 4.76 MB, same as before). Tiny and Giganto are unchanged. Checks: 359 unit tests; e2e 96 passed,
 2 skipped (Chromium + WebKit).
 
-**A1 + A6 for the friends, local only (7 December 2026, branch `next-app-update-637f4347`, not on
-`main`).** Owner decisions 8 and 9 in [TRAILER_POLISH.md](TRAILER_POLISH.md): Bill, Mazu and
+**A1 + A6 for the friends, live on `main` 7 December 2026** (bcc1a8a, after the owner played
+it locally). Owner decisions 8 and 9 in [TRAILER_POLISH.md](TRAILER_POLISH.md): Bill, Mazu and
 Rocky get Tiny's ten pilot frames; Giganto stays minimal and gets only the wave breakdowns and
 the half-open jaw (40 Codex frames painted, 34 in the game; request and per-frame review in
 [../art/CODEX_REQUEST_TRAILER_FRIENDS.md](../art/CODEX_REQUEST_TRAILER_FRIENDS.md)). Each
@@ -80,6 +80,8 @@ Mazu 42.4, Giganto 42.8 MiB (worst friend within PRD §9's 96 MiB; with Giganto'
 52.6 MiB and over). Decision 10: Giganto no longer cheers; at the solve he studies the board
 and stomps once, and the ground answers (shake, "bum", plants shiver, leaves). The friend's hello
 wave on arrival no longer cuts a solve short (it was forced; a fast solve lost its cheer).
+Checks: 366 unit tests; e2e 97 passed, 2 skipped, 1 known flake (the collection's "Kolejna
+przygoda" position is read mid-animation; it fails 2 in 10 on the previous `main` too).
 
 - **Friends.** A new actor (`actor.ts`, `actorTiming.ts`) plays painted frames on timing charts:
   breath, glances, blinks (33/83/50 ms), anticipation; the corner swap happens hidden: she ducks
