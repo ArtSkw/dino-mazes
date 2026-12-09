@@ -92,6 +92,10 @@ export class Ui implements UiBridge {
   private collectionNext!: HTMLButtonElement;
   /** The collection's art waits a moment after the first maze starts (render). */
   private collectionArtTimer = 0;
+  /** The board and its scene are fetched a few seconds into the welcome screen (render). */
+  private sceneTimer = 0;
+  /** The chest was tapped and the collection opens as soon as its board is ready. */
+  private opening = false;
   /** The collection's motion: opening out of a chest, the reward journey, its friend and its quiet life. */
   private life!: CollectionLife;
   private slots: Array<{ id: TreasureId; btn: HTMLButtonElement; art: HTMLElement; img: HTMLImageElement; name: HTMLElement; count: HTMLElement; giganto: boolean }> = [];
@@ -126,6 +130,8 @@ export class Ui implements UiBridge {
         return;
       }
       if (e.key === 'Escape') {
+        // A chest tap still waiting for the board's art is called off.
+        this.opening = false;
         if (!this.confirm.hidden) this.closeConfirm();
         else if (this.ctrl.state.overlay) this.closeOverlay();
       }
@@ -329,9 +335,28 @@ export class Ui implements UiBridge {
         c.skipCelebration();
         if (c.state.overlay) return;
       }
+      if (this.opening) return;
       c.sfx('ui-wood');
-      this.openOverlay('collection');
-      this.life.openFrom(this.chestPoint());
+      // The board never opens without its frame and scene: the lid lifts at once, and the
+      // collection grows out of it when they are decoded: at once when the welcome screen or
+      // the maze has fetched them; on a very first launch's first seconds, as they arrive.
+      const open = (): void => {
+        hydrateArt(this.collection);
+        this.openOverlay('collection');
+        this.life.openFrom(this.chestPoint());
+      };
+      if (collectionSceneDecoded) return open();
+      this.opening = true;
+      this.collectionBtn.classList.add('lid-open');
+      const screen = c.state.screen;
+      const timeout = new Promise<void>((r) => window.setTimeout(r, 4000));
+      void Promise.race([prefetchCollectionScene(), timeout]).then(() => {
+        // Called off (Escape), or the game moved on meanwhile: the lid just closes.
+        const still = this.opening && !c.state.overlay && c.state.screen === screen;
+        this.opening = false;
+        if (still) open();
+        else this.collectionBtn.classList.remove('lid-open');
+      });
     }, this.chestOrIcon(), this.badge);
     this.tr(this.collectionBtn, 'myTreasures', 'aria-label');
     this.settingsBtn = this.button('btn-round settings-btn', () => {
@@ -1227,12 +1252,15 @@ export class Ui implements UiBridge {
     // In a maze they wait a moment, so the maze's own treasure loads first.
     if (s.overlay === 'collection') {
       hydrateArt(this.collection);
-      prefetchCollectionScene();
+      void prefetchCollectionScene();
     } else if (inGame && !this.collectionArtTimer) {
       this.collectionArtTimer = window.setTimeout(() => {
         hydrateArt(this.collection);
-        prefetchCollectionScene();
+        void prefetchCollectionScene();
       }, 3000);
+    } else if (screen === 'welcome' && !this.sceneTimer) {
+      // Only the board and its scene (no treasures): the first open from the menu is whole.
+      this.sceneTimer = window.setTimeout(() => void prefetchCollectionScene(), 4000);
     }
     show(this.hud, inGame);
     show(this.surface, inGame);
@@ -1276,8 +1304,9 @@ export class Ui implements UiBridge {
     const collectionShown = s.overlay === 'collection' || this.life.closing;
     show(this.collection, collectionShown);
     show(this.settings, s.overlay === 'settings');
-    if (collectionShown) this.renderCollection();
-    else this.life.hidden();
+    // While it folds away (the next maze already set up behind it) the board keeps its place.
+    if (collectionShown && !this.life.closing) this.renderCollection();
+    else if (!collectionShown) this.life.hidden();
     if (s.overlay) this.hideBubble(true);
 
     // Cluster: same size and place on every screen (top-right row of equal
@@ -1369,9 +1398,9 @@ export class Ui implements UiBridge {
     // The friend at the lower left, "Kolejna przygoda" at the lower right (the
     // same rect as on the solved maze): the treasures keep clear of both.
     const next = s.screen === 'reward' && s.layout ? s.layout.next : null;
-    // The host's place is kept from the first frame of the journey, before her painted frames
-    // arrive (setFriendFrames), so the board never moves when she pops up.
-    const host = this.life.friendFrame() ?? (next && s.session ? friendFrame(s.session.characterId) : null);
+    // In a maze the host's place is kept from the first frame, before her painted frames arrive
+    // (setFriendFrames, a moment into the maze), so the board never moves when she pops up.
+    const host = s.session ? friendFrame(s.session.characterId) : this.life.friendFrame();
     let frame = collectionFrame(vw, vh, host, next);
     if (next) {
       // It may grow left up to the friend standing at the lower left; the board keeps clear of
@@ -1536,17 +1565,27 @@ function nestFor(giganto: boolean): HTMLElement {
   return h('span', { class: 'slot-nest painted', 'aria-hidden': 'true' }, img('nest-empty', nests.empty), img('nest-gold', gold));
 }
 
-let collectionSceneFetched = false;
+let collectionSceneReady: Promise<void> | null = null;
+let collectionSceneDecoded = false;
 /**
  * The board and the scene the collection stands in (CSS backgrounds, styles.css), fetched with the
  * nests so a first find opens onto them at once; only this screen's orientation of the scene.
  */
-function prefetchCollectionScene(): void {
-  if (collectionSceneFetched) return;
-  collectionSceneFetched = true;
+function prefetchCollectionScene(): Promise<void> {
+  if (collectionSceneReady) return collectionSceneReady;
   const portrait = window.matchMedia('(orientation: portrait)').matches;
   const scene = portrait ? (ASSETS.backgrounds.collectionPortrait ?? ASSETS.backgrounds.collection) : ASSETS.backgrounds.collection;
-  for (const a of [ASSETS.ui['collection-board'], scene]) if (a) new Image().src = assetUrl(a.image);
+  const decoded = [ASSETS.ui['collection-board'], scene].map((a) => {
+    if (!a) return Promise.resolve();
+    const img = new Image();
+    img.src = assetUrl(a.image);
+    // A failed image opens the board anyway (without its art), never blocks it.
+    return img.decode().catch(() => undefined);
+  });
+  collectionSceneReady = Promise.all(decoded).then(() => {
+    collectionSceneDecoded = true;
+  });
+  return collectionSceneReady;
 }
 
 /** Give deferred images (data-src) their real source: once, after the first maze is on screen or the collection opens. */

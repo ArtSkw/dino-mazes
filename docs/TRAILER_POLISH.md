@@ -176,6 +176,13 @@ Owner review of the build, 5–6 December 2026:
     lighter; final tablet profile welcome ≈ 2.9 s (was ≈ 3.4 s), drawable ≈ 3.2 s (was ≈ 3.7 s).
     GPU memory has little headroom (≈ 95.5 of 96 MiB at the quest intro): the next rigged art
     should load per maze instead of in the boot atlas.
+    The board never changes size while it is on screen (owner, 9 December 2026: it jumped after
+    "Kolejna przygoda" and on a first open). Its layout is not recomputed while it folds away
+    (the next maze is already set up behind it); in a maze the host's place is kept from the
+    first frame, not from when her painted frames arrive; and the chest opens the collection
+    only once the board and its scene are decoded (the lid lifts at once; the art is fetched
+    4 s into the welcome screen, so this wait is only ever seen in a very first launch's first
+    seconds, at most 4 s). Gated by e2e tests that sample the board every frame.
 
 Everything else in section 4a (code only) is approved to build. New art in 4b other than A1/A3/A6
 follows the same rule: pilot, then owner review.

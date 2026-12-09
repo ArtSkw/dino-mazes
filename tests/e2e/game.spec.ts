@@ -1374,8 +1374,56 @@ test.describe('the middle row of treasures (9 December 2026)', () => {
       // The board stays on the screen.
       expect(r.board!.top).toBeGreaterThanOrEqual(0);
       expect(r.board!.bottom).toBeLessThanOrEqual(h);
+      // "Kolejna przygoda" sets up the next maze behind the folding collection: the board keeps its
+      // place and size until it is gone (it once jumped to the next maze's layout).
+      const placed = await boardAt();
+      const sizes = page.evaluate(() => new Promise<string[]>((done) => {
+        const seen = new Set<string>();
+        const tick = (): void => {
+          const ov = document.querySelector<HTMLElement>('.overlay.collection');
+          const el = document.querySelector('.collection-inner');
+          if (!ov || ov.hidden || !el || getComputedStyle(ov).display === 'none') return done([...seen]);
+          const r = el.getBoundingClientRect();
+          seen.add([r.x, r.y, r.width, r.height].map(Math.round).join(','));
+          requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+      }));
+      await next.click({ force: true });
+      expect(await sizes).toEqual([placed.join(',')]);
     });
   }
+
+  test('the collection opened in a maze keeps its size when the friend arrives', async ({ page }) => {
+    await page.setViewportSize({ width: 1180, height: 820 });
+    await boot(page);
+    await startQuest(page);
+    // Opened at once, before the host's painted frames reach the collection (a moment into the maze).
+    await page.locator('.cluster .collection-btn').click({ force: true });
+    await page.waitForFunction(() => (window as never as { __dino: { ctrl: { state: { overlay: string | null } } } }).__dino.ctrl.state.overlay === 'collection');
+    const boardAt = (): Promise<string> => page.locator('.collection-inner').evaluate((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round).join(','); });
+    const first = await boardAt();
+    await page.waitForTimeout(2_500);
+    expect(await boardAt()).toBe(first);
+    // Once her frames are there, the collection opens with the same board.
+    await page.locator('.collection-inner .close-btn').click({ force: true });
+    await page.waitForFunction(() => (window as never as { __dino: { ctrl: { state: { overlay: string | null } } } }).__dino.ctrl.state.overlay === null);
+    await expect(page.locator('.cfriend img').first()).toHaveAttribute('src', /^data:/, { timeout: 15_000 });
+    await page.waitForTimeout(1_200);
+    await page.locator('.cluster .collection-btn').click({ force: true });
+    await page.waitForFunction(() => (window as never as { __dino: { ctrl: { state: { overlay: string | null } } } }).__dino.ctrl.state.overlay === 'collection');
+    expect(await boardAt()).toBe(first);
+  });
+
+  test('the chest opens the collection only with its board art ready, from a cold start', async ({ page }) => {
+    await boot(page);
+    // Tapped at once on the welcome screen, before the board's art was fetched.
+    await page.locator('.cluster .collection-btn').click({ force: true });
+    await page.waitForFunction(() => (window as never as { __dino: { ctrl: { state: { overlay: string | null } } } }).__dino.ctrl.state.overlay === 'collection', null, { timeout: 6_000 });
+    const loaded = await page.evaluate(() => performance.getEntriesByType('resource').filter((e) => /collection-board|\/collection(-portrait)?\./.test(e.name)).map((e) => (e as PerformanceResourceTiming).responseEnd > 0));
+    expect(loaded.length).toBeGreaterThanOrEqual(2);
+    expect(loaded.every(Boolean)).toBe(true);
+  });
 
   test('twelve classic treasures in three rows of four, the newest four in the middle', async ({ page }) => {
     await page.addInitScript(seed, ALL);
