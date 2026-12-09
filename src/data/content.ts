@@ -29,7 +29,7 @@ export const CHARACTERS: Record<CharacterId, CharacterInfo> = {
 export const ORDINARY_CHARACTERS: CharacterId[] = ['bill', 'tiny', 'mazu', 'rocky'];
 
 /** Signature success motion per treasure (PRD §4.4). */
-export type TreasureMotion = 'roll' | 'hop' | 'sway' | 'glint' | 'turn' | 'jiggle';
+export type TreasureMotion = 'roll' | 'hop' | 'sway' | 'glint' | 'turn' | 'jiggle' | 'spin' | 'rock';
 
 export interface TreasureInfo {
   id: TreasureId;
@@ -52,13 +52,22 @@ export const TREASURES: Record<TreasureId, TreasureInfo> = {
   feather: { id: 'feather', name: { pl: 'Piórko', en: 'Feather' }, motion: 'sway', glow: '#ffe2a8', kind: 'classic' },
   // Owner request, 14 Oct 2026: an eighth classic treasure, so the collection is 4 + 4.
   strawberry: { id: 'strawberry', name: { pl: 'Truskawka', en: 'Strawberry' }, motion: 'hop', glow: '#ffb3bd', kind: 'classic' },
+  // Owner, 9 Dec 2026 (docs/TRAILER_POLISH.md decision 15): the middle row, so the classics read 3 × 4.
+  watermelon: { id: 'watermelon', name: { pl: 'Arbuz', en: 'Watermelon' }, motion: 'hop', glow: '#ffb8c4', kind: 'classic' },
+  starfish: { id: 'starfish', name: { pl: 'Rozgwiazda', en: 'Starfish' }, motion: 'spin', glow: '#ffc2d6', kind: 'classic' },
+  dandelion: { id: 'dandelion', name: { pl: 'Dmuchawiec', en: 'Dandelion' }, motion: 'sway', glow: '#e4eeff', kind: 'classic' },
+  banana: { id: 'banana', name: { pl: 'Banan', en: 'Banana' }, motion: 'rock', glow: '#fff09a', kind: 'classic' },
   amber: { id: 'amber', name: { pl: 'Bursztyn', en: 'Amber' }, motion: 'glint', glow: '#ffbe3d', kind: 'giganto' },
   gigaflower: { id: 'gigaflower', name: { pl: 'Gigakwiat', en: 'Giga flower' }, motion: 'sway', glow: '#d9b8ff', kind: 'giganto' },
   crystal: { id: 'crystal', name: { pl: 'Kryształ', en: 'Crystal' }, motion: 'glint', glow: '#b6dcff', kind: 'giganto' },
 };
 
-/** Classic treasures, in collection order. */
-export const TREASURE_ORDER: TreasureId[] = ['coconut', 'nut', 'flower', 'stone', 'shell', 'berries', 'feather', 'strawberry'];
+/** Classic treasures, in collection order: three rows of four, the newest four in the middle. */
+export const TREASURE_ORDER: TreasureId[] = [
+  'coconut', 'nut', 'flower', 'stone',
+  'watermelon', 'starfish', 'dandelion', 'banana',
+  'shell', 'berries', 'feather', 'strawberry',
+];
 /** Giganto's own treasures, found only on his quests. */
 export const GIGANTO_TREASURE_ORDER: TreasureId[] = ['amber', 'gigaflower', 'crystal'];
 export const ALL_TREASURE_IDS: TreasureId[] = [...TREASURE_ORDER, ...GIGANTO_TREASURE_ORDER];
@@ -217,6 +226,64 @@ export const ORDINARY_QUESTS: Quest[] = [
     { pl: 'Rudzia chce zbadać, czemu truskawka nosi pestki na wierzchu!', en: 'Mazu wants to find out why a strawberry wears its seeds outside!' },
     { pl: 'Pestki na zewnątrz? To trzeba zbadać!', en: 'Seeds on the outside? I have to study that!' },
   ),
+  // The middle row (owner, 9 Dec 2026): each new treasure is wished for by two
+  // friends, like every classic treasure, so every friend now has six quests.
+  q(
+    'bill-watermelon',
+    'bill',
+    'watermelon',
+    { pl: 'Dudek wywęszył coś wielkiego i zielonego. W środku jest różowa niespodzianka!', en: "Bill can smell something big and green. There's a pink surprise inside!" },
+    { pl: 'Zielony z wierzchu, różowy w środku. Arbuz! Poszukamy?', en: 'Green outside, pink inside. A watermelon! Shall we look?' },
+  ),
+  q(
+    'rocky-watermelon',
+    'rocky',
+    'watermelon',
+    { pl: 'Czupur chce pobić rekord w toczeniu arbuza. Najpierw trzeba go znaleźć!', en: 'Rocky wants to set a watermelon-rolling record. First he has to find one!' },
+    { pl: 'Arbuz się toczy, a ja go wyprzedzę! Gdzie on jest?', en: "The watermelon rolls, and I'll overtake it! Where is it?" },
+  ),
+  q(
+    'mazu-starfish',
+    'mazu',
+    'starfish',
+    { pl: 'Rudzia bada gwiazdy. Ta jedna mieszka w wodzie i ma pięć rączek!', en: 'Mazu studies stars. This one lives in the water and has five little arms!' },
+    { pl: 'Gwiazda, która nie świeci, tylko macha? Muszę ją zbadać!', en: "A star that doesn't shine but waves? I have to study it!" },
+  ),
+  q(
+    'tiny-starfish',
+    'tiny',
+    'starfish',
+    { pl: 'Miłka chce namalować gwiazdę. Najładniejsza mieszka w wodzie!', en: 'Tiny wants to paint a star. The prettiest one lives in the water!' },
+    { pl: 'Gwiazda z pięcioma rączkami? Muszę ją namalować!', en: 'A star with five little arms? I have to paint it!' },
+  ),
+  q(
+    'rocky-dandelion',
+    'rocky',
+    'dandelion',
+    { pl: 'Czupur chce pobić rekord w dmuchaniu. Potrzebny mu puchaty dmuchawiec!', en: 'Rocky wants to break the blowing record. He needs a fluffy dandelion!' },
+    { pl: 'Jedno tuuu i wszystko poleci! Gdzie ten dmuchawiec?', en: "One toot and it'll all fly away! Where's that dandelion?" },
+  ),
+  q(
+    'bill-dandelion',
+    'bill',
+    'dandelion',
+    { pl: 'Dudek dmuchnie w dmuchawiec i pomyśli życzenie. Wiadomo jakie: coś pysznego!', en: 'Bill will blow on a dandelion and make a wish. Guess what: something yummy!' },
+    { pl: 'Dmuchnę i pomyślę życzenie. Mniam! Znajdziesz dmuchawiec?', en: "I'll blow and make a wish. Yum! Can you find a dandelion?" },
+  ),
+  q(
+    'tiny-banana',
+    'tiny',
+    'banana',
+    { pl: 'Miłka szuka banana. Mówi, że to uśmiech, który spadł z drzewa!', en: "Tiny is looking for a banana. She says it's a smile that fell off a tree!" },
+    { pl: 'Co jest żółte i ciągle się uśmiecha? Banan! Znajdziesz go?', en: "What's yellow and always smiling? A banana! Can you find it?" },
+  ),
+  q(
+    'mazu-banana',
+    'mazu',
+    'banana',
+    { pl: 'Rudzia chce zmierzyć Giganto. W bananach!', en: 'Mazu wants to measure Giganto. In bananas!' },
+    { pl: 'Ile bananów wzrostu ma Giganto? Potrzebny mi banan do mierzenia!', en: 'How many bananas tall is Giganto? I need a banana to measure!' },
+  ),
 ];
 
 /** Giganto's quests for his own three treasures (owner request, 14 Oct 2026). */
@@ -306,6 +373,10 @@ export const TREASURE_OBJECT: Record<TreasureId, Localized> = {
   berries: { pl: 'jagody', en: 'some berries' },
   feather: { pl: 'piórko', en: 'a feather' },
   strawberry: { pl: 'truskawkę', en: 'a strawberry' },
+  watermelon: { pl: 'arbuza', en: 'a watermelon' },
+  starfish: { pl: 'rozgwiazdę', en: 'a starfish' },
+  dandelion: { pl: 'dmuchawiec', en: 'a dandelion' },
+  banana: { pl: 'banana', en: 'a banana' },
   amber: { pl: 'bursztyn', en: 'a piece of amber' },
   gigaflower: { pl: 'gigakwiat', en: 'a giga flower' },
   crystal: { pl: 'kryształ', en: 'a crystal' },
@@ -321,6 +392,10 @@ export const TREASURE_AGAIN: Record<TreasureId, Localized> = {
   berries: { pl: 'Znowu jagody!', en: 'More berries!' },
   feather: { pl: 'Znowu piórko!', en: 'Another feather!' },
   strawberry: { pl: 'Znowu truskawka!', en: 'Another strawberry!' },
+  watermelon: { pl: 'Znowu arbuz!', en: 'Another watermelon!' },
+  starfish: { pl: 'Znowu rozgwiazda!', en: 'Another starfish!' },
+  dandelion: { pl: 'Znowu dmuchawiec!', en: 'Another dandelion!' },
+  banana: { pl: 'Znowu banan!', en: 'Another banana!' },
   amber: { pl: 'Znowu bursztyn!', en: 'More amber!' },
   gigaflower: { pl: 'Znowu gigakwiat!', en: 'Another giga flower!' },
   crystal: { pl: 'Znowu kryształ!', en: 'Another crystal!' },

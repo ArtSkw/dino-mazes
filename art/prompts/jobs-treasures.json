@@ -113,6 +113,90 @@
       "motion": "Glints run up the facets one after another; on find a star flares at the tip."
     },
     {
+      "id": "treasure-watermelon-master",
+      "output": "source/motion/watermelon/master.png",
+      "approvedCopy": "source/treasures-v2/watermelon.png",
+      "prompt": "One small, round, glossy watermelon, slightly wider than tall, resting as if in a nest: a deep green rind with darker green zigzag stripes and a soft highlight on the upper left. One clean wedge has been cut out of its upper right, and that wedge sits lifted a little out of its notch, tilted outward, so a bright watermelon-pink inside with a few small dark seeds and a thin pale-green rind edge shows both in the notch and on the wedge. Juicy and friendly, clearly a watermelon at 80 px: a striped green ball with a pink bite. It joins an existing painted treasure set (coconut, hazelnut in its husk, coral hibiscus flower, turquoise pebble, peach spiral shell, blueberry bunch, golden-orange feather, red strawberry; images 2 and 3 are two of them) and must look like part of the same kit: same outline weight, glossy soft painting, warm light from the upper left, scale of detail. It is shown at 60 to 120 px inside a round leafy nest, and unfound treasures are shown as a flat silhouette, so its silhouette must read at a glance and differ from every existing treasure. Square 1024x1024 canvas; the assembled object is centred and fills about 70% of the canvas, with generous transparent margins on every side. Polished 2D cartoon illustration matching the Gigantosaurus TV series and the existing Dino Mazes painted kit: softly shaded dimensional shapes, crisp clean antialiased outlines, warm light from the upper left, rich but not oversaturated colour. TRUE transparent alpha background (no checkerboard, no matte, no halo, no floor shadow). No text, letters, numbers, logos or watermark.",
+      "refs": [
+        "source/treasure-kit-v1.png",
+        "source/treasures-v2/strawberry.png",
+        "source/treasures-v2/feather.png"
+      ],
+      "alpha": true,
+      "priority": 1,
+      "status": "todo",
+      "kind": "classic",
+      "names": {
+        "pl": "Arbuz",
+        "en": "Watermelon"
+      },
+      "lore": "Dudek's nose finds something big and green with a pink surprise inside.",
+      "motion": "Idle: the wedge peeks out a few pixels and slides back; the melon breathes with a hint of squash. Found: hops, the wedge pops out, turns once and clicks back in."
+    },
+    {
+      "id": "treasure-starfish-master",
+      "output": "source/motion/starfish/master.png",
+      "approvedCopy": "source/treasures-v2/starfish.png",
+      "prompt": "One plump, friendly five-armed starfish lying flat, seen slightly from above, arms softly rounded at the tips and very gently curled, the top arm pointing up: raspberry-pink with a warm coral blush toward the centre, rows of small pale-cream bumps along each arm, a soft glossy highlight on the upper-left arms. Clearly a starfish at 80 px: a bold, simple five-point star silhouette. It joins an existing painted treasure set (coconut, hazelnut in its husk, coral hibiscus flower, turquoise pebble, peach spiral shell, blueberry bunch, golden-orange feather, red strawberry; images 2 and 3 are two of them) and must look like part of the same kit: same outline weight, glossy soft painting, warm light from the upper left, scale of detail. It is shown at 60 to 120 px inside a round leafy nest, and unfound treasures are shown as a flat silhouette, so its silhouette must read at a glance and differ from every existing treasure. Square 1024x1024 canvas; the assembled object is centred and fills about 70% of the canvas, with generous transparent margins on every side. Polished 2D cartoon illustration matching the Gigantosaurus TV series and the existing Dino Mazes painted kit: softly shaded dimensional shapes, crisp clean antialiased outlines, warm light from the upper left, rich but not oversaturated colour. TRUE transparent alpha background (no checkerboard, no matte, no halo, no floor shadow). No text, letters, numbers, logos or watermark.",
+      "refs": [
+        "source/treasure-kit-v1.png",
+        "source/treasures-v2/strawberry.png",
+        "source/treasures-v2/feather.png"
+      ],
+      "alpha": true,
+      "priority": 1,
+      "status": "todo",
+      "kind": "classic",
+      "names": {
+        "pl": "Rozgwiazda",
+        "en": "Starfish"
+      },
+      "lore": "Rudzia studies stars; this one lives in the water and has five little arms.",
+      "motion": "Idle: a slow turn of a few degrees; now and then the upper-right arm gives a tiny wave. Found: a cartwheel, a wave and a sparkle along the bumps."
+    },
+    {
+      "id": "treasure-dandelion-master",
+      "output": "source/motion/dandelion/master.png",
+      "approvedCopy": "source/treasures-v2/dandelion.png",
+      "prompt": "One dandelion seed head (a dandelion clock) on a short, slightly curved green stem with two small jagged dandelion leaves at its foot: a perfectly round, fluffy, soft white puff ball made of many tiny seed parachutes, with a faint cool blue-lavender shadow on its lower right so it reads on a cream background, and a warm glow where the light from the upper left touches it. One single seed parachute has just lifted off and floats beside the ball to the upper right. Clearly a dandelion at 80 px: a white ball on a thin stem, like a lollipop. It joins an existing painted treasure set (coconut, hazelnut in its husk, coral hibiscus flower, turquoise pebble, peach spiral shell, blueberry bunch, golden-orange feather, red strawberry; images 2 and 3 are two of them) and must look like part of the same kit: same outline weight, glossy soft painting, warm light from the upper left, scale of detail. It is shown at 60 to 120 px inside a round leafy nest, and unfound treasures are shown as a flat silhouette, so its silhouette must read at a glance and differ from every existing treasure. Square 1024x1024 canvas; the assembled object is centred and fills about 70% of the canvas, with generous transparent margins on every side. Polished 2D cartoon illustration matching the Gigantosaurus TV series and the existing Dino Mazes painted kit: softly shaded dimensional shapes, crisp clean antialiased outlines, warm light from the upper left, rich but not oversaturated colour. TRUE transparent alpha background (no checkerboard, no matte, no halo, no floor shadow). No text, letters, numbers, logos or watermark.",
+      "refs": [
+        "source/treasure-kit-v1.png",
+        "source/treasures-v2/strawberry.png",
+        "source/treasures-v2/feather.png"
+      ],
+      "alpha": true,
+      "priority": 1,
+      "status": "todo",
+      "kind": "classic",
+      "names": {
+        "pl": "Dmuchawiec",
+        "en": "Dandelion"
+      },
+      "lore": "Czupur wants to break the blowing record; one toot and the seeds all fly.",
+      "motion": "Idle: sways on its stem; every so often a seed lifts off, drifts up and fades, and the ball is whole again. Found: a puff, three or four seeds spiral out and fade, the ball re-fluffs with a pop."
+    },
+    {
+      "id": "treasure-banana-master",
+      "output": "source/motion/banana/master.png",
+      "approvedCopy": "source/treasures-v2/banana.png",
+      "prompt": "One plump, ripe, glossy banana lying on its side as a wide, gentle smile (a horizontal crescent, both ends curving up, the left end a short green-brown stalk, the right end a small dark tip): a clean, bright lemon yellow (cool yellow, not orange) with soft green-yellow shading on its underside and a long soft highlight along its upper curve. Clearly a banana at 80 px: a yellow smile. It joins an existing painted treasure set (coconut, hazelnut in its husk, coral hibiscus flower, turquoise pebble, peach spiral shell, blueberry bunch, golden-orange feather, red strawberry; images 2 and 3 are two of them) and must look like part of the same kit: same outline weight, glossy soft painting, warm light from the upper left, scale of detail. It is shown at 60 to 120 px inside a round leafy nest, and unfound treasures are shown as a flat silhouette, so its silhouette must read at a glance and differ from every existing treasure. Square 1024x1024 canvas; the assembled object is centred and fills about 70% of the canvas, with generous transparent margins on every side. Polished 2D cartoon illustration matching the Gigantosaurus TV series and the existing Dino Mazes painted kit: softly shaded dimensional shapes, crisp clean antialiased outlines, warm light from the upper left, rich but not oversaturated colour. TRUE transparent alpha background (no checkerboard, no matte, no halo, no floor shadow). No text, letters, numbers, logos or watermark.",
+      "refs": [
+        "source/treasure-kit-v1.png",
+        "source/treasures-v2/strawberry.png",
+        "source/treasures-v2/feather.png"
+      ],
+      "alpha": true,
+      "priority": 1,
+      "status": "todo",
+      "kind": "classic",
+      "names": {
+        "pl": "Banan",
+        "en": "Banana"
+      },
+      "lore": "Miłka says a banana is a smile that fell off a tree.",
+      "motion": "Idle: rocks gently like a cradle about its lowest point. Found: a big rock, a quick flip to a frown and back to a smile with a hop, a glint along the curve."
+    },
+    {
       "id": "treasure-feather-quill",
       "output": "source/motion/feather/quill.png",
       "edit": "source/motion/feather/master.png",
@@ -358,6 +442,105 @@
       "alpha": true,
       "priority": 2,
       "status": "done"
+    },
+    {
+      "id": "treasure-watermelon-body",
+      "output": "source/motion/watermelon/body.png",
+      "edit": "source/motion/watermelon/master.png",
+      "prompt": "Edit image 1. Keep the canvas size, scale and the exact position of this part identical to image 1. ERASE everything except the named part, leaving true transparency. Repaint the part as a COMPLETE piece: where another part used to cover it (a joint, a root, an overlap), continue its shape and painting naturally for a short distance under that area, so the part can rotate without revealing a gap. Do not move, resize, re-angle or restyle the part. The part to keep: the striped watermelon WITHOUT the lifted wedge and WITHOUT the highlight: the empty notch painted as pink flesh with seeds and a pale rind edge, so the notch reads when the wedge slides away. Polished 2D cartoon illustration matching the Gigantosaurus TV series and the existing Dino Mazes painted kit: softly shaded dimensional shapes, crisp clean antialiased outlines, warm light from the upper left, rich but not oversaturated colour. TRUE transparent alpha background (no checkerboard, no matte, no halo, no floor shadow). No text, letters, numbers, logos or watermark.",
+      "alpha": true,
+      "priority": 2,
+      "status": "todo"
+    },
+    {
+      "id": "treasure-watermelon-wedge",
+      "output": "source/motion/watermelon/wedge.png",
+      "edit": "source/motion/watermelon/master.png",
+      "prompt": "Edit image 1. Keep the canvas size, scale and the exact position of this part identical to image 1. ERASE everything except the named part, leaving true transparency. Repaint the part as a COMPLETE piece: where another part used to cover it (a joint, a root, an overlap), continue its shape and painting naturally for a short distance under that area, so the part can rotate without revealing a gap. Do not move, resize, re-angle or restyle the part. The part to keep: ONLY the lifted wedge (pink flesh, seeds, pale and green rind), its inner faces continued slightly so it can slide a little without a gap. Polished 2D cartoon illustration matching the Gigantosaurus TV series and the existing Dino Mazes painted kit: softly shaded dimensional shapes, crisp clean antialiased outlines, warm light from the upper left, rich but not oversaturated colour. TRUE transparent alpha background (no checkerboard, no matte, no halo, no floor shadow). No text, letters, numbers, logos or watermark.",
+      "alpha": true,
+      "priority": 2,
+      "status": "todo"
+    },
+    {
+      "id": "treasure-watermelon-glint",
+      "output": "source/motion/watermelon/glint.png",
+      "edit": "source/motion/watermelon/master.png",
+      "prompt": "Edit image 1. Keep the canvas size, scale and the exact position of this part identical to image 1. ERASE everything except the named part, leaving true transparency. Repaint the part as a COMPLETE piece: where another part used to cover it (a joint, a root, an overlap), continue its shape and painting naturally for a short distance under that area, so the part can rotate without revealing a gap. Do not move, resize, re-angle or restyle the part. The part to keep: ONLY the soft highlight on the rind as a separate translucent white-cream shape, everything else transparent. Polished 2D cartoon illustration matching the Gigantosaurus TV series and the existing Dino Mazes painted kit: softly shaded dimensional shapes, crisp clean antialiased outlines, warm light from the upper left, rich but not oversaturated colour. TRUE transparent alpha background (no checkerboard, no matte, no halo, no floor shadow). No text, letters, numbers, logos or watermark.",
+      "alpha": true,
+      "priority": 2,
+      "status": "todo"
+    },
+    {
+      "id": "treasure-starfish-body",
+      "output": "source/motion/starfish/body.png",
+      "edit": "source/motion/starfish/master.png",
+      "prompt": "Edit image 1. Keep the canvas size, scale and the exact position of this part identical to image 1. ERASE everything except the named part, leaving true transparency. Repaint the part as a COMPLETE piece: where another part used to cover it (a joint, a root, an overlap), continue its shape and painting naturally for a short distance under that area, so the part can rotate without revealing a gap. Do not move, resize, re-angle or restyle the part. The part to keep: the starfish WITHOUT its upper-right arm and WITHOUT the highlight: where that arm joined, the centre is painted complete and round. Polished 2D cartoon illustration matching the Gigantosaurus TV series and the existing Dino Mazes painted kit: softly shaded dimensional shapes, crisp clean antialiased outlines, warm light from the upper left, rich but not oversaturated colour. TRUE transparent alpha background (no checkerboard, no matte, no halo, no floor shadow). No text, letters, numbers, logos or watermark.",
+      "alpha": true,
+      "priority": 2,
+      "status": "todo"
+    },
+    {
+      "id": "treasure-starfish-arm",
+      "output": "source/motion/starfish/arm.png",
+      "edit": "source/motion/starfish/master.png",
+      "prompt": "Edit image 1. Keep the canvas size, scale and the exact position of this part identical to image 1. ERASE everything except the named part, leaving true transparency. Repaint the part as a COMPLETE piece: where another part used to cover it (a joint, a root, an overlap), continue its shape and painting naturally for a short distance under that area, so the part can rotate without revealing a gap. Do not move, resize, re-angle or restyle the part. The part to keep: ONLY the upper-right arm, its root continued well under the centre so it can lift and wave a little without a gap. Polished 2D cartoon illustration matching the Gigantosaurus TV series and the existing Dino Mazes painted kit: softly shaded dimensional shapes, crisp clean antialiased outlines, warm light from the upper left, rich but not oversaturated colour. TRUE transparent alpha background (no checkerboard, no matte, no halo, no floor shadow). No text, letters, numbers, logos or watermark.",
+      "alpha": true,
+      "priority": 2,
+      "status": "todo"
+    },
+    {
+      "id": "treasure-starfish-glint",
+      "output": "source/motion/starfish/glint.png",
+      "edit": "source/motion/starfish/master.png",
+      "prompt": "Edit image 1. Keep the canvas size, scale and the exact position of this part identical to image 1. ERASE everything except the named part, leaving true transparency. Repaint the part as a COMPLETE piece: where another part used to cover it (a joint, a root, an overlap), continue its shape and painting naturally for a short distance under that area, so the part can rotate without revealing a gap. Do not move, resize, re-angle or restyle the part. The part to keep: ONLY the soft highlights as separate translucent white-cream shapes, everything else transparent. Polished 2D cartoon illustration matching the Gigantosaurus TV series and the existing Dino Mazes painted kit: softly shaded dimensional shapes, crisp clean antialiased outlines, warm light from the upper left, rich but not oversaturated colour. TRUE transparent alpha background (no checkerboard, no matte, no halo, no floor shadow). No text, letters, numbers, logos or watermark.",
+      "alpha": true,
+      "priority": 2,
+      "status": "todo"
+    },
+    {
+      "id": "treasure-dandelion-stem",
+      "output": "source/motion/dandelion/stem.png",
+      "edit": "source/motion/dandelion/master.png",
+      "prompt": "Edit image 1. Keep the canvas size, scale and the exact position of this part identical to image 1. ERASE everything except the named part, leaving true transparency. Repaint the part as a COMPLETE piece: where another part used to cover it (a joint, a root, an overlap), continue its shape and painting naturally for a short distance under that area, so the part can rotate without revealing a gap. Do not move, resize, re-angle or restyle the part. The part to keep: ONLY the green stem and its two leaves, the stem top continued a little up into where the ball was. Polished 2D cartoon illustration matching the Gigantosaurus TV series and the existing Dino Mazes painted kit: softly shaded dimensional shapes, crisp clean antialiased outlines, warm light from the upper left, rich but not oversaturated colour. TRUE transparent alpha background (no checkerboard, no matte, no halo, no floor shadow). No text, letters, numbers, logos or watermark.",
+      "alpha": true,
+      "priority": 2,
+      "status": "todo"
+    },
+    {
+      "id": "treasure-dandelion-puff",
+      "output": "source/motion/dandelion/puff.png",
+      "edit": "source/motion/dandelion/master.png",
+      "prompt": "Edit image 1. Keep the canvas size, scale and the exact position of this part identical to image 1. ERASE everything except the named part, leaving true transparency. Repaint the part as a COMPLETE piece: where another part used to cover it (a joint, a root, an overlap), continue its shape and painting naturally for a short distance under that area, so the part can rotate without revealing a gap. Do not move, resize, re-angle or restyle the part. The part to keep: ONLY the round white puff ball, WITHOUT the floating seed, complete and round. Polished 2D cartoon illustration matching the Gigantosaurus TV series and the existing Dino Mazes painted kit: softly shaded dimensional shapes, crisp clean antialiased outlines, warm light from the upper left, rich but not oversaturated colour. TRUE transparent alpha background (no checkerboard, no matte, no halo, no floor shadow). No text, letters, numbers, logos or watermark.",
+      "alpha": true,
+      "priority": 2,
+      "status": "todo"
+    },
+    {
+      "id": "treasure-dandelion-seed",
+      "output": "source/motion/dandelion/seed.png",
+      "edit": "source/motion/dandelion/master.png",
+      "prompt": "Edit image 1. Keep the canvas size, scale and the exact position of this part identical to image 1. ERASE everything except the named part, leaving true transparency. Repaint the part as a COMPLETE piece: where another part used to cover it (a joint, a root, an overlap), continue its shape and painting naturally for a short distance under that area, so the part can rotate without revealing a gap. Do not move, resize, re-angle or restyle the part. The part to keep: ONLY the single floating seed parachute, everything else transparent. Polished 2D cartoon illustration matching the Gigantosaurus TV series and the existing Dino Mazes painted kit: softly shaded dimensional shapes, crisp clean antialiased outlines, warm light from the upper left, rich but not oversaturated colour. TRUE transparent alpha background (no checkerboard, no matte, no halo, no floor shadow). No text, letters, numbers, logos or watermark.",
+      "alpha": true,
+      "priority": 2,
+      "status": "todo"
+    },
+    {
+      "id": "treasure-banana-banana",
+      "output": "source/motion/banana/banana.png",
+      "edit": "source/motion/banana/master.png",
+      "prompt": "Edit image 1. Keep the canvas size, scale and the exact position of this part identical to image 1. ERASE everything except the named part, leaving true transparency. Repaint the part as a COMPLETE piece: where another part used to cover it (a joint, a root, an overlap), continue its shape and painting naturally for a short distance under that area, so the part can rotate without revealing a gap. Do not move, resize, re-angle or restyle the part. The part to keep: the whole banana WITHOUT its highlight, evenly painted where the highlight was. Polished 2D cartoon illustration matching the Gigantosaurus TV series and the existing Dino Mazes painted kit: softly shaded dimensional shapes, crisp clean antialiased outlines, warm light from the upper left, rich but not oversaturated colour. TRUE transparent alpha background (no checkerboard, no matte, no halo, no floor shadow). No text, letters, numbers, logos or watermark.",
+      "alpha": true,
+      "priority": 2,
+      "status": "todo"
+    },
+    {
+      "id": "treasure-banana-glint",
+      "output": "source/motion/banana/glint.png",
+      "edit": "source/motion/banana/master.png",
+      "prompt": "Edit image 1. Keep the canvas size, scale and the exact position of this part identical to image 1. ERASE everything except the named part, leaving true transparency. Repaint the part as a COMPLETE piece: where another part used to cover it (a joint, a root, an overlap), continue its shape and painting naturally for a short distance under that area, so the part can rotate without revealing a gap. Do not move, resize, re-angle or restyle the part. The part to keep: ONLY the long soft highlight as a separate translucent white-cream shape, everything else transparent. Polished 2D cartoon illustration matching the Gigantosaurus TV series and the existing Dino Mazes painted kit: softly shaded dimensional shapes, crisp clean antialiased outlines, warm light from the upper left, rich but not oversaturated colour. TRUE transparent alpha background (no checkerboard, no matte, no halo, no floor shadow). No text, letters, numbers, logos or watermark.",
+      "alpha": true,
+      "priority": 2,
+      "status": "todo"
     },
     {
       "id": "ui-giganto-emblem",

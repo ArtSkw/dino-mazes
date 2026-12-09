@@ -52,6 +52,38 @@ tests or screenshots; device checks are still pending as before.
 Measured visible-content boxes per character frame are now part of the asset manifest
 (`content`, `contentActive`, written by `tools/art/extract.py`); only JSON changed when re-run.
 
+## Trailer polish, round 33 (9 December 2026): a middle row of treasures
+
+The collection was two rows of four with an empty band between them. Four new classic treasures
+(watermelon, starfish, dandelion, banana) are now its middle row, 12 classics in 3 × 4; direction
+and the as-built motion in [TRAILER_POLISH.md](TRAILER_POLISH.md) decision 15. **Live on `main`
+9 December 2026**, after the owner's look and a pre-release security and performance review (one
+must-fix, the portrait scene left out of the offline cache, fixed with a gate; four should-fix
+items fixed).
+
+- Art: Codex masters on the kit references, painted parts as edits of each master, registered with
+  `art/review/treasures/register_row2.py` (the starfish arm is drawn over the body with a soft
+  root). The rig atlas is now two pages (743 KB).
+- Content: each new treasure is wished for by two friends (8 new quests, 24 in all, six per
+  friend), names, "found again" lines, voice lines in Polish and English (ElevenLabs, checked with
+  Scribe: 273 takes, 0 flagged) and four find sounds (provisional take 1, waiting for the owner's
+  ear).
+- Load: treasure stills are no longer preloaded. Each maze fetches its own still and releases the
+  earlier ones; the collection's images come with the first maze or when the collection opens.
+  A still that arrives late skips the reveal flight and appears in its clearing; one that fails
+  leaves the clearing empty instead of an error screen. Tablet profile: 4.93 → 4.77 MB, welcome
+  3.7–4.3 → 3.5–4.0 s. The collection opened before any maze now shows its nests (it used to show
+  empty-image frames).
+- The collection board (owner, same day; [TRAILER_POLISH.md](TRAILER_POLISH.md) decision 16): a
+  painted 9-slice board over its own scene (landscape and portrait), the close button on its
+  frame corner, one inset to the title on every screen, the scene visible above and below it
+  (on phones it fills almost all). With "Kolejna przygoda", the board keeps clear of the button
+  as fitted to its label.
+- Checks: 373 unit tests; e2e 120 passed, 2 skipped (Chromium + WebKit), including the middle row, the board clearances at four sizes, the first screen
+  fetching no treasure, a new treasure's find and a late still. A fresh-context review found two
+  must-fix items (an old e2e count, the starfish arm stacking its idle and find waves past 16°)
+  and late-still edge cases; all fixed.
+
 ## Trailer polish, round 32 (5 December 2026): living friends, the reward journey
 
 The owner's trailer brief and its reward addendum; direction in

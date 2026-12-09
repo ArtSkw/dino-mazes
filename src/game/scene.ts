@@ -148,6 +148,8 @@ export class GameScene extends Phaser.Scene {
   private companionSerial = 0;
   private castSerial = 0;
   private releaseTimer: Phaser.Time.TimerEvent | null = null;
+  /** Treasure stills requested and still on their way (withTreasureStill). */
+  private readonly stillsLoading = new Set<string>();
 
   constructor(ctrl: Controller, ui: UiBridge) {
     super({ key: 'game' });
@@ -159,11 +161,22 @@ export class GameScene extends Phaser.Scene {
   // Loading
 
   preload(): void {
-    this.load.on('loaderror', () => this.ctrl.failLoading());
+    this.load.on('loaderror', (file: Phaser.Loader.File) => {
+      // A treasure still that fails mid-game leaves its clearing empty (the maze still plays and
+      // rewards); the next maze with that treasure asks for it again.
+      if (file.key.startsWith('tr-')) {
+        this.stillsLoading.delete(file.key);
+        // Its waiting callbacks go too: a later request starts afresh.
+        this.load.off(`filecomplete-image-${file.key}`);
+        return;
+      }
+      this.ctrl.failLoading();
+    });
     this.load.image('bg-jungle', assetUrl(ASSETS.backgrounds.jungle.image));
     this.load.image('ground', assetUrl(ASSETS.backgrounds.ground.image));
     for (const [name, item] of Object.entries(ASSETS.foliage)) this.load.image(`fol-${name}`, assetUrl(item.image));
-    for (const [id, item] of Object.entries(ASSETS.treasures)) this.load.image(`tr-${id}`, assetUrl(item.image));
+    // Treasure stills are fetched per maze (withTreasureStill), not at boot: twelve of them would
+    // slow the first screen (docs/TRAILER_POLISH.md decision 15).
     const rigAtlas = ASSETS.rigs?.atlas;
     if (rigAtlas) this.load.multiatlas(RIG_ATLAS_KEY, assetUrl(rigAtlas), assetUrl(rigAtlas.slice(0, rigAtlas.lastIndexOf('/') + 1)));
     this.load.image('amb-leaf', assetUrl(ASSETS.ui['panel-leaf']?.image ?? ''));
@@ -477,9 +490,21 @@ export class GameScene extends Phaser.Scene {
     this.paintBoardTexture();
     const tr = TREASURES[session.treasureId];
     this.treasureGlow = this.add.image(0, 0, 'spark').setDepth(D.treasureGlow).setBlendMode(Phaser.BlendModes.ADD).setTint(Phaser.Display.Color.HexStringToColor(tr.glow).color).setAlpha(0.75);
-    this.treasure = this.add.image(0, 0, `tr-${session.treasureId}`).setDepth(D.treasure);
+    const stand = this.add.image(0, 0, this.stillKey(session.treasureId)).setDepth(D.treasure);
+    this.treasure = stand;
+    this.releaseStills(`tr-${session.treasureId}`);
     this.refreshTreasureRig();
     this.placeTreasure();
+    if (!this.textures.exists(`tr-${session.treasureId}`)) {
+      // Its still arrives in a moment; until then the clearing is empty.
+      this.withTreasureStill(session.treasureId, () => {
+        // Too late for this maze's find (the celebration has the empty clearing): keep it for the next.
+        if (this.treasure !== stand || !stand.active || this.celebration) return;
+        stand.setTexture(`tr-${session.treasureId}`);
+        this.refreshTreasureRig();
+        this.placeTreasure();
+      });
+    }
     this.drawTrail();
     this.shownScreen = 'rebuilding';
     this.applyScreen();
@@ -544,15 +569,50 @@ export class GameScene extends Phaser.Scene {
     if (!stand || !session) return;
     stand.cameraFilter = 0;
     const asset = rigFor(session.treasureId);
-    if (!asset || this.reduced || !this.textures.exists(RIG_ATLAS_KEY)) return;
+    // No rig until the still (its stand-in's size) is here.
+    if (!asset || this.reduced || !this.textures.exists(RIG_ATLAS_KEY) || stand.texture.key === '__DEFAULT') return;
     this.treasureRig = new PartRig(this, session.treasureId, asset, D.treasure);
     this.cameras.main.ignore(stand);
     this.treasureRig.sync(stand, this.time.now);
   }
 
+  /** The treasure's still texture, or Phaser's empty one while it is still on its way. */
+  private stillKey(id: TreasureId): string {
+    return this.textures.exists(`tr-${id}`) ? `tr-${id}` : '__DEFAULT';
+  }
+
+  /**
+   * Free the stills of earlier mazes (GPU memory, PRD §9): only this maze's treasure and any
+   * still a live object shows (a flight to the collection) stay.
+   */
+  private releaseStills(keep: string): void {
+    const inUse = new Set(this.children.list.map((o) => (o as Phaser.GameObjects.Image).texture?.key));
+    for (const key of this.textures.getTextureKeys()) {
+      if (key.startsWith('tr-') && key !== keep && !inUse.has(key)) this.textures.remove(key);
+    }
+  }
+
+  /** Fetch a treasure's still if it is not here yet, then call `done` (once). */
+  private withTreasureStill(id: TreasureId, done: () => void): void {
+    const key = `tr-${id}`;
+    const item = ASSETS.treasures[id];
+    if (this.textures.exists(key) || !item) {
+      done();
+      return;
+    }
+    this.load.once(`filecomplete-image-${key}`, done);
+    // A second request for the same still while it loads only waits for it.
+    if (this.stillsLoading.has(key)) return;
+    this.stillsLoading.add(key);
+    this.load.once(`filecomplete-image-${key}`, () => this.stillsLoading.delete(key));
+    this.load.image(key, assetUrl(item.image));
+    if (!this.load.isLoading()) this.load.start();
+  }
+
   private placeTreasure(): void {
     const { maze, layout } = this.ctrl.state;
     if (!this.treasure || !this.treasureGlow || !maze || !layout) return;
+    const waiting = this.treasure.texture.key === '__DEFAULT';
     this.tweens.killTweensOf(this.treasure);
     const c = toScreen(layout.transform, maze.goal.center);
     // Slightly narrower than a corridor so the treasure sits inside its clearing.
@@ -562,9 +622,9 @@ export class GameScene extends Phaser.Scene {
     img.setScale(size / Math.max(img.width, img.height));
     img.setData('baseScale', img.scaleX).setData('baseY', c.y);
     this.treasureGlow.setPosition(c.x, c.y).setDisplaySize(size * 1.9, size * 1.9);
-    img.setVisible(!this.treasureFlown);
-    this.treasureGlow.setVisible(!this.treasureFlown);
-    if (!this.reduced && !this.treasureFlown) {
+    img.setVisible(!this.treasureFlown && !waiting);
+    this.treasureGlow.setVisible(!this.treasureFlown && !waiting);
+    if (!this.reduced && !this.treasureFlown && !waiting) {
       this.tweens.add({ targets: img, y: c.y - layout.transform.pitch * 0.035, duration: 1300, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     }
   }
@@ -924,7 +984,7 @@ export class GameScene extends Phaser.Scene {
         return;
       }
       this.fade(this.board, 1, dur);
-      if (!this.treasureFlown) {
+      if (!this.treasureFlown && this.treasure?.texture.key !== '__DEFAULT') {
         for (const o of [this.treasure, this.treasureGlow]) {
           if (!o) continue;
           o.setVisible(true);
@@ -955,8 +1015,9 @@ export class GameScene extends Phaser.Scene {
     const serial = this.boardSerial;
     const FLY = 440;
     const land = card ? 120 + FLY : 0;
-    // The treasure: from the card (where the child saw it) to the clearing.
-    if (img && this.treasureGlow && !this.treasureFlown) {
+    // The treasure: from the card (where the child saw it) to the clearing. A still that has not
+    // arrived yet skips the flight; it appears in its clearing when it comes (placeTreasure).
+    if (img && this.treasureGlow && !this.treasureFlown && img.texture.key !== '__DEFAULT') {
       const base = img.getData('baseScale') as number;
       this.tweens.killTweensOf(img);
       this.treasureGlow.setVisible(true).setAlpha(0);
@@ -2457,6 +2518,29 @@ export class GameScene extends Phaser.Scene {
         this.starFlare(img);
         this.tweens.add({ targets: img, scale: s * 1.14, duration: 260, yoyo: true, repeat: 1, ease: 'Sine.easeInOut' });
         break;
+      case 'spin':
+        // A cartwheel (the starfish), then a little settle.
+        this.tweens.chain({
+          targets: img,
+          tweens: [
+            { angle: 360, scale: s * 1.1, duration: 760, ease: 'Sine.easeInOut' },
+            { angle: 0, scale: s, duration: 0 },
+            { angle: -6, duration: 120, yoyo: true, ease: 'Sine.easeOut' },
+          ],
+        });
+        break;
+      case 'rock':
+        // A cradle (the banana): wide rocks that settle.
+        this.tweens.chain({
+          targets: img,
+          tweens: [
+            { angle: -14, duration: 220, ease: 'Sine.easeInOut' },
+            { angle: 12, duration: 300, ease: 'Sine.easeInOut' },
+            { angle: -7, duration: 260, ease: 'Sine.easeInOut' },
+            { angle: 0, duration: 240, ease: 'Sine.easeOut' },
+          ],
+        });
+        break;
       case 'turn':
         this.tweens.chain({
           targets: img,
@@ -2494,7 +2578,7 @@ export class GameScene extends Phaser.Scene {
     const btn = this.ui.rectOf('collection');
     const from = { x: this.treasure.x, y: this.treasure.y };
     const to = btn ? { x: btn.x + btn.width / 2, y: btn.y + btn.height / 2 } : { x: this.vw - 40, y: 40 };
-    const flyer = this.add.image(from.x, from.y, `tr-${reward.treasureId}`).setDepth(D.fly);
+    const flyer = this.add.image(from.x, from.y, this.stillKey(reward.treasureId)).setDepth(D.fly);
     const s0 = this.treasure.scaleX;
     flyer.setScale(s0);
     // A rigged treasure keeps its parts in flight: no switch to the still image.

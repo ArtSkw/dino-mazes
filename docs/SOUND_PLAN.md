@@ -75,7 +75,7 @@ About 10,700 credits used of 58,341.
   that only plays finished files.
 - **Effects:** about 45 sounds in one warm "cartoon jungle" palette (wood, marimba, kalimba,
   leaves, soft thumps, bubbly pops), 2–3 variants for frequent ones, plus a signature sting for
-  each of the eleven treasures that matches its painted motion.
+  each of the fifteen treasures that matches its painted motion.
 - **Music:** one short intro theme for the opening (in step with the 7.5 s animation), a calm
   loopable welcome bed, and a 2 s version for the short opening. Never during a maze.
 - **Voices: full voicing**, the owner's "super awesome" option, because the players are 4–6 and
@@ -198,7 +198,7 @@ No sounds for walls, wrong branches or dead ends (PRD). Nothing plays continuous
 - **Welcome bed**, 30–40 s, the same theme calmer and sparser, made to loop (crossfaded in
   mastering), quiet under the friends' voices; it fades out when "Graj" is pressed.
 - **Short opening**, a 2 s sting from the same theme.
-- Optional later: a 3 s "all eight classic treasures found" jingle.
+- Optional later: a 3 s "all twelve classic treasures found" jingle.
 
 ## 6. The friends' voices
 

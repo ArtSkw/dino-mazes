@@ -178,7 +178,8 @@ def export_items(src_name: str, names_in_reading_order: list[str], folder: str, 
 # art/CODEX_REQUEST_FINISH.md): one approved transparent PNG each in
 # source/treasures-v2/. A missing file is skipped, and the game leaves that
 # treasure out until it exists (treasureHasArt).
-NEW_TREASURES = ["feather", "strawberry", "amber", "gigaflower", "crystal"]
+# The middle row (owner, 9 Dec 2026; docs/TRAILER_POLISH.md decision 15) joins the same way.
+NEW_TREASURES = ["feather", "strawberry", "watermelon", "starfish", "dandelion", "banana", "amber", "gigaflower", "crystal"]
 NEW_TREASURE_DIR = os.path.join(SRC, "treasures-v2")
 # The approved motion masters replace the kit drawings of these stills, so the
 # still and its rig show the same design (art/CLAUDE_HANDOFF_MOTION.md).
@@ -290,9 +291,37 @@ def split_panel_leaf(ui: dict, report: dict) -> None:
     report["panel-leaf"] = ui["panel-leaf"]
 
 
-def export_background(src_name: str, rel: str, quality: int, report: dict, max_w: int | None = None) -> dict:
+def export_board(ui: dict, report: dict) -> None:
+    """The collection board, whole canvas (its 9-slice insets in src/styles.css are in these pixels)."""
+    path = os.path.join(SRC, "trailer", "backdrops", "collection-board-v1.png")
+    if not os.path.exists(path):
+        return
+    im = Image.fromarray(clean_alpha(np.array(Image.open(path).convert("RGBA"))))
+    rel = "assets/ui/collection-board.webp"
+    nbytes = save_webp(im, os.path.join(ROOT, "public", rel), quality=86)
+    ui["collection-board"] = {"image": rel, "width": im.width, "height": im.height, "bytes": nbytes}
+    report["trailer/backdrops/collection-board-v1.png"] = {**ui["collection-board"], "sourceSha256": sha256(path)}
+
+
+def soften_centre(im: Image.Image) -> Image.Image:
+    """
+    The middle of a scene that the collection board always covers (its central half each way)
+    is blurred, fading out toward the edges that show: the same look, a much smaller file.
+    """
+    from PIL import ImageFilter
+    w, h = im.size
+    soft = im.filter(ImageFilter.GaussianBlur(6))
+    yy, xx = np.mgrid[0:h, 0:w]
+    d = np.maximum(np.abs(xx / w - 0.5), np.abs(yy / h - 0.5))
+    mask = np.clip((0.3 - d) / 0.08, 0, 1)
+    return Image.composite(soft, im, Image.fromarray((mask * 255).astype(np.uint8)))
+
+
+def export_background(src_name: str, rel: str, quality: int, report: dict, max_w: int | None = None, under_board: bool = False) -> dict:
     path = os.path.join(SRC, src_name)
     im = Image.open(path).convert("RGB")
+    if under_board:
+        im = soften_centre(im)
     if max_w and im.width > max_w:
         im = im.resize((max_w, round(im.height * max_w / im.width)), Image.LANCZOS)
     nbytes = save_webp(im, os.path.join(ROOT, "public", rel), quality=quality)
@@ -352,7 +381,9 @@ def export_registered(paths: list[str], rels: list[str], max_side: int, report: 
 
 
 def export_trailer(manifest: dict, report: dict) -> None:
-    hd = {"jungleHd": ("jungle-backdrop-v2.png", "assets/bg/jungle-hd.webp"), "collectionHd": ("collection-backdrop-v2.png", "assets/bg/collection-hd.webp")}
+    # The collection is a board over its own scene since 9 December 2026 (collection-scene-*,
+    # collection-board-v1): its old one-piece HD plate is no longer exported.
+    hd = {"jungleHd": ("jungle-backdrop-v2.png", "assets/bg/jungle-hd.webp")}
     for key, (name, rel) in hd.items():
         entry = export_background_hd(name, rel, report)
         if entry:
@@ -413,7 +444,12 @@ def main() -> int:
     split_panel_leaf(manifest["ui"], report)
     export_emblem(manifest["ui"], report)
     manifest["backgrounds"]["jungle"] = export_background("jungle-backdrop-v1.png", "assets/bg/jungle.webp", 80, report)
-    manifest["backgrounds"]["collection"] = export_background("collection-background-v1.png", "assets/bg/collection.webp", 80, report)
+    # The collection (owner, 9 December 2026): the scene behind the board, one per orientation,
+    # and the board itself as a 9-slice with transparent surroundings (src/styles.css .collection-inner).
+    manifest["backgrounds"]["collection"] = export_background("trailer/backdrops/collection-scene-v1.png", "assets/bg/collection.webp", 70, report, under_board=True)
+    if os.path.exists(os.path.join(SRC, "trailer/backdrops/collection-scene-portrait-v1.png")):
+        manifest["backgrounds"]["collectionPortrait"] = export_background("trailer/backdrops/collection-scene-portrait-v1.png", "assets/bg/collection-portrait.webp", 70, report, under_board=True)
+    export_board(manifest["ui"], report)
     manifest["backgrounds"]["ground"] = export_background("ground-plate-v1.png", "assets/bg/ground.webp", 82, report)
     export_trailer(manifest, report)
     manifest["entry"] = entry.process_entry(SRC, os.path.join(ROOT, "public"), os.path.join(ROOT, "art", "review", "entry", "registration.json"), report)

@@ -457,12 +457,22 @@ export function collectionFrame(vw: number, vh: number, friend: FriendFrame | nu
     frame = { x, y: vh - h, w, h };
     visible = visibleOf(frame, friend);
   }
-  if (landscape) {
-    if (frame || next) {
-      const side = Math.max(railWidth(vw), visible ? visible.x + visible.w + 12 : 0, next ? vw - next.x + 8 : 0);
-      pad.left = side;
-      pad.right = side;
-    }
+  // Side rails keep the board's middle on the screen's middle. When equal rails would leave it
+  // too narrow (a long "Kolejna przygoda"), each rail is only as wide as what it keeps clear (the
+  // friend on the left, the button on the right); when even that is too narrow (a landscape
+  // phone), a band along the bottom does instead (the collection then lays its treasures out
+  // wide: ui.ts renderCollection).
+  const side = Math.max(railWidth(vw), visible ? visible.x + visible.w + 12 : 0, next ? vw - next.x + 8 : 0);
+  const left = Math.max(16, visible ? visible.x + visible.w + 12 : 0);
+  const right = Math.max(16, next ? vw - next.x + 8 : 0);
+  if (landscape && !frame && !next) {
+    // Nothing to keep clear of.
+  } else if (landscape && vw - 2 * side >= vw * 0.6) {
+    pad.left = side;
+    pad.right = side;
+  } else if (landscape && vw - left - right >= vw * 0.55) {
+    pad.left = left;
+    pad.right = right;
   } else {
     pad.bottom = Math.max(visible ? vh - visible.y + 4 : 0, next ? vh - next.y + 8 : 0);
   }

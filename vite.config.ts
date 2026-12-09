@@ -17,7 +17,7 @@ function listFiles(dir: string, base = dir): string[] {
  * old quest-card portraits, an unused UI plate), and the voices, which are kept
  * per language at runtime (sw-template.js, VOICE_CACHE): deployed, not precached.
  */
-const UNUSED_AT_RUNTIME = [/^assets\/audio\/voice\//, /^assets\/manifest\.json$/, /^assets\/characters\/[^/]+\.json$/, /-portrait\.webp$/, /^assets\/ui\/cream-pill\.webp$/];
+export const UNUSED_AT_RUNTIME = [/^assets\/audio\/voice\//, /^assets\/manifest\.json$/, /^assets\/characters\/[^/]+\.json$/, /^assets\/characters\/[^/]+-portrait\.webp$/, /^assets\/ui\/cream-pill\.webp$/];
 
 /**
  * Content-Security-Policy for the production build (GitHub Pages cannot send

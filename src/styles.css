@@ -1605,10 +1605,20 @@ button:focus-visible,
 }
 
 /* The collection has no fade: it opens out of a chest (clip-path circle, ui/collectionLife.ts).
-   Its padding keeps the friend's corner and "Kolejna przygoda" free. */
+   Its padding keeps the friend's corner and "Kolejna przygoda" free, and shows the scene around
+   the board: sky above it, the clearing below (owner, 9 December 2026).
+   --k is the board art's scale (its 9-slice is in the painting's pixels). */
 .overlay.collection {
+  --k: 0.42;
+  --sky: clamp(44px, 10vh, 120px);
+  --ground: clamp(20px, 5vh, 64px);
+  /* Room for the close button's outer half (and its focus ring) beside the board. */
+  --side: max(clamp(20px, 3.2vw, 48px), calc(var(--btn) / 2 - var(--k) * 15px + 14px));
   animation: none;
-  padding: var(--pad-t, 0px) var(--pad-r, 0px) var(--pad-b, 0px) var(--pad-l, 0px);
+  /* The board takes the padded area exactly, never its content's size (min-content). */
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  padding: calc(var(--pad-t, 0px) + var(--sky)) max(var(--pad-r, 0px), var(--side)) calc(var(--pad-b, 0px) + var(--ground))
+    max(var(--pad-l, 0px), var(--side));
 }
 
 #ui .overlay.closing,
@@ -1708,17 +1718,57 @@ button:focus-visible,
 .collection-bg {
   position: absolute;
   inset: 0;
-  background-size: cover;
-  background-position: center;
+  background: var(--img-collection) center / cover no-repeat;
 }
 
+@media (orientation: portrait) {
+  .collection-bg {
+    background-image: var(--img-collection-portrait);
+  }
+}
+
+/* The board: a painted 9-slice (art/source/trailer/backdrops/collection-board-v1.png, 1536 × 1024;
+   slices 230 280 240 275 keep the flower corners whole, the plain rails stretch). The outset
+   puts the painting's transparent margin outside the box, so the box edge is the frame's edge;
+   the corner leaves overhang it. Content keeps one inset from the frame on every screen. */
 .collection-inner {
   position: relative;
-  width: min(86vw, 1000px, 100%);
-  height: min(80vh, 660px, 100%);
+  isolation: isolate;
+  box-sizing: border-box;
+  min-height: 0;
+  width: min(100%, 1120px);
+  height: min(100%, 760px);
   display: flex;
   flex-direction: column;
   align-items: center;
+  padding: calc(var(--k) * 80px) calc(var(--k) * 130px) calc(var(--k) * 115px);
+}
+
+.collection-inner::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  box-sizing: border-box;
+  border-style: solid;
+  border-color: transparent;
+  border-width: calc(var(--k) * 230px) calc(var(--k) * 280px) calc(var(--k) * 240px) calc(var(--k) * 275px);
+  border-image-source: var(--img-board);
+  border-image-slice: 230 280 240 275 fill;
+  border-image-width: 1;
+  border-image-outset: calc(var(--k) * 61px) calc(var(--k) * 38px) calc(var(--k) * 45px) calc(var(--k) * 37px);
+  border-image-repeat: stretch;
+  /* The box edge is the frame's edge (the outset), so a plain shadow follows it; far cheaper than
+     a drop-shadow filter on a screen-sized layer while the collection opens. */
+  box-shadow: 0 12px 18px -4px rgba(24, 40, 10, 0.4);
+  pointer-events: none;
+}
+
+/* Close sits on the frame's top-right corner, half over the rails, like a peg in the board. */
+.collection-inner .close-btn {
+  top: calc(var(--k) * 19px - var(--btn) / 2);
+  right: calc(var(--k) * 15px - var(--btn) / 2);
+  z-index: 2;
 }
 
 /* Classic treasures and Giganto's box (owner request, 14 Oct 2026). The JS
@@ -1780,15 +1830,19 @@ button:focus-visible,
 }
 
 @media (max-height: 480px) {
-  /* Phones: clear of the close button on the right. */
-  .collection-inner {
-    width: min(90vw, 100vw - 150px, 100%);
-    height: min(88vh, 100%);
-  }
-
   .collection .collection-inner h2 {
     font-size: 1.5rem;
     margin: 0 0 4px;
+  }
+
+  /* A low board (a band below it for "Kolejna przygoda"): Giganto's three stand side by side. */
+  .collection.low-board .giganto-box {
+    flex-basis: 30%;
+  }
+
+  /* The close button sits inside the board's top-right corner here: Giganto's box starts below it. */
+  .collection-body .giganto-box {
+    margin-top: calc(var(--btn) * 0.45);
   }
 
   .giganto-title {
@@ -1802,7 +1856,7 @@ button:focus-visible,
 
 @media (max-aspect-ratio: 1/1) {
   .collection-inner {
-    height: min(76vh, 900px, 100%);
+    height: min(100%, 1000px);
   }
 
   .collection-body {
@@ -1896,6 +1950,12 @@ button:focus-visible,
   width: 112%;
   height: 112%;
   object-fit: contain;
+}
+
+/* A nest or treasure not fetched yet draws nothing (never a browser's empty-image frame). */
+.slot-nest.painted img:not([src]),
+.slot-art img:not([src]) {
+  visibility: hidden;
 }
 
 .slot-nest.painted .nest-gold {
@@ -2015,6 +2075,13 @@ button:focus-visible,
 .motion-jiggle {
   animation: m-jiggle 0.6s ease;
 }
+.motion-spin {
+  animation: m-spin 1s ease;
+}
+.motion-rock {
+  animation: m-rock 1s ease;
+  transform-origin: 50% 85%;
+}
 
 @keyframes m-roll {
   20% { transform: rotate(-14deg); }
@@ -2042,6 +2109,16 @@ button:focus-visible,
   40% { transform: scale(0.9, 1.12); }
   60% { transform: scale(1.08, 0.94); }
   80% { transform: scale(0.97, 1.04); }
+}
+@keyframes m-spin {
+  70% { transform: rotate(360deg) scale(1.1); }
+  85% { transform: rotate(354deg); }
+  100% { transform: rotate(360deg); }
+}
+@keyframes m-rock {
+  22% { transform: rotate(-14deg); }
+  52% { transform: rotate(12deg); }
+  78% { transform: rotate(-6deg); }
 }
 
 /* ---------- Settings ---------- */
@@ -2296,6 +2373,34 @@ button:focus-visible,
     place-items: stretch;
   }
 
+  /* On a phone the board fills almost the whole screen, for legibility; the close button stays
+     on its corner, inside the screen. */
+  .overlay.collection {
+    --k: 0.26;
+    /* The top corner flowers overhang the board by about 16 px. */
+    --sky: max(16px, env(safe-area-inset-top));
+    --ground: max(10px, env(safe-area-inset-bottom));
+    --side: max(10px, env(safe-area-inset-left), env(safe-area-inset-right));
+  }
+
+  .collection-inner {
+    height: 100%;
+  }
+
+  .collection-inner .close-btn {
+    top: 2px;
+    right: 2px;
+  }
+
+  /* The title keeps clear of the close button on both sides (so it stays centred); a long
+     "Nowy skarb: dmuchawiec!" takes two balanced lines. */
+  .collection .collection-inner h2 {
+    padding-inline: calc(var(--btn) * 0.85);
+    line-height: 1.1;
+    text-wrap: balance;
+    text-align: center;
+  }
+
   .settings-panel {
     width: 100vw;
     height: 100dvh;
@@ -2338,16 +2443,26 @@ button:focus-visible,
     align-items: center;
   }
 
-  /* Collection: treasures in two compact rows of four, Giganto's box below, all in the middle. */
-  .collection-inner {
-    width: 94vw;
-    height: auto;
-    max-height: min(88dvh, 100%);
+  /* Collection: the board fills the screen; the title keeps its place under the top rail, and
+     the room below it is shared evenly around the treasures and Giganto's box. */
+  .overlay.collection {
+    --side: max(6px, env(safe-area-inset-left), env(safe-area-inset-right));
   }
 
+  .collection-inner {
+    width: 100%;
+    height: 100%;
+    padding-inline: calc(var(--k) * 80px);
+  }
+
+  /* One fixed step under the title; Giganto's box stands on the bottom rail as a shelf. */
   .collection-body {
-    flex: none;
-    gap: 18px;
+    justify-content: flex-start;
+    gap: 16px;
+  }
+
+  .collection-body .giganto-box {
+    margin-top: auto;
   }
 
   .slots-classic {
@@ -2358,7 +2473,7 @@ button:focus-visible,
   }
 
   .slots-classic .slot {
-    height: clamp(92px, 24vw, 128px);
+    height: clamp(100px, 28vw, 140px);
   }
 
   .giganto-box {
@@ -2367,6 +2482,11 @@ button:focus-visible,
 
   .slots-giganto .slot {
     height: clamp(96px, 26vw, 132px);
+  }
+
+  /* Four names side by side on a narrow screen ("Rozgwiazda", "Dmuchawiec"). */
+  .slots-classic .slot-name {
+    font-size: min(0.95rem, 3.3vw);
   }
 }
 

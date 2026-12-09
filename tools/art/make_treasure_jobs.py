@@ -98,7 +98,74 @@ TREASURES: list[dict] = [
         },
         "motion": "Glints run up the facets one after another; on find a star flares at the tip.",
     },
+    # The middle row (owner, 9 December 2026; docs/TRAILER_POLISH.md decision 15): four classic
+    # treasures in the colours and shapes the collection lacked, one new wish per friend.
+    {
+        "id": "watermelon",
+        "kind": "classic",
+        "row": 2,
+        "names": {"pl": "Arbuz", "en": "Watermelon"},
+        "lore": "Dudek's nose finds something big and green with a pink surprise inside.",
+        "master": "One small, round, glossy watermelon, slightly wider than tall, resting as if in a nest: a deep green rind with darker green zigzag stripes and a soft highlight on the upper left. One clean wedge has been cut out of its upper right, and that wedge sits lifted a little out of its notch, tilted outward, so a bright watermelon-pink inside with a few small dark seeds and a thin pale-green rind edge shows both in the notch and on the wedge. Juicy and friendly, clearly a watermelon at 80 px: a striped green ball with a pink bite.",
+        "parts": {
+            "body": "the striped watermelon WITHOUT the lifted wedge and WITHOUT the highlight: the empty notch painted as pink flesh with seeds and a pale rind edge, so the notch reads when the wedge slides away",
+            "wedge": "ONLY the lifted wedge (pink flesh, seeds, pale and green rind), its inner faces continued slightly so it can slide a little without a gap",
+            "glint": "ONLY the soft highlight on the rind as a separate translucent white-cream shape, everything else transparent",
+        },
+        "motion": "Idle: the wedge peeks out a few pixels and slides back; the melon breathes with a hint of squash. Found: hops, the wedge pops out, turns once and clicks back in.",
+    },
+    {
+        "id": "starfish",
+        "kind": "classic",
+        "row": 2,
+        "names": {"pl": "Rozgwiazda", "en": "Starfish"},
+        "lore": "Rudzia studies stars; this one lives in the water and has five little arms.",
+        "master": "One plump, friendly five-armed starfish lying flat, seen slightly from above, arms softly rounded at the tips and very gently curled, the top arm pointing up: raspberry-pink with a warm coral blush toward the centre, rows of small pale-cream bumps along each arm, a soft glossy highlight on the upper-left arms. Clearly a starfish at 80 px: a bold, simple five-point star silhouette.",
+        "parts": {
+            "body": "the starfish WITHOUT its upper-right arm and WITHOUT the highlight: where that arm joined, the centre is painted complete and round",
+            "arm": "ONLY the upper-right arm, its root continued well under the centre so it can lift and wave a little without a gap",
+            "glint": "ONLY the soft highlights as separate translucent white-cream shapes, everything else transparent",
+        },
+        "motion": "Idle: a slow turn of a few degrees; now and then the upper-right arm gives a tiny wave. Found: a cartwheel, a wave and a sparkle along the bumps.",
+    },
+    {
+        "id": "dandelion",
+        "kind": "classic",
+        "row": 2,
+        "names": {"pl": "Dmuchawiec", "en": "Dandelion"},
+        "lore": "Czupur wants to break the blowing record; one toot and the seeds all fly.",
+        "master": "One dandelion seed head (a dandelion clock) on a short, slightly curved green stem with two small jagged dandelion leaves at its foot: a perfectly round, fluffy, soft white puff ball made of many tiny seed parachutes, with a faint cool blue-lavender shadow on its lower right so it reads on a cream background, and a warm glow where the light from the upper left touches it. One single seed parachute has just lifted off and floats beside the ball to the upper right. Clearly a dandelion at 80 px: a white ball on a thin stem, like a lollipop.",
+        "parts": {
+            "stem": "ONLY the green stem and its two leaves, the stem top continued a little up into where the ball was",
+            "puff": "ONLY the round white puff ball, WITHOUT the floating seed, complete and round",
+            "seed": "ONLY the single floating seed parachute, everything else transparent",
+        },
+        "motion": "Idle: sways on its stem; every so often a seed lifts off, drifts up and fades, and the ball is whole again. Found: a puff, three or four seeds spiral out and fade, the ball re-fluffs with a pop.",
+    },
+    {
+        "id": "banana",
+        "kind": "classic",
+        "row": 2,
+        "names": {"pl": "Banan", "en": "Banana"},
+        "lore": "Miłka says a banana is a smile that fell off a tree.",
+        "master": "One plump, ripe, glossy banana lying on its side as a wide, gentle smile (a horizontal crescent, both ends curving up, the left end a short green-brown stalk, the right end a small dark tip): a clean, bright lemon yellow (cool yellow, not orange) with soft green-yellow shading on its underside and a long soft highlight along its upper curve. Clearly a banana at 80 px: a yellow smile.",
+        "parts": {
+            "banana": "the whole banana WITHOUT its highlight, evenly painted where the highlight was",
+            "glint": "ONLY the long soft highlight as a separate translucent white-cream shape, everything else transparent",
+        },
+        "motion": "Idle: rocks gently like a cradle about its lowest point. Found: a big rock, a quick flip to a frown and back to a smile with a hop, a glint along the curve.",
+    },
 ]
+
+# The four middle-row masters are painted against the whole current kit.
+KIT_ROW2 = (
+    "It joins an existing painted treasure set (coconut, hazelnut in its husk, coral hibiscus flower, turquoise pebble, peach "
+    "spiral shell, blueberry bunch, golden-orange feather, red strawberry; images 2 and 3 are two of them) and must look like "
+    "part of the same kit: same outline weight, glossy soft painting, warm light from the upper left, scale of detail. "
+    "It is shown at 60 to 120 px inside a round leafy nest, and unfound treasures are shown as a flat silhouette, so its "
+    "silhouette must read at a glance and differ from every existing treasure."
+)
+ROW2_REFS = ["source/treasure-kit-v1.png", "source/treasures-v2/strawberry.png", "source/treasures-v2/feather.png"]
 
 EMBLEM = {
     "id": "giganto-emblem",
@@ -117,8 +184,8 @@ def main() -> None:
             "id": f"treasure-{t['id']}-master",
             "output": f"{folder}/master.png",
             "approvedCopy": f"source/treasures-v2/{t['id']}.png",
-            "prompt": f"{t['master']} {KIT} {CANVAS} {STYLE}",
-            "refs": ["source/treasure-kit-v1.png", "source/motion/coconut/master.png", "source/motion/flower/master.png"],
+            "prompt": f"{t['master']} {KIT_ROW2 if t.get('row') == 2 else KIT} {CANVAS} {STYLE}",
+            "refs": ROW2_REFS if t.get("row") == 2 else ["source/treasure-kit-v1.png", "source/motion/coconut/master.png", "source/motion/flower/master.png"],
             "alpha": True,
             "priority": 1,
             "status": "done" if t["id"] in DONE else "todo",

@@ -111,17 +111,17 @@ describe('quest selection', () => {
     for (const c of play(40, 'art-gate', ORIGINAL_SIX).log) expect(ORIGINAL_SIX(c.treasureId), c.treasureId).toBe(true);
   });
 
-  it('all eleven treasures have art (Codex deliveries, 14 and 15 Oct 2026)', () => {
+  it('all fifteen treasures have art (Codex deliveries, 14 and 15 Oct and 9 Dec 2026)', () => {
     for (const id of ALL_TREASURE_IDS) expect(treasureHasArt(id), id).toBe(true);
     expect(TREASURES.amber.kind).toBe('giganto');
   });
 
-  describe('with all eleven treasures in the game', () => {
-    it('friends bring the eight classic treasures before any repeats; Giganto only his own', () => {
+  describe('with all fifteen treasures in the game', () => {
+    it('friends bring the twelve classic treasures before any repeats; Giganto only his own', () => {
       for (const seed of ['a', 'b', 'c', 'd', 'e', 'f']) {
         const { log } = play(30, seed, ALL_READY);
         const ordinary = log.filter((c) => !c.special).map((c) => c.treasureId);
-        expect(new Set(ordinary.slice(0, 8)).size, seed).toBe(8);
+        expect(new Set(ordinary.slice(0, 12)).size, seed).toBe(12);
         for (const t of ordinary) expect(TREASURES[t].kind).toBe('classic');
         const giganto = log.filter((c) => c.special).map((c) => c.treasureId);
         for (const t of giganto) expect(GIGANTO_TREASURE_ORDER).toContain(t);
@@ -137,23 +137,27 @@ describe('quest selection', () => {
       }
     });
 
-    it('offers all sixteen ordinary quests over a long run, feather and strawberry ones included', () => {
-      const { log } = play(140, 'variety-10', ALL_READY);
+    it('offers all twenty-four ordinary quests over a long run, the newest ones included', () => {
+      const { log } = play(200, 'variety-10', ALL_READY);
       const ids = new Set(log.filter((c) => !c.special).map((c) => c.quest.id));
-      expect(ids.size).toBe(16);
-      for (const q of ['tiny-feather', 'rocky-feather', 'bill-strawberry', 'mazu-strawberry']) expect(ids.has(q), q).toBe(true);
+      expect(ids.size).toBe(24);
+      for (const q of ['tiny-feather', 'rocky-feather', 'bill-strawberry', 'mazu-strawberry', 'bill-watermelon', 'mazu-starfish', 'rocky-dandelion', 'tiny-banana']) expect(ids.has(q), q).toBe(true);
     });
 
-    it('eight classic treasures (4 + 4 in the collection) and three of Giganto', () => {
-      expect(TREASURE_ORDER).toHaveLength(8);
+    it('twelve classic treasures (3 × 4 in the collection, the newest four in the middle row) and three of Giganto', () => {
+      expect(TREASURE_ORDER).toHaveLength(12);
+      expect(TREASURE_ORDER.slice(4, 8)).toEqual(['watermelon', 'starfish', 'dandelion', 'banana']);
       expect(GIGANTO_TREASURE_ORDER).toHaveLength(3);
     });
 
-    it('every friend has four quests and every classic treasure two', () => {
+    it('every friend has six quests and every classic treasure two, from two different friends', () => {
       const by = (key: 'characterId' | 'treasureId'): Record<string, number> =>
         ORDINARY_QUESTS.reduce<Record<string, number>>((a, q) => ({ ...a, [q[key]]: (a[q[key]] ?? 0) + 1 }), {});
-      expect(Object.values(by('characterId'))).toEqual([4, 4, 4, 4]);
-      for (const t of TREASURE_ORDER) expect(by('treasureId')[t], t).toBe(2);
+      expect(Object.values(by('characterId'))).toEqual([6, 6, 6, 6]);
+      for (const t of TREASURE_ORDER) {
+        expect(by('treasureId')[t], t).toBe(2);
+        expect(new Set(ORDINARY_QUESTS.filter((q) => q.treasureId === t).map((q) => q.characterId)).size, t).toBe(2);
+      }
     });
   });
 
@@ -193,9 +197,10 @@ describe('award', () => {
   });
 
   it('repeat finds increase the count without a disappointment state', () => {
-    const { save } = play(12, 'repeat');
+    // Twelve classic treasures plus Giganto's visits on the way: sixteen finds collect them all.
+    const { save } = play(16, 'repeat');
     const total = ALL_TREASURE_IDS.reduce((s, t) => s + (save.collection[t]?.count ?? 0), 0);
-    expect(total).toBe(12);
+    expect(total).toBe(16);
     expect(uncollected(save)).toHaveLength(0);
   });
 

@@ -310,7 +310,7 @@ test.describe('storage', () => {
 });
 
 test.describe('reliability', () => {
-  test('twenty completions: one reward each, Giganto at 6/11/16 with his own three, all eleven treasures', async ({ page }) => {
+  test('twenty completions: one reward each, Giganto at 6/11/16 with his own three, all fifteen treasures', async ({ page }) => {
     test.setTimeout(300_000);
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await boot(page);
@@ -333,8 +333,8 @@ test.describe('reliability', () => {
     }
     expect(specials).toEqual([6, 11, 16]);
     const counts = await state<Record<string, { count: number }>>(page, 's.get().collection');
-    // Seventeen friends' mazes bring all eight classic treasures; Giganto's three bring his own.
-    expect(Object.keys(counts).sort()).toEqual(['amber', 'berries', 'coconut', 'crystal', 'feather', 'flower', 'gigaflower', 'nut', 'shell', 'stone', 'strawberry']);
+    // Seventeen friends' mazes bring all twelve classic treasures; Giganto's three bring his own.
+    expect(Object.keys(counts).sort()).toEqual(['amber', 'banana', 'berries', 'coconut', 'crystal', 'dandelion', 'feather', 'flower', 'gigaflower', 'nut', 'shell', 'starfish', 'stone', 'strawberry', 'watermelon']);
     for (const g of ['amber', 'gigaflower', 'crystal']) expect(counts[g]?.count, g).toBe(1);
     expect(Object.values(counts).reduce((a, b) => a + b.count, 0)).toBe(20);
     // Live resources stay bounded: old board textures are released.
@@ -887,7 +887,8 @@ test.describe('living treasures (14 October 2026)', () => {
     expect(r.standHidden).toBe(true);
     // Since the last delivery every treasure has parts: the stone too (body and glint).
     await host(page, 'stone', 'mazu-stone');
-    expect(await rigState(page)).toEqual({ rig: true, parts: 2, standHidden: true });
+    // Its still is fetched with the maze (decision 15); the parts follow it.
+    await expect.poll(() => rigState(page), { timeout: 10_000 }).toEqual({ rig: true, parts: 2, standHidden: true });
   });
 
   test('butterflies flap real wings; the collection button is a painted chest', async ({ page }) => {
@@ -1046,9 +1047,10 @@ test.describe('the reward journey (5 December 2026)', () => {
     await expect(page.locator('.slot.found')).toHaveCount(1);
     await expect(page.locator('.slot.found .slot-name')).toHaveText('Kokos');
     // Lower right, anchored like on the solved maze; it grows left so its label stays on one line.
-    const nb = (await next.boundingBox())!;
+    // Measured at rest, once its entrance (a slight scale) has played.
     const L = await state<{ x: number; y: number; w: number; h: number }>(page, 'c.state.layout.next');
-    expect(Math.abs(nb.x + nb.width - (L.x + L.w))).toBeLessThan(2);
+    await expect.poll(async () => { const b = (await next.boundingBox())!; return Math.abs(b.x + b.width - (L.x + L.w)); }, { timeout: 4_000 }).toBeLessThan(2);
+    const nb = (await next.boundingBox())!;
     expect(Math.abs(nb.y - L.y)).toBeLessThan(2);
     expect(nb.x).toBeLessThanOrEqual(L.x + 1);
     const label = await next.locator('.label').evaluate((l) => ({ h: l.getBoundingClientRect().height, lh: parseFloat(getComputedStyle(l).lineHeight) || parseFloat(getComputedStyle(l).fontSize) * 1.05 }));
@@ -1149,7 +1151,7 @@ test.describe('the reward journey (5 December 2026)', () => {
       localStorage.setItem('dino-mazes:save', JSON.stringify({
         schemaVersion: 1, settings: { lang: 'pl', muted: true, music: false, voices: false, motion: 'system' }, langChosen: true,
         // Every treasure found once already: whatever this quest brings is a repeat.
-        collection: Object.fromEntries(['coconut', 'nut', 'flower', 'stone', 'shell', 'berries', 'feather', 'strawberry', 'amber', 'gigaflower', 'crystal'].map((t) => [t, { count: 1, firstFoundAt: '2026-12-01T10:00:00.000Z' }])), recentQuestIds: [], recentLayoutHashes: [], questBag: [], completedOrdinaryMazes: 0,
+        collection: Object.fromEntries(['coconut', 'nut', 'flower', 'stone', 'watermelon', 'starfish', 'dandelion', 'banana', 'shell', 'berries', 'feather', 'strawberry', 'amber', 'gigaflower', 'crystal'].map((t) => [t, { count: 1, firstFoundAt: '2026-12-01T10:00:00.000Z' }])), recentQuestIds: [], recentLayoutHashes: [], questBag: [], completedOrdinaryMazes: 0,
         ordinaryCompletionsSinceGiganto: 0, gigantoUnlocked: false, gigantoCompleted: 0, totalCompleted: 1, introDone: false,
       }));
     });
@@ -1285,5 +1287,138 @@ test.describe('navigation icons, direction A (7 December 2026)', () => {
     await page.evaluate(() => document.documentElement.classList.add('reduced-motion'));
     const teeth = await page.locator('.settings-btn .g-gear rect').evaluateAll((rs) => new Set(rs.map((r) => { const b = r.getBoundingClientRect(); return `${Math.round(b.x)},${Math.round(b.y)}`; })).size);
     expect(teeth).toBe(8);
+  });
+});
+
+test.describe('the middle row of treasures (9 December 2026)', () => {
+  // A returning child who has found `c` (runs in the page, so it uses only its argument).
+  const seed = (c: Record<string, number>): void => {
+    if (sessionStorage.getItem('seeded')) return;
+    sessionStorage.setItem('seeded', '1');
+    const found = Object.fromEntries(Object.entries(c).map(([id, n]) => [id, { count: n, firstFoundAt: '2026-12-09' }]));
+    localStorage.setItem('dino-mazes:save', JSON.stringify({
+      schemaVersion: 1, settings: { lang: 'pl', muted: true, difficulty: 'easy', motion: 'system' }, langChosen: true,
+      collection: found, recentQuestIds: [], recentLayoutHashes: [], questBag: [], completedOrdinaryMazes: 12,
+      ordinaryCompletionsSinceGiganto: 1, gigantoUnlocked: true, gigantoCompleted: 2, totalCompleted: 14, introDone: true,
+    }));
+  };
+  const ALL = { coconut: 1, nut: 1, flower: 1, stone: 1, watermelon: 1, starfish: 2, dandelion: 1, banana: 1, shell: 1, berries: 1, feather: 1, strawberry: 1 };
+
+  test('the first screen fetches no treasure; the stills come with the maze or the collection', async ({ page }) => {
+    await page.addInitScript(seed, ALL);
+    await boot(page);
+    const treasures = (): Promise<string[]> => page.evaluate(() => performance.getEntriesByType('resource').map((e) => e.name).filter((n) => n.includes('/assets/treasures/')));
+    expect(await treasures()).toEqual([]);
+    // Opened before any maze: every nest and treasure is there, never an empty-image frame.
+    await page.locator('.cluster .collection-btn').click({ force: true });
+    await expect(page.locator('.collection')).toBeVisible();
+    await page.waitForFunction(() => [...document.querySelectorAll<HTMLImageElement>('.collection .slot img')].every((i) => i.complete && i.naturalWidth > 0), null, { timeout: 15_000 });
+    expect(await page.locator('.collection .slot img:not([src])').count()).toBe(0);
+  });
+
+  test('a late still: the clearing waits empty, then the treasure appears at its own size', async ({ page }) => {
+    // A slow first visit: every treasure still arrives 2.5 s late, after the reveal has started.
+    await page.route('**/assets/treasures/**', async (r) => {
+      await new Promise((res) => setTimeout(res, 2_500));
+      await r.continue();
+    });
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await boot(page);
+    await startQuest(page);
+    const look = (): Promise<{ key: string; visible: boolean; ratio: number }> =>
+      state(page, "(() => { const t = d.game.scene.getScene('game').treasure; return { key: t.texture.key, visible: t.visible, ratio: Math.max(t.displayWidth, t.displayHeight) / c.state.layout.transform.pitch }; })()");
+    const before = await look();
+    expect(before).toMatchObject({ key: '__DEFAULT', visible: false });
+    await expect.poll(async () => (await look()).key, { timeout: 15_000 }).toMatch(/^tr-/);
+    await page.waitForTimeout(1_600);
+    const after = await look();
+    expect(after.visible).toBe(true);
+    // The same size as a still that was there from the start (0.62 of a corridor, plus its bob).
+    expect(after.ratio).toBeGreaterThan(0.5);
+    expect(after.ratio).toBeLessThan(0.75);
+    expect(await state<boolean>(page, 'c.state.loadError')).toBe(false);
+    expect(errors).toEqual([]);
+  });
+
+  for (const [w, h] of [[852, 393], [667, 375], [1180, 820], [820, 1180]] as const) {
+    test(`the board keeps clear of "Kolejna przygoda" and its own close button keeps clear of the treasures (${w}x${h})`, async ({ page }) => {
+      await page.setViewportSize({ width: w, height: h });
+      await boot(page);
+      await startQuest(page);
+      await solveByKeyboard(page);
+      await page.waitForFunction(() => (window as never as { __dino: { ctrl: { state: { screen: string } } } }).__dino.ctrl.state.screen === 'reward', null, { timeout: 20_000 });
+      if ((await state<string | null>(page, 'c.state.overlay')) !== 'collection') {
+        await page.evaluate(() => {
+          const d = (window as never as { __dino: { ctrl: { state: { session: { treasureId: string }; layout: { board: { x: number; y: number; w: number; h: number } } } }; ui: { rewardJourney(j: object): void } } }).__dino;
+          const b = d.ctrl.state.layout.board;
+          d.ui.rewardJourney({ treasureId: d.ctrl.state.session.treasureId, from: { x: b.x + b.w / 2, y: b.y + b.h / 2, size: 180 } });
+        });
+      }
+      await page.waitForFunction(() => (window as never as { __dino: { ctrl: { state: { overlay: string | null } } } }).__dino.ctrl.state.overlay === 'collection');
+      const boardAt = (): Promise<number[]> => page.locator('.collection-inner').evaluate((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round); });
+      const before = await boardAt();
+      const next = page.getByRole('button', { name: 'Kolejna przygoda' });
+      await expect(next).toBeVisible({ timeout: 8_000 });
+      await page.waitForTimeout(600);
+      // The board does not move when the button appears (it was kept clear of from the start).
+      expect(await boardAt()).toEqual(before);
+      const r = await page.evaluate(() => {
+        const box = (sel: string): DOMRect | null => document.querySelector(sel)?.getBoundingClientRect() ?? null;
+        return { board: box('.collection-inner'), next: box('.collection-next'), close: box('.collection-inner .close-btn'), giganto: box('.collection .giganto-box'), slots: [...document.querySelectorAll('.slots-classic .slot-nest')].map((e) => e.getBoundingClientRect()) };
+      });
+      const hit = (a: DOMRect | null, b: DOMRect | null): boolean => !!a && !!b && a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
+      expect(hit(r.board, r.next)).toBe(false);
+      expect(hit(r.close, r.giganto)).toBe(false);
+      for (const s of r.slots) expect(hit(r.close, s)).toBe(false);
+      // The board stays on the screen.
+      expect(r.board!.top).toBeGreaterThanOrEqual(0);
+      expect(r.board!.bottom).toBeLessThanOrEqual(h);
+    });
+  }
+
+  test('twelve classic treasures in three rows of four, the newest four in the middle', async ({ page }) => {
+    await page.addInitScript(seed, ALL);
+    await boot(page);
+    await page.locator('.cluster .collection-btn').click({ force: true });
+    await expect(page.locator('.collection')).toBeVisible();
+    const slots = page.locator('.slots-classic .slot');
+    await expect(slots).toHaveCount(12);
+    // The slots arrive staggered (the collection's entrance): measure once they have settled.
+    await expect.poll(async () => new Set(await slots.evaluateAll((ss) => ss.map((s) => Math.round(s.getBoundingClientRect().top)))).size, { timeout: 5_000 }).toBe(3);
+    await page.waitForTimeout(400);
+    const names = await page.locator('.slots-classic .slot .slot-name').allTextContents();
+    expect(names.slice(4, 8)).toEqual(['Arbuz', 'Rozgwiazda', 'Dmuchawiec', 'Banan']);
+    // Every slot fits inside the collection, nest and name.
+    const box = (await page.locator('.collection-inner').boundingBox())!;
+    for (const b of await slots.evaluateAll((ss) => ss.map((s) => s.getBoundingClientRect().toJSON() as DOMRect))) {
+      expect(b.y + b.height).toBeLessThanOrEqual(box.y + box.height + 1);
+    }
+  });
+
+  test('a new treasure plays its own find: the maze shows it, then it flies to its nest', async ({ page }) => {
+    const some = { coconut: 1, nut: 1, flower: 1, stone: 1, shell: 1, berries: 1, feather: 1, strawberry: 1 };
+    await page.addInitScript(seed, some);
+    await boot(page);
+    await startQuest(page);
+    // Friends bring a treasure not found yet first: one of the middle row.
+    const id = await state<string>(page, 'c.state.session.treasureId');
+    expect(['watermelon', 'starfish', 'dandelion', 'banana']).toContain(id);
+    await page.waitForFunction((t) => (window as never as { __dino: { game: { textures: { exists(k: string): boolean } } } }).__dino.game.textures.exists(`tr-${t}`), id);
+    await solveByKeyboard(page);
+    await page.waitForFunction(() => (window as never as { __dino: { ctrl: { state: { screen: string } } } }).__dino.ctrl.state.screen === 'reward', null, { timeout: 20_000 });
+    // Act 2 (headless can be slow to finish act 1): the collection opens on its own or by the journey call.
+    if ((await state<string | null>(page, 'c.state.overlay')) !== 'collection') {
+      await page.evaluate(() => {
+        const d = (window as never as { __dino: { ctrl: { state: { session: { treasureId: string }; layout: { board: { x: number; y: number; w: number; h: number } } } }; ui: { rewardJourney(j: object): void } } }).__dino;
+        const b = d.ctrl.state.layout.board;
+        d.ui.rewardJourney({ treasureId: d.ctrl.state.session.treasureId, from: { x: b.x + b.w / 2, y: b.y + b.h / 2, size: 180 } });
+      });
+    }
+    await expect(page.locator('.collection')).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator('.slots-classic .slot.found')).toHaveCount(9, { timeout: 10_000 });
+    // It landed in the middle row, in its own nest.
+    const middle = await page.locator('.slots-classic .slot').evaluateAll((ss) => ss.slice(4, 8).map((s) => s.classList.contains('found')));
+    expect(middle.filter(Boolean)).toHaveLength(1);
   });
 });

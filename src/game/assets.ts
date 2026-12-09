@@ -119,7 +119,9 @@ interface Manifest {
   ui: Record<string, ItemAsset>;
   backgrounds: Record<'jungle' | 'collection' | 'ground', ItemAsset> &
     /** Backdrops v2 at 2400 × 1600 (A4), swapped in after first play; boot keeps `jungle`/`collection`. */
-    Partial<Record<'jungleHd' | 'collectionHd', ItemAsset & { bytes: number }>>;
+    Partial<Record<'jungleHd' | 'collectionHd', ItemAsset & { bytes: number }>> &
+    /** The collection's scene for portrait screens (the board lies over it). */
+    Partial<Record<'collectionPortrait', ItemAsset>>;
   /** Trailer polish art, all loaded lazily after first play (docs/TRAILER_POLISH.md §4b). */
   trailer?: TrailerAssets;
   intro: IntroAssets;

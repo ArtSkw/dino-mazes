@@ -52,7 +52,6 @@ interface Deps {
   slots: Slot[];
   next: HTMLButtonElement;
   chest: HTMLButtonElement;
-  background: HTMLElement;
   rerender: () => void;
 }
 
@@ -90,7 +89,6 @@ export class CollectionLife {
   private swallowClick = false;
   private swallowTimer = 0;
   private stirTimer = 0;
-  private hdSwapped = false;
 
   // Friend
   private frames: FriendFrames | null = null;
@@ -163,7 +161,6 @@ export class CollectionLife {
   /** An ordinary open (the chest on the button was tapped). Call after the overlay is shown. */
   openFrom(p: Pt): void {
     this.reset();
-    this.swapBackground();
     if (this.reduced) {
       this.fade(true);
       this.enterFriend('static', 'idle');
@@ -187,7 +184,6 @@ export class CollectionLife {
   /** Act 2 of a new treasure, out of the stage chest at `from`. Call after the overlay is shown. */
   journey(id: TreasureId, from: { x: number; y: number; size: number }): void {
     this.reset();
-    this.swapBackground();
     const slot = this.d.slots.find((s) => s.id === id) ?? null;
     this.j = { id, slot, from, landed: false, done: false };
     this.d.rerender();
@@ -474,19 +470,6 @@ export class CollectionLife {
       onDone?.();
       if (!inOut) a.cancel();
     };
-  }
-
-  /** Swap in the sharper backdrop once the collection has been opened (never before first play). */
-  private swapBackground(): void {
-    const hd = TRAILER_ART.backgrounds.collectionHd;
-    if (this.hdSwapped || !hd?.image) return;
-    this.hdSwapped = true;
-    const url = assetUrl(hd.image);
-    const img = new Image();
-    img.onload = (): void => {
-      this.d.background.style.backgroundImage = `url(${url})`;
-    };
-    img.src = url;
   }
 
   // ---------------------------------------------------------------------------

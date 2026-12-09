@@ -447,6 +447,13 @@ describe('the reward journey (TRAILER_POLISH addendum §4)', () => {
         // The friend stands on the bottom edge at the lower left.
         expect(c.friend!.y + c.friend!.h, tag).toBeCloseTo(vh, 5);
         expect(c.friendVisible!.x + c.friendVisible!.w / 2, tag).toBeLessThan(vw / 2);
+        // "Kolejna przygoda" grown to its label (up to 300 px wide, to the left) is still clear.
+        const wide: Rect = { x: L.next.x + L.next.w - 300, y: L.next.y, w: 300, h: L.next.h };
+        const cw = collectionFrame(vw, vh, f, wide);
+        const board: Rect = { x: cw.pad.left, y: cw.pad.top, w: vw - cw.pad.left - cw.pad.right, h: vh - cw.pad.top - cw.pad.bottom };
+        expect(overlaps(board, wide), `${tag} wide`).toBe(false);
+        expect(board.w, `${tag} wide`).toBeGreaterThan(vw * 0.5);
+        expect(board.h, `${tag} wide`).toBeGreaterThan(vh * 0.5);
       }
     }
   });

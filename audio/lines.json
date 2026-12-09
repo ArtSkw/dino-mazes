@@ -674,6 +674,198 @@
    "text": "Mazu wants to find out why a strawberry wears its seeds outside!"
   },
   {
+   "id": "ask-bill-watermelon-pl",
+   "voice": "bill",
+   "lang": "pl",
+   "text": "Zielony z wierzchu, różowy w środku. Arbuz! Poszukamy?"
+  },
+  {
+   "id": "ask-bill-watermelon-en",
+   "voice": "bill",
+   "lang": "en",
+   "text": "Green outside, pink inside. A watermelon! Shall we look?"
+  },
+  {
+   "id": "card-bill-watermelon-pl",
+   "voice": "narrator",
+   "lang": "pl",
+   "text": "Dudek wywęszył coś wielkiego i zielonego. W środku jest różowa niespodzianka!"
+  },
+  {
+   "id": "card-bill-watermelon-en",
+   "voice": "narrator",
+   "lang": "en",
+   "text": "Bill can smell something big and green. There's a pink surprise inside!"
+  },
+  {
+   "id": "ask-rocky-watermelon-pl",
+   "voice": "rocky",
+   "lang": "pl",
+   "text": "Arbuz się toczy, a ja go wyprzedzę! Gdzie on jest?"
+  },
+  {
+   "id": "ask-rocky-watermelon-en",
+   "voice": "rocky",
+   "lang": "en",
+   "text": "The watermelon rolls, and I'll overtake it! Where is it?"
+  },
+  {
+   "id": "card-rocky-watermelon-pl",
+   "voice": "narrator",
+   "lang": "pl",
+   "text": "Czupur chce pobić rekord w toczeniu arbuza. Najpierw trzeba go znaleźć!"
+  },
+  {
+   "id": "card-rocky-watermelon-en",
+   "voice": "narrator",
+   "lang": "en",
+   "text": "Rocky wants to set a watermelon-rolling record. First he has to find one!"
+  },
+  {
+   "id": "ask-mazu-starfish-pl",
+   "voice": "mazu",
+   "lang": "pl",
+   "text": "Gwiazda, która nie świeci, tylko macha? Muszę ją zbadać!"
+  },
+  {
+   "id": "ask-mazu-starfish-en",
+   "voice": "mazu",
+   "lang": "en",
+   "text": "A star that doesn't shine but waves? I have to study it!"
+  },
+  {
+   "id": "card-mazu-starfish-pl",
+   "voice": "narrator",
+   "lang": "pl",
+   "text": "Rudzia bada gwiazdy. Ta jedna mieszka w wodzie i ma pięć rączek!"
+  },
+  {
+   "id": "card-mazu-starfish-en",
+   "voice": "narrator",
+   "lang": "en",
+   "text": "Mazu studies stars. This one lives in the water and has five little arms!"
+  },
+  {
+   "id": "ask-tiny-starfish-pl",
+   "voice": "tiny",
+   "lang": "pl",
+   "text": "Gwiazda z pięcioma rączkami? Muszę ją namalować!"
+  },
+  {
+   "id": "ask-tiny-starfish-en",
+   "voice": "tiny",
+   "lang": "en",
+   "text": "A star with five little arms? I have to paint it!"
+  },
+  {
+   "id": "card-tiny-starfish-pl",
+   "voice": "narrator",
+   "lang": "pl",
+   "text": "Miłka chce namalować gwiazdę. Najładniejsza mieszka w wodzie!"
+  },
+  {
+   "id": "card-tiny-starfish-en",
+   "voice": "narrator",
+   "lang": "en",
+   "text": "Tiny wants to paint a star. The prettiest one lives in the water!"
+  },
+  {
+   "id": "ask-rocky-dandelion-pl",
+   "voice": "rocky",
+   "lang": "pl",
+   "text": "Jedno tuuu i wszystko poleci! Gdzie ten dmuchawiec?"
+  },
+  {
+   "id": "ask-rocky-dandelion-en",
+   "voice": "rocky",
+   "lang": "en",
+   "text": "One toot and it'll all fly away! Where's that dandelion?"
+  },
+  {
+   "id": "card-rocky-dandelion-pl",
+   "voice": "narrator",
+   "lang": "pl",
+   "text": "Czupur chce pobić rekord w dmuchaniu. Potrzebny mu puchaty dmuchawiec!"
+  },
+  {
+   "id": "card-rocky-dandelion-en",
+   "voice": "narrator",
+   "lang": "en",
+   "text": "Rocky wants to break the blowing record. He needs a fluffy dandelion!"
+  },
+  {
+   "id": "ask-bill-dandelion-pl",
+   "voice": "bill",
+   "lang": "pl",
+   "text": "Dmuchnę i pomyślę życzenie. Mniam! Znajdziesz dmuchawiec?"
+  },
+  {
+   "id": "ask-bill-dandelion-en",
+   "voice": "bill",
+   "lang": "en",
+   "text": "I'll blow and make a wish. Yum! Can you find a dandelion?"
+  },
+  {
+   "id": "card-bill-dandelion-pl",
+   "voice": "narrator",
+   "lang": "pl",
+   "text": "Dudek dmuchnie w dmuchawiec i pomyśli życzenie. Wiadomo jakie: coś pysznego!"
+  },
+  {
+   "id": "card-bill-dandelion-en",
+   "voice": "narrator",
+   "lang": "en",
+   "text": "Bill will blow on a dandelion and make a wish. Guess what: something yummy!"
+  },
+  {
+   "id": "ask-tiny-banana-pl",
+   "voice": "tiny",
+   "lang": "pl",
+   "text": "Co jest żółte i ciągle się uśmiecha? Banan! Znajdziesz go?"
+  },
+  {
+   "id": "ask-tiny-banana-en",
+   "voice": "tiny",
+   "lang": "en",
+   "text": "What's yellow and always smiling? A banana! Can you find it?"
+  },
+  {
+   "id": "card-tiny-banana-pl",
+   "voice": "narrator",
+   "lang": "pl",
+   "text": "Miłka szuka banana. Mówi, że to uśmiech, który spadł z drzewa!"
+  },
+  {
+   "id": "card-tiny-banana-en",
+   "voice": "narrator",
+   "lang": "en",
+   "text": "Tiny is looking for a banana. She says it's a smile that fell off a tree!"
+  },
+  {
+   "id": "ask-mazu-banana-pl",
+   "voice": "mazu",
+   "lang": "pl",
+   "text": "Ile bananów wzrostu ma Giganto? Potrzebny mi banan do mierzenia!"
+  },
+  {
+   "id": "ask-mazu-banana-en",
+   "voice": "mazu",
+   "lang": "en",
+   "text": "How many bananas tall is Giganto? I need a banana to measure!"
+  },
+  {
+   "id": "card-mazu-banana-pl",
+   "voice": "narrator",
+   "lang": "pl",
+   "text": "Rudzia chce zmierzyć Giganto. W bananach!"
+  },
+  {
+   "id": "card-mazu-banana-en",
+   "voice": "narrator",
+   "lang": "en",
+   "text": "Mazu wants to measure Giganto. In bananas!"
+  },
+  {
    "id": "ask-giganto-amber-pl",
    "voice": "giganto",
    "lang": "pl",
@@ -792,6 +984,54 @@
    "voice": "giganto",
    "lang": "en",
    "text": "Grrr… Stone? Please."
+  },
+  {
+   "id": "ask-giganto-watermelon-pl",
+   "voice": "giganto",
+   "lang": "pl",
+   "text": "Grrr… Arbuz? Proszę."
+  },
+  {
+   "id": "ask-giganto-watermelon-en",
+   "voice": "giganto",
+   "lang": "en",
+   "text": "Grrr… Watermelon? Please."
+  },
+  {
+   "id": "ask-giganto-starfish-pl",
+   "voice": "giganto",
+   "lang": "pl",
+   "text": "Grrr… Rozgwiazda? Proszę."
+  },
+  {
+   "id": "ask-giganto-starfish-en",
+   "voice": "giganto",
+   "lang": "en",
+   "text": "Grrr… Starfish? Please."
+  },
+  {
+   "id": "ask-giganto-dandelion-pl",
+   "voice": "giganto",
+   "lang": "pl",
+   "text": "Grrr… Dmuchawiec? Proszę."
+  },
+  {
+   "id": "ask-giganto-dandelion-en",
+   "voice": "giganto",
+   "lang": "en",
+   "text": "Grrr… Dandelion? Please."
+  },
+  {
+   "id": "ask-giganto-banana-pl",
+   "voice": "giganto",
+   "lang": "pl",
+   "text": "Grrr… Banan? Proszę."
+  },
+  {
+   "id": "ask-giganto-banana-en",
+   "voice": "giganto",
+   "lang": "en",
+   "text": "Grrr… Banana? Please."
   },
   {
    "id": "ask-giganto-shell-pl",
@@ -996,6 +1236,102 @@
    "voice": "narrator",
    "lang": "en",
    "text": "Another stone!"
+  },
+  {
+   "id": "new-watermelon-pl",
+   "voice": "narrator",
+   "lang": "pl",
+   "text": "Nowy skarb: Arbuz!"
+  },
+  {
+   "id": "new-watermelon-en",
+   "voice": "narrator",
+   "lang": "en",
+   "text": "New treasure: Watermelon!"
+  },
+  {
+   "id": "again-watermelon-pl",
+   "voice": "narrator",
+   "lang": "pl",
+   "text": "Znowu arbuz!"
+  },
+  {
+   "id": "again-watermelon-en",
+   "voice": "narrator",
+   "lang": "en",
+   "text": "Another watermelon!"
+  },
+  {
+   "id": "new-starfish-pl",
+   "voice": "narrator",
+   "lang": "pl",
+   "text": "Nowy skarb: Rozgwiazda!"
+  },
+  {
+   "id": "new-starfish-en",
+   "voice": "narrator",
+   "lang": "en",
+   "text": "New treasure: Starfish!"
+  },
+  {
+   "id": "again-starfish-pl",
+   "voice": "narrator",
+   "lang": "pl",
+   "text": "Znowu rozgwiazda!"
+  },
+  {
+   "id": "again-starfish-en",
+   "voice": "narrator",
+   "lang": "en",
+   "text": "Another starfish!"
+  },
+  {
+   "id": "new-dandelion-pl",
+   "voice": "narrator",
+   "lang": "pl",
+   "text": "Nowy skarb: Dmuchawiec!"
+  },
+  {
+   "id": "new-dandelion-en",
+   "voice": "narrator",
+   "lang": "en",
+   "text": "New treasure: Dandelion!"
+  },
+  {
+   "id": "again-dandelion-pl",
+   "voice": "narrator",
+   "lang": "pl",
+   "text": "Znowu dmuchawiec!"
+  },
+  {
+   "id": "again-dandelion-en",
+   "voice": "narrator",
+   "lang": "en",
+   "text": "Another dandelion!"
+  },
+  {
+   "id": "new-banana-pl",
+   "voice": "narrator",
+   "lang": "pl",
+   "text": "Nowy skarb: Banan!"
+  },
+  {
+   "id": "new-banana-en",
+   "voice": "narrator",
+   "lang": "en",
+   "text": "New treasure: Banana!"
+  },
+  {
+   "id": "again-banana-pl",
+   "voice": "narrator",
+   "lang": "pl",
+   "text": "Znowu banan!"
+  },
+  {
+   "id": "again-banana-en",
+   "voice": "narrator",
+   "lang": "en",
+   "text": "Another banana!"
   },
   {
    "id": "new-shell-pl",

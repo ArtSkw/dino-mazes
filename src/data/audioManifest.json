@@ -85,6 +85,22 @@
    "src": "assets/audio/fx/treasure-crystal-e0d539ac.m4a",
    "s": 1.6
   },
+  "treasure-watermelon": {
+   "src": "assets/audio/fx/treasure-watermelon-979c4eae.m4a",
+   "s": 0.59
+  },
+  "treasure-starfish": {
+   "src": "assets/audio/fx/treasure-starfish-fab605b2.m4a",
+   "s": 0.94
+  },
+  "treasure-dandelion": {
+   "src": "assets/audio/fx/treasure-dandelion-fb8f0155.m4a",
+   "s": 0.75
+  },
+  "treasure-banana": {
+   "src": "assets/audio/fx/treasure-banana-db4ec55e.m4a",
+   "s": 0.88
+  },
   "friend-tap": {
    "src": "assets/audio/fx/friend-tap-fa56df6b.m4a",
    "s": 0.16
@@ -206,6 +222,14 @@
     "Mój pędzel się rozpadł! Znajdziesz piórko?": {
      "src": "assets/audio/voice/pl/ask-tiny-feather-7810cb42.m4a",
      "s": 3.39
+    },
+    "Gwiazda z pięcioma rączkami? Muszę ją namalować!": {
+     "src": "assets/audio/voice/pl/ask-tiny-starfish-572b2ac2.m4a",
+     "s": 4.23
+    },
+    "Co jest żółte i ciągle się uśmiecha? Banan! Znajdziesz go?": {
+     "src": "assets/audio/voice/pl/ask-tiny-banana-833c9639.m4a",
+     "s": 5.71
     }
    },
    "rocky": {
@@ -248,6 +272,14 @@
     "Z piórkiem na pewno polecę! No… może trochę.": {
      "src": "assets/audio/voice/pl/ask-rocky-feather-eb91b21a.m4a",
      "s": 4.6
+    },
+    "Arbuz się toczy, a ja go wyprzedzę! Gdzie on jest?": {
+     "src": "assets/audio/voice/pl/ask-rocky-watermelon-c1ebaf5c.m4a",
+     "s": 4.06
+    },
+    "Jedno tuuu i wszystko poleci! Gdzie ten dmuchawiec?": {
+     "src": "assets/audio/voice/pl/ask-rocky-dandelion-318394ef.m4a",
+     "s": 4.63
     }
    },
    "bill": {
@@ -290,6 +322,14 @@
     "Mmm, truskawka! Gdzie ona się schowała?": {
      "src": "assets/audio/voice/pl/ask-bill-strawberry-c174fc2c.m4a",
      "s": 3.85
+    },
+    "Zielony z wierzchu, różowy w środku. Arbuz! Poszukamy?": {
+     "src": "assets/audio/voice/pl/ask-bill-watermelon-100784d8.m4a",
+     "s": 5.11
+    },
+    "Dmuchnę i pomyślę życzenie. Mniam! Znajdziesz dmuchawiec?": {
+     "src": "assets/audio/voice/pl/ask-bill-dandelion-257702c6.m4a",
+     "s": 5.55
     }
    },
    "mazu": {
@@ -332,6 +372,14 @@
     "Pestki na zewnątrz? To trzeba zbadać!": {
      "src": "assets/audio/voice/pl/ask-mazu-strawberry-c5c9d4ce.m4a",
      "s": 2.96
+    },
+    "Gwiazda, która nie świeci, tylko macha? Muszę ją zbadać!": {
+     "src": "assets/audio/voice/pl/ask-mazu-starfish-41c79f4a.m4a",
+     "s": 4.5
+    },
+    "Ile bananów wzrostu ma Giganto? Potrzebny mi banan do mierzenia!": {
+     "src": "assets/audio/voice/pl/ask-mazu-banana-de87a504.m4a",
+     "s": 4.46
     }
    },
    "giganto": {
@@ -386,6 +434,22 @@
     "Grrr… Kamyk? Proszę.": {
      "src": "assets/audio/voice/pl/ask-giganto-stone-a5289a8c.m4a",
      "s": 2.85
+    },
+    "Grrr… Arbuz? Proszę.": {
+     "src": "assets/audio/voice/pl/ask-giganto-watermelon-7ff30f93.m4a",
+     "s": 3.07
+    },
+    "Grrr… Rozgwiazda? Proszę.": {
+     "src": "assets/audio/voice/pl/ask-giganto-starfish-44d2284f.m4a",
+     "s": 3.34
+    },
+    "Grrr… Dmuchawiec? Proszę.": {
+     "src": "assets/audio/voice/pl/ask-giganto-dandelion-61d04485.m4a",
+     "s": 3.57
+    },
+    "Grrr… Banan? Proszę.": {
+     "src": "assets/audio/voice/pl/ask-giganto-banana-8a79b764.m4a",
+     "s": 3.07
     },
     "Grrr… Muszelka? Proszę.": {
      "src": "assets/audio/voice/pl/ask-giganto-shell-d1df0434.m4a",
@@ -473,6 +537,38 @@
      "src": "assets/audio/voice/pl/card-mazu-strawberry-27668cb1.m4a",
      "s": 4.07
     },
+    "Dudek wywęszył coś wielkiego i zielonego. W środku jest różowa niespodzianka!": {
+     "src": "assets/audio/voice/pl/card-bill-watermelon-260050ca.m4a",
+     "s": 6.26
+    },
+    "Czupur chce pobić rekord w toczeniu arbuza. Najpierw trzeba go znaleźć!": {
+     "src": "assets/audio/voice/pl/card-rocky-watermelon-7378c651.m4a",
+     "s": 5.34
+    },
+    "Rudzia bada gwiazdy. Ta jedna mieszka w wodzie i ma pięć rączek!": {
+     "src": "assets/audio/voice/pl/card-mazu-starfish-dd073bc9.m4a",
+     "s": 5.48
+    },
+    "Miłka chce namalować gwiazdę. Najładniejsza mieszka w wodzie!": {
+     "src": "assets/audio/voice/pl/card-tiny-starfish-5402f66f.m4a",
+     "s": 4.78
+    },
+    "Czupur chce pobić rekord w dmuchaniu. Potrzebny mu puchaty dmuchawiec!": {
+     "src": "assets/audio/voice/pl/card-rocky-dandelion-5208cbe8.m4a",
+     "s": 5.18
+    },
+    "Dudek dmuchnie w dmuchawiec i pomyśli życzenie. Wiadomo jakie: coś pysznego!": {
+     "src": "assets/audio/voice/pl/card-bill-dandelion-0bae7298.m4a",
+     "s": 6.79
+    },
+    "Miłka szuka banana. Mówi, że to uśmiech, który spadł z drzewa!": {
+     "src": "assets/audio/voice/pl/card-tiny-banana-899d1856.m4a",
+     "s": 5.02
+    },
+    "Rudzia chce zmierzyć Giganto. W bananach!": {
+     "src": "assets/audio/voice/pl/card-mazu-banana-bf792c56.m4a",
+     "s": 3.36
+    },
     "Giganto szuka bursztynu. W środku śpi maleńki listek!": {
      "src": "assets/audio/voice/pl/card-giganto-amber-105aeae6.m4a",
      "s": 4.71
@@ -524,6 +620,38 @@
     "Znowu kamyk!": {
      "src": "assets/audio/voice/pl/again-stone-a8efe868.m4a",
      "s": 1.46
+    },
+    "Nowy skarb: Arbuz!": {
+     "src": "assets/audio/voice/pl/new-watermelon-3bd4f62c.m4a",
+     "s": 2.32
+    },
+    "Znowu arbuz!": {
+     "src": "assets/audio/voice/pl/again-watermelon-d404e936.m4a",
+     "s": 1.59
+    },
+    "Nowy skarb: Rozgwiazda!": {
+     "src": "assets/audio/voice/pl/new-starfish-bbbeb0e8.m4a",
+     "s": 2.5
+    },
+    "Znowu rozgwiazda!": {
+     "src": "assets/audio/voice/pl/again-starfish-094b0446.m4a",
+     "s": 1.56
+    },
+    "Nowy skarb: Dmuchawiec!": {
+     "src": "assets/audio/voice/pl/new-dandelion-76b2f331.m4a",
+     "s": 2.47
+    },
+    "Znowu dmuchawiec!": {
+     "src": "assets/audio/voice/pl/again-dandelion-4eca1635.m4a",
+     "s": 1.83
+    },
+    "Nowy skarb: Banan!": {
+     "src": "assets/audio/voice/pl/new-banana-08dae341.m4a",
+     "s": 2.2
+    },
+    "Znowu banan!": {
+     "src": "assets/audio/voice/pl/again-banana-449d90b6.m4a",
+     "s": 1.49
     },
     "Nowy skarb: Muszelka!": {
      "src": "assets/audio/voice/pl/new-shell-f4c8672a.m4a",
@@ -632,6 +760,14 @@
     "My paintbrush fell apart! Can you find a feather?": {
      "src": "assets/audio/voice/en/ask-tiny-feather-a0708eb9.m4a",
      "s": 3.6
+    },
+    "A star with five little arms? I have to paint it!": {
+     "src": "assets/audio/voice/en/ask-tiny-starfish-3db1bce8.m4a",
+     "s": 4.26
+    },
+    "What's yellow and always smiling? A banana! Can you find it?": {
+     "src": "assets/audio/voice/en/ask-tiny-banana-66da6977.m4a",
+     "s": 5.42
     }
    },
    "rocky": {
@@ -674,6 +810,14 @@
     "With a feather I'll fly for sure! Well… maybe a bit.": {
      "src": "assets/audio/voice/en/ask-rocky-feather-d7332a31.m4a",
      "s": 4.84
+    },
+    "The watermelon rolls, and I'll overtake it! Where is it?": {
+     "src": "assets/audio/voice/en/ask-rocky-watermelon-70e3d3e7.m4a",
+     "s": 4.02
+    },
+    "One toot and it'll all fly away! Where's that dandelion?": {
+     "src": "assets/audio/voice/en/ask-rocky-dandelion-05ecc74a.m4a",
+     "s": 4.06
     }
    },
    "bill": {
@@ -716,6 +860,14 @@
     "Mmm, a strawberry! Where is it hiding?": {
      "src": "assets/audio/voice/en/ask-bill-strawberry-f7cd0e81.m4a",
      "s": 3.89
+    },
+    "Green outside, pink inside. A watermelon! Shall we look?": {
+     "src": "assets/audio/voice/en/ask-bill-watermelon-7e05d6b9.m4a",
+     "s": 5.3
+    },
+    "I'll blow and make a wish. Yum! Can you find a dandelion?": {
+     "src": "assets/audio/voice/en/ask-bill-dandelion-c4e36910.m4a",
+     "s": 4.78
     }
    },
    "mazu": {
@@ -758,6 +910,14 @@
     "Seeds on the outside? I have to study that!": {
      "src": "assets/audio/voice/en/ask-mazu-strawberry-72cc8e8b.m4a",
      "s": 3.22
+    },
+    "A star that doesn't shine but waves? I have to study it!": {
+     "src": "assets/audio/voice/en/ask-mazu-starfish-5bf0f35b.m4a",
+     "s": 4.22
+    },
+    "How many bananas tall is Giganto? I need a banana to measure!": {
+     "src": "assets/audio/voice/en/ask-mazu-banana-39eea9f5.m4a",
+     "s": 4.55
     }
    },
    "giganto": {
@@ -811,6 +971,22 @@
     },
     "Grrr… Stone? Please.": {
      "src": "assets/audio/voice/en/ask-giganto-stone-bc6ea3de.m4a",
+     "s": 3.21
+    },
+    "Grrr… Watermelon? Please.": {
+     "src": "assets/audio/voice/en/ask-giganto-watermelon-c0c77238.m4a",
+     "s": 3.29
+    },
+    "Grrr… Starfish? Please.": {
+     "src": "assets/audio/voice/en/ask-giganto-starfish-291562d6.m4a",
+     "s": 3.21
+    },
+    "Grrr… Dandelion? Please.": {
+     "src": "assets/audio/voice/en/ask-giganto-dandelion-dd7f2fbd.m4a",
+     "s": 3.37
+    },
+    "Grrr… Banana? Please.": {
+     "src": "assets/audio/voice/en/ask-giganto-banana-7ba2658d.m4a",
      "s": 3.21
     },
     "Grrr… Shell? Please.": {
@@ -899,6 +1075,38 @@
      "src": "assets/audio/voice/en/card-mazu-strawberry-35c993da.m4a",
      "s": 4.25
     },
+    "Bill can smell something big and green. There's a pink surprise inside!": {
+     "src": "assets/audio/voice/en/card-bill-watermelon-5ef48bfb.m4a",
+     "s": 5.12
+    },
+    "Rocky wants to set a watermelon-rolling record. First he has to find one!": {
+     "src": "assets/audio/voice/en/card-rocky-watermelon-68d45c12.m4a",
+     "s": 5.11
+    },
+    "Mazu studies stars. This one lives in the water and has five little arms!": {
+     "src": "assets/audio/voice/en/card-mazu-starfish-680eb54a.m4a",
+     "s": 5.53
+    },
+    "Tiny wants to paint a star. The prettiest one lives in the water!": {
+     "src": "assets/audio/voice/en/card-tiny-starfish-5eae3157.m4a",
+     "s": 4.59
+    },
+    "Rocky wants to break the blowing record. He needs a fluffy dandelion!": {
+     "src": "assets/audio/voice/en/card-rocky-dandelion-445ca367.m4a",
+     "s": 4.64
+    },
+    "Bill will blow on a dandelion and make a wish. Guess what: something yummy!": {
+     "src": "assets/audio/voice/en/card-bill-dandelion-8b4a76dd.m4a",
+     "s": 5.55
+    },
+    "Tiny is looking for a banana. She says it's a smile that fell off a tree!": {
+     "src": "assets/audio/voice/en/card-tiny-banana-11b7e05a.m4a",
+     "s": 5.12
+    },
+    "Mazu wants to measure Giganto. In bananas!": {
+     "src": "assets/audio/voice/en/card-mazu-banana-27b6f4da.m4a",
+     "s": 3.37
+    },
     "Giganto is looking for amber. A tiny leaf sleeps inside it!": {
      "src": "assets/audio/voice/en/card-giganto-amber-7fd2d225.m4a",
      "s": 4.82
@@ -950,6 +1158,38 @@
     "Another stone!": {
      "src": "assets/audio/voice/en/again-stone-7b7a2534.m4a",
      "s": 1.44
+    },
+    "New treasure: Watermelon!": {
+     "src": "assets/audio/voice/en/new-watermelon-877e3671.m4a",
+     "s": 2.35
+    },
+    "Another watermelon!": {
+     "src": "assets/audio/voice/en/again-watermelon-009392c2.m4a",
+     "s": 1.52
+    },
+    "New treasure: Starfish!": {
+     "src": "assets/audio/voice/en/new-starfish-7ae72e88.m4a",
+     "s": 2.21
+    },
+    "Another starfish!": {
+     "src": "assets/audio/voice/en/again-starfish-cef771d1.m4a",
+     "s": 1.84
+    },
+    "New treasure: Dandelion!": {
+     "src": "assets/audio/voice/en/new-dandelion-9a1cdbc1.m4a",
+     "s": 2.39
+    },
+    "Another dandelion!": {
+     "src": "assets/audio/voice/en/again-dandelion-a32d292f.m4a",
+     "s": 1.82
+    },
+    "New treasure: Banana!": {
+     "src": "assets/audio/voice/en/new-banana-f464b2aa.m4a",
+     "s": 2.03
+    },
+    "Another banana!": {
+     "src": "assets/audio/voice/en/again-banana-d718f70d.m4a",
+     "s": 1.23
     },
     "New treasure: Shell!": {
      "src": "assets/audio/voice/en/new-shell-4bae3163.m4a",
@@ -1018,5 +1258,5 @@
    }
   }
  },
- "bytes": 4794673
+ "bytes": 5992795
 }

@@ -71,12 +71,14 @@ describe('audio files', () => {
     }
   });
 
-  it('stays within budget: effects and music ≤ 1.2 MB, voices ≤ 2.5 MB per language', () => {
+  // Voices: 2.5 MB until the middle row (9 Dec 2026) added 28 lines per language; they are cached
+  // in the background after play (offline.ts), never on the way to the first screen.
+  it('stays within budget: effects and music ≤ 1.2 MB, voices ≤ 2.75 MB per language', () => {
     expect(size([...clips(manifest.fx), ...clips(manifest.music)])).toBeLessThan(1.2 * MB);
     for (const lang of LANGS) {
       const files = voiceFiles(lang);
       expect(files.length).toBeGreaterThan(90);
-      expect(size(files.map((src) => ({ src, s: 0 })))).toBeLessThan(2.5 * MB);
+      expect(size(files.map((src) => ({ src, s: 0 })))).toBeLessThan(2.75 * MB);
     }
   });
 });

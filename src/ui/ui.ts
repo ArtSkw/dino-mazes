@@ -90,6 +90,8 @@ export class Ui implements UiBridge {
   private collection!: HTMLElement;
   private collectionTitle!: HTMLElement;
   private collectionNext!: HTMLButtonElement;
+  /** The collection's art waits a moment after the first maze starts (render). */
+  private collectionArtTimer = 0;
   /** The collection's motion: opening out of a chest, the reward journey, its friend and its quiet life. */
   private life!: CollectionLife;
   private slots: Array<{ id: TreasureId; btn: HTMLButtonElement; art: HTMLElement; img: HTMLImageElement; name: HTMLElement; count: HTMLElement; giganto: boolean }> = [];
@@ -367,7 +369,8 @@ export class Ui implements UiBridge {
     // golden box (owner request, 14 Oct 2026). A treasure appears once its
     // art is in the game (treasureHasArt).
     const makeSlot = (id: TreasureId, giganto: boolean): HTMLButtonElement => {
-      const img = h('img', { src: assetUrl(ASSETS.treasures[id]?.image ?? ''), alt: '', draggable: 'false' });
+      // Fetched with the nests (hydrateArt), never at boot: the first screen loads no treasure.
+      const img = h('img', { 'data-src': assetUrl(ASSETS.treasures[id]?.image ?? ''), alt: '', draggable: 'false' });
       // Found treasures breathe, each on its own phase (TRAILER_POLISH addendum §5).
       const i = this.slots.length;
       const art = h('span', { class: 'slot-art', style: `--bd:${(3 + ((i * 0.37) % 1)).toFixed(2)}s;--bdl:${(-((i * 1.13) % 3)).toFixed(2)}s` }, img);
@@ -407,8 +410,8 @@ export class Ui implements UiBridge {
     this.collectionNext.hidden = true;
     // Title: "Moje skarby", or "Nowy skarb: …!" for the visit the reward journey opens.
     this.collectionTitle = h('h2', { id: 'collection-title' });
-    // The sharper backdrop (when exported) is fetched only once the collection has been opened.
-    const collectionBg = h('div', { class: 'collection-bg', style: `background-image:url(${assetUrl(ASSETS.backgrounds.collection.image)})` });
+    // The scene behind the board (one per orientation, styles.css).
+    const collectionBg = h('div', { class: 'collection-bg' });
     this.collection = h(
       'div',
       { class: 'overlay collection', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'collection-title', hidden: true },
@@ -418,9 +421,10 @@ export class Ui implements UiBridge {
         { class: 'collection-inner' },
         this.collectionTitle,
         h('div', { class: `collection-body${gigantoBox ? ' with-giganto' : ''}` }, this.classicSlots, gigantoBox),
+        // Pinned to the board's top-right corner: part of the board, wherever it stands.
+        closeCollection,
       ),
       this.collectionNext,
-      closeCollection,
     );
     this.life = new CollectionLife({
       root: this.root,
@@ -429,7 +433,6 @@ export class Ui implements UiBridge {
       slots: this.slots,
       next: this.collectionNext,
       chest: this.collectionBtn,
-      background: collectionBg,
       rerender: () => this.render(),
     });
 
@@ -1220,7 +1223,17 @@ export class Ui implements UiBridge {
       }, 200);
     } else if (!this.introLeaving) show(this.intro, false);
     const inGame = screen === 'play' || screen === 'reward';
-    if (inGame) hydrateArt(this.collection);
+    // The nests come with the first maze, or with the collection when a child opens it first.
+    // In a maze they wait a moment, so the maze's own treasure loads first.
+    if (s.overlay === 'collection') {
+      hydrateArt(this.collection);
+      prefetchCollectionScene();
+    } else if (inGame && !this.collectionArtTimer) {
+      this.collectionArtTimer = window.setTimeout(() => {
+        hydrateArt(this.collection);
+        prefetchCollectionScene();
+      }, 3000);
+    }
     show(this.hud, inGame);
     show(this.surface, inGame);
     show(this.cluster, screen !== 'loading');
@@ -1356,27 +1369,41 @@ export class Ui implements UiBridge {
     // The friend at the lower left, "Kolejna przygoda" at the lower right (the
     // same rect as on the solved maze): the treasures keep clear of both.
     const next = s.screen === 'reward' && s.layout ? s.layout.next : null;
-    const frame = collectionFrame(vw, vh, this.life.friendFrame(), next);
+    // The host's place is kept from the first frame of the journey, before her painted frames
+    // arrive (setFriendFrames), so the board never moves when she pops up.
+    const host = this.life.friendFrame() ?? (next && s.session ? friendFrame(s.session.characterId) : null);
+    let frame = collectionFrame(vw, vh, host, next);
+    if (next) {
+      // It may grow left up to the friend standing at the lower left; the board keeps clear of
+      // the button as it really is (its label can be wider than its slot), measured unseen while
+      // it still waits for the treasure to land, so the board never moves when it appears.
+      const b = this.collectionNext;
+      b.hidden = false;
+      b.style.visibility = 'hidden';
+      place(b, next);
+      const fv = frame.friendVisible;
+      fitLabel(b, fv ? fv.x + fv.w + 8 : 12);
+      frame = collectionFrame(vw, vh, host, { x: b.offsetLeft, y: b.offsetTop, w: b.offsetWidth, h: b.offsetHeight });
+      b.style.visibility = '';
+    }
+    this.life.showNext(!!next);
     const st = this.collection.style;
     st.setProperty('--pad-t', `${Math.round(frame.pad.top)}px`);
     st.setProperty('--pad-r', `${Math.round(frame.pad.right)}px`);
     st.setProperty('--pad-b', `${Math.round(frame.pad.bottom)}px`);
     st.setProperty('--pad-l', `${Math.round(frame.pad.left)}px`);
     this.life.placeFriend(frame.friend);
-    this.life.showNext(!!next);
-    if (next) {
-      place(this.collectionNext, next);
-      // It may grow left up to the friend standing at the lower left.
-      const fv = frame.friendVisible;
-      fitLabel(this.collectionNext, fv ? fv.x + fv.w + 8 : 12);
-    }
     // Classic: 4 + 3 beside Giganto's box in landscape, 3 per row in portrait;
     // Giganto's three stand in a column beside them, or in a row below.
     const landscape = vw >= vh;
     const n = this.classicSlots.children.length;
-    // Eight classic treasures: 4 + 4 in both orientations.
-    gridSlots(this.classicSlots, landscape ? (n > 6 || this.gigantoSlots ? 4 : 3) : n >= 8 ? 4 : n > 6 || this.gigantoSlots ? 3 : 2);
-    if (this.gigantoSlots) gridSlots(this.gigantoSlots, landscape ? 1 : this.gigantoSlots.children.length);
+    // A landscape board that leaves a band below it for "Kolejna przygoda" (a phone) is wide and
+    // low: two rows of six there, and Giganto's three side by side, keep the nests readable.
+    const low = landscape && frame.pad.bottom > 0;
+    this.collection.classList.toggle('low-board', low);
+    // Twelve classic treasures: three rows of four in both orientations.
+    gridSlots(this.classicSlots, low ? Math.ceil(n / 2) : landscape ? (n > 6 || this.gigantoSlots ? 4 : 3) : n >= 8 ? 4 : n > 6 || this.gigantoSlots ? 3 : 2);
+    if (this.gigantoSlots) gridSlots(this.gigantoSlots, landscape && !low ? 1 : this.gigantoSlots.children.length);
     for (const slot of this.slots) {
       const count = save.collection[slot.id]?.count ?? 0;
       // The treasure on its way to its nest: the nest still looks empty until it lands.
@@ -1509,7 +1536,20 @@ function nestFor(giganto: boolean): HTMLElement {
   return h('span', { class: 'slot-nest painted', 'aria-hidden': 'true' }, img('nest-empty', nests.empty), img('nest-gold', gold));
 }
 
-/** Give deferred images (data-src) their real source: once, after the first maze is on screen. */
+let collectionSceneFetched = false;
+/**
+ * The board and the scene the collection stands in (CSS backgrounds, styles.css), fetched with the
+ * nests so a first find opens onto them at once; only this screen's orientation of the scene.
+ */
+function prefetchCollectionScene(): void {
+  if (collectionSceneFetched) return;
+  collectionSceneFetched = true;
+  const portrait = window.matchMedia('(orientation: portrait)').matches;
+  const scene = portrait ? (ASSETS.backgrounds.collectionPortrait ?? ASSETS.backgrounds.collection) : ASSETS.backgrounds.collection;
+  for (const a of [ASSETS.ui['collection-board'], scene]) if (a) new Image().src = assetUrl(a.image);
+}
+
+/** Give deferred images (data-src) their real source: once, after the first maze is on screen or the collection opens. */
 function hydrateArt(root: HTMLElement): void {
   for (const img of root.querySelectorAll<HTMLImageElement>('img[data-src]')) {
     img.src = img.dataset['src'] ?? '';

@@ -7,7 +7,7 @@
 // only sent once. Results go to art/source/audio/checks.json for the review page.
 //
 //   node tools/audio/check.mjs
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { ROOT, eleven } from './eleven.mjs';
 
@@ -42,7 +42,8 @@ function wer(expected, heard) {
 
 async function transcribe(file, lang) {
   const cache = file.replace(/take-(\d+)\.mp3$/, 'transcript-$1.json');
-  if (existsSync(cache)) return JSON.parse(readFileSync(cache, 'utf8'));
+  // A take made again (a changed line) is newer than its old transcript: listen again.
+  if (existsSync(cache) && statSync(cache).mtimeMs >= statSync(file).mtimeMs) return JSON.parse(readFileSync(cache, 'utf8'));
   const form = new FormData();
   form.set('model_id', 'scribe_v2');
   form.set('tag_audio_events', 'true');

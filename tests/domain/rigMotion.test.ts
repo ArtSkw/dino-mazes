@@ -107,6 +107,35 @@ describe('rigs: motion stays within what Codex reviewed', () => {
     expect(maxOver(IDLE, (t) => poseOf('strawberry', 'cap', t, null).angle)).toBeLessThanOrEqual(2.01);
   });
 
+  it('middle row (9 Dec 2026): quiet idles, and each secret stays inside its reviewed range', () => {
+    // A find can land at any moment of an idle secret: sample the celebration over a whole idle cycle.
+    const PHASES = times(0, 8, 0.25);
+    const at = (id: TreasureId, part: string, key: keyof ReturnType<typeof poseOf>, ts: number[], cel: boolean): number =>
+      cel ? Math.max(...PHASES.map((t0) => maxOver(ts, (x) => Math.abs(poseOf(id, part, t0 + x, x)[key])))) : maxOver(ts, (x) => poseOf(id, part, x, null)[key]);
+    // The starfish's arm only lifts (lowering it would show the body's edge), at most 16°.
+    for (const c of [null, ...CEL]) for (const t of c === null ? IDLE : PHASES.map((t0) => t0 + c)) {
+      const a = poseOf('starfish', 'arm', t, c).angle;
+      expect(a).toBeLessThanOrEqual(0);
+      expect(a).toBeGreaterThanOrEqual(-16);
+    }
+    expect(at('starfish', 'body', 'angle', IDLE, false)).toBeLessThanOrEqual(4.01);
+    // The watermelon's wedge peeks a little when idle and pops at most 9 % of the canvas on find.
+    expect(at('watermelon', 'wedge', 'dx', IDLE, false)).toBeLessThanOrEqual(0.02);
+    for (const t0 of PHASES) {
+      expect(maxOver(CEL, (c) => { const p = poseOf('watermelon', 'wedge', t0 + c, c); return Math.hypot(p.dx, p.dy); })).toBeLessThanOrEqual(0.09);
+    }
+    // The banana rocks ±3.5° idle and at most ±15° on find; the dandelion's stem ±2.5° idle.
+    expect(at('banana', 'banana', 'angle', IDLE, false)).toBeLessThanOrEqual(3.51);
+    expect(at('banana', 'banana', 'angle', CEL, true)).toBeLessThanOrEqual(15);
+    expect(at('dandelion', 'stem', 'angle', IDLE, false)).toBeLessThanOrEqual(2.51);
+    // The loose seed is always either at rest or on its way, never doubled: its alpha stays 0…1.
+    for (const t of IDLE) {
+      const a = poseOf('dandelion', 'seed', t, null).alpha;
+      expect(a).toBeGreaterThanOrEqual(0);
+      expect(a).toBeLessThanOrEqual(1);
+    }
+  });
+
   it('a celebration starts and ends on the idle pose (no jumps)', () => {
     for (const id of RIGGED) {
       for (const part of partsOf(id)) {

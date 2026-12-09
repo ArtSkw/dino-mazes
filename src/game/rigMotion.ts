@@ -40,10 +40,15 @@ export const GLOW_PARTS: Partial<Record<TreasureId, string[]>> = {
 export const PARENTS: Partial<Record<TreasureId, Record<string, string>>> = {
   coconut: { tuft: 'body' },
   strawberry: { cap: 'body' },
+  // The middle row: the wedge and the waving arm ride their bodies, the puff its stem.
+  watermelon: { wedge: 'body' },
+  starfish: { arm: 'body', glint: 'body' },
+  dandelion: { puff: 'stem' },
+  banana: { glint: 'banana' },
 };
 
 /** Treasures whose whole body hops on find (the stand-in still does the hop). */
-export const HOPPERS: ReadonlySet<TreasureId> = new Set(['strawberry']);
+export const HOPPERS: ReadonlySet<TreasureId> = new Set(['strawberry', 'watermelon']);
 /** Treasures that turn over on find instead of the pop (the stand-in still flips). */
 export const TURNERS: ReadonlySet<TreasureId> = new Set(['shell']);
 /** Treasures whose glint flares into a four-point star on find. */
@@ -189,6 +194,83 @@ export const RIG_MOTION: Partial<Record<TreasureId, (part: string, t: number, c:
     if (part === 'glint') return { alpha: 0.85 + 0.15 * Math.sin((TAU * t) / 3.1) };
     return {};
   },
+};
+
+/** 0 → 1 → 0 once every `period` seconds, starting `at` seconds into each period (a quiet "now and then"). */
+const now = (t: number, period: number, at: number, length: number): number => bump(((t % period) + period) % period, at, length);
+/** A whole turn as an angle that ends where it began (Phaser wraps it; the idle pose stays 0). */
+const turn = (u: number): number => (360 * u) % 360;
+/** 1 while resting; fades to 0 just after a find starts and back to 1 before it ends, so an idle secret never stacks on the celebration. */
+const resting = (c: number | null): number => (c === null ? 1 : 1 - smooth(0, 0.3, c) * (1 - smooth(CELEBRATION_S - 0.4, CELEBRATION_S, c)));
+
+/*
+ * The middle row (owner, 9 December 2026; docs/TRAILER_POLISH.md decision 15).
+ * Each has one small secret that shows now and then while it rests.
+ */
+// The watermelon breathes; now and then its cut wedge peeks out to show the
+// pink inside and slides back. On find it hops (HOPPERS), the wedge pops
+// out, turns once and clicks back in.
+RIG_MOTION.watermelon = (part, t, c) => {
+  if (part === 'body') {
+    const squash = c === null ? 0 : 0.09 * bump(c, 0.36, 0.2) + 0.04 * bump(c, 1.75, 0.16);
+    return { sy: 1 - 0.012 * (0.5 + 0.5 * Math.sin((TAU * t) / 2.6)) - squash, scale: 1 + 0.4 * squash };
+  }
+  if (part === 'wedge') {
+    const peek = now(t, 5.2, 3, 1.3) * resting(c);
+    const out = c === null ? 0 : bump(c, 0.45, 1.3);
+    return {
+      dx: 0.016 * peek + 0.05 * out,
+      dy: -0.012 * peek - 0.07 * out,
+      angle: 5 * peek + (c === null ? 0 : turn(smooth(0.6, 1.5, c))) + wobble(c, 1.75, 4, 3, 2.4),
+    };
+  }
+  if (part === 'glint') return { alpha: 0.85 + 0.15 * Math.sin((TAU * t) / 3.3) };
+  return {};
+};
+// The starfish turns slowly to and fro; now and then one arm waves hello.
+// On find it cartwheels once, then waves.
+RIG_MOTION.starfish = (part, t, c) => {
+  if (part === 'body') return { angle: 4 * Math.sin((TAU * t) / 6.2) + (c === null ? 0 : turn(smooth(0.1, 1.2, c))) + wobble(c, 1.2, 4, 2.4, 1.3) };
+  if (part === 'arm') {
+    const wave = (k: number, start: number, length: number, at: number): number => k * bump(at, start, length) * (0.6 + 0.4 * Math.sin(TAU * 2.4 * (at - start)));
+    return { angle: -wave(9, 3.8, 1.4, ((t % 6.6) + 6.6) % 6.6) * resting(c) - (c === null ? 0 : wave(16, 1.4, 1.6, c)) };
+  }
+  if (part === 'glint') return glint(t, c, 0.6);
+  return {};
+};
+// The dandelion sways on its stem; now and then its loose seed drifts away
+// and fades, and comes back. On find the ball puffs and re-fluffs and the
+// seed flies off for good, returning only at the end.
+RIG_MOTION.dandelion = (part, t, c) => {
+  if (part === 'stem') return { angle: 2.5 * Math.sin((TAU * t) / 3.4) + wobble(c, 0, 7, 1.8, 1.3) };
+  if (part === 'puff') {
+    const pop = c === null ? 0 : -0.1 * bump(c, 0.05, 0.25) + 0.1 * bump(c, 0.3, 0.6);
+    return { scale: 1 + 0.015 * Math.sin((TAU * t) / 2.2) + pop };
+  }
+  if (part === 'seed') {
+    // Idle, every 7.5 s: rests, drifts up and right while fading, then fades back in at rest.
+    const cycle = ((t % 7.5) + 7.5) % 7.5;
+    const drift = cycle < 6.6 ? smooth(4.5, 6.6, cycle) : 0;
+    const alpha = cycle < 6.6 ? 1 - drift : smooth(6.6, 7.4, cycle);
+    // On find it flies off much further and stays away until the end.
+    const fly = c === null ? 0 : smooth(0.15, 1.8, c) * (1 - smooth(3, 3.9, c));
+    return {
+      dx: 0.07 * drift + 0.12 * fly,
+      dy: -0.1 * drift - 0.16 * fly + 0.004 * Math.sin((TAU * t) / 1.8),
+      alpha: alpha * (1 - fly),
+    };
+  }
+  return {};
+};
+// The banana rocks like a cradle, a smile lying down. On find it rocks wide,
+// squashes on its back and settles.
+RIG_MOTION.banana = (part, t, c) => {
+  if (part === 'banana') {
+    const squash = c === null ? 0 : 0.08 * bump(c, 1.1, 0.22);
+    return { angle: 3.5 * Math.sin((TAU * t) / 3.1) + wobble(c, 0, 14, 1.3, 0.9), sy: 1 - squash, scale: 1 + 0.4 * squash };
+  }
+  if (part === 'glint') return glint(t, c, 2.2);
+  return {};
 };
 
 RIG_MOTION.stone = (part, t, c) => (part === 'glint' ? glint(t, c, 0) : {});

@@ -107,6 +107,76 @@ Owner review of the build, 5–6 December 2026:
     `audio/cues.json`) are written but not generated yet (the ElevenLabs account had a payment
     issue); the buttons keep `ui-wood` until the owner picks takes.
 
+15. **A middle row of four classic treasures** (owner, 9 December 2026, from eight candidates;
+    the recommended set). Up close the collection was two rows of four with an empty band of
+    parchment between them, on the screen the trailer ends on. Four classic treasures in the
+    colours and shapes the set lacked (green, pink, white, lemon yellow; ball, star, lollipop,
+    crescent) become the middle row, so the classics read 3 × 4 = 12 (Giganto's three stay in
+    his box). Like every classic treasure, each is wished for by two different friends (so every
+    friend now has six wishes), and each has a small secret:
+    - **Arbuz / Watermelon**, Dudek and Czupur: a striped green ball whose cut wedge peeks out to
+      show the pink inside; on find it pops out, turns once and clicks back.
+    - **Rozgwiazda / Starfish**, Rudzia and Miłka: a raspberry-pink star that turns slowly and
+      waves one arm (the arm only lifts, at most 16°: lowering it would show the body's edge);
+      on find a cartwheel and a bigger wave.
+    - **Dmuchawiec / Dandelion**, Czupur and Dudek: a white puff on a stem; now and then one seed
+      drifts away and a new one grows back; on find the seed flies off and the ball puffs up.
+    - **Banan / Banana**, Miłka and Rudzia ("a smile that fell off a tree"): rocks like a cradle;
+      on find a big rock and a squash.
+    The second wish per treasure and the "flip to a frown" banana idea from the candidates were
+    changed while building (the rule that two friends wish for each treasure; a frown needs a
+    second painted banana and reads as sad).
+    Same pipeline and gates as the strawberry: Codex masters on the shared kit references
+    (owner approves), then parts as edits, registration, `tools/art/rigs.py`; voice lines and a
+    find sound through `tools/audio`. They switch on only with their art (`treasureHasArt`), and
+    the game must load no slower on a tablet than before (baseline 9 December 2026, the
+    `tools/dev/load-time.mjs` profile: welcome ≈ 3.4 s, drawable ≈ 3.7 s, 4.93 MB). Rejected:
+    raspberry (reads as the strawberry in silhouette), clover (green on the green nest); kept as
+    alternatives: glowing mushroom, egg, pumpkin, pineapple.
+    **Load, as built:** the treasure stills are no longer preloaded at boot. Each maze fetches its
+    own still (Phaser) and releases the earlier ones; the collection's images come with the first
+    maze or when the collection opens. Measured 9 December 2026, the same profile, two series of
+    three runs on a loaded machine: before 4.93 MB, welcome 3.7–4.3 s, drawable 4.2–5.2 s; after
+    4.77 MB, welcome 3.5–4.0 s, drawable 4.2–5.0 s. The painted parts atlas grew to two pages
+    (743 KB). The voice budget per language rose from 2.5 to 2.75 MB: voices are cached in the
+    background after play starts, not on the way to the first screen.
+
+16. **The collection is a board standing in its own scene** (owner, 9 December 2026). The old
+    collection was one painting (board, frame and jungle in one plate, cover-fitted), with the
+    content and the close button laid over it on their own: the space above the title changed
+    from screen to screen, the parchment ran on below the bottom rail (the sand under it had the
+    same colour), and the close button sat on the board on one screen and in the air on another.
+    Now:
+    - the **scene** is its own painting, one per orientation (`collection-scene-v1.png`,
+      `collection-scene-portrait-v1.png`): sky, cliffs and the waterfall above, a green clearing
+      below, so the board visibly ends;
+    - the **board** is a painted 9-slice (`collection-board-v1.png`, flower clusters only in the
+      corners, plain rails that stretch) sized to the screen: sky above it, the clearing below,
+      the same inset from its frame to the title on every screen; on phones it fills almost
+      the whole screen;
+    - the **close button** is part of the board: on its top-right frame corner (inside the
+      corner on phones), and the title keeps clear of it;
+    - with "Kolejna przygoda" (the reward journey), the board keeps clear of the button as it
+      really is after its label is fitted (measured unseen before it appears, and the host's
+      place is kept from the first frame, so the board never moves). Equal side rails first;
+      if they leave it too narrow, each rail only as wide as what it keeps clear (the friend on
+      the left, the button on the right); on a landscape phone a band along the bottom instead,
+      and that low board lays the
+      classics out in two rows of six with Giganto's three side by side (the only screen
+      without three rows of four).
+    - on a phone in portrait the title keeps one step to the treasures and Giganto's box
+      stands on the bottom rail.
+    The scene and the board come with the nests 3 s into the first maze (after its own treasure),
+    or at once when the collection is opened first; never at boot. The middle of each scene,
+    always under the board, is exported softened (`soften_centre` in `tools/art/extract.py`):
+    the same look at about two thirds of the bytes. Budgets (unit test): each scene ≤ 260 KB,
+    the board ≤ 200 KB; every image the game draws is precached for offline play (a test checks
+    the service worker's exclusion list). The one-piece HD plate (`collection-hd.webp`) is gone.
+    Pre-release review, 9 December 2026: no secrets or private data; first screen ~260 KB
+    lighter; final tablet profile welcome ≈ 2.9 s (was ≈ 3.4 s), drawable ≈ 3.2 s (was ≈ 3.7 s).
+    GPU memory has little headroom (≈ 95.5 of 96 MiB at the quest intro): the next rigged art
+    should load per maze instead of in the boot atlas.
+
 Everything else in section 4a (code only) is approved to build. New art in 4b other than A1/A3/A6
 follows the same rule: pilot, then owner review.
 

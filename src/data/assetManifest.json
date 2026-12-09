@@ -692,6 +692,34 @@
    "bytes": 30134,
    "sourceSha256": "6905f132ec9b25d04a77d6f98009ccfbe1b58e96a6b235b7270afdc5a6ba3c04"
   },
+  "watermelon": {
+   "image": "assets/treasures/watermelon.webp",
+   "width": 320,
+   "height": 312,
+   "bytes": 32544,
+   "sourceSha256": "d4a4faa615ae5b38b5dd70c12739ef0e0a7303a6e150a940df4115cbc46f642c"
+  },
+  "starfish": {
+   "image": "assets/treasures/starfish.webp",
+   "width": 320,
+   "height": 305,
+   "bytes": 21416,
+   "sourceSha256": "1f91582c398154163092de9bc04b9aac7fa6ed9165210eab43d3bddaff963cf9"
+  },
+  "dandelion": {
+   "image": "assets/treasures/dandelion.webp",
+   "width": 230,
+   "height": 320,
+   "bytes": 30196,
+   "sourceSha256": "6d3a859fb9d4d68d876b512132bd1bb61d54cc43aae386419e448614698aceaf"
+  },
+  "banana": {
+   "image": "assets/treasures/banana.webp",
+   "width": 320,
+   "height": 172,
+   "bytes": 12958,
+   "sourceSha256": "0d728493b600f525081c25f897ed190f78bdd6d358f82bfdb70d5a3646dcda80"
+  },
   "amber": {
    "image": "assets/treasures/amber.webp",
    "width": 268,
@@ -856,6 +884,12 @@
    "height": 191,
    "bytes": 16818,
    "sourceSha256": "d8fb74fef129d9891fce66121b83110a90cc4deeef3e81298b4ab7c8302c38bd"
+  },
+  "collection-board": {
+   "image": "assets/ui/collection-board.webp",
+   "width": 1536,
+   "height": 1024,
+   "bytes": 186660
   }
  },
  "backgrounds": {
@@ -870,8 +904,15 @@
    "image": "assets/bg/collection.webp",
    "width": 1536,
    "height": 1024,
-   "bytes": 88516,
-   "sourceSha256": "113622409fb59dddceed8229b1b3d1219a083ddb71903c1859b207e5374a9925"
+   "bytes": 238212,
+   "sourceSha256": "8a210acdd9e2a8411af0bc83f242a036c5137481f83344e1f9e25b49298f6c39"
+  },
+  "collectionPortrait": {
+   "image": "assets/bg/collection-portrait.webp",
+   "width": 1024,
+   "height": 1536,
+   "bytes": 197168,
+   "sourceSha256": "6aedeba30f178ec43f9a519b63907349a0ca5f475e26f0fff562f6a2b2134804"
   },
   "ground": {
    "image": "assets/bg/ground.webp",
@@ -885,17 +926,11 @@
    "width": 2400,
    "height": 1600,
    "bytes": 452744
-  },
-  "collectionHd": {
-   "image": "assets/bg/collection-hd.webp",
-   "width": 2400,
-   "height": 1600,
-   "bytes": 410648
   }
  },
  "rigs": {
   "atlas": "assets/rigs/rig-parts.json",
-  "decodedBytes": 15024912,
+  "decodedBytes": 19125208,
   "assets": {
    "coconut": {
     "canvas": [
@@ -1301,6 +1336,169 @@
        185.77
       ],
       "opacity": 0.55
+     }
+    ]
+   },
+   "watermelon": {
+    "canvas": [
+     481,
+     481
+    ],
+    "origin": [
+     241.25,
+     247.57
+    ],
+    "size": [
+     320.0,
+     311.95
+    ],
+    "parts": [
+     {
+      "name": "body",
+      "frame": "watermelon/body",
+      "pivot": [
+       219.21,
+       403.16
+      ],
+      "opacity": 1
+     },
+     {
+      "name": "wedge",
+      "frame": "watermelon/wedge",
+      "pivot": [
+       275.54,
+       206.56
+      ],
+      "opacity": 1
+     },
+     {
+      "name": "glint",
+      "frame": "watermelon/glint",
+      "pivot": [
+       131.07,
+       204.65
+      ],
+      "opacity": 0.7
+     }
+    ]
+   },
+   "starfish": {
+    "canvas": [
+     398,
+     398
+    ],
+    "origin": [
+     198.69,
+     190.6
+    ],
+    "size": [
+     320.0,
+     305.09
+    ],
+    "parts": [
+     {
+      "name": "body",
+      "frame": "starfish/body",
+      "pivot": [
+       180.46,
+       209.32
+      ],
+      "opacity": 1
+     },
+     {
+      "name": "arm",
+      "frame": "starfish/arm",
+      "pivot": [
+       259.43,
+       195.04
+      ],
+      "opacity": 1
+     },
+     {
+      "name": "glint",
+      "frame": "starfish/glint",
+      "pivot": [
+       146.2,
+       150.64
+      ],
+      "opacity": 0.75
+     }
+    ]
+   },
+   "dandelion": {
+    "canvas": [
+     366,
+     366
+    ],
+    "origin": [
+     186.25,
+     185.67
+    ],
+    "size": [
+     230.15,
+     320.0
+    ],
+    "parts": [
+     {
+      "name": "stem",
+      "frame": "dandelion/stem",
+      "pivot": [
+       172.98,
+       344.5
+      ],
+      "opacity": 1
+     },
+     {
+      "name": "puff",
+      "frame": "dandelion/puff",
+      "pivot": [
+       171.81,
+       123.39
+      ],
+      "opacity": 1
+     },
+     {
+      "name": "seed",
+      "frame": "dandelion/seed",
+      "pivot": [
+       279.16,
+       51.34
+      ],
+      "opacity": 1
+     }
+    ]
+   },
+   "banana": {
+    "canvas": [
+     366,
+     366
+    ],
+    "origin": [
+     180.75,
+     192.88
+    ],
+    "size": [
+     320.0,
+     172.42
+    ],
+    "parts": [
+     {
+      "name": "banana",
+      "frame": "banana/banana",
+      "pivot": [
+       180.89,
+       278.21
+      ],
+      "opacity": 1
+     },
+     {
+      "name": "glint",
+      "frame": "banana/glint",
+      "pivot": [
+       161.9,
+       183.82
+      ],
+      "opacity": 0.7
      }
     ]
    },
@@ -2182,5 +2380,5 @@
    "bytes": 15130
   }
  },
- "totalBytes": 13337956
+ "totalBytes": 13557946
 }

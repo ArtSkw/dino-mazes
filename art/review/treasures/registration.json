@@ -714,6 +714,218 @@
           ]
         }
       ]
+    },
+    "watermelon": {
+      "canvas": [
+        1254,
+        1254
+      ],
+      "parts": [
+        {
+          "name": "body",
+          "pivot": [
+            572,
+            1052
+          ],
+          "opacity": 1,
+          "nativeToCanvas": [
+            1.0,
+            0,
+            0,
+            1.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "name": "wedge",
+          "pivot": [
+            719,
+            539
+          ],
+          "opacity": 1,
+          "nativeToCanvas": [
+            1.0,
+            0,
+            0,
+            1.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "name": "glint",
+          "pivot": [
+            342,
+            534
+          ],
+          "opacity": 0.7,
+          "nativeToCanvas": [
+            1.0,
+            0,
+            0,
+            1.0,
+            0.0,
+            0.0
+          ]
+        }
+      ],
+      "note": "Middle row, 9 Dec 2026: parts registered by register_row2.py (measured scale + offset)."
+    },
+    "starfish": {
+      "canvas": [
+        1254,
+        1254
+      ],
+      "parts": [
+        {
+          "name": "body",
+          "pivot": [
+            569,
+            660
+          ],
+          "opacity": 1,
+          "nativeToCanvas": [
+            1.0,
+            0,
+            0,
+            1.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "name": "arm",
+          "pivot": [
+            818,
+            615
+          ],
+          "opacity": 1,
+          "nativeToCanvas": [
+            1.0,
+            0,
+            0,
+            1.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "name": "glint",
+          "pivot": [
+            461,
+            475
+          ],
+          "opacity": 0.75,
+          "nativeToCanvas": [
+            1.0,
+            0,
+            0,
+            1.0,
+            0.0,
+            0.0
+          ]
+        }
+      ],
+      "note": "Middle row, 9 Dec 2026: parts registered by register_row2.py (measured scale + offset)."
+    },
+    "banana": {
+      "canvas": [
+        1254,
+        1254
+      ],
+      "parts": [
+        {
+          "name": "banana",
+          "pivot": [
+            619,
+            952
+          ],
+          "opacity": 1,
+          "nativeToCanvas": [
+            1.0,
+            0,
+            0,
+            1.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "name": "glint",
+          "pivot": [
+            554,
+            629
+          ],
+          "opacity": 0.7,
+          "nativeToCanvas": [
+            1.0,
+            0,
+            0,
+            1.0,
+            0.0,
+            0.0
+          ]
+        }
+      ],
+      "note": "Middle row, 9 Dec 2026: parts registered by register_row2.py (measured scale + offset)."
+    },
+    "dandelion": {
+      "canvas": [
+        1254,
+        1254
+      ],
+      "parts": [
+        {
+          "name": "stem",
+          "pivot": [
+            593,
+            1181
+          ],
+          "opacity": 1,
+          "nativeToCanvas": [
+            0.9500000000000001,
+            0,
+            0,
+            0.9500000000000001,
+            31.35,
+            55.35
+          ]
+        },
+        {
+          "name": "puff",
+          "pivot": [
+            589,
+            423
+          ],
+          "opacity": 1,
+          "nativeToCanvas": [
+            1.0,
+            0,
+            0,
+            1.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "name": "seed",
+          "pivot": [
+            957,
+            176
+          ],
+          "opacity": 1,
+          "nativeToCanvas": [
+            0.916,
+            0,
+            0,
+            0.916,
+            80.67,
+            16.67
+          ]
+        }
+      ],
+      "note": "Middle row, 9 Dec 2026: parts registered by register_row2.py (measured scale + offset)."
     }
   }
 }

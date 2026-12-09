@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import manifest from '../../src/data/assetManifest.json';
+import { UNUSED_AT_RUNTIME } from '../../vite.config';
 
 type Atlas = { textures: Array<{ image: string; size: { w: number; h: number }; frames: Array<{ filename: string; trimmed: boolean; sourceSize: { w: number; h: number }; frame: { w: number; h: number } }> }> };
 const ROOT = resolve(__dirname, '../..');
@@ -101,6 +102,29 @@ describe('character atlases (V3)', () => {
   });
 });
 
+describe('offline and size (9 December 2026)', () => {
+  it('every image the game draws is precached for offline play (none matches UNUSED_AT_RUNTIME)', () => {
+    const images: string[] = [];
+    const walk = (v: unknown, key: string): void => {
+      if (typeof v === 'string' && key === 'image' && /\.webp$/.test(v)) images.push(v);
+      else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) walk(x, k);
+    };
+    // The cream pill is the one UI plate the game no longer uses.
+    const ui = Object.fromEntries(Object.entries((manifest as unknown as { ui: Record<string, unknown> }).ui).filter(([k]) => k !== 'cream-pill'));
+    walk({ ...manifest, ui }, '');
+    expect(images.length).toBeGreaterThan(30);
+    for (const img of images) expect(UNUSED_AT_RUNTIME.some((re) => re.test(img)), img).toBe(false);
+  });
+
+  it('the collection scene and board stay within their budgets', () => {
+    const m = manifest as unknown as { backgrounds: Record<string, { image: string } | undefined>; ui: Record<string, { image: string } | undefined> };
+    const size = (a: { image: string } | undefined): number => (a ? readFileSync(resolve(ROOT, 'public', a.image)).length : 0);
+    expect(size(m.backgrounds['collection'])).toBeLessThanOrEqual(260 * 1024);
+    expect(size(m.backgrounds['collectionPortrait'])).toBeLessThanOrEqual(260 * 1024);
+    expect(size(m.ui['collection-board'])).toBeLessThanOrEqual(200 * 1024);
+  });
+});
+
 describe('GPU memory per screen (PRD §9: ≤ 96 MiB)', () => {
   it('counts the parts atlas', () => {
     expect((manifest as { rigs?: { decodedBytes?: number } }).rigs?.decodedBytes).toBeGreaterThan(0);
@@ -112,7 +136,9 @@ describe('GPU memory per screen (PRD §9: ≤ 96 MiB)', () => {
     img(manifest.backgrounds.jungle) +
     img(manifest.backgrounds.ground) +
     Object.values(manifest.foliage).reduce((a, v) => a + img(v), 0) +
-    Object.values(manifest.treasures).reduce((a, v) => a + img(v), 0) +
+    // Treasure stills: the maze's own, one in flight to the collection and one that arrived late
+    // after the maze changed (scene.ts releaseStills frees the rest).
+    Object.values(manifest.treasures).map(img).sort((a, b) => b - a).slice(0, 3).reduce((a, v) => a + v, 0) +
     // The painted parts of the treasures and the butterfly (one atlas, loaded at boot).
     ((manifest as { rigs?: { decodedBytes?: number } }).rigs?.decodedBytes ?? 0);
   const BOARD = 2048 * 2048 * 4; // painted maze texture, capped at 2048 px

@@ -24,8 +24,10 @@ character and episode pages of the [Gigantosaurus fan wiki](https://gigantosauru
 
 ## Treasures and their stories
 
-Eight classic treasures are found with the friends, three only with Giganto (owner requests,
-14 October 2026). The strawberry is Dudek's sweet find and Rudzia's little science question
+Twelve classic treasures are found with the friends, three only with Giganto (owner requests,
+14 October 2026; the middle row of watermelon, starfish, dandelion and banana, 9 December 2026,
+[TRAILER_POLISH.md](TRAILER_POLISH.md) decision 15: Czupur blows the dandelion with his trumpet
+crest, "tuuu"; Miłka's banana is "a smile that fell off a tree"). The strawberry is Dudek's sweet find and Rudzia's little science question
 (why does it wear its seeds outside?). The new ones tie into the series: Miłka's favourite paintbrush once fell apart
 (so she makes one from a feather), Arek / Archie is a bird who cannot fly (Czupur wants to try with
 a feather), and the rare Giga Flower blooms in the series; amber with a leaf inside and a crystal

@@ -11,8 +11,11 @@
 export type Lang = 'pl' | 'en';
 export type Localized = Record<Lang, string>;
 export type CharacterId = 'bill' | 'tiny' | 'mazu' | 'rocky' | 'giganto';
-/** Eight classic treasures found with the friends, three found only with Giganto. */
-export type TreasureId = 'coconut' | 'nut' | 'flower' | 'stone' | 'shell' | 'berries' | 'feather' | 'strawberry' | 'amber' | 'gigaflower' | 'crystal';
+/** Twelve classic treasures found with the friends, three found only with Giganto. */
+export type TreasureId =
+  | 'coconut' | 'nut' | 'flower' | 'stone' | 'shell' | 'berries' | 'feather' | 'strawberry'
+  | 'watermelon' | 'starfish' | 'dandelion' | 'banana'
+  | 'amber' | 'gigaflower' | 'crystal';
 /**
  * Maze difficulty. 'easy' is only the fixed first (tutorial) maze; generated
  * mazes start at 'hard' and step up automatically (see LEVELS in maze.ts).
