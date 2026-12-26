@@ -81,6 +81,9 @@ interface Fish {
   speed: number;
   phase: number;
   restUntil: number;
+  /** 1 near the surface, 0 too deep to see: it turns round down there. */
+  up: number;
+  turning: boolean;
 }
 
 /** For tests: what is alive, and what each lizard is doing. */
@@ -266,9 +269,14 @@ class WallLayer {
     body.setScale(k);
     tail.setScale(k);
     const at = L.nodes[from] as Point;
-    const box = s.add.container(at.x, at.y, [tail, body]).setAlpha(0.78);
+    const box = s.add.container(at.x, at.y, [tail, body]);
+    // It starts along the water, not across it.
+    const heading = rand(0, TAU);
+    const behind = L.nodes[L.wander(from, heading)] ?? at;
+    const run = Math.hypot(behind.x - at.x, behind.y - at.y) || 1;
+    const tailAt = { x: at.x + ((behind.x - at.x) / run) * FISH_LENGTH, y: at.y + ((behind.y - at.y) / run) * FISH_LENGTH };
     this.box.add(box);
-    this.fish.push({ box, tail, way: [], at: { ...at }, tailAt: { x: at.x - 0.2, y: at.y }, from, heading: rand(0, TAU), speed: 0, phase: rand(0, TAU), restUntil: 0 });
+    this.fish.push({ box, tail, way: [], at: { ...at }, tailAt, from, heading, speed: 0, phase: rand(0, TAU), restUntil: 0, up: 0, turning: false });
   }
 
   private swim(f: Fish, now: number, dt: number, tip: Point | null): void {
@@ -276,7 +284,11 @@ class WallLayer {
     if (!L) return;
     // The line draws them along: they take the water beside it.
     const chase = tip && Math.hypot(tip.x - f.at.x, tip.y - f.at.y) < 4.5 ? L.nearest(tip) : -1;
-    if (chase >= 0 && f.way[f.way.length - 1] !== chase) f.way = L.route(f.from, chase);
+    if (chase >= 0 && chase !== f.from && f.way[f.way.length - 1] !== chase) {
+      // Half way along a channel it first swims to its end: straight to the new point would be across the sand.
+      const ahead = f.way[0];
+      f.way = ahead === undefined ? L.route(f.from, chase) : [ahead, ...L.route(ahead, chase)];
+    }
     if (!f.way.length && now > f.restUntil) {
       const next = L.wander(f.from, f.heading);
       if (next >= 0) f.way = [next];
@@ -288,8 +300,18 @@ class WallLayer {
     const dx = goal.x - f.at.x;
     const dy = goal.y - f.at.y;
     const d = Math.hypot(dx, dy);
+    // The way back lies behind it: it sinks, and comes up in the same place facing the other way.
+    if (d > 0.03 && (dx * Math.cos(f.heading) + dy * Math.sin(f.heading)) / d < -0.3) f.turning = true;
+    f.up = Math.min(1, Math.max(0, f.up + (f.turning ? -dt / 0.16 : dt / 0.26)));
+    if (f.turning) f.speed = 0;
+    if (f.turning && f.up === 0) {
+      [f.at, f.tailAt] = [f.tailAt, f.at];
+      f.turning = false;
+    }
     const step = f.speed * dt;
-    if (d <= Math.max(step, 0.03)) {
+    if (f.turning) {
+      // Waits where it is.
+    } else if (d <= Math.max(step, 0.03)) {
       const reached = f.way.shift();
       if (reached !== undefined) f.from = reached;
     } else {
@@ -303,7 +325,7 @@ class WallLayer {
     f.heading = Math.atan2(f.at.y - f.tailAt.y, f.at.x - f.tailAt.x);
     f.phase += dt * (3 + f.speed * 9);
     const wag = Math.sin(f.phase);
-    f.box.setPosition((f.at.x + f.tailAt.x) / 2, (f.at.y + f.tailAt.y) / 2).setRotation(f.heading + wag * 0.05);
+    f.box.setPosition((f.at.x + f.tailAt.x) / 2, (f.at.y + f.tailAt.y) / 2).setRotation(f.heading + wag * 0.05).setAlpha(0.78 * f.up);
     f.tail.setRotation(-wag * (0.25 + 0.2 * Math.min(1, f.speed)));
   }
 

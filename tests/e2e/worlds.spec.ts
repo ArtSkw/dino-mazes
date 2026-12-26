@@ -89,6 +89,45 @@ test.describe('worlds behind ?world= (dev server only)', () => {
     });
   }
 
+  test('shallows: the fish follow the line and never cross the sand', async ({ page }) => {
+    await page.goto('?test&world=shallows');
+    await settled(page, 'welcome');
+    await page.getByRole('button', { name: 'Graj' }).click({ force: true });
+    await settled(page, 'intro');
+    await page.getByRole('button', { name: 'Szukajmy' }).click({ force: true });
+    await settled(page, 'play');
+    await page.evaluate(() => {
+      type Fish = { at: Pt; tailAt: Pt };
+      type Layer = { fish: Fish[]; isWater(x: number, y: number): boolean };
+      const seen = { frames: 0, dry: 0, swum: 0 };
+      const last: Pt[] = [];
+      const frame = (): void => {
+        const { life } = window.__dino.game.scene.getScene('game') as unknown as { life: { layers: Layer[] } | null };
+        for (const l of life?.layers.slice(0, 1) ?? []) {
+          l.fish.forEach((f, k) => {
+            const middle = { x: (f.at.x + f.tailAt.x) / 2, y: (f.at.y + f.tailAt.y) / 2 };
+            seen.frames++;
+            if ([f.at, f.tailAt, middle].some((p) => !l.isWater(p.x, p.y))) seen.dry++;
+            if (last[k]) seen.swum += Math.hypot(middle.x - last[k].x, middle.y - last[k].y);
+            last[k] = middle;
+          });
+        }
+        requestAnimationFrame(frame);
+      };
+      requestAnimationFrame(frame);
+      (window as unknown as { __fish: typeof seen }).__fish = seen;
+    });
+    const [start, ...rest] = await wayIn(page);
+    await page.mouse.move(start!.x, start!.y);
+    await page.mouse.down();
+    for (const p of rest.slice(0, -1)) await page.mouse.move(p.x, p.y, { steps: 24 });
+    await page.waitForTimeout(1500);
+    const seen = await page.evaluate(() => (window as unknown as { __fish: { frames: number; dry: number; swum: number } }).__fish);
+    expect(seen.frames).toBeGreaterThan(100);
+    expect(seen.swum, 'they do swim').toBeGreaterThan(1);
+    expect(seen.dry).toBe(0);
+  });
+
   test('a new world opens empty: the friend, then the quest, and "Szukajmy!" works from its first moment', async ({ page }) => {
     await page.goto('?test&world=shallows');
     await settled(page, 'welcome');
