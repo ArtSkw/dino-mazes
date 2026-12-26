@@ -103,6 +103,13 @@ describe.each(FRIENDS)('puppet motion: %s', (id) => {
   const { rig } = sheetOf(id);
   const [, H] = rig.canvas;
 
+  it('slows down before its limits: no spring runs into one and stops dead', () => {
+    const motor = new Motor(id, 3);
+    restless(motor, 1 / 60, 240, (p) => {
+      for (const v of [p.low / (limit.bend / 2), p.high / (limit.bend / 2), p.stretch / (p.stretch > 0 ? limit.stretch : limit.dip), p.iris / limit.iris]) expect(Math.abs(v)).toBeLessThan(1);
+    });
+  });
+
   it('keeps every limit, whatever he is asked to follow', () => {
     restless(new Motor(id, 3), 1 / 60, 120, (p) => {
       expect(Math.abs(p.low + p.high)).toBeLessThanOrEqual(limit.bend + 1e-9);
@@ -144,7 +151,13 @@ describe.each(FRIENDS)('puppet motion: %s', (id) => {
       const peak = speed.indexOf(Math.max(...speed));
       expect(Math.min(...speed.slice(0, peak + 1))).toBeGreaterThan(-1e-3);
       for (let i = 1; i <= peak; i++) expect(speed[i]!).toBeGreaterThan(speed[i - 1]! - 1e-4);
-      for (let i = peak + 1; i < speed.length; i++) expect(speed[i]!).toBeLessThan(speed[i - 1]! + 1e-4);
+      const there = speed.findIndex((v, i) => i > peak && v <= 0);
+      const end = there < 0 ? speed.length : there;
+      for (let i = peak + 1; i < end; i++) expect(speed[i]!).toBeLessThan(speed[i - 1]! + 1e-4);
+      // Then it stays; only a springy neck swings back, by no more than its spring gives (and the sway).
+      const [zeta] = moves.spring;
+      const most = Math.max(...path);
+      expect(most - Math.min(...path.slice(end - 1))).toBeLessThan(moves.sway / 4 + most * Math.exp((-Math.PI * zeta) / Math.sqrt(1 - zeta * zeta)));
     }
   });
 
@@ -174,10 +187,10 @@ describe.each(FRIENDS)('puppet motion: %s', (id) => {
     motor.step(1 / 60);
     for (const k of Object.keys(REST) as Array<keyof Pose>) expect(motor.pose[k]).toBeCloseTo(0, 12);
     motor.wake();
-    // The first frame back is a twentieth of any movement at most.
+    // The first frame back is a twentieth of any movement at most; eyes may dart, a tenth.
     const most = furthest(moves)[0]!;
     const first = { ...motor.step(1 / 60) };
-    for (const k of Object.keys(REST) as Array<keyof Pose>) expect(Math.abs(first[k]), k).toBeLessThan(most[k] / 20);
+    for (const k of Object.keys(REST) as Array<keyof Pose>) expect(Math.abs(first[k]), k).toBeLessThan(most[k] / (k.startsWith('eye') ? 10 : 20));
   });
 
   it('comes back from a stretched neck without a spike of speed', () => {
@@ -185,8 +198,8 @@ describe.each(FRIENDS)('puppet motion: %s', (id) => {
     motor.look = { bend: moves.reach * 0.7, rise: 0, eyeX: limit.eye * 0.75, eyeY: 0 };
     motor.eager = true;
     for (let i = 0; i < 120; i++) motor.step(1 / 60);
-    const at = (): number => bendPoint(rig, motor.pose, rig.spine.x, 0).y;
-    const far = Math.abs(at() - bendPoint(rig, REST, rig.spine.x, 0).y);
+    const at = (): { x: number; y: number } => bendPoint(rig, motor.pose, rig.spine.x, 0);
+    const far = dist(at(), bendPoint(rig, REST, rig.spine.x, 0));
     const ms = motor.restMs();
     expect(ms).toBeGreaterThan(moves.restMs[1] * 0.6);
     motor.toRest(ms);
@@ -194,7 +207,7 @@ describe.each(FRIENDS)('puppet motion: %s', (id) => {
     let peak = 0;
     for (let t = 0; t < ms / 1000; t += 1 / 120) {
       motor.step(1 / 120);
-      peak = Math.max(peak, Math.abs(at() - last) * 120);
+      peak = Math.max(peak, dist(at(), last) * 120);
       last = at();
     }
     // A move that swells and dies away peaks at about twice its average speed.
@@ -312,20 +325,15 @@ describe('puppet files', () => {
   it.each(FRIENDS)('%s: has every layer at both sizes, within the 2048 px edge', (id) => {
     const sheet = sheetOf(id);
     const names = new Set(sheet.frames.map((f) => f.filename));
-    const layers = ['plate', ...['iris', 'rim', 'idle-03', 'idle-04', 'idle-05'].flatMap((n) => [`${n}-l`, `${n}-r`])];
+    const layers = ['plate', ...['iris', 'rim', 'idle-03', 'idle-04', 'idle-05'].flatMap((n) => Object.keys(sheet.rig.eyes).map((side) => `${n}-${side}`))];
     for (const n of layers) for (const s of ['', '@2']) expect(names, n + s).toContain(n + s);
     expect(Math.max(sheet.size.w, sheet.size.h)).toBeLessThanOrEqual(2048);
   });
 
-  // Relative on purpose: that count leaves out the HD backdrop and the reward chest, so a tablet at
-  // 2x really holds more than it says (Tiny in play: 99.3 MiB painted, 100.5 MiB as a puppet).
-  it('cost no more memory than the painted friends the 96 MiB budget is counted on (assets.test.ts)', () => {
-    const bytes = (id: string): number => sheetOf(id).size.w * sheetOf(id).size.h * 4;
-    const play = (id: string, idle: number): number => idle + painted[id]!.decodedBytes.wave + painted[id]!.decodedBytes.more;
-    const worst = Math.max(...Object.keys(painted).map((id) => play(id, painted[id]!.decodedBytes.idle)));
-    for (const id of FRIENDS) expect(play(id, bytes(id)), id).toBeLessThanOrEqual(worst);
-    // The welcome screen holds all five at once.
-    expect(FRIENDS.reduce((n, id) => n + bytes(id) - painted[id]!.decodedBytes.idle, 0)).toBeLessThanOrEqual(0);
+  it.each(FRIENDS)('%s: takes no more memory than the painted idle frames it replaces', (id) => {
+    const { size, rig } = sheetOf(id);
+    expect(rig.decodedBytes).toBe(size.w * size.h * 4);
+    expect(rig.decodedBytes).toBeLessThanOrEqual(painted[id]!.decodedBytes.idle);
   });
 
   it.each(FRIENDS)('%s: still holds the painted corner frames the collection copies from the idle atlas', (id) => {

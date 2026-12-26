@@ -36,7 +36,7 @@
  * The eye patch follows the sprite every frame (position, scale, rotation,
  * origin, flip, alpha, tint, visibility; depth + 0.01).
  *
- * Puppet (puppet.ts; Dudek, the others to follow): the plate is a mesh that breathes,
+ * Puppet (puppet.ts; Dudek, the others behind a dev switch): the plate is a mesh that breathes,
  * watches and blinks by itself; the sprite stays the scene's handle (place,
  * size, tweens) and is not drawn meanwhile. Every painted reaction starts from
  * the puppet's rest pose, where the mesh is the painted plate. The turn to the
@@ -195,7 +195,7 @@ export class CharacterActor {
     const now = scene.time.now;
     this.lastTick = now;
     this.nextBlinkAt = now + 600 + Math.random() * 2500;
-    this.nextGlanceAt = now + nextGlanceDelay(Math.random);
+    this.nextGlanceAt = now + this.glanceDelay();
     if (tier === 'stage') this.fetchStageExtra();
     scene.events.on('postupdate', this.onPostUpdate);
     scene.events.once('shutdown', () => this.destroy());
@@ -361,7 +361,7 @@ export class CharacterActor {
   glance(): void {
     if (this.destroyed || this.reduced || this.current !== 'idle' || this.sleeping || this.playing) return;
     this.lookAside();
-    this.nextGlanceAt = this.scene.time.now + nextGlanceDelay(Math.random);
+    this.nextGlanceAt = this.scene.time.now + this.glanceDelay();
   }
 
   /** Puppet only: what the child draws, asked once a frame. */
@@ -598,22 +598,28 @@ export class CharacterActor {
     return [...oneBlink(lead, puppet.lid, this.scene.time.now - this.blinkedAt), ...rest.filter((s) => s.ms > 0)];
   }
 
+  private glanceDelay(): number {
+    return nextGlanceDelay(Math.random) * (this.puppet?.motor.moves.pace ?? 1);
+  }
+
   /** The idle glance: painted frames, or the puppet's own neck and eyes behind a blink. */
   private lookAside(): void {
     if (!this.puppet) {
       this.playIdleClip('glance', glanceSteps(Math.random, this.tier));
       return;
     }
-    this.puppet.motor.glance(Math.random() < 0.7 ? 1 : -1, (GLANCE.holdMin + Math.random() * (GLANCE.holdMax - GLANCE.holdMin)) / 1000);
+    const { motor } = this.puppet;
+    motor.glance(Math.random() < 0.7 ? 1 : -1, ((GLANCE.holdMin + Math.random() * (GLANCE.holdMax - GLANCE.holdMin)) / 1000) * motor.moves.pace);
     this.playIdleClip('blink', this.puppetBlink());
   }
 
   private puppetBlink(): Step[] {
     const b = PUPPET_BLINK;
+    const k = this.puppet?.motor.moves.blink ?? 1;
     return [
-      { frame: PLATE, eyes: 'idle-03', ms: b.half },
-      { frame: PLATE, eyes: 'idle-04', ms: b.closed },
-      { frame: PLATE, eyes: 'idle-05', ms: b.opening },
+      { frame: PLATE, eyes: 'idle-03', ms: b.half * k },
+      { frame: PLATE, eyes: 'idle-04', ms: b.closed * k },
+      { frame: PLATE, eyes: 'idle-05', ms: b.opening * k },
     ];
   }
 
@@ -793,11 +799,11 @@ export class CharacterActor {
     // The treasure is close: his eyes stay wide open, the cheer's own blink comes next.
     if (this.puppet?.motor.eager) return;
     if (now >= this.nextGlanceAt && now >= this.nextBlinkAt - 400 && !this.puppet?.watching) {
-      this.nextGlanceAt = now + nextGlanceDelay(Math.random);
+      this.nextGlanceAt = now + this.glanceDelay();
       this.nextBlinkAt = now + 1600 + nextBlinkDelay(Math.random);
       this.lookAside();
     } else if (now >= this.nextBlinkAt) {
-      this.nextBlinkAt = now + (this.puppet ? PUPPET_BLINK.min + Math.random() * (PUPPET_BLINK.max - PUPPET_BLINK.min) : nextBlinkDelay(Math.random));
+      this.nextBlinkAt = now + (this.puppet ? (PUPPET_BLINK.min + Math.random() * (PUPPET_BLINK.max - PUPPET_BLINK.min)) * this.puppet.motor.moves.blink : nextBlinkDelay(Math.random));
       this.playIdleClip('blink', this.puppet ? this.puppetBlink() : blinkSteps(Math.random));
     }
   }
@@ -843,7 +849,8 @@ export class CharacterActor {
     const b = breath(now + this.phase);
     const w = ease(this.wBreath);
     const since = now - this.squashAt;
-    const squash = this.pressing && this.puppet ? press(since, this.squashHold, this.puppet.motor.moves.press) : anticipation(since, this.squashHold, this.squashDepth ?? ANTICIPATION.depth);
+    // No press where the friend has none (Giganto before his stomp).
+    const squash = this.pressing && this.puppet ? press(since, this.squashHold, this.squashDepth === 0 ? 0 : this.puppet.motor.moves.press) : anticipation(since, this.squashHold, this.squashDepth ?? ANTICIPATION.depth);
     const stretch = settle(now - this.stretchAt, this.stretchAmount);
     const d = dip(now - this.dipAt);
     const y = 1 + b.y * w + squash + stretch + d;
