@@ -246,32 +246,48 @@ function lizard(): HTMLCanvasElement {
   });
 }
 
-/** A dark gap in the rock, its mouth to the right; it sinks into the stones around it with a soft edge. */
+/**
+ * A lizard's den: a warm hollow with a collar of round stones, open to the
+ * right where the lizard goes in. Lit evenly, because it is laid at any angle.
+ */
 function burrow(): HTMLCanvasElement {
   return sheet(128, 144, (g) => {
-    const gap = (grow: number): void => {
-      g.beginPath();
-      g.moveTo(26 - grow, 76);
-      g.bezierCurveTo(22 - grow, 40 - grow, 52, 20 - grow, 78, 24 - grow);
-      g.bezierCurveTo(98 + grow, 30 - grow, 106 + grow, 52, 104 + grow, 74);
-      g.bezierCurveTo(106 + grow, 98, 94 + grow, 118 + grow, 72, 120 + grow);
-      g.bezierCurveTo(46, 122 + grow, 28 - grow, 104 + grow, 26 - grow, 76);
-      g.closePath();
-    };
     g.save();
-    g.shadowColor = 'rgba(70, 22, 10, 0.9)';
-    g.shadowBlur = 16;
+    g.shadowColor = 'rgba(70, 22, 10, 0.8)';
+    g.shadowBlur = 12;
     g.fillStyle = '#6e3220';
-    gap(1);
+    g.beginPath();
+    g.ellipse(66, 72, 40, 44, 0, 0, Math.PI * 2);
     g.fill();
     g.restore();
-    const dark = g.createRadialGradient(56, 74, 8, 66, 72, 52);
-    dark.addColorStop(0, '#1b0905');
-    dark.addColorStop(0.65, '#2c1009');
-    dark.addColorStop(1, '#5a2716');
-    g.fillStyle = dark;
-    gap(-3);
+    const hollow = g.createRadialGradient(58, 72, 6, 66, 72, 46);
+    hollow.addColorStop(0, '#43190d');
+    hollow.addColorStop(0.6, '#5a2413');
+    hollow.addColorStop(1, '#8a4326');
+    g.fillStyle = hollow;
+    g.beginPath();
+    g.ellipse(66, 72, 38, 42, 0, 0, Math.PI * 2);
     g.fill();
+    // [angle°, radius of the stone, colour]; the gap around 0° is the way in.
+    const stones: ReadonlyArray<readonly [number, number, string]> = [
+      [58, 13, '#d98a55'], [92, 16, '#e6a570'], [128, 14, '#cf7b48'], [162, 17, '#e09a63'],
+      [200, 14, '#d58450'], [235, 16, '#e6a570'], [270, 14, '#cf7b48'], [303, 13, '#df9760'],
+    ];
+    for (const [deg, r, color] of stones) {
+      const t = (deg * Math.PI) / 180;
+      const x = 66 + Math.cos(t) * 43;
+      const y = 72 + Math.sin(t) * 48;
+      g.beginPath();
+      g.ellipse(x, y, r, r * 0.8, t + Math.PI / 2, 0, Math.PI * 2);
+      const face = g.createRadialGradient(x, y, r * 0.2, x, y, r);
+      face.addColorStop(0, color);
+      face.addColorStop(1, '#a9552f');
+      g.fillStyle = face;
+      g.fill();
+      g.lineWidth = 2.5;
+      g.strokeStyle = '#6e3220';
+      g.stroke();
+    }
   });
 }
 
