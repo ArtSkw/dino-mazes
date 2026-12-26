@@ -78,13 +78,11 @@ describe('what stands and lives on the wall', () => {
     it(`${id}: every single stamp stands whole on the wall, never over a path`, () => {
       const shore = WORLDS[id].board.accents.fit!.shore;
       for (const maze of mazes) {
-        for (const s of stampsOf(id, maze, maze.layoutHash)) {
-          for (let i = 0; i < 24; i++) {
-            const t = (i / 24) * Math.PI * 2;
-            const edge = { x: s.x + (Math.cos(t) * s.size) / 2, y: s.y + (Math.sin(t) * s.size * s.aspect) / 2 };
-            expect(wallRoom(maze, edge), `${s.art} at ${s.x},${s.y}`).toBeGreaterThan(shore - 0.02);
-          }
-        }
+        // One assertion per board: one for each point of each outline takes seconds.
+        const over = stampsOf(id, maze, maze.layoutHash).filter((s) =>
+          Array.from({ length: 24 }, (_, i) => (i / 24) * Math.PI * 2).some((t) => !(wallRoom(maze, { x: s.x + (Math.cos(t) * s.size) / 2, y: s.y + (Math.sin(t) * s.size * s.aspect) / 2 }) > shore - 0.02)),
+        );
+        expect(over).toEqual([]);
       }
     });
   }
