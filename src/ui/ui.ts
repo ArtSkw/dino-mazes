@@ -1092,15 +1092,15 @@ export class Ui implements UiBridge {
       if (place === 'behind') this.curtains.querySelector('.curtain-backing')?.after(s);
       else this.curtains.append(s);
       const shade = place === 'behind' ? 0.92 : getComputedStyle(s).getPropertyValue('--shade') || 0.3;
-      // Two strides, each landing heavily: he sinks a little as the foot comes down.
+      // Two strides (0.24 and 0.62 are the two steps heard, scene.ts `travel`): he sinks a little as the foot comes down.
       s.animate(
         [
-          { offset: 0, opacity: 0, translate: 'calc(12vw - 50%) 3%', easing: 'ease-in-out' },
-          { offset: 0.12, opacity: shade },
-          { offset: 0.22, translate: 'calc(30vw - 50%) -1%', easing: 'ease-in' },
-          { offset: 0.32, translate: 'calc(36vw - 50%) 4%', easing: 'ease-in-out' },
-          { offset: 0.52, translate: 'calc(50vw - 50%) -1%', easing: 'ease-in' },
-          { offset: 0.68, translate: 'calc(58vw - 50%) 4%', easing: 'ease-in-out' },
+          { offset: 0, opacity: 0, translate: 'calc(14vw - 50%) 2%', easing: 'ease-in-out' },
+          { offset: 0.1, opacity: shade },
+          { offset: 0.16, translate: 'calc(25vw - 50%) -1%', easing: 'ease-in' },
+          { offset: 0.24, translate: 'calc(31vw - 50%) 4%', easing: 'ease-in-out' },
+          { offset: 0.5, translate: 'calc(49vw - 50%) -1%', easing: 'ease-in' },
+          { offset: 0.62, translate: 'calc(56vw - 50%) 4%', easing: 'ease-in-out' },
           { offset: 0.88, opacity: shade },
           { offset: 1, opacity: 0, translate: 'calc(90vw - 50%) -1%' },
         ],

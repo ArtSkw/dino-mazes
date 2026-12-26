@@ -74,7 +74,7 @@ export interface StampRule {
 
 /** One pass of colour over a picture, top left to bottom right. */
 export interface Grade {
-  mode: 'color' | 'multiply' | 'soft-light';
+  mode: 'color' | 'multiply' | 'overlay';
   stops: Array<[number, string]>;
 }
 
@@ -390,9 +390,11 @@ export function warmDusk(cold: World): World {
       wash: 'rgba(238, 208, 214, 0.6)',
     },
     grade: {
+      // Overlay: the pale ground turns rosy while the dark leaves keep their green; then half a dusk over both.
       backdrop: [
-        { mode: 'color', stops: [[0, 'rgba(176,132,142,0)'], [0.24, 'rgba(176,132,142,0.5)'], [1, 'rgba(158,122,150,0.6)']] },
-        { mode: 'multiply', stops: [[0, 'rgba(255,238,226,0.6)'], [0.25, 'rgba(255,248,248,0.4)'], [1, 'rgba(250,242,248,0.4)']] },
+        { mode: 'overlay', stops: [[0, 'rgba(122,144,166,0)'], [0.24, 'rgba(122,144,166,0.6)'], [1, 'rgba(120,146,172,0.7)']] },
+        { mode: 'color', stops: [[0, 'rgba(150,132,146,0)'], [0.24, 'rgba(150,132,146,0.3)'], [1, 'rgba(136,120,150,0.36)']] },
+        { mode: 'multiply', stops: [[0, 'rgba(255,238,226,0.6)'], [0.25, 'rgba(250,244,250,0.4)'], [1, 'rgba(240,234,250,0.4)']] },
       ],
       // Half of the cold dusk.
       plants: [
