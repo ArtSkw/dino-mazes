@@ -1,36 +1,78 @@
 /**
- * A friend as a mesh puppet (pilot: Dudek, `?puppet=bill`, dev server only).
+ * A friend as a mesh puppet (docs/TRAILER_POLISH.md decision 18).
  *
  * One sharp painted plate bends along a spine instead of swapping paintings:
- * the chest never moves, the neck curves, the head rides on it as a rigid
- * piece (a face is never stretched), and there is no cut between them, so
- * there is no seam. The irises are their own small images under the painted
- * lid line; the lids are the painted ones (tools/art/puppet.py). Everything is
- * one Mesh2D on one texture.
+ * the base never moves, the neck (or, with no neck, the whole upper body)
+ * curves, the head rides on it as a rigid piece (a face is never stretched),
+ * and there is no cut between them, so there is no seam. The irises are their
+ * own small images under the painted lid line; the lids are the painted ones
+ * (tools/art/puppet.py). Everything is one Mesh2D on one texture.
  *
- * Three parts: where a point of the plate goes for a pose (`bendPoint`), how the
- * pose moves in time (`Motor`), both pure and tested without a game, and the
- * mesh that draws them (`Puppet`), owned by the actor (actor.ts), which still
- * decides what the friend does. Painted reactions take over only from the rest
- * pose, where the mesh is the painting.
+ * One mechanism for every friend; what differs is a rig (what bends, in
+ * puppet.json) and a row in MOVES (how far, in what temper). Three parts:
+ * where a point of the plate goes for a pose (`bendPoint`), how the pose moves
+ * in time (`Motor`), both pure and tested without a game, and the mesh that
+ * draws them (`Puppet`), owned by the actor (actor.ts), which still decides
+ * what the friend does. Painted reactions take over only from the rest pose,
+ * where the mesh is the painting.
  */
 import type Phaser from 'phaser';
 import { nodeNeighbors, nodePos } from '../domain/maze';
 import type { TrailEngine } from '../domain/trail';
 import type { CharacterId, Point } from '../domain/types';
 import { toScreen, type Layout } from '../platform/layout';
-import { PLATE, type Eyes, type Step } from './actorTiming';
+import { passageOf, PLATE, type Eyes, type Step } from './actorTiming';
 import { ASSETS } from './assets';
 
-/** The friend shown as a puppet, or null (always null in production). */
+const DEG = Math.PI / 180;
+
+/** How one friend moves. Her spring is the one she rises on (actorTiming PASSAGES). */
+export interface Moves {
+  /** The furthest any pose goes: the bend and the head's own angle (rad), the neck's stretch and dip,
+   *  the breath (fractions of its length and of the height), the irises' offset and growth. */
+  limit: { bend: number; head: number; stretch: number; dip: number; breath: number; eye: number; iris: number };
+  breathS: number;
+  /** Her own sway: two slow waves that never quite repeat. */
+  sway: number;
+  swayS: readonly [number, number];
+  /** The upper half follows the lower one this late. */
+  lagS: number;
+  /** How much of the bend the head takes back. */
+  counter: number;
+  /** Bend toward a point straight to the side; leaves room for the sway under `limit.bend`. */
+  reach: number;
+  /** She grows or sinks this much toward a point high above or far below. */
+  rise: number;
+  /** The head's tilt in the sympathetic dip. */
+  tilt: number;
+  /** Back to the plate before a painting takes over (ms): from close by, from the furthest pose. */
+  restMs: readonly [number, number];
+  /** The press on the way there: slight, the neck comes down by itself. */
+  press: number;
+}
+
+export const MOVES: Partial<Record<CharacterId, Moves>> = {
+  // Dudek: calm. A long neck that follows, a head that stays level.
+  bill: {
+    limit: { bend: 14 * DEG, head: 8 * DEG, stretch: 0.06, dip: 0.08, breath: 0.015, eye: 0.04, iris: 0.1 },
+    breathS: 3.6, sway: 2.5 * DEG, swayS: [7.2, 11.3], lagS: 0.12, counter: 0.6, reach: 12.5 * DEG, rise: 0.03, tilt: 6 * DEG, restMs: [140, 280], press: 0.015,
+  },
+  // Miłka: light and curious. Her big eyes go first and furthest (the painter moved them 15 % of
+  // their width); the upper body leans a little and tips the heavy head and its frill along.
+  tiny: {
+    limit: { bend: 9 * DEG, head: 4.5 * DEG, stretch: 0.06, dip: 0.08, breath: 0.015, eye: 0.12, iris: 0.1 },
+    breathS: 3, sway: 1.6 * DEG, swayS: [5.3, 8.7], lagS: 0.09, counter: 0.55, reach: 8 * DEG, rise: 0.03, tilt: 3.5 * DEG, restMs: [120, 230], press: 0.02,
+  },
+};
+
+/** On for everyone. The next friend joins with `?puppet=<id>`, on the dev server only, until the owner has seen her. */
+const SHIPPED: readonly CharacterId[] = ['bill'];
 const SWITCH = import.meta.env.DEV && typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('puppet') : null;
-export const PUPPET: CharacterId | null = SWITCH === 'bill' || SWITCH === 'strong' ? 'bill' : null;
-/** `?puppet=strong`: the same motion drawn larger, for the author to compare; the loser goes. */
-const STRONG = SWITCH === 'strong';
+export const PUPPETS: ReadonlySet<CharacterId> = new Set((Object.keys(MOVES) as CharacterId[]).filter((id) => SHIPPED.includes(id) || id === SWITCH));
 
 // The puppet's layers load in place of the painted idle frames, under the same key, so
 // loading and releasing stay as they are (characterTextures.ts) and nothing is held twice.
-if (PUPPET) ASSETS.characters[PUPPET].atlases.idle = `assets/characters/${PUPPET}/puppet/puppet.json`;
+for (const id of PUPPETS) ASSETS.characters[id].atlases.idle = `assets/characters/${id}/puppet/puppet.json`;
 
 // ---------------------------------------------------------------------------
 // The pose, and where it puts each point of the plate
@@ -44,12 +86,12 @@ export interface Rig {
 
 /** Everything that moves; all zero is the painted plate. Angles in radians, + leans right. */
 export interface Pose {
-  /** What the lower and the upper half of the neck add to its bend. */
+  /** What the lower and the upper half of the spine add to its bend. */
   low: number;
   high: number;
   /** The head's own angle on screen. */
   head: number;
-  /** Neck length (fraction): + stretches, − dips. */
+  /** Length of the bending part (fraction): + stretches, − dips. */
   stretch: number;
   /** Rise of everything above the base (fraction of its height). */
   breath: number;
@@ -60,10 +102,6 @@ export interface Pose {
 }
 
 export const REST: Readonly<Pose> = { low: 0, high: 0, head: 0, stretch: 0, breath: 0, eyeX: 0, eyeY: 0, iris: 0 };
-
-const DEG = Math.PI / 180;
-/** The furthest any pose goes (DIRECTION, character pilot). */
-export const LIMIT = { bend: 14 * DEG, head: 8 * DEG, stretch: 0.06, dip: 0.08, breath: 0.015, eye: 0.04, iris: 0.1 } as const;
 
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
 /** Smootherstep: no kink in curvature where a bend starts or ends. */
@@ -131,22 +169,6 @@ export function bendPoint(rig: Rig, p: Pose, x: number, y: number): Point {
   return { x: c.x + d * c.cos, y: c.y + d * c.sin };
 }
 
-/** What `?puppet=strong` may reach: beyond it the neck pinches and the jaw steps out over it. */
-export const STRONG_LIMIT = { bend: 18 * DEG, head: 10 * DEG, stretch: 0.07, dip: 0.095, eye: 0.07 } as const;
-/** A pose drawn larger: 1.6× for everyday movement, easing into STRONG_LIMIT. Rest stays rest. */
-export const amplify = (p: Pose): Pose => {
-  const half = STRONG_LIMIT.bend / 2;
-  return {
-    ...p,
-    low: soft(p.low * 1.6, half),
-    high: soft(p.high * 1.6, half),
-    head: soft(p.head * 1.6, STRONG_LIMIT.head),
-    stretch: soft(p.stretch * 1.3, p.stretch > 0 ? STRONG_LIMIT.stretch : STRONG_LIMIT.dip),
-    eyeX: p.eyeX * 1.75,
-    eyeY: p.eyeY * 1.75,
-  };
-};
-
 // ---------------------------------------------------------------------------
 // Motion
 
@@ -158,32 +180,14 @@ export interface Look {
   eyeY: number;
 }
 
-export const MOTION = {
-  breathS: 3.6,
-  /** The neck's own sway: two slow waves that never quite repeat. */
-  sway: 2.5 * DEG,
-  swayS: [7.2, 11.3],
-  /** The upper neck follows the lower one this late. */
-  lagS: 0.12,
-  /** How much of the neck's bend the head takes back. */
-  counter: 0.6,
-  zeta: 0.8,
-  hz: 1.2,
+/** The same for every friend. */
+const MOTION = {
   /** Irises: two filters of 75 ms, so they start and stop softly 150 ms behind the finger. */
   eyeS: 0.075,
-  /** Bend toward a point straight to the side; leaves room for the sway under LIMIT.bend. */
-  reach: 12.5 * DEG,
-  /** The neck grows or sinks this much toward a point high above or far below. */
-  rise: 0.03,
   /** The sympathetic dip: how long it is held. */
   dipHoldS: 0.6,
-  tilt: 6 * DEG,
   /** Ambient life returns this slowly after a painted reaction. */
   wakeS: 0.9,
-  /** Back to the plate before a painting takes over (ms): from close by, from the furthest pose. */
-  restMs: [140, 280],
-  /** The press on the way there: slight, his neck comes down by itself. */
-  press: 0.015,
 } as const;
 
 /** The blink on the puppet: 120 ms, every 3–6 s. */
@@ -193,9 +197,9 @@ export const PUPPET_BLINK = { half: 33, closed: 50, opening: 37, min: 3000, max:
  * The press before a painted reaction (instead of actorTiming's `anticipation`), for a body already
  * in motion: it starts and lets go from a standstill, deepest when the painting takes over.
  */
-export function press(t: number, holdMs: number): number {
+export function press(t: number, holdMs: number, depth: number): number {
   const down = Math.max(110, holdMs);
-  return -MOTION.press * (t < down ? smooth(t / down) : 1 - smooth((t - down) / 160));
+  return -depth * (t < down ? smooth(t / down) : 1 - smooth((t - down) / 160));
 }
 
 /** His own blink and the one that covers the change to a painting stay at least this far apart (ms). */
@@ -217,7 +221,7 @@ interface Spring {
 }
 
 /** Exact step of a damped spring (ζ < 1) toward `to`: the same path at any frame rate. */
-export function stepSpring(s: Spring, to: number, dt: number, zeta: number = MOTION.zeta, hz: number = MOTION.hz): void {
+export function stepSpring(s: Spring, to: number, dt: number, zeta: number, hz: number): void {
   const w = 2 * Math.PI * hz;
   const wd = w * Math.sqrt(1 - zeta * zeta);
   const e = Math.exp(-zeta * w * dt);
@@ -236,6 +240,8 @@ const KEYS = Object.keys(REST) as Array<keyof Pose>;
 /** The puppet's movement: give it what he looks at, step it, read `pose`. */
 export class Motor {
   readonly pose: Pose = { ...REST };
+  readonly moves: Moves;
+  private readonly spring: (s: Spring, to: number, dt: number) => void;
   /** Looking somewhere (the child's line), or null: idle. */
   look: Look | null = null;
   /** The treasure is close: the neck stretches, the eyes widen. */
@@ -260,7 +266,10 @@ export class Motor {
   /** On the way to the plate, or on it (then `t` ≥ `T`). */
   private rest: { from: Pose; speed: Pose; t: number; T: number } | null = null;
 
-  constructor(phase = 0) {
+  constructor(id: CharacterId, phase = 0) {
+    this.moves = MOVES[id] as Moves;
+    const { zeta, cornerHz } = passageOf(id);
+    this.spring = (s, to, dt) => stepSpring(s, to, dt, zeta, cornerHz);
     this.t = phase;
   }
 
@@ -269,8 +278,10 @@ export class Motor {
     this.dipFor = MOTION.dipHoldS;
   }
 
-  glance(to: Look, holdS: number): void {
-    this.glanceTo = to;
+  /** A look around: at `to`, or somewhere to the `side` (1 right, -1 left). */
+  glance(side: number, holdS: number, to?: Look): void {
+    const { reach, limit } = this.moves;
+    this.glanceTo = to ?? { bend: side * reach * (0.32 + Math.random() * 0.18), rise: 0, eyeX: side * limit.eye, eyeY: (Math.random() - 0.7) * 0.75 * limit.eye };
     this.glanceFor = holdS;
   }
 
@@ -278,8 +289,9 @@ export class Motor {
   restMs(): number {
     if (this.rest) return Math.max(0, this.rest.T - this.rest.t) * 1000;
     const p = this.pose;
-    const far = Math.max(Math.abs(p.low + p.high) / LIMIT.bend, Math.abs(p.stretch) / LIMIT.dip, Math.abs(p.head) / LIMIT.head, p.breath / (LIMIT.breath * 2));
-    return MOTION.restMs[0] + (MOTION.restMs[1] - MOTION.restMs[0]) * Math.min(1, far);
+    const { limit, restMs } = this.moves;
+    const far = Math.max(Math.abs(p.low + p.high) / limit.bend, Math.abs(p.stretch) / limit.dip, Math.abs(p.head) / limit.head, p.breath / (limit.breath * 2));
+    return restMs[0] + (restMs[1] - restMs[0]) * Math.min(1, far);
   }
 
   /** Ease back to the plate within `ms` and wait there for the painting. */
@@ -319,6 +331,8 @@ export class Motor {
       return p;
     }
 
+    const m = this.moves;
+    const { limit } = m;
     const glancing = this.glanceFor > 0 && !this.look;
     const look = this.asleep ? null : (this.look ?? (glancing ? this.glanceTo : null));
     const dipping = this.dipFor > 0;
@@ -327,19 +341,19 @@ export class Motor {
     const eager = this.eager && !!this.look && !dipping && !this.asleep;
 
     // The neck: a spring toward the look, its upper half a little later.
-    this.aim = lag(this.aim, look ? clamp(look.bend, -MOTION.reach, MOTION.reach) : 0, dt, 0.06);
-    stepSpring(this.bend, this.aim, dt);
-    this.late = lag(this.late, this.bend.x, dt, MOTION.lagS);
-    stepSpring(this.stretch, dipping ? -LIMIT.dip * 0.98 : this.asleep ? -LIMIT.dip * 0.5 : eager ? LIMIT.stretch * 0.98 : clamp(look?.rise ?? 0, -MOTION.rise, MOTION.rise), dt);
-    stepSpring(this.tilt, dipping ? MOTION.tilt : this.asleep ? MOTION.tilt * 0.6 : 0, dt);
-    stepSpring(this.iris, eager ? LIMIT.iris * 0.98 : 0, dt);
+    this.aim = lag(this.aim, look ? clamp(look.bend, -m.reach, m.reach) : 0, dt, 0.06);
+    this.spring(this.bend, this.aim, dt);
+    this.late = lag(this.late, this.bend.x, dt, m.lagS);
+    this.spring(this.stretch, dipping ? -limit.dip * 0.98 : this.asleep ? -limit.dip * 0.5 : eager ? limit.stretch * 0.98 : clamp(look?.rise ?? 0, -m.rise, m.rise), dt);
+    this.spring(this.tilt, dipping ? m.tilt : this.asleep ? m.tilt * 0.6 : 0, dt);
+    this.spring(this.iris, eager ? limit.iris * 0.98 : 0, dt);
 
     // Life of its own: breath and sway, the sway quieter while he watches.
     this.life = Math.min(1, this.life + dt / MOTION.wakeS);
     this.quiet = lag(this.quiet, look || dipping || this.asleep ? 1 : 0, dt, 0.5);
     const life = smooth(this.life);
-    const wave = (t: number): number => 0.72 * Math.sin((2 * Math.PI * t) / MOTION.swayS[0]) + 0.28 * Math.sin((2 * Math.PI * t) / MOTION.swayS[1]);
-    const sway = MOTION.sway * life * (1 - 0.65 * this.quiet);
+    const wave = (t: number): number => 0.72 * Math.sin((2 * Math.PI * t) / m.swayS[0]) + 0.28 * Math.sin((2 * Math.PI * t) / m.swayS[1]);
+    const sway = m.sway * life * (1 - 0.65 * this.quiet);
 
     const e = this.eye;
     e.x1 = lag(e.x1, look?.eyeX ?? 0, dt, MOTION.eyeS);
@@ -347,15 +361,15 @@ export class Motor {
     e.x2 = lag(e.x2, e.x1, dt, MOTION.eyeS);
     e.y2 = lag(e.y2, e.y1, dt, MOTION.eyeS);
 
-    const half = LIMIT.bend / 2;
+    const half = limit.bend / 2;
     p.low = clamp((this.bend.x + sway * wave(this.t)) / 2, -half, half);
-    p.high = clamp((this.late + sway * wave(this.t - MOTION.lagS)) / 2, -half, half);
-    p.head = soft((p.low + p.high) * (1 - MOTION.counter) + this.tilt.x, LIMIT.head);
-    p.stretch = clamp(this.stretch.x, -LIMIT.dip, LIMIT.stretch);
-    p.breath = LIMIT.breath * life * (0.5 - 0.5 * Math.cos((2 * Math.PI * this.t) / MOTION.breathS));
-    p.eyeX = clamp(e.x2, -LIMIT.eye, LIMIT.eye);
-    p.eyeY = clamp(e.y2, -LIMIT.eye, LIMIT.eye);
-    p.iris = clamp(this.iris.x, 0, LIMIT.iris);
+    p.high = clamp((this.late + sway * wave(this.t - m.lagS)) / 2, -half, half);
+    p.head = soft((p.low + p.high) * (1 - m.counter) + this.tilt.x, limit.head);
+    p.stretch = clamp(this.stretch.x, -limit.dip, limit.stretch);
+    p.breath = limit.breath * life * (0.5 - 0.5 * Math.cos((2 * Math.PI * this.t) / m.breathS));
+    p.eyeX = clamp(e.x2, -limit.eye, limit.eye);
+    p.eyeY = clamp(e.y2, -limit.eye, limit.eye);
+    p.iris = clamp(this.iris.x, 0, limit.iris);
     return p;
   }
 }
@@ -393,10 +407,10 @@ export function watchTrail(engine: TrailEngine | null, layout: Layout | null, sc
  * The look from a head at `from` to a point: in proportion to how far across the screen it is, so
  * he follows the line through the whole maze (all of it lies to one side of him), not only "over there".
  */
-export function lookAt(from: Point, to: Point, screen: { w: number; h: number }): Look {
+export function lookAt(m: Moves, from: Point, to: Point, screen: { w: number; h: number }): Look {
   const across = clamp((to.x - from.x) / (screen.w * 0.8), -1, 1);
   const down = clamp((to.y - from.y) / (screen.h * 0.8), -1, 1);
-  return { bend: MOTION.reach * across, rise: -MOTION.rise * down, eyeX: LIMIT.eye * across, eyeY: LIMIT.eye * down };
+  return { bend: m.reach * across, rise: -m.rise * down, eyeX: m.limit.eye * across, eyeY: m.limit.eye * down };
 }
 
 // ---------------------------------------------------------------------------
@@ -426,7 +440,7 @@ interface Quad {
 }
 
 export class Puppet {
-  readonly motor = new Motor(Math.random() * 60);
+  readonly motor: Motor;
   private readonly scene: Phaser.Scene;
   private readonly sprite: Phaser.GameObjects.Sprite;
   private readonly key: string;
@@ -445,7 +459,8 @@ export class Puppet {
   private movedAt = -Infinity;
   private dippedAt = -Infinity;
 
-  constructor(scene: Phaser.Scene, sprite: Phaser.GameObjects.Sprite, key: string) {
+  constructor(scene: Phaser.Scene, id: CharacterId, sprite: Phaser.GameObjects.Sprite, key: string) {
+    this.motor = new Motor(id, Math.random() * 60);
     this.scene = scene;
     this.sprite = sprite;
     this.key = key;
@@ -521,7 +536,7 @@ export class Puppet {
         const [cw, ch] = this.rig.canvas;
         const eye = this.rig.eyes.l.iris;
         const head = { x: s.x + (this.rig.spine.x / cw - s.originX) * s.displayWidth, y: s.y + (eye[1] / ch - s.originY) * s.displayHeight };
-        m.look = lookAt(head, w.close ? w.treasure : w.tip, { w: window.innerWidth, h: window.innerHeight });
+        m.look = lookAt(m.moves, head, w.close ? w.treasure : w.tip, { w: window.innerWidth, h: window.innerHeight });
         m.eager = w.close;
       } else {
         m.look = null;
@@ -529,7 +544,7 @@ export class Puppet {
       }
       m.step(dtMs / 1000);
     }
-    this.draw(STRONG ? amplify(m.pose) : m.pose);
+    this.draw(m.pose);
   }
 
   destroy(): void {

@@ -36,7 +36,7 @@
  * The eye patch follows the sprite every frame (position, scale, rotation,
  * origin, flip, alpha, tint, visibility; depth + 0.01).
  *
- * Puppet (pilot, `?puppet=bill`, puppet.ts): the plate is a mesh that breathes,
+ * Puppet (puppet.ts; Dudek, the others to follow): the plate is a mesh that breathes,
  * watches and blinks by itself; the sprite stays the scene's handle (place,
  * size, tweens) and is not drawn meanwhile. Every painted reaction starts from
  * the puppet's rest pose, where the mesh is the painted plate. The turn to the
@@ -93,7 +93,7 @@ import {
   type Eyes,
   type Step,
 } from './actorTiming';
-import { oneBlink, press, PUPPET, PUPPET_BLINK, Puppet, type Watch } from './puppet';
+import { oneBlink, press, PUPPET_BLINK, PUPPETS, Puppet, type Watch } from './puppet';
 import { atlasKey, cornerGroupOf, hasAtlas, hasPaintedFrame, stageGroupOf, type CharacterTextures } from './characterTextures';
 
 export type { Reaction };
@@ -176,7 +176,7 @@ export class CharacterActor {
   private wroteScale: { x: number; y: number } | null = null;
   private wroteRotation = 0;
   private phase = Math.random() * 10000;
-  /** The plate as a living mesh (puppet.ts), only behind the dev switch. */
+  /** The plate as a living mesh (puppet.ts), for the friends who have one. */
   private readonly puppet: Puppet | null;
   private readonly onPostUpdate = (): void => this.tick();
 
@@ -189,7 +189,8 @@ export class CharacterActor {
     this.temper = temperOf(id);
     this.sprite = scene.add.sprite(0, 0, this.keyFor(PLATE), PLATE);
     this.sprite.setOrigin(ASSETS.characters[id].pivot.x, 1);
-    this.puppet = id === PUPPET && textures.has(id, 'idle') ? new Puppet(scene, this.sprite, atlasKey(id, 'idle')) : null;
+    // A mesh needs WebGL; without it she stands on her painted plate and blinks.
+    this.puppet = PUPPETS.has(id) && textures.has(id, 'idle') && 'gl' in scene.renderer ? new Puppet(scene, id, this.sprite, atlasKey(id, 'idle')) : null;
     this.puppet?.show(null);
     const now = scene.time.now;
     this.lastTick = now;
@@ -603,9 +604,7 @@ export class CharacterActor {
       this.playIdleClip('glance', glanceSteps(Math.random, this.tier));
       return;
     }
-    const right = Math.random() < 0.7 ? 1 : -1;
-    const hold = GLANCE.holdMin + Math.random() * (GLANCE.holdMax - GLANCE.holdMin);
-    this.puppet.motor.glance({ bend: right * (0.07 + Math.random() * 0.04), rise: 0, eyeX: right * 0.04, eyeY: (Math.random() - 0.7) * 0.03 }, hold / 1000);
+    this.puppet.motor.glance(Math.random() < 0.7 ? 1 : -1, (GLANCE.holdMin + Math.random() * (GLANCE.holdMax - GLANCE.holdMin)) / 1000);
     this.playIdleClip('blink', this.puppetBlink());
   }
 
@@ -844,7 +843,7 @@ export class CharacterActor {
     const b = breath(now + this.phase);
     const w = ease(this.wBreath);
     const since = now - this.squashAt;
-    const squash = this.pressing ? press(since, this.squashHold) : anticipation(since, this.squashHold, this.squashDepth ?? ANTICIPATION.depth);
+    const squash = this.pressing && this.puppet ? press(since, this.squashHold, this.puppet.motor.moves.press) : anticipation(since, this.squashHold, this.squashDepth ?? ANTICIPATION.depth);
     const stretch = settle(now - this.stretchAt, this.stretchAmount);
     const d = dip(now - this.dipAt);
     const y = 1 + b.y * w + squash + stretch + d;
