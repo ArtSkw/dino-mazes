@@ -880,15 +880,100 @@ test.describe('living treasures (14 October 2026)', () => {
     await boot(page);
     await startQuest(page);
     await host(page, 'gigaflower', 'giganto-gigaflower');
-    const r = await rigState(page);
-    expect(r.rig).toBe(true);
-    // Ten parts plus the centre's light.
-    expect(r.parts).toBe(11);
-    expect(r.standHidden).toBe(true);
+    // Ten parts plus the centre's light. They are fetched with the maze, like its still (decision 15).
+    await expect.poll(() => rigState(page), { timeout: 10_000 }).toEqual({ rig: true, parts: 11, standHidden: true });
     // Since the last delivery every treasure has parts: the stone too (body and glint).
     await host(page, 'stone', 'mazu-stone');
-    // Its still is fetched with the maze (decision 15); the parts follow it.
     await expect.poll(() => rigState(page), { timeout: 10_000 }).toEqual({ rig: true, parts: 2, standHidden: true });
+  });
+
+  test("only this maze's treasure is on the GPU, its still and its parts; an earlier one is freed", async ({ page }) => {
+    await boot(page);
+    const art = (): Promise<string[]> => state(page, 'd.game.textures.getTextureKeys().filter((k) => /^(tr|rig)-/.test(k)).sort()');
+    expect(await art()).toEqual(['rig-shared']);
+    await startQuest(page);
+    // The first maze's own art first: what lands after its maze has gone is kept until the next change.
+    await expect.poll(async () => (await rigState(page)).rig, { timeout: 10_000 }).toBe(true);
+    for (const id of ['watermelon', 'stone', 'watermelon', 'gigaflower']) {
+      await host(page, id, `giganto-${id}`);
+      await expect.poll(async () => (await rigState(page)).rig, { timeout: 10_000 }).toBe(true);
+      expect(await art()).toEqual([`rig-${id}`, 'rig-shared', `tr-${id}`].sort());
+    }
+    // A flight to the collection keeps its parts while it flies; cut by the next maze, it takes them with it.
+    await state(page, "(() => { const g = d.game.scene.getScene('game'); g.chestReady = () => false; })()");
+    await solveByKeyboard(page);
+    await page.waitForFunction(() => {
+      const g = (window as never as { __dino: { game: { scene: { getScene(k: string): { celebration: { flyer: object | null } | null; rigs: { list: Array<{ stand: object; rig: { container: { list: Array<{ texture: { key: string } }> } } }> } } } } } }).__dino.game.scene.getScene('game');
+      const flight = g.rigs.list.find((f) => f.stand === g.celebration?.flyer);
+      return flight?.rig.container.list[0]?.texture.key === 'rig-gigaflower';
+    }, null, { timeout: 10_000, polling: 'raf' });
+    await host(page, 'stone', 'giganto-stone');
+    await expect.poll(art, { timeout: 10_000 }).toEqual(['rig-shared', 'rig-stone', 'tr-stone']);
+  });
+
+  test('every find is played by the painted parts: the very first maze, solved at once, and a maze picked up after a reload', async ({ page }) => {
+    const performs = (): Promise<unknown> =>
+      page.waitForFunction(() => {
+        const g = (window as never as { __dino: { game: { scene: { getScene(k: string): { treasureRig: { celebratedAt: number | null } | null } } } } }).__dino.game.scene.getScene('game');
+        return g.treasureRig !== null && g.treasureRig.celebratedAt !== null;
+      }, null, { timeout: 8_000 });
+    await boot(page);
+    await startQuest(page);
+    await solveByKeyboard(page);
+    await performs();
+    await page.getByRole('button', { name: 'Kolejna przygoda' }).click({ force: true, timeout: 15_000 });
+    await page.waitForFunction(() => (window as never as { __dino: { ctrl: { state: { screen: string } } } }).__dino.ctrl.state.screen === 'intro');
+    await page.getByRole('button', { name: /Szukajmy/ }).click({ force: true });
+    await page.waitForFunction(() => (window as never as { __dino: { ctrl: { state: { screen: string } } } }).__dino.ctrl.state.screen === 'play');
+    await page.reload();
+    await boot(page);
+    await startQuest(page);
+    await solveByKeyboard(page);
+    await performs();
+  });
+
+  test('late parts: the still stands there and they come in over it, never in the middle of a find; lost parts: asked for again', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    let parts: 'late' | 'held' | 'lost' | 'there' = 'late';
+    let letGo = (): void => undefined;
+    const held = new Promise<void>((res) => (letGo = res));
+    await page.route(/\/assets\/rigs\/rig-(?!shared)/, async (r) => {
+      if (parts === 'lost') return r.abort();
+      if (parts === 'late') await new Promise((res) => setTimeout(res, 1_200));
+      if (parts === 'held') await held;
+      return r.continue();
+    });
+    await boot(page);
+    await startQuest(page);
+    const treasure = (): Promise<{ key: string; visible: boolean; pulse: number }> => state(page, "(() => { const t = d.game.scene.getScene('game').treasure; return { key: t.texture.key, visible: t.visible, pulse: t.scaleX / t.getData('baseScale') }; })()");
+    const noRig = { rig: false, parts: 0, standHidden: false };
+    await host(page, 'watermelon', 'giganto-watermelon');
+    await expect.poll(async () => (await treasure()).key).toBe('tr-watermelon');
+    expect((await treasure()).visible).toBe(true);
+    expect(await rigState(page)).toEqual(noRig);
+    await expect.poll(() => rigState(page), { timeout: 10_000 }).toEqual({ rig: true, parts: 3, standHidden: true });
+    // Not here by the find: the still plays its own show to the end, though the parts land meanwhile.
+    parts = 'held';
+    await host(page, 'stone', 'giganto-stone');
+    await expect.poll(async () => (await treasure()).key).toBe('tr-stone');
+    await solveByKeyboard(page);
+    await expect.poll(async () => (await treasure()).pulse, { timeout: 10_000, intervals: [50] }).toBeGreaterThan(1.08);
+    letGo();
+    await expect.poll(() => state<boolean>(page, "d.game.textures.exists('rig-stone')"), { timeout: 10_000 }).toBe(true);
+    expect(await rigState(page)).toEqual(noRig);
+    await page.waitForFunction(() => (window as never as { __dino: { ctrl: { state: { screen: string } } } }).__dino.ctrl.state.screen === 'reward', null, { timeout: 15_000 });
+    expect(await rigState(page)).toEqual(noRig);
+    // Lost: the maze goes on with the still, and the next maze with that treasure asks again.
+    parts = 'lost';
+    await host(page, 'nut', 'giganto-nut');
+    await expect.poll(async () => (await treasure()).key).toBe('tr-nut');
+    expect(await rigState(page)).toEqual(noRig);
+    expect(await state<boolean>(page, 'c.state.loadError')).toBe(false);
+    parts = 'there';
+    await host(page, 'nut', 'giganto-nut');
+    await expect.poll(async () => (await rigState(page)).rig, { timeout: 10_000 }).toBe(true);
+    expect(errors).toEqual([]);
   });
 
   test('butterflies flap real wings; the collection button is a painted chest', async ({ page }) => {
@@ -909,7 +994,7 @@ test.describe('living treasures (14 October 2026)', () => {
     // Six welcome plants and three butterflies are drawn from their parts.
     expect(await state<number>(page, "d.game.scene.getScene('game').castPlants.filter((p) => (p.cameraFilter & d.game.scene.getScene('game').cameras.main.id) !== 0).length")).toBe(6);
     await startQuest(page);
-    expect(await state<string>(page, "d.game.scene.getScene('game').hand.texture.key")).toBe('rig-parts');
+    expect(await state<string>(page, "d.game.scene.getScene('game').hand.texture.key")).toBe('rig-shared');
     // A jungle visitor: it comes from beyond the edge onto a side strip, never over the board.
     const first = await state<{ kind: string; side: string; x: number }>(page, "(() => { const g = d.game.scene.getScene('game'); g.visitors.start(c.state.layout, g.time.now, 'frog'); return g.visitors.current; })()");
     expect(first.kind).toBe('frog');
@@ -1080,7 +1165,8 @@ test.describe('the reward journey (5 December 2026)', () => {
         pop(a, delay);
       };
     });
-    await next.click();
+    // The button breathes for as long as it waits, so it is never "stable" (as "Graj").
+    await next.click({ force: true });
     await page.waitForFunction(() => (window as never as { __dino: { ctrl: { state: { screen: string } } } }).__dino.ctrl.state.screen === 'intro');
     expect(await state<string>(page, 'c.state.session.id')).not.toBe(id0);
     expect(await state<string | null>(page, 'c.state.overlay')).toBeNull();
@@ -1304,10 +1390,10 @@ test.describe('the middle row of treasures (9 December 2026)', () => {
   };
   const ALL = { coconut: 1, nut: 1, flower: 1, stone: 1, watermelon: 1, starfish: 2, dandelion: 1, banana: 1, shell: 1, berries: 1, feather: 1, strawberry: 1 };
 
-  test('the first screen fetches no treasure; the stills come with the maze or the collection', async ({ page }) => {
+  test('the first screen fetches no treasure, neither still nor parts; they come with the maze or the collection', async ({ page }) => {
     await page.addInitScript(seed, ALL);
     await boot(page);
-    const treasures = (): Promise<string[]> => page.evaluate(() => performance.getEntriesByType('resource').map((e) => e.name).filter((n) => n.includes('/assets/treasures/')));
+    const treasures = (): Promise<string[]> => page.evaluate(() => performance.getEntriesByType('resource').map((e) => e.name).filter((n) => /\/assets\/(treasures\/|rigs\/rig-(?!shared))/.test(n)));
     expect(await treasures()).toEqual([]);
     // Opened before any maze: every nest and treasure is there, never an empty-image frame.
     await page.locator('.cluster .collection-btn').click({ force: true });

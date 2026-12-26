@@ -1,0 +1,734 @@
+/**
+ * A friend as a mesh puppet (docs/TRAILER_POLISH.md decision 18).
+ *
+ * One sharp painted plate bends along a spine instead of swapping paintings:
+ * the base never moves, the neck (or, with no neck, the whole upper body)
+ * curves, the head rides on it as a rigid piece (a face is never stretched),
+ * and there is no cut between them, so there is no seam. The irises are their
+ * own small images under the painted lid line; the lids are the painted ones
+ * (tools/art/puppet.py). Everything is one Mesh2D on one texture.
+ *
+ * One mechanism for every friend; what differs is a rig (what bends, in
+ * puppet.json) and a row in MOVES (how far, in what temper). Three parts:
+ * where a point of the plate goes for a pose (`bendPoint`), how the pose moves
+ * in time (`Motor`), both pure and tested without a game, and the mesh that
+ * draws them (`Puppet`), owned by the actor (actor.ts), which still decides
+ * what the friend does. Painted reactions take over only from the rest pose,
+ * where the mesh is the painting.
+ */
+import type Phaser from 'phaser';
+import { nodeNeighbors, nodePos } from '../domain/maze';
+import type { TrailEngine } from '../domain/trail';
+import type { CharacterId, Point } from '../domain/types';
+import { toScreen, type Layout } from '../platform/layout';
+import { PLATE, type Eyes, type Step } from './actorTiming';
+import { ASSETS } from './assets';
+
+const DEG = Math.PI / 180;
+
+/** How one friend moves: `limit` says how far, everything else in what temper. */
+export interface Moves {
+  /** The furthest any pose goes: the bend and the head's own angle (rad), the neck's stretch and dip,
+   *  the breath (fractions of its length and of the height), the irises' offset and growth. */
+  limit: { bend: number; head: number; stretch: number; dip: number; breath: number; eye: number; iris: number };
+  /** The body's spring: damping (the less, the more it swings past) and frequency (Hz). */
+  spring: readonly [number, number];
+  /** Irises: two filters this long, so they start and stop softly twice this far behind the finger. */
+  eyeS: number;
+  /** The body sets off this long after the eyes. */
+  waitS: number;
+  /** She looks in darts, from one still pose to the next: the body goes on only when the line is this
+   *  far from where she looks (share of `reach`), and not sooner than this (s). */
+  dart?: readonly [number, number];
+  /** Every other pose has the head cocked, the crown away from the line (rad). */
+  cock?: number;
+  /** Time between looks around, and the length of each, against the painted friends' (GLANCE). */
+  pace: number;
+  /** How slowly and how seldom she blinks, against PUPPET_BLINK. */
+  blink: number;
+  breathS: number;
+  /** Her own sway: two slow waves that never quite repeat. */
+  sway: number;
+  swayS: readonly [number, number];
+  /** The upper half follows the lower one this late. */
+  lagS: number;
+  /** How much of the bend the head takes back. */
+  counter: number;
+  /** Bend toward a point straight to the side; leaves room for the sway under `limit.bend`. */
+  reach: number;
+  /** She grows or sinks this much toward a point high above or far below. */
+  rise: number;
+  /** The sympathetic dip: the head's tilt, how long it is held (s), and how much of the look the neck
+   *  keeps meanwhile (it sinks toward the middle, not further out). */
+  tilt: number;
+  dipS: number;
+  keep: number;
+  /** Back to the plate before a painting takes over (ms): from close by, from the furthest pose. */
+  restMs: readonly [number, number];
+  /** The press on the way there: slight, the neck comes down by itself. */
+  press: number;
+}
+
+export const MOVES: Partial<Record<CharacterId, Moves>> = {
+  // Dudek: calm. A long neck that follows, a head that stays level.
+  bill: {
+    limit: { bend: 14 * DEG, head: 8 * DEG, stretch: 0.06, dip: 0.08, breath: 0.015, eye: 0.04, iris: 0.1 },
+    spring: [0.8, 1.2], eyeS: 0.075, waitS: 0.06, pace: 1, blink: 1,
+    breathS: 3.6, sway: 2.5 * DEG, swayS: [7.2, 11.3], lagS: 0.12, counter: 0.6, reach: 12.5 * DEG, rise: 0.03, tilt: 6 * DEG, dipS: 0.6, keep: 1, restMs: [140, 280], press: 0.015,
+  },
+  // Miłka: dreamy. Her big eyes go first and furthest (the painter moved them 15 % of their width);
+  // a good moment later the upper body floats after them, with the heavy head and its frill.
+  tiny: {
+    limit: { bend: 9 * DEG, head: 6.5 * DEG, stretch: 0.06, dip: 0.115, breath: 0.012, eye: 0.12, iris: 0.1 },
+    spring: [0.88, 1.08], eyeS: 0.07, waitS: 0.04, pace: 1, blink: 1,
+    breathS: 3.4, sway: 1.1 * DEG, swayS: [6.3, 9.7], lagS: 0.08, counter: 0.55, reach: 7 * DEG, rise: 0.03, tilt: 5.5 * DEG, dipS: 1, keep: 0.3, restMs: [120, 230], press: 0.02,
+  },
+  // Rudzia: quick and curious, a bird. She does not follow, she darts: there at once, the head cocked
+  // for a moment, then quite still until the line has gone on; only her eyes keep up with it.
+  mazu: {
+    limit: { bend: 10.5 * DEG, head: 9 * DEG, stretch: 0.05, dip: 0.155, breath: 0.009, eye: 0.07, iris: 0.1 },
+    spring: [0.85, 2.4], eyeS: 0.05, waitS: 0.015, dart: [0.4, 0.5], cock: 5 * DEG, pace: 1.1, blink: 1,
+    breathS: 2.8, sway: 0.3 * DEG, swayS: [6.1, 9.1], lagS: 0.03, counter: 0.8, reach: 9 * DEG, rise: 0.03, tilt: 5 * DEG, dipS: 0.8, keep: 0.3, restMs: [110, 210], press: 0.022,
+  },
+  // Czupur: bouncy, a little clumsy. The thin neck swings well past where it was going, once, and the
+  // tall crest comes along late.
+  rocky: {
+    limit: { bend: 11 * DEG, head: 8.5 * DEG, stretch: 0.06, dip: 0.14, breath: 0.013, eye: 0.11, iris: 0.1 },
+    spring: [0.25, 1.4], eyeS: 0.085, waitS: 0.06, pace: 1.1, blink: 1,
+    breathS: 2.7, sway: 1.5 * DEG, swayS: [4.3, 7.1], lagS: 0.17, counter: 0.2, reach: 5.6 * DEG, rise: 0.03, tilt: 6.5 * DEG, dipS: 0.9, keep: 0, restMs: [130, 250], press: 0.022,
+  },
+  // Giganto: hardly anything (decisions 9 and 12). The eye goes first; long after it one slow turn of
+  // the whole mass, a heavy breath, a slow blink. No stretch, dip or wide eye: those limits are
+  // a pixel, so that nothing divides by zero.
+  giganto: {
+    limit: { bend: 3 * DEG, head: 3 * DEG, stretch: 0.002, dip: 0.002, breath: 0.012, eye: 0.11, iris: 0.005 },
+    spring: [0.92, 0.42], eyeS: 0.14, waitS: 0.06, pace: 2, blink: 1.7,
+    breathS: 5.6, sway: 0.35 * DEG, swayS: [11.7, 17.9], lagS: 0.2, counter: 0.1, reach: 2.6 * DEG, rise: 0, tilt: 0, dipS: 0.6, keep: 1, restMs: [200, 340], press: 0.02,
+  },
+};
+
+/** The friends drawn as a bending picture: all of them. */
+export const PUPPETS: ReadonlySet<CharacterId> = new Set(Object.keys(MOVES) as CharacterId[]);
+
+// The puppet's layers load in place of the painted idle frames, under the same key, so
+// loading and releasing stay as they are (characterTextures.ts) and nothing is held twice.
+for (const id of PUPPETS) ASSETS.characters[id].atlases.idle = `assets/characters/${id}/puppet/puppet.json`;
+
+// ---------------------------------------------------------------------------
+// The pose, and where it puts each point of the plate
+
+interface Eye {
+  width: number;
+  iris: [number, number];
+  /** The white ends at the friend's outline there: the iris's own half width, and its room to the right. */
+  edge?: [number, number];
+}
+
+/** `rig` block of puppet.json: px on the friend's source canvas. */
+export interface Rig {
+  canvas: [number, number];
+  spine: { x: number; chest: number; chin: number };
+  /** One eye (`l`) for a friend seen from the side. */
+  eyes: { l: Eye; r?: Eye };
+}
+
+/** Everything that moves; all zero is the painted plate. Angles in radians, + leans right. */
+export interface Pose {
+  /** What the lower and the upper half of the spine add to its bend. */
+  low: number;
+  high: number;
+  /** The head's own angle on screen. */
+  head: number;
+  /** Length of the bending part (fraction): + stretches, − dips. */
+  stretch: number;
+  /** Rise of everything above the base (fraction of its height). */
+  breath: number;
+  /** Irises: offset (fractions of the eye's width) and growth. */
+  eyeX: number;
+  eyeY: number;
+  iris: number;
+}
+
+export const REST: Readonly<Pose> = { low: 0, high: 0, head: 0, stretch: 0, breath: 0, eyeX: 0, eyeY: 0, iris: 0 };
+
+const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
+/** Smootherstep: no kink in curvature where a bend starts or ends. */
+const smooth = (u: number): number => {
+  const t = clamp(u, 0, 1);
+  return t * t * t * (t * (6 * t - 15) + 10);
+};
+
+/** Holds `v` within ±`max` by easing toward it, so nothing stops dead at a limit. */
+const soft = (v: number, max: number): number => v / (1 + (v / max) ** 4) ** 0.25;
+/** Free up to `from` of its limit, then easing toward it: a spring that swings past is caught softly. */
+const knee = (v: number, max: number, from: number): number => {
+  const over = Math.abs(v) / max - from;
+  return over <= 0 ? v : Math.sign(v) * max * (1 - (1 - from) * Math.exp(-over / (1 - from)));
+};
+/** A smooth hill along the neck: 0 at both ends, 1 at its top, which lies at a / (a + b). */
+const hill = (s: number, a: number, b: number): number => (s ** a * (1 - s) ** b) / ((a / (a + b)) ** a * (b / (a + b)) ** b);
+
+/**
+ * Neck angle at `s` (0 chest … 1 chin). The head's turn builds up over the whole neck, never in a
+ * hinge under the jaw, and the neck's own bend is one low hill on top of it: one clean curve a side.
+ */
+const angleAt = (p: Pose, s: number): number => p.head * smooth(s) + 0.5 * (p.low * hill(s, 1.3, 1.7) + p.high * hill(s, 1.7, 1.3));
+/** Local stretch at `s`: spread along the neck, none at the chest and the chin; averages to `stretch`. */
+const stretchAt = (p: Pose, s: number): number => (p.stretch * smooth(s / 0.3) * smooth((1 - s) / 0.3)) / 0.7;
+
+/** A level line of the plate after the bend: its point on the spine, its direction and its width. */
+interface Section {
+  x: number;
+  y: number;
+  cos: number;
+  sin: number;
+  width: number;
+}
+
+const STEPS = 24;
+export function sectionAt(rig: Rig, p: Pose, y: number): Section {
+  const { x, chest, chin } = rig.spine;
+  const lift = p.breath * (rig.canvas[1] - Math.max(y, chin));
+  if (y >= chest) return { x, y: y - lift, cos: 1, sin: 0, width: 1 };
+  const length = chest - chin;
+  const s = Math.min(1, (chest - y) / length);
+  // Walk up the spine (midpoint rule).
+  let sx = x;
+  let sy = chest;
+  const h = s / STEPS;
+  for (let i = 0; i < STEPS; i++) {
+    const at = (i + 0.5) * h;
+    const a = angleAt(p, at);
+    const d = length * h * (1 + stretchAt(p, at));
+    sx += Math.sin(a) * d;
+    sy -= Math.cos(a) * d;
+  }
+  const a = y < chin ? p.head : angleAt(p, s);
+  const above = Math.max(0, chin - y);
+  return {
+    x: sx + Math.sin(a) * above,
+    y: sy - Math.cos(a) * above - lift,
+    cos: Math.cos(a),
+    sin: Math.sin(a),
+    // A longer neck is a little slimmer, a shorter one fuller.
+    width: y < chin ? 1 : 1 - 0.45 * stretchAt(p, s),
+  };
+}
+
+/** Where a pose puts a point of the plate (canvas px). */
+export function bendPoint(rig: Rig, p: Pose, x: number, y: number): Point {
+  const c = sectionAt(rig, p, y);
+  const d = (x - rig.spine.x) * c.width;
+  return { x: c.x + d * c.cos, y: c.y + d * c.sin };
+}
+
+// ---------------------------------------------------------------------------
+// Motion
+
+/** Where the friend looks: bend (rad) and rise (fraction) of the neck, the irises (fractions of the eye's width). */
+export interface Look {
+  bend: number;
+  rise: number;
+  eyeX: number;
+  eyeY: number;
+}
+
+/** The same for every friend. */
+const MOTION = {
+  /** Ambient life returns this slowly after a painted reaction. */
+  wakeS: 0.9,
+} as const;
+
+/** The blink on the puppet: 120 ms, every 3–6 s. */
+export const PUPPET_BLINK = { half: 33, closed: 50, opening: 37, min: 3000, max: 6000 } as const;
+
+/**
+ * The press before a painted reaction (instead of actorTiming's `anticipation`), for a body already
+ * in motion: it starts and lets go from a standstill, deepest when the painting takes over.
+ */
+export function press(t: number, holdMs: number, depth: number): number {
+  const down = Math.max(110, holdMs);
+  return -depth * (t < down ? smooth(t / down) : 1 - smooth((t - down) / 160));
+}
+
+/** Any two blinks stay at least this far apart (ms), from the eyes open to the next lid. */
+export const BLINK_GAP = 600;
+
+/**
+ * One blink into a painted reaction, never two: a blink under way (or sleep) stays shut until the
+ * painting opens the eyes; soon after one (`since` the lids were last seen, ms) the eyes stay open.
+ */
+export function oneBlink(lead: readonly Step[], lid: Eyes | null, since: number): Step[] {
+  const shut = lid === 'idle-03' || lid === 'idle-04';
+  if (!shut && since >= BLINK_GAP) return [...lead];
+  return lead.map((s) => ({ frame: PLATE, ms: s.ms, eyes: shut ? 'idle-04' : undefined }));
+}
+
+interface Spring {
+  x: number;
+  v: number;
+}
+
+/** Exact step of a damped spring (ζ < 1) toward `to`: the same path at any frame rate. */
+export function stepSpring(s: Spring, to: number, dt: number, zeta: number, hz: number): void {
+  const w = 2 * Math.PI * hz;
+  const wd = w * Math.sqrt(1 - zeta * zeta);
+  const e = Math.exp(-zeta * w * dt);
+  const c = Math.cos(wd * dt);
+  const n = Math.sin(wd * dt);
+  const d = s.x - to;
+  const b = (s.v + zeta * w * d) / wd;
+  s.x = to + e * (d * c + b * n);
+  s.v = e * ((b * wd - zeta * w * d) * c - (d * wd + zeta * w * b) * n);
+}
+
+const lag = (from: number, to: number, dt: number, tau: number): number => to + (from - to) * Math.exp(-dt / tau);
+
+const KEYS = Object.keys(REST) as Array<keyof Pose>;
+
+/** The puppet's movement: give it what he looks at, step it, read `pose`. */
+export class Motor {
+  readonly pose: Pose = { ...REST };
+  readonly moves: Moves;
+  private readonly spring: (s: Spring, to: number, dt: number) => void;
+  /** How much of a limit to aim for: the rest is room for the spring to swing past (`knee`). */
+  private readonly full: number;
+  /** Looking somewhere (the child's line), or null: idle. */
+  look: Look | null = null;
+  /** The treasure is close: the neck stretches, the eyes widen. */
+  eager = false;
+  /** Asleep: the head hangs a little and nothing follows the line. */
+  asleep = false;
+  private t: number;
+  private life = 0;
+  private quiet = 0;
+  private aim = 0;
+  private bend: Spring = { x: 0, v: 0 };
+  private late = 0;
+  private stretch: Spring = { x: 0, v: 0 };
+  private lean = 0;
+  private tilt: Spring = { x: 0, v: 0 };
+  private iris: Spring = { x: 0, v: 0 };
+  private eye = { x1: 0, x2: 0, y1: 0, y2: 0 };
+  /** Where the body looks: with `dart`, not always where the line is by now. */
+  private held: Look | null = null;
+  private heldFor = 0;
+  private cocked = false;
+  private dipFor = 0;
+  private glanceFor = 0;
+  private glanceTo: Look = { bend: 0, rise: 0, eyeX: 0, eyeY: 0 };
+  private before: Pose = { ...REST };
+  private lastDt = 1 / 60;
+  /** On the way to the plate, or on it (then `t` ≥ `T`). */
+  private rest: { from: Pose; speed: Pose; t: number; T: number } | null = null;
+
+  constructor(id: CharacterId, phase = 0) {
+    this.moves = MOVES[id] as Moves;
+    const [zeta, hz] = this.moves.spring;
+    this.spring = (s, to, dt) => stepSpring(s, to, dt, zeta, hz);
+    this.full = Math.min(0.98, 0.995 / (1 + Math.exp((-Math.PI * zeta) / Math.sqrt(1 - zeta * zeta))));
+    this.t = phase;
+  }
+
+  /** The neck gives way and the head tilts, once: a wrong turn, a fresh start. */
+  dip(): void {
+    this.dipFor = this.moves.dipS;
+  }
+
+  /** A look around: at `to`, or somewhere to the `side` (1 right, -1 left). */
+  glance(side: number, holdS: number, to?: Look): void {
+    const { reach, limit } = this.moves;
+    this.glanceTo = to ?? { bend: side * reach * (0.32 + Math.random() * 0.18), rise: 0, eyeX: side * limit.eye, eyeY: (Math.random() - 0.7) * 0.75 * limit.eye };
+    this.glanceFor = holdS;
+  }
+
+  /** How long the way back to the plate takes from here (ms). */
+  restMs(): number {
+    if (this.rest) return Math.max(0, this.rest.T - this.rest.t) * 1000;
+    const p = this.pose;
+    const { limit, restMs } = this.moves;
+    const far = Math.max(Math.abs(p.low + p.high) / limit.bend, Math.abs(p.stretch) / limit.dip, Math.abs(p.head) / limit.head, p.breath / (limit.breath * 2));
+    return restMs[0] + (restMs[1] - restMs[0]) * Math.min(1, far);
+  }
+
+  /** Ease back to the plate within `ms` and wait there for the painting. */
+  toRest(ms: number): void {
+    if (this.rest) return;
+    const speed = { ...REST } as Pose;
+    for (const k of KEYS) speed[k] = (this.pose[k] - this.before[k]) / this.lastDt;
+    this.rest = { from: { ...this.pose }, speed, t: 0, T: Math.max(0.001, ms / 1000) };
+  }
+
+  /** From the plate, back to life: every movement starts from zero. */
+  wake(): void {
+    this.rest = null;
+    this.life = this.quiet = this.aim = this.late = this.lean = this.dipFor = this.glanceFor = this.heldFor = 0;
+    this.held = null;
+    this.cocked = false;
+    for (const s of [this.bend, this.stretch, this.tilt, this.iris]) s.x = s.v = 0;
+    this.eye = { x1: 0, x2: 0, y1: 0, y2: 0 };
+    Object.assign(this.pose, REST);
+    Object.assign(this.before, REST);
+  }
+
+  step(dt: number): Pose {
+    const p = this.pose;
+    if (dt <= 0) return p;
+    this.t += dt;
+    Object.assign(this.before, p);
+    this.lastDt = dt;
+    const r = this.rest;
+    if (r) {
+      // A quintic from the pose and speed it had to a standstill on the plate.
+      r.t += dt;
+      const u = Math.min(1, r.t / r.T);
+      const a = u >= 1 ? 0 : 1 - u * u * u * (10 - 15 * u + 6 * u * u);
+      const b = u >= 1 ? 0 : r.T * (u - u * u * u * (6 - 8 * u + 3 * u * u));
+      for (const k of KEYS) p[k] = r.from[k] * a + r.speed[k] * b;
+      // The painting never came (the reaction was dropped): live on.
+      if (r.t > r.T + 0.2) this.wake();
+      return p;
+    }
+
+    const m = this.moves;
+    const { limit } = m;
+    const glancing = this.glanceFor > 0 && !this.look;
+    const look = this.asleep ? null : (this.look ?? (glancing ? this.glanceTo : null));
+    const dipping = this.dipFor > 0;
+    this.dipFor = Math.max(0, this.dipFor - dt);
+    this.glanceFor = Math.max(0, this.glanceFor - dt);
+    const eager = this.eager && !!this.look && !dipping && !this.asleep;
+
+    // Where the body goes: along with the line, or in darts.
+    this.heldFor += dt;
+    const was = this.held;
+    if (!look) {
+      this.held = null;
+      this.cocked = false;
+    } else if (!m.dart || !was) {
+      this.held = look;
+      this.cocked = !!m.cock;
+    } else if (this.heldFor > m.dart[1] && Math.max(Math.abs(look.bend - was.bend) / m.reach, Math.abs(look.rise - was.rise) / m.rise) > m.dart[0]) {
+      this.held = look;
+      this.cocked = !this.cocked;
+    }
+    if (this.held !== was) this.heldFor = 0;
+    if (dipping) this.cocked = false;
+    const to = this.held;
+
+    // The neck: a spring toward the look, its upper half a little later.
+    this.aim = lag(this.aim, to ? clamp(to.bend, -m.reach, m.reach) * (dipping ? m.keep : 1) : 0, dt, m.waitS);
+    this.spring(this.bend, this.aim, dt);
+    this.late = lag(this.late, this.bend.x, dt, m.lagS);
+    this.spring(this.stretch, dipping ? -limit.dip * this.full : this.asleep ? -limit.dip * 0.5 : eager ? limit.stretch * this.full : clamp(to?.rise ?? 0, -m.rise, m.rise), dt);
+    const tilt = dipping ? m.tilt : this.asleep ? m.tilt * 0.6 : this.cocked ? -Math.sign(to?.bend || 1) * (m.cock ?? 0) : 0;
+    // From cocked one way to the other is far: a quick head sets off softly.
+    this.lean = m.cock ? lag(this.lean, tilt, dt, 0.03) : tilt;
+    this.spring(this.tilt, this.lean, dt);
+    this.spring(this.iris, eager ? limit.iris * this.full : 0, dt);
+
+    // Life of its own: breath and sway, the sway quieter while he watches.
+    this.life = Math.min(1, this.life + dt / MOTION.wakeS);
+    this.quiet = lag(this.quiet, look || dipping || this.asleep ? 1 : 0, dt, 0.5);
+    const life = smooth(this.life);
+    const wave = (t: number): number => 0.72 * Math.sin((2 * Math.PI * t) / m.swayS[0]) + 0.28 * Math.sin((2 * Math.PI * t) / m.swayS[1]);
+    const sway = m.sway * life * (1 - 0.65 * this.quiet);
+
+    const e = this.eye;
+    e.x1 = lag(e.x1, look?.eyeX ?? 0, dt, m.eyeS);
+    e.y1 = lag(e.y1, look?.eyeY ?? 0, dt, m.eyeS);
+    e.x2 = lag(e.x2, e.x1, dt, m.eyeS);
+    e.y2 = lag(e.y2, e.y1, dt, m.eyeS);
+
+    const half = limit.bend / 2;
+    p.low = knee((this.bend.x + sway * wave(this.t)) / 2, half, this.full);
+    p.high = knee((this.late + sway * wave(this.t - m.lagS)) / 2, half, this.full);
+    p.head = soft((p.low + p.high) * (1 - m.counter) + this.tilt.x, limit.head);
+    p.stretch = knee(this.stretch.x, this.stretch.x > 0 ? limit.stretch : limit.dip, this.full);
+    p.breath = limit.breath * life * (0.5 - 0.5 * Math.cos((2 * Math.PI * this.t) / m.breathS));
+    p.eyeX = clamp(e.x2, -limit.eye, limit.eye);
+    p.eyeY = clamp(e.y2, -limit.eye, limit.eye);
+    p.iris = knee(Math.max(0, this.iris.x), limit.iris, this.full);
+    return p;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// What he watches
+
+/** The child's line as the scene sees it (world px). */
+export interface Watch {
+  tip: Point;
+  treasure: Point;
+  /** In the last three cells of the way to the treasure. */
+  close: boolean;
+  /** The line has reached the end of a corridor that leads nowhere. */
+  deadEnd: boolean;
+}
+
+/** The state of the line, or null when there is none to watch. */
+export function watchTrail(engine: TrailEngine | null, layout: Layout | null, screen: string): Watch | null {
+  const end = engine?.endpoint;
+  if (!engine || !end || !layout || screen !== 'play') return null;
+  const { maze, headNode } = engine;
+  const head = nodePos(maze, headNode);
+  const at = maze.metrics.solution.indexOf(headNode);
+  const onlyBack = headNode !== maze.goal.cellId && nodeNeighbors(maze, headNode).every((n) => n === engine.previousNode);
+  return {
+    tip: toScreen(layout.transform, end),
+    treasure: toScreen(layout.transform, maze.goal.center),
+    close: at >= 0 && maze.metrics.solution.length - at <= 3,
+    deadEnd: onlyBack && Math.hypot(end.x - head.x, end.y - head.y) < 0.4,
+  };
+}
+
+/**
+ * The look from a head at `from` to a point: in proportion to how far across the screen it is, so
+ * he follows the line through the whole maze (all of it lies to one side of him), not only "over there".
+ */
+export function lookAt(m: Moves, from: Point, to: Point, screen: { w: number; h: number }): Look {
+  const across = clamp((to.x - from.x) / (screen.w * 0.8), -1, 1);
+  const down = clamp((to.y - from.y) / (screen.h * 0.8), -1, 1);
+  return { bend: m.reach * across, rise: -m.rise * down, eyeX: m.limit.eye * across, eyeY: m.limit.eye * down };
+}
+
+// ---------------------------------------------------------------------------
+// The mesh
+
+const COLS = 8;
+/** Rows: the rigid head and the still chest need few, the neck bends smoothly over many. */
+const HEAD_ROWS = 2;
+const NECK_ROWS = 30;
+const CHEST_ROWS = 2;
+const LIDS: readonly Eyes[] = ['idle-03', 'idle-04', 'idle-05'];
+/** The full-size layers are drawn down to this share of their pixels, then the half-size ones. */
+const HALF_BELOW = 0.5;
+/** He keeps watching this long after the line stops (ms), longer near the treasure. */
+const WATCH_MS = 2600;
+const WATCH_CLOSE_MS = 6000;
+const DIP_EVERY_MS = 4000;
+
+interface Quad {
+  eye: Eye;
+  /** A lid layer is folded to nothing unless it is the one on the eye. */
+  lid: Eyes | null;
+  iris: boolean;
+  /** Canvas px. */
+  box: [number, number, number, number];
+}
+
+export class Puppet {
+  readonly motor: Motor;
+  private readonly scene: Phaser.Scene;
+  private readonly sprite: Phaser.GameObjects.Sprite;
+  private readonly key: string;
+  private readonly mesh: Phaser.GameObjects.Mesh2D;
+  private readonly rig: Rig;
+  private half: boolean | null = null;
+  private rows: number[] = [];
+  private cols: number[] = [];
+  private quads: Quad[] = [];
+  /** The lids on the eyes now; null: open. */
+  lid: Eyes | null = null;
+  private shown = false;
+  private still = false;
+  private watched: Watch | null = null;
+  private tip: Point = { x: 0, y: 0 };
+  private movedAt = -Infinity;
+  private dippedAt = -Infinity;
+
+  constructor(scene: Phaser.Scene, id: CharacterId, sprite: Phaser.GameObjects.Sprite, key: string) {
+    this.motor = new Motor(id, Math.random() * 60);
+    this.scene = scene;
+    this.sprite = sprite;
+    this.key = key;
+    this.rig = (scene.textures.get(key).customData as { rig: Rig }).rig;
+    this.mesh = scene.add.mesh2d(0, 0, key, [], []).setVisible(false);
+  }
+
+  /** The plate is on screen as the mesh (not a painted frame). */
+  get active(): boolean {
+    return this.shown;
+  }
+
+  /** He is following the child's line right now. */
+  get watching(): boolean {
+    return this.motor.look !== null;
+  }
+
+  /** Take over from the painted frames (at the plate), with these lids. */
+  show(lid: Eyes | null): void {
+    this.lid = lid;
+    if (this.shown) return;
+    this.shown = true;
+    this.motor.wake();
+    this.scene.cameras.main.ignore(this.sprite);
+  }
+
+  /** A painted frame takes over. */
+  hide(): void {
+    if (!this.shown) return;
+    this.shown = false;
+    this.sprite.cameraFilter &= ~this.scene.cameras.main.id;
+    this.mesh.setVisible(false);
+  }
+
+  /** The child starts a stroke: look at it from now on. True when he was not looking yet. */
+  attend(now: number): boolean {
+    const news = this.still ? now - this.movedAt > WATCH_MS : !this.watching;
+    this.movedAt = now;
+    return news;
+  }
+
+  /** What the child draws, once a frame. */
+  watch(w: Watch | null, now: number): void {
+    const was = this.watched;
+    this.watched = w;
+    if (!w) return;
+    if (!was || Math.hypot(w.tip.x - this.tip.x, w.tip.y - this.tip.y) > 1) {
+      // A line that is simply there (a maze continued) is not news.
+      if (was) this.movedAt = now;
+      this.tip = w.tip;
+    }
+    if (w.deadEnd && was && !was.deadEnd) this.sympathise(now);
+  }
+
+  /** The dip, at most once every few seconds. */
+  sympathise(now: number): void {
+    if (!this.shown || this.still || now - this.dippedAt < DIP_EVERY_MS) return;
+    this.dippedAt = now;
+    this.motor.dip();
+  }
+
+  /** Every frame: move, then lay the mesh where the sprite is. `still`: reduced motion. */
+  update(now: number, dtMs: number, asleep: boolean, still: boolean): void {
+    if (!this.shown) return;
+    this.still = still;
+    const m = this.motor;
+    if (still) m.wake();
+    else {
+      const w = this.watched;
+      const s = this.sprite;
+      m.asleep = asleep;
+      if (w && !asleep && now - this.movedAt < (w.close ? WATCH_CLOSE_MS : WATCH_MS)) {
+        const [cw, ch] = this.rig.canvas;
+        const eye = this.rig.eyes.l.iris;
+        const head = { x: s.x + (this.rig.spine.x / cw - s.originX) * s.displayWidth, y: s.y + (eye[1] / ch - s.originY) * s.displayHeight };
+        m.look = lookAt(m.moves, head, w.close ? w.treasure : w.tip, { w: window.innerWidth, h: window.innerHeight });
+        m.eager = w.close;
+      } else {
+        m.look = null;
+        m.eager = false;
+      }
+      m.step(dtMs / 1000);
+    }
+    this.draw(m.pose);
+  }
+
+  destroy(): void {
+    this.mesh.destroy();
+  }
+
+  // -------------------------------------------------------------------------
+
+  /** Lay out the vertices, texture coordinates and triangles for the full or the half-size layers. */
+  private build(half: boolean): void {
+    this.half = half;
+    const tex = this.scene.textures.get(this.key);
+    const suffix = half ? '@2' : '';
+    const [cw] = this.rig.canvas;
+    const { chest, chin } = this.rig.spine;
+    const source = tex.source[0] as Phaser.Textures.TextureSource;
+    const layer = (name: string): { box: [number, number, number, number]; uv: (x: number, y: number) => [number, number] } => {
+      const f = tex.get(name + suffix);
+      const k = f.realWidth / cw;
+      return {
+        box: [f.x / k, f.y / k, (f.x + f.cutWidth) / k, (f.y + f.cutHeight) / k],
+        uv: (x, y) => [(f.cutX + x * k - f.x) / source.width, 1 - (f.cutY + y * k - f.y) / source.height],
+      };
+    };
+    const vertices: number[] = [];
+    const indices: number[] = [];
+    const cell = (a: number, b: number, c: number, d: number): void => void indices.push(a, b, c, 0, b, c, d, 0);
+
+    const plate = layer('plate');
+    const [x0, y0, x1, y1] = plate.box;
+    const span = (a: number, b: number, n: number): number[] => Array.from({ length: n }, (_, i) => a + ((b - a) * i) / n);
+    this.cols = [...span(x0, x1, COLS), x1];
+    this.rows = [...span(y0, chin, HEAD_ROWS), ...span(chin, chest, NECK_ROWS), ...span(chest, y1, CHEST_ROWS), y1];
+    for (const y of this.rows) for (const x of this.cols) vertices.push(0, 0, ...plate.uv(x, y));
+    const n = this.cols.length;
+    for (let r = 0; r + 1 < this.rows.length; r++) for (let c = 0; c + 1 < n; c++) cell(r * n + c, r * n + c + 1, (r + 1) * n + c, (r + 1) * n + c + 1);
+
+    this.quads = [];
+    const eyes = Object.entries(this.rig.eyes) as Array<[string, Eye]>;
+    const quad = (name: string, eye: Eye, lid: Eyes | null, iris: boolean): void => {
+      const l = layer(name);
+      const [a, b, c, d] = l.box;
+      const i = vertices.length / 4;
+      vertices.push(0, 0, ...l.uv(a, b), 0, 0, ...l.uv(c, b), 0, 0, ...l.uv(a, d), 0, 0, ...l.uv(c, d));
+      cell(i, i + 1, i + 2, i + 3);
+      this.quads.push({ eye, lid, iris, box: l.box });
+    };
+    for (const [side, eye] of eyes) quad(`iris-${side}`, eye, null, true);
+    for (const [side, eye] of eyes) quad(`rim-${side}`, eye, null, false);
+    for (const lid of LIDS) for (const [side, eye] of eyes) quad(`${lid}-${side}`, eye, lid, false);
+
+    this.mesh.vertices = vertices;
+    this.mesh.indices = indices;
+    // The triangles already come in pairs that share an edge.
+    this.mesh.indicesOrdered = indices;
+    this.mesh.useOrderedIndices = true;
+  }
+
+  private draw(p: Pose): void {
+    const s = this.sprite;
+    const m = this.mesh;
+    m.setVisible(s.visible);
+    if (!s.visible) return;
+    const [cw, ch] = this.rig.canvas;
+    const rest = ((s.getData('baseScale') as number | undefined) ?? s.scaleY) * s.height * this.scene.cameras.main.zoom;
+    const half = rest < ch * HALF_BELOW;
+    if (half !== this.half) this.build(half);
+
+    // Canvas px → the sprite's own space (its frame size and origin).
+    const kx = s.width / cw;
+    const ky = s.height / ch;
+    const ox = s.originX * s.width;
+    const oy = s.originY * s.height;
+    const v = m.vertices;
+    const spine = this.rig.spine.x;
+    let i = 0;
+    for (const y of this.rows) {
+      const c = sectionAt(this.rig, p, y);
+      for (const x of this.cols) {
+        const d = (x - spine) * c.width;
+        v[i] = (c.x + d * c.cos) * kx - ox;
+        v[i + 1] = (c.y + d * c.sin) * ky - oy;
+        i += 4;
+      }
+    }
+    for (const q of this.quads) {
+      const [a, b, c, d] = q.box;
+      const folded = q.lid !== null && q.lid !== this.lid;
+      const e = q.eye;
+      for (const [x, y] of [[a, b], [c, b], [a, d], [c, d]] as const) {
+        let px = folded ? a : x;
+        let py = folded ? b : y;
+        if (q.iris) {
+          // Both eyes turn by the same distance, or he would squint; at the edge of the ball an iris narrows.
+          const dx = p.eyeX * this.rig.eyes.l.width;
+          const wide = e.edge ? Math.min(1 + p.iris, (e.edge[1] - dx) / e.edge[0]) : 1 + p.iris;
+          px = e.iris[0] + (x - e.iris[0]) * wide + dx;
+          py = e.iris[1] + (y - e.iris[1]) * (1 + p.iris) + p.eyeY * this.rig.eyes.l.width;
+        }
+        const at = bendPoint(this.rig, p, px, py);
+        v[i] = at.x * kx - ox;
+        v[i + 1] = at.y * ky - oy;
+        i += 4;
+      }
+    }
+    m.setPosition(s.x, s.y).setScale(s.scaleX, s.scaleY).setRotation(s.rotation).setAlpha(s.alpha).setScrollFactor(s.scrollFactorX, s.scrollFactorY);
+    if (m.depth !== s.depth) m.setDepth(s.depth);
+  }
+}

@@ -929,10 +929,91 @@
   }
  },
  "rigs": {
-  "atlas": "assets/rigs/rig-parts.json",
-  "decodedBytes": 19125208,
+  "atlases": {
+   "rig-amber": {
+    "atlas": "assets/rigs/rig-amber.json",
+    "bytes": 36032,
+    "decodedBytes": 598560
+   },
+   "rig-banana": {
+    "atlas": "assets/rigs/rig-banana.json",
+    "bytes": 14100,
+    "decodedBytes": 806600
+   },
+   "rig-berries": {
+    "atlas": "assets/rigs/rig-berries.json",
+    "bytes": 44373,
+    "decodedBytes": 895440
+   },
+   "rig-coconut": {
+    "atlas": "assets/rigs/rig-coconut.json",
+    "bytes": 42186,
+    "decodedBytes": 824496
+   },
+   "rig-crystal": {
+    "atlas": "assets/rigs/rig-crystal.json",
+    "bytes": 38693,
+    "decodedBytes": 857280
+   },
+   "rig-dandelion": {
+    "atlas": "assets/rigs/rig-dandelion.json",
+    "bytes": 21588,
+    "decodedBytes": 761616
+   },
+   "rig-feather": {
+    "atlas": "assets/rigs/rig-feather.json",
+    "bytes": 41880,
+    "decodedBytes": 1128400
+   },
+   "rig-flower": {
+    "atlas": "assets/rigs/rig-flower.json",
+    "bytes": 37808,
+    "decodedBytes": 892896
+   },
+   "rig-gigaflower": {
+    "atlas": "assets/rigs/rig-gigaflower.json",
+    "bytes": 48112,
+    "decodedBytes": 821600
+   },
+   "rig-nut": {
+    "atlas": "assets/rigs/rig-nut.json",
+    "bytes": 30075,
+    "decodedBytes": 669944
+   },
+   "rig-shared": {
+    "atlas": "assets/rigs/rig-shared.json",
+    "bytes": 275863,
+    "decodedBytes": 6423376
+   },
+   "rig-shell": {
+    "atlas": "assets/rigs/rig-shell.json",
+    "bytes": 21765,
+    "decodedBytes": 575940
+   },
+   "rig-starfish": {
+    "atlas": "assets/rigs/rig-starfish.json",
+    "bytes": 32684,
+    "decodedBytes": 1574304
+   },
+   "rig-stone": {
+    "atlas": "assets/rigs/rig-stone.json",
+    "bytes": 23351,
+    "decodedBytes": 549460
+   },
+   "rig-strawberry": {
+    "atlas": "assets/rigs/rig-strawberry.json",
+    "bytes": 27865,
+    "decodedBytes": 557960
+   },
+   "rig-watermelon": {
+    "atlas": "assets/rigs/rig-watermelon.json",
+    "bytes": 28761,
+    "decodedBytes": 1739400
+   }
+  },
   "assets": {
    "coconut": {
+    "atlas": "rig-coconut",
     "canvas": [
      458,
      458
@@ -976,6 +1057,7 @@
     ]
    },
    "nut": {
+    "atlas": "rig-nut",
     "canvas": [
      459,
      459
@@ -1010,6 +1092,7 @@
     ]
    },
    "flower": {
+    "atlas": "rig-flower",
     "canvas": [
      461,
      461
@@ -1107,6 +1190,7 @@
     ]
    },
    "stone": {
+    "atlas": "rig-stone",
     "canvas": [
      457,
      457
@@ -1141,6 +1225,7 @@
     ]
    },
    "shell": {
+    "atlas": "rig-shell",
     "canvas": [
      459,
      459
@@ -1175,6 +1260,7 @@
     ]
    },
    "berries": {
+    "atlas": "rig-berries",
     "canvas": [
      458,
      458
@@ -1254,6 +1340,7 @@
     ]
    },
    "feather": {
+    "atlas": "rig-feather",
     "canvas": [
      460,
      460
@@ -1297,6 +1384,7 @@
     ]
    },
    "strawberry": {
+    "atlas": "rig-strawberry",
     "canvas": [
      460,
      460
@@ -1340,6 +1428,7 @@
     ]
    },
    "watermelon": {
+    "atlas": "rig-watermelon",
     "canvas": [
      481,
      481
@@ -1383,6 +1472,7 @@
     ]
    },
    "starfish": {
+    "atlas": "rig-starfish",
     "canvas": [
      398,
      398
@@ -1426,6 +1516,7 @@
     ]
    },
    "dandelion": {
+    "atlas": "rig-dandelion",
     "canvas": [
      366,
      366
@@ -1469,6 +1560,7 @@
     ]
    },
    "banana": {
+    "atlas": "rig-banana",
     "canvas": [
      366,
      366
@@ -1503,6 +1595,7 @@
     ]
    },
    "amber": {
+    "atlas": "rig-amber",
     "canvas": [
      458,
      458
@@ -1546,6 +1639,7 @@
     ]
    },
    "gigaflower": {
+    "atlas": "rig-gigaflower",
     "canvas": [
      457,
      457
@@ -1652,6 +1746,7 @@
     ]
    },
    "crystal": {
+    "atlas": "rig-crystal",
     "canvas": [
      460,
      460
@@ -1713,6 +1808,7 @@
     ]
    },
    "butterfly": {
+    "atlas": "rig-shared",
     "canvas": [
      460,
      460
@@ -1777,6 +1873,7 @@
     }
    },
    "banana-plant": {
+    "atlas": "rig-shared",
     "canvas": [
      551,
      551
@@ -1820,6 +1917,7 @@
     ]
    },
    "fern": {
+    "atlas": "rig-shared",
     "canvas": [
      550,
      550
@@ -1863,6 +1961,7 @@
     ]
    },
    "monstera": {
+    "atlas": "rig-shared",
     "canvas": [
      549,
      549
@@ -1906,6 +2005,7 @@
     ]
    },
    "confetti": {
+    "atlas": "rig-shared",
     "canvas": [
      461,
      461
@@ -1976,6 +2076,7 @@
     ]
    },
    "pointer": {
+    "atlas": "rig-shared",
     "canvas": [
      276,
      276
@@ -2001,6 +2102,7 @@
     }
    },
    "ladybug": {
+    "atlas": "rig-shared",
     "canvas": [
      185,
      185
@@ -2054,6 +2156,7 @@
     ]
    },
    "snail": {
+    "atlas": "rig-shared",
     "canvas": [
      184,
      184
@@ -2088,6 +2191,7 @@
     ]
    },
    "frog": {
+    "atlas": "rig-shared",
     "canvas": [
      210,
      210

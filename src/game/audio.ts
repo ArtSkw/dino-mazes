@@ -214,14 +214,14 @@ export class SoundBoard {
     return { node, gain: g };
   }
 
-  /** An effect (`pan` −1 left … 1 right). A missing or not-yet-decoded file falls back to a synthesised stand-in. */
-  play(id: Sfx, gain = 1, pan = 0): void {
+  /** An effect (`pan` −1 left … 1 right, `rate` higher or lower on top of the small variation). A missing or not-yet-decoded file falls back to a synthesised stand-in. */
+  play(id: Sfx, gain = 1, pan = 0, rate = 1): void {
     if (!this.channels.effects || !this.fxBus) return;
-    if (!this.running) return this.whenRunning(() => this.play(id, gain, pan));
+    if (!this.running) return this.whenRunning(() => this.play(id, gain, pan, rate));
     const clip = manifest.fx[id];
     const buf = clip && this.ready.get(clip.src);
     if (buf) {
-      this.source(buf, this.fxBus, gain, 0.97 + Math.random() * 0.06, pan).node.start();
+      this.source(buf, this.fxBus, gain, rate * (0.97 + Math.random() * 0.06), pan).node.start();
       return;
     }
     if (clip) void this.load(clip.src);

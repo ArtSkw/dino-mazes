@@ -11,10 +11,11 @@ import type { Hint } from '../domain/trail';
 import type { CharacterId, Point, TreasureId } from '../domain/types';
 import { castSlots, introCharacterRect, plantClearOfFace, toScreen, type Rect } from '../platform/layout';
 import { CharacterActor } from './actor';
+import { watchTrail } from './puppet';
 import { BUSH_LEAD, PASSAGE_PACE, passageOf, SINK_SETTLE, temperOf, WAVE_AFTER_ARRIVAL, type Temperament } from './actorTiming';
 import { ASSETS, CAST_SCALE, assetUrl, baseHidden, faceRect, friendFrame, rigFor, grainTexture, handTexture, pawTexture, ringTexture, sparkTexture, starTexture } from './assets';
 import { AmbientWorld } from './ambient';
-import { footprint, paintBoard } from './boardPainter';
+import { footprint, paintBoard, type ArtImage, type BoardImages, type PaintedBoard } from './boardPainter';
 import { atlasKey, CharacterTextures, cornerGroupOf, type AtlasRef } from './characterTextures';
 import { pinnedPopUp, popUp, spring } from './motion';
 import { PartRig, RIG_ATLAS_KEY, RigFollowers } from './rig';
@@ -22,6 +23,9 @@ import { HOPPERS, STAR_FLARE, TURNERS } from './rigMotion';
 import { canopyShower, confettiBurst } from './confetti';
 import { Visitors } from './visitors';
 import { OpeningDirector, preloadOpening, type OpeningStep } from './opening';
+import type { WorldLife } from './worldLife';
+import { importKit, type WorldKit } from './worldKit';
+import { WORLDS, type ArtRole, type World } from './worlds';
 
 export interface UiBridge {
   rectOf(name: 'collection' | 'chest' | 'reset' | 'hint' | 'quest-treasure'): DOMRect | null;
@@ -41,6 +45,11 @@ export interface UiBridge {
   setCompanionRect(rect: Rect | null): void;
   /** Drive the DOM parts of the opening (curtains, title sign, sprouting button). */
   openingStep(step: OpeningStep, ms: number): void;
+  /** The leaf curtains between two worlds: their pictures, their moves, Giganto's footsteps behind them. */
+  prepareCurtains(): Promise<void>;
+  travelCurtains(step: 'close' | 'wait' | 'open', ms: number): void;
+  travelFootstep(k: number, side: 'left' | 'right'): void;
+  travelShadow(outline: HTMLCanvasElement | null, start: number, end: number): void;
 }
 
 const D = {
@@ -59,6 +68,9 @@ const D = {
   fly: 60,
 } as const;
 
+/** Giganto's outline comes in this long before his first step lands. */
+const STEP_LEAD = 260;
+
 /** Trailer art (docs/TRAILER_POLISH.md §4b), present once exported into the manifest. */
 interface TrailerArt {
   paw?: { image: string; width: number; height: number };
@@ -67,8 +79,21 @@ interface TrailerArt {
 const TRAILER = (): TrailerArt => (ASSETS as unknown as { trailer?: TrailerArt }).trailer ?? {};
 const HD_BACKDROP = (): { image: string } | undefined => (ASSETS.backgrounds as unknown as { jungleHd?: { image: string } }).jungleHd;
 
+/** The jungle's pictures are on the GPU from boot, under the keys its rigs and the welcome cast know. */
+const JUNGLE_KEYS: Partial<Record<ArtRole, string>> = {
+  backdrop: 'bg-jungle',
+  wallA: 'fol-hedge-a',
+  wallB: 'fol-hedge-b',
+  stampA: 'fol-flower-bush',
+  stampB: 'fol-rocks',
+  fern: 'fol-fern',
+  monstera: 'fol-monstera',
+  banana: 'fol-banana-plant',
+};
+
 const TRAIL = { outline: 0x8a4f12, core: 0xffc93c, glowCore: 0xffe46b, highlight: 0xfff4c4, glow: 0xffe17a };
 const CAST_ORDER: CharacterId[] = ['giganto', 'rocky', 'tiny', 'mazu', 'bill'];
+
 
 export class GameScene extends Phaser.Scene {
   private ctrl: Controller;
@@ -76,6 +101,17 @@ export class GameScene extends Phaser.Scene {
   private dpr = 1;
   private shownScreen: string = 'loading';
 
+  /** The place on screen now (worlds.ts). */
+  private world: World = WORLDS.jungle;
+  /** Its pictures, for the board's painter (the jungle's are read from its textures). */
+  private worldArt: BoardImages | null = null;
+  /** The world on screen was entered without some of its pictures: what it has, and the fuller set once that is here. */
+  private short: { art: BoardImages; fuller: BoardImages | null } | null = null;
+  /** The jungle's path. Only the board painter reads it (on the CPU), so it holds no GPU memory (6 MiB). */
+  private ground: ArtImage | null = null;
+  private life: WorldLife | null = null;
+  /** The code only another world needs: it comes with the first journey, never with the first screen. */
+  private kit: WorldKit | null = null;
   private bg!: Phaser.GameObjects.Image;
   private board: Phaser.GameObjects.Image | null = null;
   private boardKey: string | null = null;
@@ -110,6 +146,10 @@ export class GameScene extends Phaser.Scene {
   private castLeaving: CharacterActor[] = [];
   /** When the leaving cast is gone, and how to drop it at once (a resize). */
   private castGoneAt = 0;
+  /** The curtains have parted on a new world and nobody is there yet: the friend waits below the edge. */
+  private stageEmpty = false;
+  /** Cuts that moment short. */
+  private skipHold: (() => void) | null = null;
   private dropLeavingCast: (() => void) | null = null;
   private castPlants: Phaser.GameObjects.Image[] = [];
   private hand!: Phaser.GameObjects.Image;
@@ -148,8 +188,8 @@ export class GameScene extends Phaser.Scene {
   private companionSerial = 0;
   private castSerial = 0;
   private releaseTimer: Phaser.Time.TimerEvent | null = null;
-  /** Treasure stills requested and still on their way (withTreasureStill). */
-  private readonly stillsLoading = new Set<string>();
+  /** Treasure art (stills, painted parts) requested and still on its way (loadTreasure). */
+  private readonly artLoading = new Set<string>();
 
   constructor(ctrl: Controller, ui: UiBridge) {
     super({ key: 'game' });
@@ -162,23 +202,22 @@ export class GameScene extends Phaser.Scene {
 
   preload(): void {
     this.load.on('loaderror', (file: Phaser.Loader.File) => {
-      // A treasure still that fails mid-game leaves its clearing empty (the maze still plays and
-      // rewards); the next maze with that treasure asks for it again.
-      if (file.key.startsWith('tr-')) {
-        this.stillsLoading.delete(file.key);
-        // Its waiting callbacks go too: a later request starts afresh.
-        this.load.off(`filecomplete-image-${file.key}`);
-        return;
-      }
-      this.ctrl.failLoading();
+      // A treasure's art that fails mid-game never stops the game: without its still the clearing is
+      // empty (the maze still plays and rewards), without its parts the still stands there.
+      if (!isTreasureArt(file.multiFile?.key ?? file.key)) this.ctrl.failLoading();
+    });
+    this.load.on('complete', () => {
+      // Whatever is still awaited has failed (the download or the picture itself): its waiting
+      // callbacks go, and the next maze with that treasure asks for it again.
+      for (const key of this.artLoading) this.textures.off(`addtexture-${key}`);
+      this.artLoading.clear();
     });
     this.load.image('bg-jungle', assetUrl(ASSETS.backgrounds.jungle.image));
     this.load.image('ground', assetUrl(ASSETS.backgrounds.ground.image));
     for (const [name, item] of Object.entries(ASSETS.foliage)) this.load.image(`fol-${name}`, assetUrl(item.image));
-    // Treasure stills are fetched per maze (withTreasureStill), not at boot: twelve of them would
-    // slow the first screen (docs/TRAILER_POLISH.md decision 15).
-    const rigAtlas = ASSETS.rigs?.atlas;
-    if (rigAtlas) this.load.multiatlas(RIG_ATLAS_KEY, assetUrl(rigAtlas), assetUrl(rigAtlas.slice(0, rigAtlas.lastIndexOf('/') + 1)));
+    // A treasure's still and painted parts are fetched per maze (loadTreasure), not at boot: all of
+    // them would slow the first screen and fill the GPU (docs/TRAILER_POLISH.md decision 15).
+    this.loadRigAtlas(RIG_ATLAS_KEY);
     this.load.image('amb-leaf', assetUrl(ASSETS.ui['panel-leaf']?.image ?? ''));
     // Only what the first screen shows: every friend's corner idle frames
     // (other atlases load on demand; see characterTextures.ts).
@@ -192,6 +231,10 @@ export class GameScene extends Phaser.Scene {
     this.textures.addCanvas('star', starTexture());
     this.textures.addCanvas('ring', ringTexture());
     this.textures.addCanvas('hand', handTexture());
+    if (this.textures.exists('ground')) {
+      this.ground = this.textures.get('ground').getSourceImage() as ArtImage;
+      this.textures.remove('ground');
+    }
 
     this.bg = this.add.image(0, 0, 'bg-jungle').setOrigin(0.5).setDepth(D.bg);
     this.trailGfx = this.add.graphics().setDepth(D.trail);
@@ -250,7 +293,7 @@ export class GameScene extends Phaser.Scene {
       treasure: () => (this.treasure && !this.treasureFlown ? this.treasure : null),
       depth: { light: D.ambient - 1, flies: D.ambient, leaves: D.ambient, twinkle: D.treasure + 1 },
       backdrop: this.bg,
-    });
+    }, this.world);
     this.rigs = new RigFollowers(this, rigFor);
     this.followAmbient();
     this.visitors = new Visitors({
@@ -262,7 +305,7 @@ export class GameScene extends Phaser.Scene {
       sound: (kind, pan) => this.ctrl.sfx(`visitor-${kind}`, 0.45, pan),
       layout: () => {
         const st = this.ctrl.state;
-        return st.screen === 'play' && !st.celebrating && !st.overlay ? st.layout : null;
+        return this.world.life.visitors && st.screen === 'play' && !st.celebrating && !st.overlay ? st.layout : null;
       },
     });
     this.nextFootsteps = this.time.now + 40000;
@@ -308,12 +351,16 @@ export class GameScene extends Phaser.Scene {
       case 'maze':
         this.buildMaze();
         break;
+      case 'travel':
+        this.travel();
+        break;
       case 'trail':
         this.drawTrail();
         this.sandPuff();
+        this.life?.line(this.ctrl.engine?.endpoint ?? null, true);
         break;
       case 'trail-reset':
-        this.companion?.react('encouragement');
+        if (!this.companion?.sympathise()) this.companion?.react('encouragement');
         this.clearHint();
         this.drawTrail();
         break;
@@ -324,6 +371,7 @@ export class GameScene extends Phaser.Scene {
         this.drawMarker();
         break;
       case 'solved':
+        this.life?.line(null, false);
         this.celebrate(e.reward);
         break;
       case 'skip-celebration':
@@ -354,6 +402,9 @@ export class GameScene extends Phaser.Scene {
         this.scheduleRelease(6000);
         break;
       }
+      case 'arrival-skip':
+        this.skipHold?.();
+        break;
       case 'opening-skip':
         this.opening?.skip();
         break;
@@ -426,6 +477,10 @@ export class GameScene extends Phaser.Scene {
   private buildMaze(): void {
     const { maze, session } = this.ctrl.state;
     if (!maze || !session) return;
+    if (this.kit && this.short) {
+      if (this.short.fuller) this.enterWorld(this.kit, this.world, this.short.fuller);
+      this.fetchMissing(this.kit);
+    }
     this.clearHint();
     this.cancelCelebration();
     this.sinkPrints();
@@ -489,38 +544,258 @@ export class GameScene extends Phaser.Scene {
 
     this.paintBoardTexture();
     const tr = TREASURES[session.treasureId];
-    this.treasureGlow = this.add.image(0, 0, 'spark').setDepth(D.treasureGlow).setBlendMode(Phaser.BlendModes.ADD).setTint(Phaser.Display.Color.HexStringToColor(tr.glow).color).setAlpha(0.75);
+    // Added light shows on the jungle's sand; the paler paths of the other worlds would only turn white.
+    const light = this.world.id === 'jungle' ? Phaser.BlendModes.ADD : Phaser.BlendModes.NORMAL;
+    this.treasureGlow = this.add.image(0, 0, 'spark').setDepth(D.treasureGlow).setBlendMode(light).setTint(this.world.id === 'jungle' ? Phaser.Display.Color.HexStringToColor(tr.glow).color : 0xffe08e).setAlpha(0.75);
     const stand = this.add.image(0, 0, this.stillKey(session.treasureId)).setDepth(D.treasure);
     this.treasure = stand;
-    this.releaseStills(`tr-${session.treasureId}`);
+    this.releaseTreasures(session.treasureId);
     this.refreshTreasureRig();
     this.placeTreasure();
-    if (!this.textures.exists(`tr-${session.treasureId}`)) {
-      // Its still arrives in a moment; until then the clearing is empty.
-      this.withTreasureStill(session.treasureId, () => {
-        // Too late for this maze's find (the celebration has the empty clearing): keep it for the next.
-        if (this.treasure !== stand || !stand.active || this.celebration) return;
-        stand.setTexture(`tr-${session.treasureId}`);
-        this.refreshTreasureRig();
-        this.placeTreasure();
-      });
-    }
+    // Its still arrives in a moment (until then the clearing is empty), its parts with it or just after.
+    this.loadTreasure(session.treasureId, () => {
+      if (this.treasure !== stand || !stand.active) return;
+      if (stand.texture.key !== '__DEFAULT') {
+        this.refreshTreasureRig(true);
+        return;
+      }
+      // A still too late for this maze's find (the celebration has the empty clearing) is kept for the next.
+      if (this.celebration || this.stillKey(session.treasureId) === '__DEFAULT') return;
+      stand.setTexture(this.stillKey(session.treasureId));
+      this.refreshTreasureRig();
+      this.placeTreasure();
+    });
     this.drawTrail();
+    this.life?.line(this.ctrl.engine?.solved ? null : (this.ctrl.engine?.endpoint ?? null), false);
     this.shownScreen = 'rebuilding';
     this.applyScreen();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Worlds
+
+  /**
+   * To another world behind the leaf curtains (.plan DIRECTION, Progression).
+   * Giganto is the doorman: after his maze the curtains shut, he passes behind
+   * them (two far footsteps, his shadow) and they part on the new place, where
+   * the next friend rises from its bush once the view is open. Between the
+   * welcome screen and a world it is the same door, quicker and without him.
+   */
+  private travel(): void {
+    const t = this.ctrl.state.travel;
+    if (!t) return;
+    const pictures = this.loadKit().then((kit) => kit?.loadWorldArt(t.to));
+    const giant = t.giant && !this.reduced;
+    const [shut, openAfter, part, hold, gap] = this.reduced ? [200, 260, 300, 500, 200] : giant ? [560, 1240, 740, 800, 400] : [450, 620, 700, 500, 400];
+    // On the real clock, like the curtains (CSS): the scene's own falls behind in the frame that paints the board.
+    const later = (ms: number, fn: () => void): number => window.setTimeout(fn, ms);
+    const wait = (ms: number): Promise<void> => new Promise((resolve) => later(ms, resolve));
+    void Promise.race([this.ui.prepareCurtains(), wait(400)]).then(async () => {
+      const from = performance.now();
+      this.ui.travelCurtains('close', shut);
+      this.ctrl.sfx('curtains', giant ? 1 : 0.6);
+      if (giant) {
+        // His first step lands on the left as the leaves meet, the second on the right.
+        this.ui.travelShadow(this.gigantoOutline(), shut - STEP_LEAD, openAfter + 160);
+        later(shut, () => {
+          this.ctrl.sfx('bum-far');
+          this.ui.travelFootstep(1, 'left');
+        });
+        later(shut + 420, () => {
+          this.ctrl.sfx('bum-far', 0.7);
+          this.ui.travelFootstep(0.8, 'right');
+        });
+      }
+      const slow = later(1500, () => this.ui.travelCurtains('wait', 0));
+      // Between the two footsteps: painting the board may take a frame or three.
+      const [art] = await Promise.all([pictures, wait(shut + (giant ? 220 : 30))]);
+      window.clearTimeout(slow);
+      const open = Math.max(openAfter - (performance.now() - from), 120);
+      // Without the code (offline before it was cached) the maze is played here: a child never waits for ever.
+      try {
+        if (this.kit && art) this.enterWorld(this.kit, WORLDS[t.to], art);
+      } catch (err) {
+        console.error(err);
+      }
+      const there = this.world.id === t.to;
+      // Whoever comes on stage waits until the view is open.
+      const paintedAt = performance.now();
+      this.stageFreeAt = this.time.now + open + part;
+      this.castGoneAt = this.time.now + open + (this.reduced ? 0 : 100);
+      this.ctrl.arrive(there);
+      const quest = this.ctrl.state.screen === 'intro';
+      this.stageEmpty = quest;
+      later(open - (performance.now() - paintedAt), () => {
+        this.ui.travelCurtains('open', part);
+        if (quest) this.holdStage(part, there ? hold : 0, gap);
+        else this.ctrl.endTravel();
+      });
+    }).catch((err: unknown) => {
+      // Whatever went wrong behind them, the curtains open and the buttons work.
+      console.error(err);
+      this.ui.travelCurtains('open', part);
+      this.ctrl.arrive(this.world.id === t.to);
+      this.ctrl.endTravel();
+    });
+  }
+
+  /**
+   * The curtains part on the new place with nobody in it: `hold` ms to look at
+   * it, then the friend rises, and `gap` ms later the quest card comes. A tap
+   * brings both at once (never under the parting leaves).
+   */
+  private holdStage(part: number, hold: number, gap: number): void {
+    const clearAt = performance.now() + part;
+    this.life?.greet();
+    const friend = (): void => {
+      if (!this.stageEmpty) return;
+      this.stageEmpty = false;
+      if (this.companion) this.introEntrance(this.companion);
+    };
+    const card = (): void => {
+      this.skipHold = null;
+      friend();
+      this.ctrl.endTravel();
+    };
+    const timers = [window.setTimeout(friend, part + hold), window.setTimeout(card, part + hold + gap)];
+    this.skipHold = () => {
+      this.skipHold = null;
+      timers.forEach((t) => window.clearTimeout(t));
+      window.setTimeout(card, Math.max(0, clearAt - performance.now()));
+    };
+  }
+
+  /** Giganto's outline for his shadow: the host's own picture in one dark green, small, so it falls soft. */
+  private gigantoOutline(): HTMLCanvasElement | null {
+    const key = atlasKey('giganto', 'idle');
+    if (!this.textures.exists(key)) return null;
+    const f = this.textures.getFrame(key, this.textures.get(key).getFrameNames()[0]);
+    const k = 220 / f.realHeight;
+    const c = document.createElement('canvas');
+    c.width = Math.round(f.realWidth * k);
+    c.height = 220;
+    const g = c.getContext('2d');
+    if (!g) return null;
+    g.drawImage(f.source.image as CanvasImageSource, f.cutX, f.cutY, f.cutWidth, f.cutHeight, f.x * k, f.y * k, f.cutWidth * k, f.cutHeight * k);
+    // Not quite flat: his comb, jaw and brow just show, as against the light.
+    g.globalCompositeOperation = 'source-atop';
+    g.fillStyle = 'rgba(16, 44, 24, 0.9)';
+    g.fillRect(0, 0, c.width, c.height);
+    return c;
+  }
+
+  private async loadKit(): Promise<WorldKit | null> {
+    return (this.kit ??= await importKit());
+  }
+
+  /** Pictures that were too slow at the door are asked for again; they come in with the next maze. */
+  private fetchMissing(kit: WorldKit): void {
+    const { short, world } = this;
+    if (!short) return;
+    void kit.loadWorldArt(world.id).then((art) => {
+      if (this.short === short && kit.picturesIn(art) > kit.picturesIn(short.art)) short.fuller = art;
+    });
+  }
+
+  /** Swap the place: everything of the last one goes at once (the curtains are shut), pictures and life included. */
+  private enterWorld(kit: WorldKit, world: World, art: BoardImages): void {
+    this.clearStage();
+    const old = this.world;
+    this.world = world;
+    this.worldArt = world.id === 'jungle' ? null : art;
+    // Before the new ones: the same world with more of its pictures keeps their names.
+    const gone = old.id === 'jungle' ? [...Object.values(JUNGLE_KEYS), 'bg-jungle-hd'] : this.textures.getTextureKeys().filter((k) => k.startsWith(`w-${old.id}-`));
+    for (const key of gone) if (this.textures.exists(key)) this.textures.remove(key);
+    const drawn: ArtRole[] = ['backdrop', 'fern', 'monstera', 'banana'];
+    // Only what the scene draws itself goes to the GPU (the jungle's board pictures are read back from there).
+    for (const role of world.id === 'jungle' ? (Object.keys(JUNGLE_KEYS) as ArtRole[]) : drawn) {
+      const key = this.artKey(role);
+      const img = art[role];
+      if (this.textures.exists(key)) continue;
+      if (img instanceof HTMLCanvasElement) this.textures.addCanvas(key, img);
+      else if (img) this.textures.addImage(key, img as HTMLImageElement);
+      else if (drawn.includes(role)) this.textures.addCanvas(key, role === 'backdrop' ? flatTexture(world.palette.path) : kit.tuftTexture(world));
+    }
+    this.bg.setTexture(this.artKey('backdrop'));
+    this.bg.setScale(Math.max(this.vw / this.bg.width, this.vh / this.bg.height));
+    this.short = kit.picturesIn(art) < Object.keys(world.files).length ? { art, fuller: null } : null;
+    kit.releaseWorldArt([world.id]);
+    this.sand.setParticleTint(world.dust);
+    this.ambient.setWorld(world, this.flierKey(kit, world));
+    this.rigs.release();
+    this.followAmbient();
+    this.life = world.id === 'jungle' ? null : new kit.WorldLife({
+      scene: this,
+      vw: () => this.vw,
+      vh: () => this.vh,
+      reduced: () => this.reduced,
+      layout: () => {
+        const st = this.ctrl.state;
+        return st.screen === 'play' || st.screen === 'reward' ? st.layout : null;
+      },
+      texture: (role, px) => {
+        const key = `${this.artKey(role)}-${kit.stampPx(px)}`;
+        if (!this.textures.exists(key)) this.textures.addCanvas(key, kit.stampPicture(world, art[role], kit.stampPx(px)));
+        return key;
+      },
+      depth: { wall: D.board + 1, glow: D.trail + 2, air: D.ambient },
+    }, world);
+  }
+
+  /** The butterflies' picture in this world. */
+  private flierKey(kit: WorldKit, world: World): string {
+    if (!world.life.butterflies.moth) return 'fol-butterfly';
+    const key = `w-${world.id}-moth`;
+    if (!this.textures.exists(key)) this.textures.addCanvas(key, kit.mothPicture(this.textures.get('fol-butterfly').getSourceImage() as ArtImage));
+    return key;
+  }
+
+  /** Texture key of a picture of this world. */
+  private artKey(role: ArtRole): string {
+    return this.world.id === 'jungle' ? (JUNGLE_KEYS[role] ?? '__DEFAULT') : `w-${this.world.id}-${role}`;
+  }
+
+  /** Everything that belongs to the last maze or the welcome cast, gone at once. */
+  private clearStage(): void {
+    this.clearHint();
+    this.cancelCelebration();
+    this.clearPrints();
+    this.solvedTrail = [];
+    this.trailGfx.clear();
+    this.friendAwayForCollection = false;
+    this.zTimer?.remove();
+    this.zTimer = null;
+    this.repaintTimer?.remove();
+    this.dropLeavingCast?.();
+    this.castSerial++;
+    for (const a of this.cast) a.destroy();
+    for (const p of [...this.castPlants, ...this.companionPlants]) this.destroyPlant(p);
+    this.cast = [];
+    this.castPlants = [];
+    this.companionPlants = [];
+    this.ui.setCastRects([]);
+    this.companionSerial++;
+    this.companion?.destroy();
+    this.companion = null;
+    this.companionMoving = false;
+    this.life?.destroy();
+    this.life = null;
+    for (const o of [this.board, this.treasure, this.treasureGlow, this.sharpening]) {
+      if (!o) continue;
+      this.tweens.killTweensOf(o);
+      o.destroy();
+    }
+    this.treasureRig?.destroy();
+    if (this.boardKey && this.textures.exists(this.boardKey)) this.textures.remove(this.boardKey);
+    this.board = this.treasure = this.treasureGlow = this.sharpening = null;
+    this.treasureRig = null;
+    this.boardKey = null;
   }
 
   private paintBoardTexture(): void {
     const { maze, layout } = this.ctrl.state;
     if (!maze || !layout) return;
-    const tex = (k: string): HTMLImageElement => this.textures.get(k).getSourceImage() as HTMLImageElement;
-    const painted = paintBoard(maze, {
-      ground: tex('ground'),
-      hedgeA: tex('fol-hedge-a'),
-      hedgeB: tex('fol-hedge-b'),
-      rocks: tex('fol-rocks'),
-      flowers: tex('fol-flower-bush'),
-    }, layout.transform.pitch, this.dpr);
+    const painted = paintBoard(maze, this.world.board, this.boardImages(), layout.transform.pitch, this.dpr);
     const key = `board-${++this.boardSerial}`;
     this.textures.addCanvas(key, painted.canvas);
     const prevKey = this.boardKey;
@@ -531,12 +806,25 @@ export class GameScene extends Phaser.Scene {
     this.boardKey = key;
     this.board.setData('painted', painted);
     this.placeBoard();
+    this.life?.addBoard(this.board, painted, maze);
+  }
+
+  /** The pictures the board is painted from. */
+  private boardImages(): BoardImages {
+    if (this.worldArt) return this.worldArt;
+    const out: BoardImages = {};
+    if (this.ground) out.ground = this.ground;
+    for (const role of Object.keys(JUNGLE_KEYS) as ArtRole[]) {
+      const key = JUNGLE_KEYS[role] as string;
+      if (this.textures.exists(key)) out[role] = this.textures.get(key).getSourceImage() as ArtImage;
+    }
+    return out;
   }
 
   private placeBoard(): void {
     const { layout } = this.ctrl.state;
     if (!this.board || !layout) return;
-    const painted = this.board.getData('painted') as ReturnType<typeof paintBoard>;
+    const painted = this.board.getData('painted') as PaintedBoard;
     const p = toScreen(layout.transform, painted.origin);
     this.board.setPosition(p.x, p.y);
     this.board.setDisplaySize(painted.size.w * layout.transform.pitch, painted.size.h * layout.transform.pitch);
@@ -552,16 +840,18 @@ export class GameScene extends Phaser.Scene {
 
   /** Butterflies and the framing plants (welcome cast, maze corner) follow their rigs. */
   private followAmbient(): void {
-    for (const img of this.ambient.flierImages()) this.follow(img, 'butterfly', 'flier');
+    // (A moth has no parts: its still flies itself.)
+    if (!this.world.life.butterflies.moth) for (const img of this.ambient.flierImages()) this.follow(img, 'butterfly', 'flier');
     for (const p of [...this.castPlants, ...this.companionPlants]) this.follow(p, p.texture.key.replace(/^fol-/, ''), 'plant');
   }
 
   /**
    * Draw the treasure from its painted parts when it has them (and motion is
    * not reduced). The still image stays as the invisible stand-in that every
-   * treasure motion animates; the rig follows it (treasureRig.ts).
+   * treasure motion animates; the rig follows it (rig.ts). `takeOver`: the still
+   * has been on show, so the parts come in over it and the change is not seen.
    */
-  private refreshTreasureRig(): void {
+  private refreshTreasureRig(takeOver = false): void {
     this.treasureRig?.destroy();
     this.treasureRig = null;
     const stand = this.treasure;
@@ -569,11 +859,19 @@ export class GameScene extends Phaser.Scene {
     if (!stand || !session) return;
     stand.cameraFilter = 0;
     const asset = rigFor(session.treasureId);
-    // No rig until the still (its stand-in's size) is here.
-    if (!asset || this.reduced || !this.textures.exists(RIG_ATLAS_KEY) || stand.texture.key === '__DEFAULT') return;
-    this.treasureRig = new PartRig(this, session.treasureId, asset, D.treasure);
-    this.cameras.main.ignore(stand);
-    this.treasureRig.sync(stand, this.time.now);
+    // No rig until the still (its stand-in's size) and the parts are here. A find that began on
+    // the still ends on it: parts that land in the middle would start the show again.
+    if (!asset || this.reduced || !this.textures.exists(asset.atlas) || stand.texture.key === '__DEFAULT' || this.celebration?.found) return;
+    const rig = new PartRig(this, session.treasureId, asset, stand.depth);
+    this.treasureRig = rig;
+    const hideStill = (): void => {
+      if (this.treasureRig === rig) this.cameras.main.ignore(stand);
+    };
+    if (takeOver) {
+      rig.shown = 0;
+      this.tweens.add({ targets: rig, shown: 1, duration: 200, onComplete: hideStill });
+    } else hideStill();
+    rig.sync(stand, this.time.now);
   }
 
   /** The treasure's still texture, or Phaser's empty one while it is still on its way. */
@@ -582,31 +880,40 @@ export class GameScene extends Phaser.Scene {
   }
 
   /**
-   * Free the stills of earlier mazes (GPU memory, PRD §9): only this maze's treasure and any
-   * still a live object shows (a flight to the collection) stay.
+   * Free the stills and parts of earlier mazes' treasures (GPU memory, PRD §9): this maze's
+   * treasure stays, and so does whatever a live object still draws (a flight to the collection).
    */
-  private releaseStills(keep: string): void {
-    const inUse = new Set(this.children.list.map((o) => (o as Phaser.GameObjects.Image).texture?.key));
+  private releaseTreasures(keep: TreasureId): void {
+    // A flight that was cut short: its rig goes now, not on the next frame.
+    this.rigs.sync(this.time.now);
+    const kept = [`tr-${keep}`, rigFor(keep)?.atlas];
+    const drawn = new Set(this.children.list.flatMap((o) => (o instanceof Phaser.GameObjects.Container ? o.list : [o])).map((o) => (o as Phaser.GameObjects.Image).texture?.key));
     for (const key of this.textures.getTextureKeys()) {
-      if (key.startsWith('tr-') && key !== keep && !inUse.has(key)) this.textures.remove(key);
+      if (isTreasureArt(key) && !kept.includes(key) && !drawn.has(key)) this.textures.remove(key);
     }
   }
 
-  /** Fetch a treasure's still if it is not here yet, then call `done` (once). */
-  private withTreasureStill(id: TreasureId, done: () => void): void {
-    const key = `tr-${id}`;
-    const item = ASSETS.treasures[id];
-    if (this.textures.exists(key) || !item) {
-      done();
-      return;
-    }
-    this.load.once(`filecomplete-image-${key}`, done);
-    // A second request for the same still while it loads only waits for it.
-    if (this.stillsLoading.has(key)) return;
-    this.stillsLoading.add(key);
-    this.load.once(`filecomplete-image-${key}`, () => this.stillsLoading.delete(key));
-    this.load.image(key, assetUrl(item.image));
-    if (!this.load.isLoading()) this.load.start();
+  /** Fetch a treasure's still and its painted parts, whatever is not here yet; `arrived` is called for each. */
+  private loadTreasure(id: TreasureId, arrived: () => void): void {
+    const fetch = (key: string, add: () => void): void => {
+      if (this.textures.exists(key)) return;
+      this.textures.once(`addtexture-${key}`, arrived);
+      // A second request for the same picture while it loads only waits for it.
+      if (this.artLoading.has(key)) return;
+      this.artLoading.add(key);
+      this.textures.once(`addtexture-${key}`, () => this.artLoading.delete(key));
+      add();
+    };
+    const still = ASSETS.treasures[id];
+    const parts = rigFor(id)?.atlas;
+    if (still) fetch(`tr-${id}`, () => this.load.image(`tr-${id}`, assetUrl(still.image)));
+    if (parts) fetch(parts, () => this.loadRigAtlas(parts));
+    if (this.load.list.size && !this.load.isLoading()) this.load.start();
+  }
+
+  private loadRigAtlas(key: string): void {
+    const json = ASSETS.rigs?.atlases[key]?.atlas;
+    if (json) this.load.multiatlas(key, assetUrl(json), assetUrl(json.slice(0, json.lastIndexOf('/') + 1)));
   }
 
   private placeTreasure(): void {
@@ -632,8 +939,9 @@ export class GameScene extends Phaser.Scene {
   private createCompanionPlants(): void {
     for (const p of this.companionPlants) this.destroyPlant(p);
     this.companionPlants = [
-      this.add.image(0, 0, 'fol-fern').setOrigin(0.5, 1).setDepth(D.foreground),
-      this.add.image(0, 0, 'fol-monstera').setOrigin(0.5, 1).setDepth(D.foreground),
+      this.add.image(0, 0, this.artKey('fern')).setOrigin(0.5, 1).setDepth(D.foreground),
+      // Outside the jungle every other bush shows the world's third plant (there it is the welcome cast's).
+      this.add.image(0, 0, this.artKey(this.world.id !== 'jungle' && this.visitMazes % 2 ? 'banana' : 'monstera')).setOrigin(0.5, 1).setDepth(D.foreground),
     ];
     this.followAmbient();
   }
@@ -948,6 +1256,7 @@ export class GameScene extends Phaser.Scene {
       this.marker.setVisible(false);
       this.markerGlow.setVisible(false);
       this.ring.setVisible(false);
+      if (screen === 'welcome') this.time.delayedCall(1500, () => this.fetchAhead());
       return;
     }
 
@@ -1079,7 +1388,7 @@ export class GameScene extends Phaser.Scene {
       this.drawTrail();
       this.updateHandDemo();
     });
-    const painted = board.getData('painted') as ReturnType<typeof paintBoard>;
+    const painted = board.getData('painted') as PaintedBoard;
     const o = toScreen(layout.transform, painted.origin);
     const fullW = painted.size.w * layout.transform.pitch;
     const fullH = painted.size.h * layout.transform.pitch;
@@ -1269,7 +1578,8 @@ export class GameScene extends Phaser.Scene {
         cast: () => this.cast,
         castSlots: () => this.castSlots(),
         step: (step, ms) => this.ui.openingStep(step, ms),
-        sfx: (name) => this.ctrl.sfx(name),
+        plants: () => this.castPlants,
+        sfx: (name, gain, rate) => this.ctrl.sfx(name, gain, 0, rate),
         sparkle: (x, y, n) => this.sparkle.explode(n, x, y),
         depth: { shadow: D.ambient + 1, peek: D.companion - 2, popup: D.companion - 1, dust: D.foreground + 1, shafts: D.foreground + 2 },
         done: () => {
@@ -1330,6 +1640,8 @@ export class GameScene extends Phaser.Scene {
     const wait = Math.max(0, this.stageFreeAt - this.time.now);
     this.companionMoving = true;
     this.placeCompanion(false);
+    // Below the edge until holdStage calls her.
+    if (this.stageEmpty) return;
     this.companionMoving = false;
     const arrival = this.riseCompanion(actor, this.companionPlants, wait);
     // Not forced: a solve in the meantime (a cheer, Giganto's stomp) outranks the hello wave.
@@ -1845,7 +2157,7 @@ export class GameScene extends Phaser.Scene {
     this.markerGlow.setVisible(false);
     this.clearPrints();
     this.solvedTrail = this.trailPointsOnScreen();
-    this.celebration = { timers: [], flyer: null, done: false, reward, journey: false };
+    this.celebration = { timers: [], flyer: null, done: false, reward, found: false, journey: false };
     const c = this.celebration;
     const later = (ms: number, fn: () => void): void => {
       c.timers.push(this.time.delayedCall(ms, fn));
@@ -1981,27 +2293,47 @@ export class GameScene extends Phaser.Scene {
     want('paw-painted', TRAILER().paw?.image);
     const id = this.ctrl.state.session?.characterId;
     if (id && this.ctrl.state.friendRuns) want(`mini-${id}`, TRAILER().minis?.[id]?.image);
-    const hd = HD_BACKDROP();
+    this.fetchAhead();
+    const hd = this.world.id === 'jungle' ? HD_BACKDROP() : undefined;
     const hdWanted = !!hd && !this.textures.exists('bg-jungle-hd');
     want('bg-jungle-hd', hd?.image);
     if (!this.load.list.size) return;
     if (hdWanted && !this.hdListening) {
       this.hdListening = true;
-      this.load.once('filecomplete-image-bg-jungle-hd', () => this.swapBackdrop());
+      this.load.once('filecomplete-image-bg-jungle-hd', () => {
+        this.hdListening = false;
+        this.swapBackdrop();
+      });
     }
     this.load.start();
   }
 
   private hdListening = false;
+  /** The soft backdrop while it blends into the sharp one. */
+  private sharpening: Phaser.GameObjects.Image | null = null;
+
+  /** Another world may be next: its pictures and the curtains are fetched now, so the door opens at once. */
+  private fetchAhead(): void {
+    const next = this.ctrl.worldAhead();
+    if (!next) return;
+    void this.loadKit().then((kit) => kit?.loadWorldArt(next));
+    void this.ui.prepareCurtains();
+  }
 
   /** The sharp backdrop replaces the soft one with a 600 ms blend (a static picture getting sharper). */
   private swapBackdrop(): void {
     if (!this.textures.exists('bg-jungle-hd') || this.bg.texture.key === 'bg-jungle-hd') return;
+    // The child has walked on to another world meanwhile.
+    if (this.world.id !== 'jungle') {
+      this.textures.remove('bg-jungle-hd');
+      return;
+    }
     const old = this.add.image(this.bg.x, this.bg.y, this.bg.texture.key).setOrigin(0.5).setDepth(D.bg + 0.5).setScale(this.bg.scaleX);
     this.bg.setTexture('bg-jungle-hd');
     const s = Math.max(this.vw / this.bg.width, this.vh / this.bg.height);
     this.bg.setScale(s);
     const oldKey = old.texture.key;
+    this.sharpening = old;
     this.tweens.add({
       targets: old,
       alpha: 0,
@@ -2009,6 +2341,7 @@ export class GameScene extends Phaser.Scene {
       ease: 'Sine.easeInOut',
       onComplete: () => {
         old.destroy();
+        this.sharpening = null;
         if (oldKey !== 'bg-jungle-hd' && this.textures.exists(oldKey)) this.textures.remove(oldKey);
       },
     });
@@ -2160,6 +2493,7 @@ export class GameScene extends Phaser.Scene {
     const treasure = this.treasure;
     if (!layout || !treasure) return;
     const pitch = layout.transform.pitch;
+    if (this.celebration) this.celebration.found = true;
     this.tweens.killTweensOf(treasure);
     if (this.treasureRig) {
       // A rigged treasure performs with its parts, held a little larger;
@@ -2966,8 +3300,10 @@ export class GameScene extends Phaser.Scene {
     this.rigs.sync(this.time.now);
     this.visitors.update(this.time.now);
     this.ambient.update(time);
+    this.life?.update(this.time.now);
     this.distantFootsteps(time);
     this.sleepyFriend(time);
+    this.companion?.watch(() => watchTrail(this.ctrl.engine, this.ctrl.state.layout, this.ctrl.state.screen));
     this.companion?.update(time);
     for (const a of this.cast) if (a.sprite.visible) a.update(time);
     for (const a of this.castLeaving) if (a.sprite.active) a.update(time);
@@ -2990,6 +3326,8 @@ interface Celebration {
   flyer: Phaser.GameObjects.Image | null;
   done: boolean;
   reward: Reward;
+  /** The treasure has begun its performance (on its parts, or on the still when they are not here). */
+  found: boolean;
   /** Act 2 (the collection) has started. */
   journey: boolean;
 }
@@ -3031,6 +3369,21 @@ function printStamps(pts: Point[], pitch: number, big: boolean): PrintStamp[] {
     walked += len;
   }
   return out;
+}
+
+/** The texture of one treasure (its still, its painted parts): it comes and goes with its maze. */
+const isTreasureArt = (key: string): boolean => key.startsWith('tr-') || (key.startsWith('rig-') && key !== RIG_ATLAS_KEY);
+
+/** One plain colour (a backdrop whose picture is missing). */
+function flatTexture(color: string): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = c.height = 16;
+  const g = c.getContext('2d');
+  if (g) {
+    g.fillStyle = color;
+    g.fillRect(0, 0, 16, 16);
+  }
+  return c;
 }
 
 function mixColor(a: number, b: number, t: number): number {

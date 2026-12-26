@@ -176,6 +176,8 @@ Owner review of the build, 5–6 December 2026:
     lighter; final tablet profile welcome ≈ 2.9 s (was ≈ 3.4 s), drawable ≈ 3.2 s (was ≈ 3.7 s).
     GPU memory has little headroom (≈ 95.5 of 96 MiB at the quest intro): the next rigged art
     should load per maze instead of in the boot atlas.
+    Done on 26 December 2026: one shared atlas at boot and one per treasure, loaded and freed with
+    its still. Worst friend in play on a full-size board: 91.6 MiB; first screen 475 KB lighter.
     The board never changes size while it is on screen (owner, 9 December 2026: it jumped after
     "Kolejna przygoda" and on a first open). Its layout is not recomputed while it folds away
     (the next maze is already set up behind it); in a maze the host's place is kept from the
@@ -184,8 +186,30 @@ Owner review of the build, 5–6 December 2026:
     4 s into the welcome screen, so this wait is only ever seen in a very first launch's first
     seconds, at most 4 s). Gated by e2e tests that sample the board every frame.
 
+17. **The maze travels** (owner, 26 December 2026, from working builds): three new places are on for
+    everyone, the shallows, the glade and the gully. The place changes after each of Giganto's
+    mazes: jungle, shallows, glade, gully, and round again. The glade is the **warm** one (dark green
+    walls, a rosy dusk); the cold navy look is dropped.
+18. **The friends move as one bending picture each** (owner, 26-27 December 2026): one sharp painting
+    bends, looks along the child's line and blinks, instead of swapping paintings (`MOVES` in
+    `src/game/puppet.ts`). Dudek first, calm rather than stronger; then the other four, from films
+    beside the old motion. Tempers differ in kind: Miłka's eyes go first and her head floats after
+    them; Rudzia darts, cocks her head and holds still; Czupur swings past once; Giganto hardly
+    moves (decision 9) and stomps on his old beat. At "Wróć" they dip their heads instead of waving,
+    and the expression changes only at the find. The painted wave, cheer, awe and stomp stay.
+    At least 600 ms between two blinks.
+19. **Version 2.0 goes out as a whole** (owner, 27 December 2026): the opening (one friend, one
+    sound), the worlds and the friends' new motion.
+
 Everything else in section 4a (code only) is approved to build. New art in 4b other than A1/A3/A6
 follows the same rule: pilot, then owner review.
+
+### In 2.0, not commented on by the owner
+
+- **Opening: one friend, one sound.** The friend is heard at the bush in the back; the rise in front
+  is silent. Order: Czupur toot, Miłka pop, Rudzia hop, Dudek a lower pop (`openingBeats` in
+  `src/game/opening.ts`). The short opening has two sounds. Checked in the sound log, not by ear.
+- The welcome screen and the collection stay in the jungle.
 
 ---
 

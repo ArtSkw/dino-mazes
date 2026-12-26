@@ -961,6 +961,71 @@ button:focus-visible,
   }
 }
 
+/* On the way to another world (ui.ts travelCurtains). Closing runs the parting
+   backwards: the far leaves come first, the front ones last, and the clearing
+   behind them appears only once they cover the middle. */
+.curtains.closing .layer-back {
+  transition-delay: 0ms;
+}
+
+.curtains.closing .layer-front-top,
+.curtains.closing .layer-front-bottom {
+  transition-delay: calc(var(--ms) * 0.16), 0ms;
+}
+
+.curtains.closing .curtain-backing {
+  transition-duration: calc(var(--ms) * 0.4);
+  transition-delay: calc(var(--ms) * 0.5);
+}
+
+.curtains.travel.open,
+.curtains.travel.fade {
+  pointer-events: none;
+}
+
+.curtains.travel:not(.fade) {
+  transition-property: opacity;
+  transition-duration: var(--ms);
+}
+
+#ui .curtains.travel:not(.slow) .curtain-spinner {
+  display: none;
+}
+
+.travel-shadow {
+  position: absolute;
+  left: 0;
+  bottom: -5%;
+  width: auto;
+  height: min(66%, 100vw);
+  max-width: none;
+  pointer-events: none;
+}
+
+.travel-shadow.across {
+  --shade: 0.3;
+}
+
+/* Upright, the leaves cover everything: only the shadow on them is seen. */
+@media (orientation: portrait) {
+  .travel-shadow {
+    height: min(66%, 130vw);
+  }
+
+  .travel-shadow.across {
+    --shade: 0.62;
+  }
+}
+
+/* A step swings the leaves about their stems, at the outer edge. */
+.curtains.travel .curtain.left .layer {
+  transform-origin: 0 60%;
+}
+
+.curtains.travel .curtain.right .layer {
+  transform-origin: 100% 60%;
+}
+
 /* Pollen motes drifting up in the light. */
 .mote {
   display: none;

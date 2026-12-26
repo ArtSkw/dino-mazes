@@ -53,6 +53,7 @@ export class Ui implements UiBridge {
   private sproutImgs: HTMLImageElement[] = [];
   private curtains!: HTMLElement;
   private curtainsOpened = false;
+  private curtainsReady: Promise<void> | null = null;
   private openingSkip!: HTMLButtonElement;
   private startBtn!: HTMLButtonElement;
   private starting = false;
@@ -120,7 +121,10 @@ export class Ui implements UiBridge {
     this.ctrl = ctrl;
     this.build();
     ctrl.on((e) => this.onEvent(e));
+    // A new world with nobody in it yet: a tap anywhere goes on.
+    document.addEventListener('pointerdown', () => this.ctrl.skipArrival(), { capture: true });
     document.addEventListener('keydown', (e) => {
+      this.ctrl.skipArrival();
       if (this.ctrl.state.awaitingTap) {
         this.pressStart();
         return;
@@ -986,23 +990,128 @@ export class Ui implements UiBridge {
     window.setTimeout(() => burst.forEach((b) => b.remove()), 1000);
   }
 
-  /** Leaves loosened by the parting curtains drift down across the screen. */
-  private fallingLeaves(ms: number): void {
+  /** Leaves loosened by the parting curtains drift down across the screen; only along its `sides` where a quest is being read. */
+  private fallingLeaves(ms: number, sides = false): void {
     const leaves = ASSETS.entry.leaves;
     const layer = h('div', { class: 'falling-leaves', 'aria-hidden': 'true' });
-    for (let i = 0; i < 9; i++) {
+    for (let i = 0; i < (sides ? 6 : 9); i++) {
       const leaf = leaves[(i * 2 + 1) % leaves.length] as { image: string };
-      const x = 8 + ((i * 41) % 84);
+      const x = sides ? (i % 2 ? 94 - i : i) : 8 + ((i * 41) % 84);
       layer.append(
         h('img', {
           src: assetUrl(leaf.image),
           alt: '',
-          style: `left:${x}%;--d:${(1.8 + (i % 4) * 0.35).toFixed(2)}s;--delay:${((i * 0.11) % 0.6).toFixed(2)}s;--sway:${(i % 2 ? 1 : -1) * (40 + i * 9)}px;--rot:${(i % 2 ? 1 : -1) * (200 + i * 30)}deg;--s:${(0.6 + (i % 3) * 0.2).toFixed(2)}`,
+          style: `left:${x}%;--d:${(1.8 + (i % 4) * 0.35).toFixed(2)}s;--delay:${((i * 0.11) % 0.6).toFixed(2)}s;--sway:${(i % 2 ? 1 : -1) * (sides ? 12 : 40 + i * 9)}px;--rot:${(i % 2 ? 1 : -1) * (200 + i * 30)}deg;--s:${(0.6 + (i % 3) * 0.2).toFixed(2)}`,
         }),
       );
     }
     this.root.append(layer);
     window.setTimeout(() => layer.remove(), ms + 3200);
+  }
+
+  /** The curtains' pictures, fetched and decoded (an opening has them already; otherwise the first journey asks). */
+  prepareCurtains(): Promise<void> {
+    if (this.curtainsReady) return this.curtainsReady;
+    const E = ASSETS.entry;
+    const imgs = [...this.curtains.querySelectorAll<HTMLImageElement>('.layer')];
+    [...E.left, ...E.right].forEach((l, i) => {
+      const img = imgs[i];
+      if (img && !img.src) img.src = assetUrl(l.image);
+    });
+    const url = new URL(assetUrl(E.backing.image), document.baseURI).href;
+    this.curtains.querySelector<HTMLElement>('.curtain-backing')?.style.setProperty('background-image', `url("${url}")`);
+    const backing = new Image();
+    backing.src = url;
+    this.curtainsReady = Promise.all([...imgs, backing].map((img) => img.decode().catch(() => undefined))).then(() => undefined);
+    return this.curtainsReady;
+  }
+
+  /** Puts the curtains away once they have parted. */
+  private curtainsAway = 0;
+
+  /** The leaf curtains on the way to another world (the renderer's timeline, scene.ts `travel`). */
+  travelCurtains(step: 'close' | 'wait' | 'open', ms: number): void {
+    const c = this.curtains;
+    const away = this.ctrl.state.reducedMotion ? 'fade' : 'open';
+    if (step === 'wait') {
+      // The new world's pictures are slow: the vine ring turns, as at the start.
+      c.classList.add('slow');
+      this.render();
+      return;
+    }
+    if (step === 'close') {
+      // A child quick enough to leave while the last ones still part.
+      window.clearTimeout(this.curtainsAway);
+      c.style.setProperty('--ms', '0ms');
+      c.classList.add('travel', 'closing', away);
+      show(c, true);
+      void c.offsetWidth;
+      // The slowest layer starts 0.16 of the way in: together they take `ms`.
+      c.style.setProperty('--ms', `${Math.round(ms / 1.16)}ms`);
+      void c.offsetWidth;
+      c.classList.remove(away);
+      return;
+    }
+    c.classList.remove('slow', 'closing');
+    c.style.setProperty('--ms', `${Math.round(ms / 1.16)}ms`);
+    void c.offsetWidth;
+    c.classList.add(away);
+    if (away === 'open') this.fallingLeaves(ms, true);
+    this.curtainsAway = window.setTimeout(() => {
+      c.classList.remove('travel', 'open', 'fade');
+      show(c, false);
+    }, ms + 60);
+  }
+
+  /**
+   * One of Giganto's steps behind the shut curtains: the leaves answer it. The
+   * front ones on his side swing most, the far ones and the other side less and
+   * a moment later, like a knock running through a hedge.
+   */
+  travelFootstep(k: number, side: 'left' | 'right'): void {
+    const swing: ReadonlyArray<readonly [number, number]> = [[0, 0], [0.11, 1], [0.31, -0.6], [0.52, 0.34], [0.73, -0.16], [0.88, 0.06], [1, 0]];
+    for (const curtain of this.curtains.querySelectorAll<HTMLElement>('.curtain')) {
+      const left = curtain.classList.contains('left');
+      const near = left === (side === 'left');
+      const out = left ? -1 : 1;
+      for (const [name, amp, delay] of [['front-bottom', 1, 0], ['front-top', 0.85, 25], ['mid', 0.5, 50], ['back', 0.22, 75]] as const) {
+        const layer = curtain.querySelector<HTMLElement>(`.layer-${name}`);
+        const a = amp * k * (near ? 1 : 0.45);
+        layer?.animate(
+          swing.map(([offset, v]) => ({ offset, translate: `${(out * 22 * a * v).toFixed(1)}px ${(15 * a * v).toFixed(1)}px`, rotate: `${(out * 1.5 * a * v).toFixed(2)}deg`, easing: 'ease-in-out' })),
+          { duration: 700, delay: delay + (near ? 0 : 90), composite: 'add' },
+        );
+      }
+    }
+  }
+
+  /** His shadow walks past, left to right: clear in the light between the leaves, faint across them. It is gone at `end`. */
+  travelShadow(outline: HTMLCanvasElement | null, start: number, end: number): void {
+    if (!outline) return;
+    for (const place of ['behind', 'across'] as const) {
+      const s = document.createElement('canvas');
+      s.className = `travel-shadow ${place}`;
+      s.width = outline.width;
+      s.height = outline.height;
+      s.getContext('2d')?.drawImage(outline, 0, 0);
+      if (place === 'behind') this.curtains.querySelector('.curtain-backing')?.after(s);
+      else this.curtains.append(s);
+      const shade = place === 'behind' ? 0.92 : getComputedStyle(s).getPropertyValue('--shade') || 0.3;
+      // Two strides (0.24 and 0.62 are the two steps heard, scene.ts `travel`): he sinks a little as the foot comes down.
+      s.animate(
+        [
+          { offset: 0, opacity: 0, translate: 'calc(14vw - 50%) 2%', easing: 'ease-in-out' },
+          { offset: 0.1, opacity: shade },
+          { offset: 0.16, translate: 'calc(25vw - 50%) -1%', easing: 'ease-in' },
+          { offset: 0.24, translate: 'calc(31vw - 50%) 4%', easing: 'ease-in-out' },
+          { offset: 0.5, translate: 'calc(49vw - 50%) -1%', easing: 'ease-in' },
+          { offset: 0.62, translate: 'calc(56vw - 50%) 4%', easing: 'ease-in-out' },
+          { offset: 0.88, opacity: shade },
+          { offset: 1, opacity: 0, translate: 'calc(90vw - 50%) -1%' },
+        ],
+        { duration: end - start, delay: start, fill: 'both' },
+      ).onfinish = () => s.remove();
+    }
   }
 
   /** On a desktop the curtain layers follow the mouse a little, each at its own depth. */
@@ -1220,11 +1329,11 @@ export class Ui implements UiBridge {
 
     // Screens
     const curtainsClosed = !s.loadError && ((screen === 'loading' && !!s.openingPlan) || (!!s.opening && !this.curtainsOpened));
-    show(this.curtains, curtainsClosed || this.curtains.classList.contains('open') || this.curtains.classList.contains('fade'));
+    show(this.curtains, curtainsClosed || ['open', 'fade', 'travel'].some((k) => this.curtains.classList.contains(k)));
     show(this.loading, screen === 'loading' && (!s.openingPlan || s.loadError));
     for (const sp of this.spinners) sp.setReduced(s.reducedMotion);
     this.spinners[0]?.setActive(!this.loading.hidden && !s.loadError);
-    this.spinners[1]?.setActive(!this.curtains.hidden && !s.opening && !s.awaitingTap);
+    this.spinners[1]?.setActive(!this.curtains.hidden && !s.opening && !s.awaitingTap && (!s.travel || this.curtains.classList.contains('slow')));
     show(this.startBtn, s.awaitingTap && !s.loadError);
     this.curtains.classList.toggle('waiting', s.awaitingTap);
     show(this.loadError, s.loadError);
@@ -1234,7 +1343,9 @@ export class Ui implements UiBridge {
     show(this.welcome, screen === 'welcome');
     this.playLabel.textContent = this.ctrl.tr(s.canContinue ? 'continue' : 'play');
     // The card sinks away (180 ms) as its treasure hops into the maze; it never just blinks out.
-    if (screen === 'intro') {
+    // On the way to another world the quest waits until the child has seen the place.
+    const arriving = !!s.travel?.arriving;
+    if (screen === 'intro' && !arriving) {
       window.clearTimeout(this.introLeaving);
       this.introLeaving = 0;
       this.intro.classList.remove('leaving');
@@ -1271,7 +1382,8 @@ export class Ui implements UiBridge {
       place(this.homeBtn, s.layout.home);
       this.homeBtn.style.setProperty('--btn', `${s.layout.cluster.size}px`);
     }
-    if (screen !== this.shownScreen) {
+    if (arriving && !inGame) this.hideBubble(true);
+    if (screen !== this.shownScreen && !(arriving && screen === 'intro')) {
       this.shownScreen = screen;
       // The quest card is read aloud once the friend has stepped on stage.
       if (screen === 'intro') {

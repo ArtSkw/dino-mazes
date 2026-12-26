@@ -16,6 +16,8 @@ export interface RigPartAsset {
 }
 
 export interface RigAsset {
+  /** The atlas its parts are in: a key of the manifest's `rigs.atlases` and of the texture. */
+  atlas: string;
   /** Canvas size in the still image's pixels. */
   canvas: [number, number];
   /** Centre of the still image inside the canvas: the rig's origin. */
@@ -33,7 +35,12 @@ export interface RigAsset {
 
 export type RigKind = 'treasure' | 'flier' | 'plant';
 
-export const RIG_ATLAS_KEY = 'rig-parts';
+/**
+ * The atlas on the GPU from boot: everything that plays outside one maze (butterflies, plants,
+ * visitors, confetti, the demo hand, the gully's drifting seeds). A treasure's parts have an atlas of
+ * their own that comes and goes with its maze (scene.ts loadTreasure).
+ */
+export const RIG_ATLAS_KEY = 'rig-shared';
 /** Plant layers: share of the wind and lag (seconds) per layer. */
 export const PLANT_LAYERS: Record<string, { share: number; lag: number; flutter: number }> = {
   base: { share: 0.6, lag: 0, flutter: 0 },

@@ -40,6 +40,8 @@ test('after the first visit the game relaunches and plays offline', async ({ pag
   await page.waitForFunction(() => (window as never as { __dino: { ctrl: { state: { screen: string } } } }).__dino.ctrl.state.screen === 'reward', null, { timeout: 20_000 });
   await page.getByRole('button', { name: 'Kolejna przygoda' }).click({ force: true });
   await page.waitForFunction(() => (window as never as { __dino: { ctrl: { state: { screen: string } } } }).__dino.ctrl.state.screen === 'intro');
+  // Its treasure's painted parts come from the cache too (each maze loads its own).
+  await page.waitForFunction(() => !!(window as never as { __dino: { game: { scene: { getScene(k: string): { treasureRig: object | null } } } } }).__dino.game.scene.getScene('game').treasureRig, null, { timeout: 10_000 });
   await context.setOffline(false);
 });
 
@@ -95,4 +97,32 @@ test("the chosen language's voices are kept for offline play, the other language
   await page.getByRole('button', { name: 'Miłka' }).click({ force: true });
   await played;
   await context.setOffline(false);
+});
+
+test("a version that takes over cannot take the way to the other worlds with it", async ({ page, context }) => {
+  type Dino = { __dino?: { ctrl: { state: { screen: string; world: string; travel: unknown } } } };
+  await page.addInitScript(() => {
+    localStorage.setItem('dino-mazes:save', JSON.stringify({
+      schemaVersion: 1, settings: { lang: 'pl', muted: true, difficulty: 'easy', motion: 'system' }, langChosen: true,
+      collection: {}, recentQuestIds: [], recentLayoutHashes: [], questBag: [], completedOrdinaryMazes: 5,
+      ordinaryCompletionsSinceGiganto: 0, gigantoUnlocked: true, gigantoCompleted: 1, totalCompleted: 6, introDone: true,
+    }));
+  });
+  // The code is asked for before the service worker is.
+  const asked: string[] = [];
+  context.on('request', (r) => asked.push(new URL(r.url()).pathname));
+  await page.goto('./?test');
+  await page.waitForFunction(async () => (window as never as Dino).__dino?.ctrl.state.screen === 'welcome' && !!(await navigator.serviceWorker.getRegistration()), null, { timeout: 30_000 });
+  const code = asked.findIndex((p) => /worldLife-.*\.js$/.test(p));
+  expect(code).toBeGreaterThan(-1);
+  const worker = asked.findIndex((p) => p.endsWith('/sw.js'));
+  if (worker > -1) expect(code).toBeLessThan(worker);
+  // The new version deletes this one's files, and the site no longer has them.
+  await page.evaluate(async () => {
+    for (const k of await caches.keys()) await caches.delete(k);
+  });
+  await context.route(/world(Art|Life)-.*\.js/, (route) => route.fulfill({ status: 404 }));
+  await page.getByRole('button', { name: 'Graj' }).click({ force: true });
+  await page.waitForFunction(() => (window as never as Dino).__dino?.ctrl.state.screen === 'intro' && !(window as never as Dino).__dino?.ctrl.state.travel, null, { timeout: 30_000 });
+  expect(await page.evaluate(() => (window as never as Dino).__dino!.ctrl.state.world)).toBe('shallows');
 });

@@ -6,7 +6,7 @@
  * one counter tween drives a whole burst.
  */
 import type Phaser from 'phaser';
-import { RIG_ATLAS_KEY, type RigAsset } from './rigData';
+import type { RigAsset } from './rigData';
 
 const TAU = Math.PI * 2;
 const DRAG = 2.2; // 1/s
@@ -31,7 +31,7 @@ export function pieceOffset(f: PieceFlight, t: number): { x: number; y: number }
 
 /** A burst of `count` painted pieces from (x, y); `size` is a piece's size on screen. */
 export function confettiBurst(scene: Phaser.Scene, asset: RigAsset | null, x: number, y: number, size: number, depth: number, count = 16): void {
-  if (!asset || !scene.textures.exists(RIG_ATLAS_KEY) || !asset.parts.length) return;
+  if (!asset || !scene.textures.exists(asset.atlas) || !asset.parts.length) return;
   const [cw, ch] = asset.canvas;
   // The sheet is laid out three pieces across: a piece is about a third of its width.
   const scale = size / Math.max(1, asset.size[0] / 3);
@@ -39,7 +39,7 @@ export function confettiBurst(scene: Phaser.Scene, asset: RigAsset | null, x: nu
   const pieces = Array.from({ length: count }, (_, i) => {
     const part = asset.parts[i % asset.parts.length]!;
     const img = scene.add
-      .image(x, y, RIG_ATLAS_KEY, part.frame)
+      .image(x, y, asset.atlas, part.frame)
       .setOrigin(part.pivot[0] / cw, part.pivot[1] / ch)
       .setDepth(depth)
       .setScale(scale)
@@ -81,14 +81,14 @@ export function confettiBurst(scene: Phaser.Scene, asset: RigAsset | null, x: nu
  * the end of `lifeMs`. Ambient: under the hero, above the board.
  */
 export function canopyShower(scene: Phaser.Scene, asset: RigAsset | null, width: number, size: [number, number], depth: number, count = 16, spreadMs = 600, lifeMs = 2600): void {
-  if (!asset || !scene.textures.exists(RIG_ATLAS_KEY) || !asset.parts.length) return;
+  if (!asset || !scene.textures.exists(asset.atlas) || !asset.parts.length) return;
   const [cw, ch] = asset.canvas;
   const rand = (a: number, b: number): number => a + Math.random() * (b - a);
   const pieces = Array.from({ length: count }, (_, i) => {
     const part = asset.parts[(i * 7) % asset.parts.length]!;
     const s = rand(size[0], size[1]) / Math.max(1, asset.size[0] / 3);
     const img = scene.add
-      .image(rand(0.04, 0.96) * width, -s * 40, RIG_ATLAS_KEY, part.frame)
+      .image(rand(0.04, 0.96) * width, -s * 40, asset.atlas, part.frame)
       .setOrigin(part.pivot[0] / cw, part.pivot[1] / ch)
       .setDepth(depth)
       .setScale(s)

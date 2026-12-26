@@ -125,7 +125,7 @@ export class Visitors {
     const container = scene.add.container(0, 0).setDepth(this.host.depth).setAlpha(0);
     const parts = new Map<string, Phaser.GameObjects.Image>();
     const add = (name: string, frame: string, pivot: [number, number], alpha: number): Phaser.GameObjects.Image => {
-      const img = scene.add.image(pivot[0] - ox, pivot[1] - oy, RIG_ATLAS_KEY, frame).setOrigin(pivot[0] / cw, pivot[1] / ch).setAlpha(alpha);
+      const img = scene.add.image(pivot[0] - ox, pivot[1] - oy, asset.atlas, frame).setOrigin(pivot[0] / cw, pivot[1] / ch).setAlpha(alpha);
       container.add(img);
       parts.set(name, img);
       return img;

@@ -5,10 +5,15 @@
  *   full  (first launch of the day, ≈ 7.5 s) leaf curtains part, two giant
  *         footsteps (shake, dust, a sweeping shadow), Giganto peeks in from the
  *         left and then stands up in front, the four friends pop up from bushes
- *         one after another and hop to the front, the title sign drops on
- *         vines and "Graj" sprouts from a seedling;
+ *         one after another, duck into the ground, run under it to the front
+ *         as a mound and rise there, the title sign drops on vines and "Graj"
+ *         sprouts from a seedling;
  *   short (later launches, ≈ 2 s) curtains, friends rise, sign, sprout;
  *   fade  (reduced motion) the curtains simply fade away.
+ *
+ * One friend, one entrance, one sound (owner, 26 Dec 2026): the sound belongs to
+ * the first time a friend shows up, everything after it is silent. All beats
+ * and all sounds are in `openingBeats`; the director only plays that table.
  *
  * Tap or key skips straight to the end. Phaser handles the scene pieces; the
  * curtains, sign and sprout are DOM (live, localized text) driven through
@@ -20,6 +25,7 @@ import type { CharacterActor } from './actor';
 import { ASSETS, assetUrl, baseHidden } from './assets';
 import { popUp } from './motion';
 import type { OpeningMode } from '../app/controller';
+import type { CharacterId } from '../domain/types';
 import { peekRest, popupSpots, type Rect } from '../platform/layout';
 
 export type OpeningStep = 'curtains' | 'sign' | 'sprout' | 'finish';
@@ -31,14 +37,82 @@ export interface OpeningHost {
   /** Cast actors, left to right, already placed at their final positions. */
   cast(): CharacterActor[];
   castSlots(): Rect[];
+  /** The leaves in front of the cast. */
+  plants(): Phaser.GameObjects.Image[];
   step(step: OpeningStep, ms: number): void;
-  sfx(name: Sfx): void;
+  sfx(name: Sfx, gain?: number, rate?: number): void;
   sparkle(x: number, y: number, n: number): void;
   depth: { shadow: number; peek: number; popup: number; dust: number; shafts: number };
   done(): void;
 }
 
-const KEYS = { peek: 'intro-peek', popups: 'intro-popups', dust: 'intro-dust', shafts: 'intro-shafts', shadow: 'intro-shadow' } as const;
+/** One beat of the opening. */
+export interface OpeningBeat {
+  at: number;
+  act: 'curtains' | 'shadow' | 'footstep' | 'peek' | 'bush' | 'show' | 'duck' | 'mound' | 'rise' | 'sign' | 'sprout' | 'end';
+  who?: CharacterId;
+  /** How long a DOM step (curtains, sign, sprout) takes. */
+  ms?: number;
+  /** Where a footstep lands (share of the width). */
+  x?: number;
+  /** `rate` is the pitch, on top of the small random variation every effect has. */
+  sound?: { name: Sfx; gain?: number; rate?: number };
+}
+
+/**
+ * The friends after Giganto, left to right, each with the one sound of their
+ * entrance, different enough to be four friends and not one who squeaks four
+ * times: Czupur toots his crest, Miłka pops, Rudzia springs (her clip is
+ * mastered hotter, so it plays softer), big Dudek pops lower. `at` is when
+ * each bush appears in the full opening, uneven so the row never ticks.
+ */
+const FRIENDS: ReadonlyArray<{ who: CharacterId; at: number; sound: NonNullable<OpeningBeat['sound']> }> = [
+  { who: 'rocky', at: 4300, sound: { name: 'toot' } },
+  { who: 'tiny', at: 4650, sound: { name: 'pop' } },
+  { who: 'mazu', at: 5080, sound: { name: 'hop', gain: 0.8 } },
+  { who: 'bill', at: 5470, sound: { name: 'pop', rate: 0.86 } },
+];
+
+/** The short opening is too quick for four sounds (they would rattle): only these friends are heard. */
+const HEARD_IN_SHORT: readonly CharacterId[] = ['rocky', 'mazu'];
+
+/** How long the mound runs from the bush to the front; the friend rises as it arrives. */
+const MOUND_MS = 280;
+
+/** The beat sheet, in ms from the start. Pure: the director plays exactly this. */
+export function openingBeats(mode: 'full' | 'short'): OpeningBeat[] {
+  if (mode === 'short') {
+    return [
+      { at: 80, act: 'curtains', ms: 650 },
+      { at: 300, act: 'rise', who: 'giganto', sound: { name: 'bum', gain: 0.4 } },
+      ...FRIENDS.map(({ who, sound }, i): OpeningBeat => ({ at: 500 + i * 190, act: 'rise', who, ...(HEARD_IN_SHORT.includes(who) ? { sound } : {}) })),
+      { at: 1150, act: 'sign', ms: 560 },
+      { at: 1600, act: 'sprout', ms: 420 },
+      { at: 2100, act: 'end' },
+    ];
+  }
+  return [
+    { at: 150, act: 'curtains', ms: 1000, sound: { name: 'curtains' } },
+    { at: 1150, act: 'shadow' },
+    { at: 1350, act: 'footstep', x: 0.16, sound: { name: 'bum' } },
+    { at: 1850, act: 'footstep', x: 0.3, sound: { name: 'bum' } },
+    { at: 2250, act: 'peek' },
+    // Giganto steps in front: the third footstep.
+    { at: 3950, act: 'rise', who: 'giganto', sound: { name: 'bum' } },
+    ...FRIENDS.flatMap(({ who, at, sound }): OpeningBeat[] => [
+      { at, act: 'bush', who, sound },
+      { at: at + 330, act: 'show', who },
+      { at: at + 620, act: 'duck', who },
+      { at: at + 720, act: 'mound', who },
+      { at: at + 720 + MOUND_MS, act: 'rise', who },
+    ]),
+    { at: 6200, act: 'sign', ms: 800, sound: { name: 'sign' } },
+    { at: 6900, act: 'sprout', ms: 520 },
+    { at: 7500, act: 'end' },
+  ];
+}
+
+const KEYS = { peek: 'intro-peek', popups: 'intro-popups', dust: 'intro-dust', shafts: 'intro-shafts', shadow: 'intro-shadow', mound: 'intro-mound', contact: 'intro-contact' } as const;
 
 /** Queue the opening's Phaser textures in the boot preload (full mode only). */
 export function preloadOpening(scene: Phaser.Scene, mode: OpeningMode | null): void {
@@ -52,25 +126,103 @@ export function preloadOpening(scene: Phaser.Scene, mode: OpeningMode | null): v
   scene.load.image(KEYS.shafts, assetUrl(ASSETS.intro.lightShafts.image));
 }
 
-function shadowTexture(): HTMLCanvasElement {
+/** A soft oval shadow, twice as wide as tall. */
+function shadowTexture(rgb: string, width: number): HTMLCanvasElement {
   const c = document.createElement('canvas');
-  c.width = 512;
-  c.height = 256;
+  c.width = width;
+  c.height = width / 2;
   const g = c.getContext('2d') as CanvasRenderingContext2D;
-  const grad = g.createRadialGradient(256, 128, 10, 256, 128, 250);
-  grad.addColorStop(0, 'rgba(20,40,10,0.9)');
-  grad.addColorStop(0.6, 'rgba(20,40,10,0.45)');
-  grad.addColorStop(1, 'rgba(20,40,10,0)');
+  const r = width / 2;
+  const grad = g.createRadialGradient(r, r, r * 0.04, r, r, r * 0.98);
+  grad.addColorStop(0, `rgba(${rgb},0.9)`);
+  grad.addColorStop(0.6, `rgba(${rgb},0.45)`);
+  grad.addColorStop(1, `rgba(${rgb},0)`);
   g.fillStyle = grad;
-  g.setTransform(1, 0, 0, 0.5, 0, 64);
-  g.beginPath();
-  g.arc(256, 128, 250, 0, Math.PI * 2);
-  g.fill();
+  g.scale(1, 0.5);
+  g.fillRect(0, 0, width, width);
   return c;
 }
 
-/** Order the friends pop up in (left to right after Giganto). */
-const POPUP_ORDER = ['rocky', 'tiny', 'mazu', 'bill'] as const;
+/** Where the hump touches the ground, as a share of its texture's height. */
+const MOUND_BASE = 0.84;
+
+/**
+ * The hump a friend pushes up while running underground: the clearing's own
+ * sand, lit from the top left like the painted dust beside it. Drawn with a
+ * fixed seed, so it is the same every time.
+ */
+function moundTexture(): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = 384;
+  c.height = 200;
+  const g = c.getContext('2d') as CanvasRenderingContext2D;
+  const base = c.height * MOUND_BASE;
+  let seed = 11;
+  const rnd = (a: number, b: number): number => {
+    seed = (seed * 16807) % 2147483647;
+    return a + (b - a) * (seed / 2147483647);
+  };
+  const oval = (x: number, y: number, rx: number, ry: number, turn: number, fill: string): void => {
+    g.fillStyle = fill;
+    g.beginPath();
+    g.ellipse(x, y, rx, ry, turn, 0, Math.PI * 2);
+    g.fill();
+  };
+  // Contact shadow, a little to the right of the hump.
+  g.save();
+  g.translate(204, base);
+  g.scale(1, 0.17);
+  const sh = g.createRadialGradient(0, 0, 80, 0, 0, 178);
+  sh.addColorStop(0, 'rgba(120,72,24,0.65)');
+  sh.addColorStop(1, 'rgba(120,72,24,0)');
+  g.fillStyle = sh;
+  g.fillRect(-190, -190, 380, 380);
+  g.restore();
+  // The hump's height at x: a round back that runs out softly into the ground.
+  const top = (x: number): number => {
+    const u = Math.min(1, Math.abs(x - 190) / 160);
+    const round = Math.sqrt(1 - u * u);
+    return base - round * (1 - 0.35 * u ** 3) * (124 + 4 * Math.sin(x / 17) + 2.5 * Math.sin(x / 7 + 1));
+  };
+  g.save();
+  g.beginPath();
+  g.moveTo(30, base);
+  for (let x = 30; x <= 350; x += 2) g.lineTo(x, top(x));
+  g.quadraticCurveTo(190, base + 34, 30, base);
+  g.clip();
+  const body = g.createRadialGradient(130, 62, 8, 165, 100, 205);
+  body.addColorStop(0, '#fff3d0');
+  body.addColorStop(0.35, '#fbdca0');
+  body.addColorStop(0.68, '#e3ad66');
+  body.addColorStop(1, '#ad7136');
+  g.fillStyle = body;
+  g.fillRect(0, 0, c.width, c.height);
+  // Loose sand: short soft dabs, light where the sun falls, darker towards the shaded side.
+  for (let n = 0; n < 420; n++) {
+    const x = rnd(34, 346);
+    const y = rnd(top(x), base + 16);
+    const light = rnd(0, 1) < 1.1 - x / 400 - y / 330;
+    oval(x, y, rnd(5, 17), rnd(2.5, 7), ((x - 190) / 160) * 0.8 + rnd(-0.4, 0.4), light ? `rgba(255,246,218,${rnd(0.1, 0.34)})` : `rgba(168,104,42,${rnd(0.05, 0.17)})`);
+  }
+  g.restore();
+  // Crumbs of sand spill over the foot, so it has no cut edge.
+  for (let n = 0; n < 34; n++) {
+    const x = rnd(26, 356);
+    const u = (x - 190) / 165;
+    const y = base + 17 * Math.sqrt(Math.max(0, 1 - u * u)) + rnd(-3, 4);
+    const r = rnd(3, 8);
+    oval(x + 1, y + r * 0.5, r * 1.3, r * 0.6, 0, 'rgba(120,72,24,0.3)');
+    oval(x, y, r * 1.3, r * 0.8, 0, x < 210 ? '#f3cd8c' : '#dba560');
+    oval(x - r * 0.3, y - r * 0.25, r * 0.7, r * 0.4, 0, 'rgba(255,244,212,0.7)');
+  }
+  // Pebbles like those in the painted dust.
+  for (const [x, y, r] of [[128, 62, 6], [226, 47, 7], [276, 92, 5], [88, 120, 5], [186, 92, 4], [300, base + 6, 7], [72, base + 8, 6]] as const) {
+    oval(x + 1, y + r * 0.6, r * 1.3, r * 0.7, 0.1, 'rgba(96,54,16,0.35)');
+    oval(x, y, r * 1.25, r * 0.85, 0.5, '#8d5d2c');
+    oval(x - r * 0.2, y - r * 0.18, r * 0.9, r * 0.55, 0.5, '#bd8648');
+  }
+  return c;
+}
 
 export class OpeningDirector {
   private host: OpeningHost;
@@ -78,6 +230,9 @@ export class OpeningDirector {
   private timers: Phaser.Time.TimerEvent[] = [];
   private objects: Phaser.GameObjects.GameObject[] = [];
   private finished = false;
+  private risen = new Set<CharacterId>();
+  /** Each friend's bush, while it stands in the clearing. */
+  private bushes = new Map<CharacterId, { sprite: Phaser.GameObjects.Sprite; shadow: Phaser.GameObjects.Image; x: number; y: number; size: number }>();
 
   constructor(host: OpeningHost, mode: OpeningMode) {
     this.host = host;
@@ -107,56 +262,41 @@ export class OpeningDirector {
     }
     // Friends wait below the screen edge, behind the foreground plants.
     for (const a of this.host.cast()) a.sprite.setY(a.sprite.y + a.sprite.displayHeight * 1.05);
-    if (this.mode === 'short') this.short();
-    else this.full();
+    if (this.mode === 'full') {
+      this.shafts();
+      // Drawn now, behind the closed curtains, so no frame is dropped later.
+      this.texture(KEYS.contact, () => shadowTexture('104,60,16', 128));
+      this.texture(KEYS.mound, moundTexture);
+    }
+    for (const b of openingBeats(this.mode)) this.at(b.at, () => this.play(b));
   }
 
-  private short(): void {
-    this.at(80, () => this.host.step('curtains', 650));
-    this.host.cast().forEach((a, i) => this.at(320 + i * 90, () => this.rise(a, i === 0)));
-    this.at(780, () => this.host.step('sign', 560));
-    this.at(1300, () => this.host.step('sprout', 420));
-    this.at(1820, () => this.finish());
+  private play(b: OpeningBeat): void {
+    if (b.sound) this.host.sfx(b.sound.name, b.sound.gain, b.sound.rate);
+    const actor = this.host.cast().find((a) => a.id === b.who);
+    switch (b.act) {
+      case 'curtains':
+      case 'sign':
+      case 'sprout':
+        return this.host.step(b.act, b.ms ?? 0);
+      case 'shadow':
+        return this.giantShadow();
+      case 'footstep':
+        return this.footstep(b.x ?? 0, false);
+      case 'peek':
+        return this.gigantoPeek();
+      case 'end':
+        return this.finish();
+    }
+    if (actor) this[b.act](actor);
+    if (b.who === 'giganto' && this.mode === 'full') this.footstep(0.12, true);
   }
 
-  private full(): void {
+  private footstep(x: number, close: boolean): void {
     const vw = this.host.vw();
     const vh = this.host.vh();
-    const cast = this.host.cast();
-    const giganto = cast.find((a) => a.id === 'giganto');
-    this.at(150, () => {
-      this.host.step('curtains', 1000);
-      this.host.sfx('curtains');
-    });
-    this.shafts();
-    // Two giant footsteps and a shadow sweeping over the clearing.
-    this.at(1150, () => this.giantShadow());
-    for (const t of [1350, 1850]) {
-      this.at(t, () => {
-        this.scene.cameras.main.shake(200, 0.0045);
-        this.host.sfx('bum');
-        this.dust(vw * (t === 1350 ? 0.16 : 0.3), vh * 0.97, Math.min(vw, vh) * 0.32);
-      });
-    }
-    this.at(2250, () => this.gigantoPeek());
-    // Giganto steps in front: the third footstep.
-    this.at(3950, () => {
-      if (giganto) this.rise(giganto, true);
-      this.scene.cameras.main.shake(220, 0.006);
-      this.host.sfx('bum');
-      this.dust(vw * 0.12, vh * 0.99, Math.min(vw, vh) * 0.36);
-    });
-    // The friends pop up from bushes, left to right, then hop to the front.
-    POPUP_ORDER.forEach((id, i) => {
-      const actor = cast.find((a) => a.id === id);
-      if (actor) this.at(4300 + i * 430, () => this.popup(actor));
-    });
-    this.at(6050, () => {
-      this.host.step('sign', 800);
-      this.host.sfx('sign');
-    });
-    this.at(6850, () => this.host.step('sprout', 520));
-    this.at(7500, () => this.finish());
+    this.scene.cameras.main.shake(close ? 220 : 200, close ? 0.006 : 0.0045);
+    this.dust(vw * x, vh * (close ? 0.99 : 0.97), Math.min(vw, vh) * (close ? 0.36 : 0.32));
   }
 
   /** Where a cast member rests: its slot, with the faded waist cut below the screen. */
@@ -173,9 +313,11 @@ export class OpeningDirector {
    * show the cut. No wave here: loading every friend's wave atlas would push
    * GPU memory past the budget; idle frames are already in.
    */
-  private rise(actor: CharacterActor, heavy: boolean): void {
+  private rise(actor: CharacterActor): void {
+    const heavy = actor.id === 'giganto';
     const rest = this.restOf(actor);
-    if (!rest) return;
+    if (!rest || this.risen.has(actor.id)) return;
+    this.risen.add(actor.id);
     this.scene.tweens.killTweensOf(actor.sprite);
     const p = popUp(this.scene, actor.sprite, {
       restY: rest.y,
@@ -185,8 +327,6 @@ export class OpeningDirector {
     this.at(p.arrival * 0.7, () => {
       const head = { x: rest.slot.x + rest.slot.w * 0.5, y: rest.slot.y + rest.slot.h * 0.2 };
       this.host.sparkle(head.x, head.y, heavy ? 10 : 7);
-      if (!heavy) this.host.sfx('pop');
-      if (actor.id === 'rocky') this.host.sfx('toot');
     });
   }
 
@@ -199,8 +339,12 @@ export class OpeningDirector {
     this.scene.tweens.add({ targets: img, alpha: 0.14, duration: 2400, delay: 2000, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
   }
 
+  private texture(key: string, draw: () => HTMLCanvasElement): void {
+    if (!this.scene.textures.exists(key)) this.scene.textures.addCanvas(key, draw());
+  }
+
   private giantShadow(): void {
-    if (!this.scene.textures.exists(KEYS.shadow)) this.scene.textures.addCanvas(KEYS.shadow, shadowTexture());
+    this.texture(KEYS.shadow, () => shadowTexture('20,40,10', 512));
     const vw = this.host.vw();
     const vh = this.host.vh();
     const img = this.keep(this.scene.add.image(-vw * 0.5, vh * 0.62, KEYS.shadow).setDepth(this.host.depth.shadow).setAlpha(0));
@@ -209,10 +353,10 @@ export class OpeningDirector {
     this.scene.tweens.add({ targets: img, alpha: 0.3, duration: 850, yoyo: true, ease: 'Sine.easeInOut' });
   }
 
-  private dust(x: number, y: number, w: number): void {
+  private dust(x: number, y: number, w: number, depth = this.host.depth.dust): void {
     if (!this.scene.textures.exists(KEYS.dust)) return;
     const frames = ASSETS.intro.dust.frames;
-    const s = this.keep(this.scene.add.sprite(x, y, KEYS.dust, frames[0]).setOrigin(0.5, 0.85).setDepth(this.host.depth.dust));
+    const s = this.keep(this.scene.add.sprite(x, y, KEYS.dust, frames[0]).setOrigin(0.5, 0.85).setDepth(depth));
     s.setScale(w / s.width).setAlpha(0.95);
     frames.forEach((f, i) => this.at(i * 110, () => s.active && s.setFrame(f)));
     this.scene.tweens.add({ targets: s, alpha: 0, y: y - w * 0.08, duration: 520, delay: 200, ease: 'Sine.easeIn', onComplete: () => s.destroy() });
@@ -242,35 +386,97 @@ export class OpeningDirector {
     this.at(1850, () => this.scene.tweens.add({ targets: s, y: vh + size * 1.05, duration: 380, ease: 'Sine.easeIn', onComplete: () => s.destroy() }));
   }
 
-  /** A friend pops up from a bush in the clearing, shows off, ducks, and hops to the front. */
-  private popup(actor: CharacterActor): void {
-    if (!this.scene.textures.exists(KEYS.popups)) {
-      this.rise(actor, false);
-      return;
-    }
-    const order = POPUP_ORDER.indexOf(actor.id as (typeof POPUP_ORDER)[number]);
-    const spot = popupSpots(this.host.vw(), this.host.vh(), POPUP_ORDER.length)[order];
+  /** Things in the clearing stand in front of what is further up the ground. */
+  private groundDepth(y: number): number {
+    return this.host.depth.popup + (0.9 * y) / this.host.vh();
+  }
+
+  /** A bush pushes up out of the ground in the clearing with a friend in it. */
+  private bush(actor: CharacterActor): void {
+    // Without its painting the friend simply rises in front, now, with the sound.
+    if (!this.scene.textures.exists(KEYS.popups)) return this.rise(actor);
+    const spot = popupSpots(this.host.vw(), this.host.vh(), FRIENDS.length)[FRIENDS.findIndex((f) => f.who === actor.id)];
     if (!spot) return;
-    const cell = ASSETS.intro.popups.cellSize;
-    const { x, y, size } = spot;
-    const name = (i: number): string => `${actor.id}-${i}`;
-    const s = this.keep(this.scene.add.sprite(x, y, KEYS.popups, name(0)).setOrigin(0.5, 0.92).setDepth(this.host.depth.popup));
-    const scale = size / cell;
-    s.setScale(scale * 0.6).setAlpha(0);
-    this.scene.tweens.add({ targets: s, scale, alpha: 1, duration: 260, ease: 'Back.easeOut' });
-    this.host.sfx('pop');
-    [1, 2, 3].forEach((f, i) => this.at(110 * (i + 1), () => s.active && s.setFrame(name(f))));
-    this.at(330, () => {
-      this.host.sparkle(x, y - size * 0.55, 6);
-      if (actor.id === 'rocky') this.host.sfx('toot');
-      this.scene.tweens.add({ targets: s, scaleY: scale * 1.05, scaleX: scale * 0.97, duration: 140, yoyo: true });
+    const { y, size } = spot;
+    const scale = size / ASSETS.intro.popups.cellSize;
+    const sprite = this.keep(this.scene.add.sprite(spot.x, y, KEYS.popups, `${actor.id}-0`).setDepth(this.groundDepth(y)));
+    // It stands on the ground by the foot of the painted bush, which each cell has at its own height.
+    const f0 = sprite.frame;
+    sprite.setOrigin(0.5, (f0.y + f0.height) / f0.realHeight);
+    const x = spot.x + ((f0.x + f0.width / 2) / f0.realWidth - 0.5) * size;
+    const shadow = this.keep(this.scene.add.image(x + size * 0.03, y - size * 0.03, KEYS.contact).setDepth(this.host.depth.popup - 0.5));
+    shadow.setDisplaySize(((f0.width * 1.2) / f0.realWidth) * size, size * 0.2).setAlpha(0);
+    sprite.setScale(scale * 0.7, scale * 0.15).setAlpha(0);
+    this.scene.tweens.add({ targets: sprite, scaleX: scale, scaleY: scale, duration: 260, ease: 'Back.easeOut' });
+    this.scene.tweens.add({ targets: sprite, alpha: 1, duration: 70 });
+    this.scene.tweens.add({ targets: shadow, alpha: 0.85, duration: 200 });
+    this.bushes.set(actor.id, { sprite, shadow, x, y, size });
+    [1, 2, 3].forEach((f, i) => this.at(110 * (i + 1), () => sprite.active && sprite.setFrame(`${actor.id}-${f}`)));
+  }
+
+  private show(actor: CharacterActor): void {
+    const b = this.bushes.get(actor.id);
+    if (!b) return;
+    this.host.sparkle(b.x, b.y - b.size * 0.55, 6);
+    this.scene.tweens.add({ targets: b.sprite, scaleY: b.sprite.scaleY * 1.05, scaleX: b.sprite.scaleX * 0.97, duration: 140, yoyo: true });
+  }
+
+  /** Down through the bush and into the ground: the bush folds after the friend. */
+  private duck(actor: CharacterActor): void {
+    const b = this.bushes.get(actor.id);
+    if (!b) return;
+    const s = b.sprite;
+    [2, 1, 0].forEach((f, i) => this.at(i * 32, () => s.active && s.setFrame(`${actor.id}-${f}`)));
+    this.scene.tweens.add({ targets: s, scaleY: s.scaleY * 0.12, scaleX: s.scaleX * 0.8, delay: 70, duration: 110, ease: 'Quad.easeIn', onComplete: () => s.destroy() });
+    this.scene.tweens.add({ targets: b.shadow, alpha: 0, delay: 70, duration: 160, onComplete: () => b.shadow.destroy() });
+  }
+
+  /**
+   * The friend runs under the sand to the front: a hump travels from the bush
+   * to its place, three puffs stay behind it, and the leaves there shiver.
+   */
+  private mound(actor: CharacterActor): void {
+    const b = this.bushes.get(actor.id);
+    const slot = this.restOf(actor)?.slot;
+    if (!b || !slot) return;
+    // It dives under the leaves at the front edge of the clearing.
+    const to = { x: slot.x + slot.w * 0.5, y: this.host.vh() * 0.86 };
+    const w = b.size * 0.62;
+    const m = this.keep(this.scene.add.image(b.x, b.y, KEYS.mound).setOrigin(0.5, MOUND_BASE).setDepth(this.groundDepth(b.y)));
+    const s = w / m.width;
+    m.setScale(s * 0.7, 0);
+    // It swells at the bush, runs across and then towards us, growing as it comes closer.
+    this.scene.tweens.add({
+      targets: m,
+      x: { value: to.x, ease: 'Sine.easeInOut' },
+      y: { value: to.y, ease: 'Sine.easeIn' },
+      scaleX: s * 1.25,
+      duration: MOUND_MS,
+      onUpdate: () => m.setDepth(this.groundDepth(m.y)),
+      onComplete: () => m.destroy(),
     });
-    [2, 1, 0].forEach((f, i) => this.at(780 + i * 80, () => s.active && s.setFrame(name(f))));
-    this.at(1020, () => {
-      this.dust(x, y, size * 0.9);
-      this.scene.tweens.add({ targets: s, scale: scale * 0.5, alpha: 0, duration: 200, ease: 'Sine.easeIn', onComplete: () => s.destroy() });
-    });
-    this.at(1080, () => this.rise(actor, false));
+    this.scene.tweens.add({ targets: m, scaleY: s * 1.15, duration: 90, ease: 'Back.easeOut' });
+    this.scene.tweens.add({ targets: m, scaleY: s * 0.3, alpha: 0, delay: MOUND_MS - 80, duration: 70, ease: 'Quad.easeIn' });
+    // Each puff: when (share of the run) and how wide; the first one hides the bush folding away.
+    for (const [k, size] of [[0, 1.4], [0.5, 0.9], [0.9, 1.1]] as const) {
+      this.at(k * MOUND_MS, () => this.dust(m.x, m.y, w * size, this.groundDepth(m.y)));
+    }
+    this.at(MOUND_MS * 0.7, () => this.shiver(to.x, slot.w * 0.8));
+  }
+
+  /** The front leaves within `reach` of `x` tremble once and come to rest where they were. */
+  private shiver(x: number, reach: number): void {
+    for (const p of this.host.plants()) {
+      if (Math.abs(p.x - x) > reach) continue;
+      const rest = (p.getData('restAngle') as number | undefined) ?? 0;
+      const k = { t: 0 };
+      this.scene.tweens.add({
+        targets: k,
+        t: 1,
+        duration: 480,
+        onUpdate: () => p.active && p.setData('baseAngle', this.finished ? rest : rest + 6 * Math.sin(k.t * Math.PI * 5) * (1 - k.t) ** 2),
+      });
+    }
   }
 
   /** Jump to the end state immediately (tap, key or resize). */

@@ -12,11 +12,14 @@
 import type { Controller } from '../app/controller';
 import type { Lang } from '../domain/types';
 import { voiceFiles } from '../game/audio';
+import { importKit } from '../game/worldKit';
 
 export function registerServiceWorker(ctrl: Controller): void {
   if (import.meta.env.DEV || !('serviceWorker' in navigator)) return;
   const safe = (): boolean => ['welcome', 'intro', 'reward'].includes(ctrl.state.screen) && !ctrl.state.celebrating;
-  window.addEventListener('load', () => {
+  window.addEventListener('load', async () => {
+    // A waiting version drops this one's files as it takes over, on this very screen: have the other worlds' code first.
+    await importKit();
     navigator.serviceWorker
       .register(`${import.meta.env.BASE_URL}sw.js`, { scope: import.meta.env.BASE_URL })
       .then((reg) => {
