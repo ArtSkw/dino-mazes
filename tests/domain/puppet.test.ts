@@ -9,7 +9,7 @@ import { centerlinePath } from './helpers';
 
 const DIR = 'public/assets/characters/bill';
 interface Sheet {
-  textures: Array<{ size: { w: number; h: number }; frames: Array<{ filename: string }>; rig: Rig & { decodedBytes: number } }>;
+  textures: Array<{ size: { w: number; h: number }; frames: Array<{ filename: string; spriteSourceSize: { w: number; h: number }; sourceSize: { w: number; h: number } }>; rig: Rig & { decodedBytes: number } }>;
 }
 const sheet = (JSON.parse(readFileSync(`${DIR}/puppet/puppet.json`, 'utf8')) as Sheet).textures[0]!;
 const rig = sheet.rig;
@@ -101,6 +101,24 @@ describe('puppet motion', () => {
       last = at;
       speed = v;
     });
+  });
+
+  it('turns to the line in one move: no way back, one swell of speed', () => {
+    for (const bend of [0.05, 0.12, 0.2, -0.2]) {
+      const motor = new Motor(5);
+      for (let i = 0; i < 180; i++) motor.step(1 / 60);
+      const from = motor.pose.low + motor.pose.high;
+      motor.look = { bend, rise: 0, eyeX: 0, eyeY: 0 };
+      const path = Array.from({ length: 48 }, () => {
+        const p = motor.step(1 / 60);
+        return (p.low + p.high - from) * Math.sign(bend - from);
+      });
+      const speed = path.map((v, i) => v - (path[i - 1] ?? 0));
+      const peak = speed.indexOf(Math.max(...speed));
+      expect(Math.min(...speed.slice(0, peak + 1))).toBeGreaterThan(-1e-3);
+      for (let i = 1; i <= peak; i++) expect(speed[i]!).toBeGreaterThan(speed[i - 1]! - 1e-4);
+      for (let i = peak + 1; i < speed.length; i++) expect(speed[i]!).toBeLessThan(speed[i - 1]! + 1e-4);
+    }
   });
 
   it('is the same movement at 30 and 120 frames a second', () => {
@@ -211,9 +229,18 @@ describe('puppet files', () => {
     const names = new Set(sheet.frames.map((f) => f.filename));
     const layers = ['plate', ...['iris', 'rim', 'idle-03', 'idle-04', 'idle-05'].flatMap((n) => [`${n}-l`, `${n}-r`])];
     for (const n of layers) for (const s of ['', '@2']) expect(names, n + s).toContain(n + s);
-    expect(names).toContain('idle-00');
     const painted = JSON.parse(readFileSync(`public/${ASSETS.characters.bill.atlases.idle}`, 'utf8')) as { textures: Array<{ size: { w: number; h: number } }> };
     const bytes = (t: Array<{ size: { w: number; h: number } }>): number => t.reduce((n, { size }) => n + size.w * size.h * 4, 0);
     expect(bytes([sheet])).toBeLessThan(bytes(painted.textures));
+  });
+
+  it('still holds the painted corner frames the collection copies from the idle atlas', () => {
+    const corner = ASSETS.characters.bill;
+    for (const name of ['idle-00', 'idle-04']) {
+      const f = sheet.frames.find((x) => x.filename === name);
+      expect(f?.sourceSize, name).toEqual({ w: corner.frameWidth, h: corner.frameHeight });
+      // Painted, not an empty stand-in.
+      expect(f!.spriteSourceSize.h, name).toBeGreaterThan(corner.frameHeight * 0.9);
+    }
   });
 });

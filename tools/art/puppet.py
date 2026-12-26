@@ -12,9 +12,10 @@ own ring, continued.
 
 Writes public/assets/characters/<id>/puppet/puppet.json (a Phaser multiatlas
 with a `rig` block, canvas px of the source) and puppet-0.webp. The atlas takes
-the place of the friend's `idle` atlas, so its `idle-00` is an empty stand-in
-with the corner frame's size: the scene's sprite keeps its place and size, the
-mesh paints. Each layer is packed twice (full and half size: `@2`), so it is
+the place of the friend's `idle` atlas, so it also holds the two painted corner
+frames others read from there: `idle-00` (the scene's sprite, which keeps its
+place and size while the mesh paints; the collection) and `idle-04` (the blink
+in the collection). Each layer is packed twice (full and half size: `@2`), so it is
 never drawn below half of its pixels on a tablet; the game mips nothing.
 """
 from __future__ import annotations
@@ -40,6 +41,7 @@ RIGS = {
     },
 }
 LIDS = ["idle-03", "idle-04", "idle-05"]
+CORNER = ["idle-00", "idle-04"]
 LUMA = np.array([0.299, 0.587, 0.114], np.float32)
 
 
@@ -163,8 +165,8 @@ def _over(top: np.ndarray, under: np.ndarray) -> np.ndarray:
 
 
 def _pack(items: list[tuple[str, Image.Image, tuple[int, int, int, int], tuple[int, int]]]) -> tuple[Image.Image, list[dict]]:
-    """The full plate on the left, everything else in one column of shelves beside it."""
-    plate, half, *rest = items
+    """The full plate on the left, the small layers in shelves beside it, the painted corner frames in the last column."""
+    plate, half, *rest = [i for i in items if i[0] not in CORNER]
     col = PAD * 2 + plate[1].width
     width = half[1].width
     placed = [(plate, PAD, PAD), (half, col, PAD)]
@@ -175,7 +177,11 @@ def _pack(items: list[tuple[str, Image.Image, tuple[int, int, int, int], tuple[i
         placed.append((it, col + x, y))
         x += it[1].width + PAD
         shelf = max(shelf, it[1].height)
-    page = Image.new("RGBA", (col + width + PAD, max(py + it[1].height for it, _, py in placed) + PAD), (0, 0, 0, 0))
+    x, y = col + width + PAD, PAD
+    for it in (i for i in items if i[0] in CORNER):
+        placed.append((it, x, y))
+        y += it[1].height + PAD
+    page = Image.new("RGBA", (max(px + it[1].width for it, px, _ in placed) + PAD, max(py + it[1].height for it, _, py in placed) + PAD), (0, 0, 0, 0))
     frames = []
     for (name, im, (sx, sy, sw, sh), src), px, py in placed:
         page.paste(im, (px, py))
@@ -295,8 +301,11 @@ def build(cid: str, src_root: str, public_root: str, review: str | None) -> None
             t, sss = _trim(im)
             items.append((name + suffix, t, sss, size))
     items.sort(key=lambda i: (i[0] != "plate", i[0] != "plate@2"))
-    # The scene's sprite: the corner frame's size and place, nothing painted.
-    items.append(("idle-00", Image.new("RGBA", (4, 4), (0, 0, 0, 0)), (0, frame[1] - 4, 4, 4), frame))
+    # The painted corner frames others still read from the `idle` atlas, as v3.py makes them:
+    # the scene's sprite, and the friend inside the collection (her face and her blink).
+    for name in CORNER:
+        im = _fade_cut(_premul_resize(Image.fromarray(load(name)).crop((ux0, uy0, ux1, H)), frame))
+        items.append((name, *_trim(im), frame))
     page, frames = _pack(items)
     out = os.path.join(public_root, "assets", "characters", cid, "puppet")
     kb = _save_webp(page, os.path.join(out, "puppet-0.webp"), QUALITY, 90) / 1024

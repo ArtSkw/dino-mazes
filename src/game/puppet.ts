@@ -442,6 +442,13 @@ export class Puppet {
     this.mesh.setVisible(false);
   }
 
+  /** The child starts a stroke: look at it from now on. True when he was not looking yet. */
+  attend(now: number): boolean {
+    const news = this.still ? now - this.movedAt > WATCH_MS : !this.watching;
+    this.movedAt = now;
+    return news;
+  }
+
   /** What the child draws, once a frame. */
   watch(w: Watch | null, now: number): void {
     const was = this.watched;

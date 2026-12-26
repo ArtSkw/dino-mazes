@@ -39,7 +39,8 @@
  * Puppet (pilot, `?puppet=bill`, puppet.ts): the plate is a mesh that breathes,
  * watches and blinks by itself; the sprite stays the scene's handle (place,
  * size, tweens) and is not drawn meanwhile. Every painted reaction starts from
- * the puppet's rest pose, where the mesh is the painted plate.
+ * the puppet's rest pose, where the mesh is the painted plate. The turn to the
+ * board is the puppet's own bend, not the painted one.
  *
  * Reduced motion: no breath, lean or squash; the blink stays as a plain
  * open/closed swap; each reaction shows one static pose.
@@ -254,14 +255,17 @@ export class CharacterActor {
       this.recheer();
       return true;
     }
+    // A puppet answers the first stroke once: it blinks and bends toward the line, no painted turn before.
+    if (kind === 'drawing' && this.puppet) {
+      if (this.puppet.attend(now) && !this.playing) this.nextBlinkAt = now;
+      return true;
+    }
     if (!force) {
       if (this.current !== 'idle' && PRIORITY[this.current] > PRIORITY[kind]) return false;
       const cd = COOLDOWN[kind];
       if (cd !== undefined && now - (this.last[kind] ?? -Infinity) < cd) return false;
     }
     if (this.tier === 'stage' && kind !== 'encouragement') return false;
-    // The painted turn to the board opens the watching; a puppet already following the line keeps following it.
-    if (kind === 'drawing' && this.puppet?.watching) return false;
     this.last[kind] = now;
     const group = this.tier === 'stage' ? 'stage' : cornerGroupOf(this.chart(kind, this.current === 'idle')[0]?.frame ?? PLATE);
     if (!this.textures.has(this.id, group)) {
