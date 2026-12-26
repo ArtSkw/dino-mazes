@@ -1471,7 +1471,8 @@ export class GameScene extends Phaser.Scene {
         cast: () => this.cast,
         castSlots: () => this.castSlots(),
         step: (step, ms) => this.ui.openingStep(step, ms),
-        sfx: (name) => this.ctrl.sfx(name),
+        plants: () => this.castPlants,
+        sfx: (name, gain, rate) => this.ctrl.sfx(name, gain, 0, rate),
         sparkle: (x, y, n) => this.sparkle.explode(n, x, y),
         depth: { shadow: D.ambient + 1, peek: D.companion - 2, popup: D.companion - 1, dust: D.foreground + 1, shafts: D.foreground + 2 },
         done: () => {

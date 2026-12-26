@@ -202,8 +202,8 @@ export class Controller {
     return t(this.lang, key, vars);
   }
 
-  sfx(name: Sfx, gain?: number, pan?: number): void {
-    this.sound.play(name, gain, pan);
+  sfx(name: Sfx, gain?: number, pan?: number, rate?: number): void {
+    this.sound.play(name, gain, pan, rate);
   }
 
   get audio(): SoundBoard {
