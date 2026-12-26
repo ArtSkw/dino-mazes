@@ -220,6 +220,37 @@ export function paintBoard(maze: Maze, look: BoardLook, images: BoardImages, pit
       }
     }
   }
+  if (look.stack) {
+    const { rules, step, jitter } = look.stack;
+    const sprites = new Map<string, HTMLCanvasElement>();
+    let row = 0;
+    for (let y = -FRAME_MARGIN - 0.1; y < maze.height + FRAME_MARGIN + 0.3; y += step * 0.8, row++) {
+      for (let x = -FRAME_MARGIN - (row % 2 ? step / 2 : 0); x < maze.width + FRAME_MARGIN + 0.3; x += step) {
+        const rule = pickRule(rules, rng.next());
+        if (!rule) continue;
+        const s = rng.range(...rule.size);
+        const turn = rng.range(...rule.turn);
+        const p = { x: x + rng.range(-jitter, jitter), y: y + rng.range(-jitter, jitter) };
+        const tone = rule.tones?.[rng.int(rule.tones.length)];
+        const img = images[rule.art];
+        if (!img || !tone) {
+          stamp(rule, p, s, turn, 1, false);
+          continue;
+        }
+        const key = `${rule.art} ${tone}`;
+        let sprite = sprites.get(key);
+        if (!sprite) sprites.set(key, (sprite = tonedStamp(img, tone, u(rule.size[1]))));
+        // The sprite has a margin for its shadow (TONED_PAD on each side).
+        const at = toPx(p);
+        const w = u(s) * (1 + 2 * TONED_PAD);
+        hg.save();
+        hg.translate(at.x, at.y);
+        hg.rotate(turn);
+        hg.drawImage(sprite, -w / 2, -w / 2, w, (w * sprite.height) / sprite.width);
+        hg.restore();
+      }
+    }
+  }
   if (look.accents.fit) fitAccents(maze, look, rng, (rule, p, s, turn) => {
     if (rule.live) live.push({ art: rule.art, x: p.x, y: p.y, size: s, turn, ...(rule.opens ? { opens: rule.opens } : {}) });
     else stamp(rule, p, s, turn, 1, false);
@@ -262,12 +293,16 @@ export function paintBoard(maze: Maze, look: BoardLook, images: BoardImages, pit
   hg.save();
   if (look.stubRim) {
     line(0.03, look.stubRim);
-    // The block's own lines stop at its edge (a shore reaches a little further out).
-    const out = look.relief.kind === 'sunken' ? u(SHORE) : 0;
-    roundRectPath(hg, frame.x - out, frame.y - out, frame.w + 2 * out, frame.h + 2 * out, u(0.42) + out);
+    // The block's own lines stop at its edge.
+    roundRectPath(hg, frame.x, frame.y, frame.w, frame.h, u(0.42));
     hg.clip();
   }
-  if (look.relief.kind === 'sunken') paintShore(hg, look, frame, u, rng);
+  if (look.frame) {
+    hg.strokeStyle = look.frame.color;
+    hg.lineWidth = u(2 * look.frame.width);
+    roundRectPath(hg, frame.x, frame.y, frame.w, frame.h, u(0.42));
+    hg.stroke();
+  }
   if (look.relief.kind === 'sunken') {
     // The sand stands above the water: it throws its shadow down-right onto it.
     hg.save();
@@ -280,9 +315,30 @@ export function paintBoard(maze: Maze, look: BoardLook, images: BoardImages, pit
     line(look.edge[0]?.grow ?? 0, look.edge[0]?.color ?? '#000');
     hg.restore();
   }
+  const [shelf, foamLine] = look.edge;
+  if (look.dabs && shelf) {
+    // Shallow water, then foam, both along one uneven wave.
+    const wave = unevenness(rng);
+    hg.save();
+    // A hair inside the block, so no dab shows through the shore's soft edge.
+    const hair = u(0.012);
+    roundRectPath(hg, frame.x + hair, frame.y + hair, frame.w - 2 * hair, frame.h - 2 * hair, u(0.42) - hair);
+    hg.clip();
+    for (const [color, more] of [[shelf.color, 0.034], [look.dabs.color, 0]] as const) {
+      paintDabs(hg, maze, look.dabs, toPx, u, wave, color, more);
+      dabFrame(hg, look.dabs, frame, u, wave, color, more);
+    }
+    hg.restore();
+  }
   look.edge.forEach((e, i) => {
-    if (look.dabs && i === look.edge.length - 1) paintDabs(hg, maze, look.dabs, toPx, u, rng);
+    if (look.dabs && i === 0) return;
     line(e.grow, e.color);
+    // The pool's own shore, the same lines around its outside.
+    if (look.relief.kind !== 'sunken') return;
+    hg.strokeStyle = e.color;
+    hg.lineWidth = u(2 * (e === foamLine ? e.grow : e.grow * 0.8));
+    roundRectPath(hg, frame.x, frame.y, frame.w, frame.h, u(0.42));
+    hg.stroke();
   });
   hg.restore();
   hg.globalCompositeOperation = 'destination-out';
@@ -302,21 +358,21 @@ export function paintBoard(maze: Maze, look: BoardLook, images: BoardImages, pit
   const out = makeCanvas(W, H);
   const g = ctx2d(out);
 
-  // Ground drop shadow under the whole hedge block, or the wet sand around a pool.
-  g.save();
-  g.shadowColor = look.relief.kind === 'raised' ? look.relief.block : look.relief.shore;
-  g.shadowBlur = u(look.relief.kind === 'raised' ? 0.3 : 0.16);
+  // Ground drop shadow under the whole hedge block.
+  const ground = images.ground;
   if (look.relief.kind === 'raised') {
+    g.save();
+    g.shadowColor = look.relief.block;
+    g.shadowBlur = u(0.3);
     g.shadowOffsetX = u(0.06);
     g.shadowOffsetY = u(0.12);
-  }
-  roundRectPath(g, frame.x, frame.y, frame.w, frame.h, u(0.42));
-  g.fillStyle = look.path;
-  g.fill();
-  g.restore();
+    roundRectPath(g, frame.x, frame.y, frame.w, frame.h, u(0.42));
+    g.fillStyle = look.path;
+    g.fill();
+    g.restore();
+  } else paintBank(g, look, look.relief, ground ?? null, frame, u, rng);
 
   // Sand: ground plate scaled over the frame, plus the entrance stub outside it.
-  const ground = images.ground;
   g.save();
   roundRectPath(g, frame.x, frame.y, frame.w, frame.h, u(0.42));
   g.clip();
@@ -403,9 +459,6 @@ export function paintBoard(maze: Maze, look: BoardLook, images: BoardImages, pit
   return { canvas: out, origin, scale, size, live };
 }
 
-/** How far a pool's shore reaches out of the block (cells). */
-const SHORE = 0.07;
-
 /** The rule whose share of the roll `v` falls in. */
 function pickRule(rules: readonly StampRule[], v: number): StampRule | undefined {
   return rules.find((r) => v < r.upTo);
@@ -418,7 +471,7 @@ function fitAccents(maze: Maze, look: BoardLook, rng: Rng, put: (rule: StampRule
     const want = rng.range(0, 1);
     const turn = rng.range(0, 1);
     if (!rule) continue;
-    const size = Math.min(rule.size[0] + want * (rule.size[1] - rule.size[0]), 2 * wallRoom(maze, spot));
+    const size = Math.min(rule.size[0] + want * (rule.size[1] - rule.size[0]), 1.84 * wallRoom(maze, spot));
     if (size < rule.size[0] * 0.8) continue;
     put(rule, spot, size, rule.turn[0] + turn * (rule.turn[1] - rule.turn[0]));
   }
@@ -432,34 +485,101 @@ function flatStamp(g: CanvasRenderingContext2D, look: BoardLook, rule: StampRule
   g.fill();
 }
 
-/** A pool's outer edge: a paler shelf inside, uneven foam where it meets the sand. */
-function paintShore(g: CanvasRenderingContext2D, look: BoardLook, frame: { x: number; y: number; w: number; h: number }, u: (v: number) => number, rng: Rng): void {
-  const [shelf, foam] = look.edge;
-  g.save();
-  roundRectPath(g, frame.x, frame.y, frame.w, frame.h, u(0.42));
-  if (shelf) {
-    g.strokeStyle = shelf.color;
-    g.lineWidth = u(0.13);
-    g.stroke();
-  }
-  if (foam) {
-    g.strokeStyle = foam.color;
-    g.lineWidth = u(0.05);
-    g.stroke();
-  }
-  if (look.dabs) {
-    g.fillStyle = look.dabs.color;
-    const r = u(0.42);
-    const straight = 2 * (frame.w + frame.h - 4 * r);
-    const total = straight + 2 * Math.PI * r;
-    for (let d = 0; d < total; d += u(look.dabs.step)) {
-      const p = roundRectPoint(frame, r, d);
-      g.beginPath();
-      g.arc(p.x, p.y, u(rng.range(...look.dabs.size)), 0, Math.PI * 2);
-      g.fill();
+/** Room around a toned stamp for its shadow (share of its width, each side). */
+const TONED_PAD = 0.1;
+
+/** A stamp in one tone with a soft shadow under it, at the size it is used. */
+function tonedStamp(img: ArtImage, tone: string, side: number): HTMLCanvasElement {
+  const h = (side * img.height) / img.width;
+  const pad = side * TONED_PAD;
+  const plain = makeCanvas(side, h);
+  const p = ctx2d(plain);
+  p.imageSmoothingQuality = 'high';
+  p.drawImage(img, 0, 0, side, h);
+  p.globalCompositeOperation = 'source-atop';
+  p.fillStyle = tone;
+  p.fillRect(0, 0, side, h);
+  const out = makeCanvas(side + 2 * pad, h + 2 * pad);
+  const g = ctx2d(out);
+  g.shadowColor = 'rgba(58, 16, 8, 0.7)';
+  g.shadowBlur = pad * 0.8;
+  g.shadowOffsetX = pad * 0.25;
+  g.shadowOffsetY = pad * 0.45;
+  g.drawImage(plain, pad, pad);
+  return out;
+}
+
+type Box = { x: number; y: number; w: number; h: number };
+
+/** A slow, uneven wave along a line, −1..1 (three sines that never line up). */
+function unevenness(rng: Rng): (d: number) => number {
+  const [a, b, c] = [rng.range(0, 6.3), rng.range(0, 6.3), rng.range(0, 6.3)];
+  return (d) => (Math.sin(d * 4.3 + a) + 0.9 * Math.sin(d * 9.1 + b) + 0.7 * Math.sin(d * 16.7 + c)) / 2.6;
+}
+
+/** The sand a pool lies in: an uneven bank with a wet line where it ends, soft on the ground around it. */
+function paintBank(g: CanvasRenderingContext2D, look: BoardLook, relief: { bank: number; shore: string }, ground: ArtImage | null, frame: Box, u: (v: number) => number, rng: Rng): void {
+  const wave = unevenness(rng);
+  const outline = (grow: number): void => {
+    const box = { x: frame.x - u(grow), y: frame.y - u(grow), w: frame.w + 2 * u(grow), h: frame.h + 2 * u(grow) };
+    const r = u(0.42 + grow);
+    const total = 2 * (box.w + box.h - 4 * r) + 2 * Math.PI * r;
+    const n = Math.round(total / u(0.08));
+    g.beginPath();
+    for (let i = 0; i < n; i++) {
+      const p = roundRectPoint(box, r, (i / n) * total);
+      // Fades out near the seam so the outline closes.
+      const v = wave((i / n) * (total / u(1))) * Math.min(1, i / 12, (n - i) / 12);
+      const c = { x: p.x - (frame.x + frame.w / 2), y: p.y - (frame.y + frame.h / 2) };
+      const l = Math.hypot(c.x, c.y) || 1;
+      g.lineTo(p.x + (c.x / l) * v * u(0.028), p.y + (c.y / l) * v * u(0.028));
     }
-  }
+    g.closePath();
+  };
+  g.save();
+  g.shadowColor = 'rgba(70, 50, 20, 0.4)';
+  g.shadowBlur = u(0.16);
+  g.shadowOffsetX = u(0.03);
+  g.shadowOffsetY = u(0.06);
+  outline(relief.bank);
+  g.fillStyle = relief.shore;
+  g.fill();
   g.restore();
+  g.save();
+  outline(relief.bank - 0.022);
+  g.fillStyle = look.path;
+  g.fill();
+  g.clip();
+  if (ground) g.drawImage(ground, frame.x - u(relief.bank), frame.y - u(relief.bank), frame.w + 2 * u(relief.bank), frame.h + 2 * u(relief.bank));
+  g.fillStyle = look.wash;
+  g.fillRect(frame.x - u(0.5), frame.y - u(0.5), frame.w + u(1), frame.h + u(1));
+  g.restore();
+}
+
+/** Foam around the inside of a pool's outer edge. */
+function dabFrame(g: CanvasRenderingContext2D, dabs: NonNullable<BoardLook['dabs']>, frame: Box, u: (v: number) => number, wave: (d: number) => number, color = dabs.color, more = 0): void {
+  const inset = u(dabs.grow);
+  const box = { x: frame.x + inset, y: frame.y + inset, w: frame.w - 2 * inset, h: frame.h - 2 * inset };
+  const r = u(0.42) - inset;
+  const total = 2 * (box.w + box.h - 4 * r) + 2 * Math.PI * r;
+  g.fillStyle = color;
+  g.beginPath();
+  for (let d = 0; d < total; d += u(dabs.step)) {
+    const p = roundRectPoint(box, r, d);
+    dab(g, p, u(foam(dabs, wave(d / u(1))) + more));
+  }
+  g.fill();
+}
+
+/** One dab of a line that is filled as a whole (thousands of single fills took 200 ms). */
+function dab(g: CanvasRenderingContext2D, p: Point, r: number): void {
+  g.moveTo(p.x + r, p.y);
+  g.arc(p.x, p.y, r, 0, Math.PI * 2);
+}
+
+/** Foam's width where the wave stands at `v` (−1..1). */
+function foam(dabs: NonNullable<BoardLook['dabs']>, v: number): number {
+  return dabs.size[0] + (dabs.size[1] - dabs.size[0]) * (0.5 + 0.5 * v);
 }
 
 /** The point `d` px along a rounded rectangle, clockwise from its top left straight. */
@@ -490,28 +610,37 @@ function roundRectPoint(f: { x: number; y: number; w: number; h: number }, r: nu
   return { x: f.x + r, y: f.y };
 }
 
-/** Uneven dabs along both sides of every path (what falls on a path is cut away after). */
-function paintDabs(g: CanvasRenderingContext2D, maze: Maze, dabs: NonNullable<BoardLook['dabs']>, toPx: (p: Point) => Point, u: (v: number) => number, rng: Rng): void {
-  g.fillStyle = dabs.color;
-  const dab = (p: Point): void => {
-    const c = toPx({ x: p.x + rng.range(-0.012, 0.012), y: p.y + rng.range(-0.012, 0.012) });
-    g.beginPath();
-    g.arc(c.x, c.y, u(rng.range(...dabs.size)), 0, Math.PI * 2);
-    g.fill();
-  };
+/** An uneven line of dabs along both sides of every path (what falls on a path is cut away after). */
+function paintDabs(g: CanvasRenderingContext2D, maze: Maze, dabs: NonNullable<BoardLook['dabs']>, toPx: (p: Point) => Point, u: (v: number) => number, wave: (d: number) => number, color = dabs.color, more = 0): void {
+  g.fillStyle = color;
+  // The wave is read from the place, so two paths that meet share one line of foam.
+  const put = (p: Point): void => dab(g, toPx(p), u(foam(dabs, wave(p.x * 1.3 + p.y * 1.7)) + more));
+  g.beginPath();
   const r = CORRIDOR_RADIUS + dabs.grow;
   for (const c of maze.corridors) {
     const a = nodePos(maze, c.from);
     const b = nodePos(maze, c.to);
     const len = Math.hypot(b.x - a.x, b.y - a.y);
     const e = { x: (b.x - a.x) / len, y: (b.y - a.y) / len };
-    for (let d = 0; d <= len; d += dabs.step) for (const side of [-1, 1]) dab({ x: a.x + e.x * d - e.y * side * r, y: a.y + e.y * d + e.x * side * r });
+    for (let d = 0; d <= len; d += dabs.step) for (const side of [-1, 1]) put({ x: a.x + e.x * d - e.y * side * r, y: a.y + e.y * d + e.x * side * r });
   }
   // Round the ends of the paths and the clearing.
   const ring = (c: Point, radius: number): void => {
     const n = Math.round((2 * Math.PI * radius) / dabs.step);
-    for (let i = 0; i < n; i++) dab({ x: c.x + Math.cos((i / n) * 2 * Math.PI) * radius, y: c.y + Math.sin((i / n) * 2 * Math.PI) * radius });
+    for (let i = 0; i < n; i++) put({ x: c.x + Math.cos((i / n) * 2 * Math.PI) * radius, y: c.y + Math.sin((i / n) * 2 * Math.PI) * radius });
   };
+  // Rounded corners of the wall: the same line, WALL_ROUNDING around their own centre.
+  for (const { node, a, b } of innerCorners(maze)) {
+    const o = CORRIDOR_RADIUS + WALL_ROUNDING;
+    const c = { x: node.x + o * (a.x + b.x), y: node.y + o * (a.y + b.y) };
+    const n = Math.ceil(((Math.PI / 2) * WALL_ROUNDING) / dabs.step);
+    for (let i = 0; i <= n; i++) {
+      const t = (i / n) * (Math.PI / 2);
+      const k = WALL_ROUNDING - dabs.grow;
+      put({ x: c.x - k * (Math.cos(t) * a.x + Math.sin(t) * b.x), y: c.y - k * (Math.cos(t) * a.y + Math.sin(t) * b.y) });
+    }
+  }
   for (const cell of maze.cells) if (cell.neighbors.length === 1) ring({ x: cell.x + 0.5, y: cell.y + 0.5 }, r);
   ring(maze.goal.center, CLEARING_RADIUS + dabs.grow);
+  g.fill();
 }

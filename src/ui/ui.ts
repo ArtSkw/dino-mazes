@@ -53,6 +53,7 @@ export class Ui implements UiBridge {
   private sproutImgs: HTMLImageElement[] = [];
   private curtains!: HTMLElement;
   private curtainsOpened = false;
+  private curtainsReady: Promise<void> | null = null;
   private openingSkip!: HTMLButtonElement;
   private startBtn!: HTMLButtonElement;
   private starting = false;
@@ -1005,6 +1006,75 @@ export class Ui implements UiBridge {
     window.setTimeout(() => layer.remove(), ms + 3200);
   }
 
+  /** The curtains' pictures, fetched and decoded (an opening has them already; otherwise the first journey asks). */
+  prepareCurtains(): Promise<void> {
+    if (this.curtainsReady) return this.curtainsReady;
+    const E = ASSETS.entry;
+    const imgs = [...this.curtains.querySelectorAll<HTMLImageElement>('.layer')];
+    [...E.left, ...E.right].forEach((l, i) => {
+      const img = imgs[i];
+      if (img && !img.src) img.src = assetUrl(l.image);
+    });
+    const url = new URL(assetUrl(E.backing.image), document.baseURI).href;
+    this.curtains.querySelector<HTMLElement>('.curtain-backing')?.style.setProperty('background-image', `url("${url}")`);
+    const backing = new Image();
+    backing.src = url;
+    this.curtainsReady = Promise.all([...imgs, backing].map((img) => img.decode().catch(() => undefined))).then(() => undefined);
+    return this.curtainsReady;
+  }
+
+  /** The leaf curtains on the way to another world (the renderer's timeline, scene.ts `travel`). */
+  travelCurtains(step: 'close' | 'wait' | 'open', ms: number): void {
+    const c = this.curtains;
+    const away = this.ctrl.state.reducedMotion ? 'fade' : 'open';
+    if (step === 'wait') {
+      // The new world's pictures are slow: the vine ring turns, as at the start.
+      c.classList.add('slow');
+      this.render();
+      return;
+    }
+    if (step === 'close') {
+      c.style.setProperty('--ms', '0ms');
+      c.classList.add('travel', 'closing', away);
+      show(c, true);
+      void c.offsetWidth;
+      // The slowest layer starts 0.16 of the way in: together they take `ms`.
+      c.style.setProperty('--ms', `${Math.round(ms / 1.16)}ms`);
+      void c.offsetWidth;
+      c.classList.remove(away);
+      return;
+    }
+    c.classList.remove('slow', 'closing');
+    c.style.setProperty('--ms', `${Math.round(ms / 1.16)}ms`);
+    void c.offsetWidth;
+    c.classList.add(away);
+    if (away === 'open') this.fallingLeaves(ms);
+    window.setTimeout(() => {
+      c.classList.remove('travel', 'open', 'fade');
+      show(c, false);
+    }, ms + 60);
+  }
+
+  /** Giganto passes behind the shut curtains: they tremble (`k` 0..1), and with the first step his shadow crosses them. */
+  travelFootstep(k: number, shadow: boolean): void {
+    for (const side of this.curtains.querySelectorAll<HTMLElement>('.curtain')) {
+      const x = 9 * k * (side.classList.contains('left') ? 1 : -1);
+      side.animate([{ translate: '0 0' }, { translate: `${x}px ${5 * k}px` }, { translate: `${-x * 0.7}px ${-3 * k}px` }, { translate: `${x * 0.3}px 0` }, { translate: '0 0' }], { duration: 200, easing: 'ease-in-out' });
+    }
+    if (!shadow) return;
+    const s = h('div', { class: 'travel-shadow' });
+    this.curtains.append(s);
+    s.animate(
+      [
+        { translate: '-90vw 0', opacity: 0 },
+        { opacity: 1, offset: 0.35 },
+        { opacity: 1, offset: 0.65 },
+        { translate: '120vw 0', opacity: 0 },
+      ],
+      { duration: 1000, easing: 'cubic-bezier(0.4, 0.1, 0.6, 0.9)' },
+    ).onfinish = () => s.remove();
+  }
+
   /** On a desktop the curtain layers follow the mouse a little, each at its own depth. */
   private parallax = (e: PointerEvent): void => {
     if (!this.ctrl.state.awaitingTap || e.pointerType !== 'mouse') return;
@@ -1220,11 +1290,11 @@ export class Ui implements UiBridge {
 
     // Screens
     const curtainsClosed = !s.loadError && ((screen === 'loading' && !!s.openingPlan) || (!!s.opening && !this.curtainsOpened));
-    show(this.curtains, curtainsClosed || this.curtains.classList.contains('open') || this.curtains.classList.contains('fade'));
+    show(this.curtains, curtainsClosed || ['open', 'fade', 'travel'].some((k) => this.curtains.classList.contains(k)));
     show(this.loading, screen === 'loading' && (!s.openingPlan || s.loadError));
     for (const sp of this.spinners) sp.setReduced(s.reducedMotion);
     this.spinners[0]?.setActive(!this.loading.hidden && !s.loadError);
-    this.spinners[1]?.setActive(!this.curtains.hidden && !s.opening && !s.awaitingTap);
+    this.spinners[1]?.setActive(!this.curtains.hidden && !s.opening && !s.awaitingTap && (!s.travel || this.curtains.classList.contains('slow')));
     show(this.startBtn, s.awaitingTap && !s.loadError);
     this.curtains.classList.toggle('waiting', s.awaitingTap);
     show(this.loadError, s.loadError);
@@ -1278,7 +1348,7 @@ export class Ui implements UiBridge {
         window.clearTimeout(this.narrateTimer);
         this.narrateTimer = window.setTimeout(() => {
           if (this.ctrl.state.screen === 'intro') this.ctrl.narrateQuest();
-        }, 900);
+        }, s.travel ? (s.travel.giant ? 2400 : 1700) : 900);
       }
       if (!inGame) this.hideBubble(true);
     }

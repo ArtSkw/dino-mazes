@@ -68,6 +68,14 @@ export interface StampRule {
   live?: boolean;
   /** The picture a live stamp opens into (a closed bud's flower). */
   opens?: ArtRole;
+  /** Each stamp takes one of these tones (laid over it) and a soft shadow, so two of the same picture never match. */
+  tones?: string[];
+}
+
+/** One pass of colour over a picture, top left to bottom right. */
+export interface Grade {
+  mode: 'color' | 'multiply' | 'soft-light';
+  stops: Array<[number, string]>;
 }
 
 export interface BoardLook {
@@ -79,6 +87,8 @@ export interface BoardLook {
   tone?: string;
   /** The dense cover of the wall (leaves, tufts, stones), over a jittered grid. */
   cover: { rules: StampRule[]; step: number; jitter: number; alpha: Range } | null;
+  /** Or stamps stacked like stones: staggered rows from the top, each one leaning on the row above. */
+  stack?: { rules: StampRule[]; step: number; jitter: number };
   /** Single stamps on the wall's thickest spots. `fit`: kept whole, clear of the path. */
   accents: { rules: StampRule[]; fit: boolean };
   /** Light across the wall, top left to bottom right. */
@@ -87,13 +97,16 @@ export interface BoardLook {
   edge: Array<{ grow: number; color: string }>;
   /** Keep those lines inside the block and give the entrance outside it this quiet rim instead. */
   stubRim?: string;
+  /** The same line around the outside of the block. */
+  frame?: { width: number; color: string };
   /** Uneven dabs along the edge (foam). */
   dabs?: { grow: number; size: Range; step: number; color: string };
   /**
    * Raised walls (hedge, grass, stone) throw a shadow on the path; sunken ones
-   * (water) take the sand's shadow, and the block has a shore, not a shadow.
+   * (water) take the sand's shadow, and the pool lies in a bank of path sand
+   * (`bank` cells wide, `shore` the wet line around it) instead of standing up.
    */
-  relief: { kind: 'raised'; block: string; wall: string } | { kind: 'sunken'; shore: string; shade: string };
+  relief: { kind: 'raised'; block: string; wall: string } | { kind: 'sunken'; bank: number; shore: string; shade: string };
   /** The path until its picture is here, and the wash that calms it. */
   path: string;
   wash: string;
@@ -103,7 +116,8 @@ export interface BoardLook {
 
 /** What moves on its own. Counts; everything is off or still with reduced motion. */
 export interface WorldLifeSpec {
-  butterflies: { count: number; tint?: number };
+  /** `moth`: in the pale colours of the night. */
+  butterflies: { count: number; moth?: true };
   sunSpots: boolean;
   fallingLeaves: boolean;
   visitors: boolean;
@@ -128,8 +142,8 @@ export interface World {
   files: Partial<Record<ArtRole, string>>;
   palette: { wallLight: string; wallDark: string; path: string; accent: string };
   board: BoardLook;
-  /** A fixed tint on the backdrop; without it the backdrop follows the hour of the day. */
-  backdropTint?: number;
+  /** The hour that never changes here, laid into the pictures as they load (worldArt.ts). Without it the backdrop follows the clock. */
+  grade?: { backdrop: Grade[]; plants: Grade[]; wall: Grade[] };
   /** Grains under the drawing tip. */
   dust: number[];
   life: WorldLifeSpec;
@@ -137,6 +151,8 @@ export interface World {
 }
 
 const TURN: Range = [0, Math.PI * 2];
+/** Sandstone as it comes: as painted, in shade, sunlit, redder. */
+const STONE_TONES = ['rgba(0,0,0,0)', 'rgba(104,30,16,0.26)', 'rgba(255,190,110,0.13)', 'rgba(150,40,40,0.18)'];
 const foliage = (name: string): string => ASSETS.foliage[name]?.image ?? '';
 const art = (id: WorldId): World['files'] => {
   const at = (name: string): string => `assets/worlds/${id}/${name}.webp`;
@@ -215,10 +231,10 @@ export const WORLDS: Record<WorldId, World> = {
       cover: null,
       accents: {
         rules: [
-          { art: 'stampA', upTo: 0.09, size: [0.32, 0.4], turn: [-0.25, 0.25], live: true },
-          { art: 'wallA', upTo: 0.24, size: [0.36, 0.48], turn: [-0.3, 0.3], live: true },
-          { art: 'wallB', upTo: 0.39, size: [0.36, 0.48], turn: [-0.3, 0.3], live: true },
-          { art: 'stampB', upTo: 0.44, size: [0.26, 0.34], turn: [-0.1, 0.1] },
+          { art: 'stampA', upTo: 0.07, size: [0.3, 0.5], turn: [-0.25, 0.25], live: true },
+          { art: 'wallA', upTo: 0.18, size: [0.34, 0.6], turn: [-0.3, 0.3], live: true },
+          { art: 'wallB', upTo: 0.3, size: [0.34, 0.6], turn: [-0.3, 0.3], live: true },
+          { art: 'stampB', upTo: 0.36, size: [0.24, 0.42], turn: [-0.1, 0.1] },
         ],
         fit: true,
       },
@@ -229,15 +245,15 @@ export const WORLDS: Record<WorldId, World> = {
       ],
       stubRim: 'rgba(150, 104, 52, 0.4)',
       edge: [
-        { grow: 0.1, color: '#3aa3a6' },
-        { grow: 0.055, color: '#fff6e2' },
+        { grow: 0.06, color: '#3aa3a6' },
+        { grow: 0.044, color: '#fff6e2' },
         { grow: 0.03, color: '#d8b478' },
       ],
-      dabs: { grow: 0.052, size: [0.014, 0.036], step: 0.1, color: '#fff6e2' },
-      relief: { kind: 'sunken', shore: '#dcb97c', shade: 'rgba(0, 48, 66, 0.5)' },
+      dabs: { grow: 0.036, size: [0.004, 0.044], step: 0.02, color: '#fff6e2' },
+      relief: { kind: 'sunken', bank: 0.15, shore: '#d8b478', shade: 'rgba(0, 48, 66, 0.5)' },
       path: '#f6e3b4',
       wash: 'rgba(255, 244, 214, 0.3)',
-      clearing: { glow: ['rgba(255, 244, 196, 0.8)', 'rgba(255, 236, 170, 0.28)', 'rgba(255, 236, 170, 0)'], pebble: [214, 176, 150] },
+      clearing: { glow: ['rgba(255, 226, 140, 0.5)', 'rgba(255, 220, 130, 0.22)', 'rgba(255, 220, 130, 0)'], pebble: [214, 176, 150] },
       prints: 'rgba(150, 105, 50, 0.34)',
     },
     dust: [0xd9b478, 0xc79f60, 0xe8cc94],
@@ -248,9 +264,10 @@ export const WORLDS: Record<WorldId, World> = {
   glade: {
     id: 'glade',
     files: art('glade'),
-    palette: { wallLight: '#5e7f62', wallDark: '#33524e', path: '#f4ddbc', accent: '#ffd96b' },
+    // (DIRECTION's #5e7f62 / #33524e taken into the dusk: beside the jungle the green read as the same place.)
+    palette: { wallLight: '#5f6c98', wallDark: '#343f6c', path: '#f4ddbc', accent: '#ffd96b' },
     board: {
-      base: ['#4c6e58', '#33524e'],
+      base: ['#4c5a86', '#343f6c'],
       tile: 4,
       cover: {
         rules: [
@@ -269,21 +286,35 @@ export const WORLDS: Record<WorldId, World> = {
         fit: true,
       },
       light: [
-        [0, 'rgba(255,214,190,0.12)'],
-        [0.5, 'rgba(120,110,170,0.06)'],
-        [1, 'rgba(30,24,64,0.24)'],
+        [0, 'rgba(255,190,170,0.14)'],
+        [0.5, 'rgba(120,110,190,0.04)'],
+        [1, 'rgba(28,20,72,0.2)'],
       ],
-      stubRim: 'rgba(92, 70, 74, 0.4)',
-      edge: [{ grow: 0.035, color: 'rgba(24, 38, 44, 0.62)' }],
+      stubRim: 'rgba(92, 70, 94, 0.4)',
+      edge: [{ grow: 0.035, color: 'rgba(30, 26, 66, 0.66)' }],
       relief: { kind: 'raised', block: 'rgba(38, 30, 60, 0.42)', wall: 'rgba(44, 36, 66, 0.4)' },
       path: '#f4ddbc',
       wash: 'rgba(255, 244, 224, 0.26)',
-      clearing: { glow: ['rgba(255, 232, 160, 0.85)', 'rgba(255, 220, 140, 0.3)', 'rgba(255, 220, 140, 0)'], pebble: [168, 146, 138] },
+      clearing: { glow: ['rgba(255, 214, 120, 0.55)', 'rgba(255, 208, 120, 0.24)', 'rgba(255, 208, 120, 0)'], pebble: [168, 146, 158] },
       prints: 'rgba(120, 84, 66, 0.36)',
     },
-    backdropTint: 0xe6d9ee,
+    grade: {
+      // The low sun stays in the top left corner; the rest of the meadow is already blue.
+      backdrop: [
+        { mode: 'color', stops: [[0, 'rgba(112,100,180,0)'], [0.24, 'rgba(112,100,180,0.42)'], [1, 'rgba(98,88,176,0.6)']] },
+        { mode: 'multiply', stops: [[0, 'rgba(255,240,230,0.6)'], [0.25, 'rgba(246,238,255,0.7)'], [1, 'rgba(240,232,255,0.8)']] },
+      ],
+      plants: [
+        { mode: 'color', stops: [[0, 'rgba(88,92,170,0.5)'], [1, 'rgba(78,78,166,0.66)']] },
+        { mode: 'multiply', stops: [[0, 'rgba(226,220,250,0.7)'], [1, 'rgba(190,182,238,0.8)']] },
+      ],
+      wall: [
+        { mode: 'color', stops: [[0, 'rgba(78,90,154,0.68)'], [1, 'rgba(78,90,154,0.68)']] },
+        { mode: 'multiply', stops: [[0, 'rgba(190,190,236,0.8)'], [1, 'rgba(190,190,236,0.8)']] },
+      ],
+    },
     dust: [0xc9a27a, 0xb58d68, 0xdcb890],
-    life: { butterflies: { count: 1, tint: 0xd9c8ff }, sunSpots: false, fallingLeaves: false, visitors: false, fireflies: 12 },
+    life: { butterflies: { count: 1, moth: true }, sunSpots: false, fallingLeaves: false, visitors: false, fireflies: 12 },
     touch: { kind: 'lantern', reach: 1.5, holdMs: 4000 },
   },
 
@@ -294,14 +325,15 @@ export const WORLDS: Record<WorldId, World> = {
     board: {
       base: ['#c4703e', '#a9552f'],
       tile: 4,
-      cover: {
+      tone: 'rgba(86, 28, 14, 0.3)',
+      cover: null,
+      stack: {
         rules: [
-          { art: 'wallA', upTo: 0.5, size: [0.5, 0.66], turn: [-0.12, 0.12] },
-          { art: 'wallB', upTo: 1, size: [0.5, 0.66], turn: [-0.12, 0.12] },
+          { art: 'wallA', upTo: 0.42, size: [0.46, 0.84], turn: [-0.2, 0.2], tones: STONE_TONES },
+          { art: 'wallB', upTo: 0.86, size: [0.46, 0.84], turn: [-0.2, 0.2], tones: STONE_TONES },
         ],
-        step: 0.42,
-        jitter: 0.07,
-        alpha: [1, 1],
+        step: 0.44,
+        jitter: 0.1,
       },
       accents: {
         rules: [
@@ -316,11 +348,12 @@ export const WORLDS: Record<WorldId, World> = {
         [1, 'rgba(70,16,20,0.2)'],
       ],
       stubRim: 'rgba(140, 82, 50, 0.4)',
-      edge: [{ grow: 0.045, color: '#5d2c1b' }],
+      edge: [{ grow: 0.04, color: '#5d2c1b' }],
+      frame: { width: 0.035, color: '#6e3420' },
       relief: { kind: 'raised', block: 'rgba(84, 36, 20, 0.45)', wall: 'rgba(96, 42, 24, 0.46)' },
       path: '#fbebd0',
-      wash: 'rgba(255, 248, 234, 0.3)',
-      clearing: { glow: ['rgba(255, 240, 190, 0.8)', 'rgba(255, 230, 170, 0.28)', 'rgba(255, 230, 170, 0)'], pebble: [196, 128, 92] },
+      wash: 'rgba(251, 230, 196, 0.42)',
+      clearing: { glow: ['rgba(255, 220, 130, 0.55)', 'rgba(255, 212, 124, 0.24)', 'rgba(255, 212, 124, 0)'], pebble: [196, 128, 92] },
       prints: 'rgba(150, 92, 56, 0.34)',
     },
     dust: [0xd8b48c, 0xc79c72, 0xe8ccaa],

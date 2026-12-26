@@ -17,6 +17,7 @@ import { TrailEngine, computeHint, type Dir, type Hint } from '../domain/trail';
 import type { CharacterId, Difficulty, Lang, Localized, Maze, Point, SaveV1, Session, Settings, TreasureId } from '../domain/types';
 import { friendFrame } from '../game/assets';
 import type { MusicId, SoundBoard, Sfx, Speaker } from '../game/audio';
+import { worldFor, type WorldId, type WorldPolicy } from '../game/worlds';
 import { computeLayout, fitGrid, isPhone, type Layout } from '../platform/layout';
 import { restartedSave, type LoadStatus, type SaveStore } from '../storage/save';
 
@@ -79,11 +80,17 @@ export interface AppState {
    * mini friend runs the child's path instead of the light. Read by the scene.
    */
   friendRuns: boolean;
+  /** The world on screen. The welcome screen is always the jungle; it changes only behind closed curtains. */
+  world: WorldId;
+  /** On the way to another world: the leaf curtains are shut or closing, input rests. `giant`: Giganto's maze ended the last one. */
+  travel: { to: WorldId; giant: boolean } | null;
 }
 
 export type GameEvent =
   | { type: 'state' }
   | { type: 'maze' }
+  /** Close the curtains on the way to `state.travel.to`; the renderer calls `arrive()` behind them. */
+  | { type: 'travel' }
   | { type: 'trail' }
   | { type: 'trail-reset' }
   | { type: 'drawing-start' }
@@ -131,6 +138,10 @@ export class Controller {
   /** Taps on the companion in the current maze (drives which line it says). */
   private talks = 0;
   private musicNow: MusicId | null = null;
+  /** Which world a maze is played in. The jungle, unless the dev switch asks for more (main.ts). */
+  worlds: WorldPolicy = 'jungle';
+  /** What waits for the curtains to close (see `enter`). */
+  private onArrival: (() => void) | null = null;
   /** Length of the last spoken greeting / maze line (ms, 0 when silent), for bubble timing. */
   greetMs = 0;
   talkMs = 0;
@@ -160,6 +171,8 @@ export class Controller {
       drawing: false,
       loadError: false,
       friendRuns: save.settings.friendRuns,
+      world: 'jungle',
+      travel: null,
     };
   }
 
@@ -309,17 +322,59 @@ export class Controller {
   }
 
   // ---------------------------------------------------------------------------
+  // Worlds
+
+  /** Run `go` in the world `to`: at once when it is the one on screen, otherwise behind the leaf curtains. */
+  private enter(to: WorldId, go: () => void, giant = false): void {
+    if (to === this.state.world) {
+      go();
+      return;
+    }
+    this.onArrival = go;
+    // An overlay would also keep the renderer asleep (main.ts), and nobody would close the curtains.
+    this.set({ travel: { to, giant }, overlay: null });
+    this.emit({ type: 'travel' });
+  }
+
+  /** The renderer has shut the curtains and set up the new world: the maze (or the welcome screen) goes in. */
+  arrive(): void {
+    const { travel } = this.state;
+    const go = this.onArrival;
+    if (!travel || !go) return;
+    this.onArrival = null;
+    this.state = { ...this.state, world: travel.to };
+    go();
+  }
+
+  /** The curtains part: input is back. */
+  endTravel(): void {
+    if (this.state.travel) this.set({ travel: null });
+  }
+
+  /** The world the child may walk into next from here, if it is another one (its pictures can be fetched ahead). */
+  worldAhead(): WorldId | null {
+    const { screen, session, world } = this.state;
+    const save = this.store.get();
+    let next: WorldId | null = null;
+    if (screen === 'welcome') next = worldFor(this.worlds, save, save.activeSession);
+    else if (session?.special) next = worldFor(this.worlds, session.status === 'solved' ? save : { gigantoCompleted: save.gigantoCompleted + 1 });
+    return next === world ? null : next;
+  }
+
+  // ---------------------------------------------------------------------------
   // Welcome → session
 
   play(): void {
-    if (this.state.screen !== 'welcome') return;
+    if (this.state.screen !== 'welcome' || this.state.travel) return;
     const save = this.store.get();
     const active = save.activeSession;
-    if (active && this.restoreSession(active)) {
-      this.announce(this.tr('srObjective'));
-      return;
-    }
-    this.newSession();
+    this.enter(worldFor(this.worlds, save, active), () => {
+      if (active && this.restoreSession(active)) {
+        this.announce(this.tr('srObjective'));
+        return;
+      }
+      this.newSession();
+    });
   }
 
   private restoreSession(s: Session): boolean {
@@ -465,7 +520,7 @@ export class Controller {
 
   /** "Szukajmy!" — reveal the maze. */
   reveal(): void {
-    if (this.state.screen !== 'intro') return;
+    if (this.state.screen !== 'intro' || this.state.travel) return;
     this.set({ screen: 'play' });
     this.sfx('maze-reveal');
     this.emit({ type: 'reveal' });
@@ -493,7 +548,7 @@ export class Controller {
   // Drawing input (logical board coordinates)
 
   private canDraw(): boolean {
-    return this.state.screen === 'play' && !this.state.overlay && !this.state.celebrating && !!this.engine && !this.engine.solved;
+    return this.state.screen === 'play' && !this.state.overlay && !this.state.travel && !this.state.celebrating && !!this.engine && !this.engine.solved;
   }
 
   pointerDown(p: Point): boolean {
@@ -684,14 +739,16 @@ export class Controller {
 
   /** "Kolejna przygoda": exactly one new session per reward. */
   next(): void {
-    if (this.state.screen !== 'reward' || this.state.celebrating) return;
-    this.newSession();
+    const { screen, celebrating, travel, session } = this.state;
+    if (screen !== 'reward' || celebrating || travel) return;
+    this.enter(worldFor(this.worlds, this.store.get()), () => this.newSession(), session?.special === true);
   }
 
   // ---------------------------------------------------------------------------
   // Overlays and settings
 
   openOverlay(o: Exclude<Overlay, null>): void {
+    if (this.state.travel) return;
     if (this.engine?.connected) this.pointerUp();
     this.set({ overlay: o });
   }
@@ -742,7 +799,7 @@ export class Controller {
   /** Giganto's special quest may restart at the current normal level, no penalty. */
   canUseEasierMaze(): boolean {
     const s = this.state.session;
-    return !!s && s.special && this.state.screen === 'play' && !this.state.celebrating && s.effectiveDifficulty !== s.difficulty;
+    return !!s && s.special && this.state.screen === 'play' && !this.state.travel && !this.state.celebrating && s.effectiveDifficulty !== s.difficulty;
   }
 
   easierMaze(): void {
@@ -759,12 +816,15 @@ export class Controller {
    * welcome screen, where "Graj" begins with the tutorial maze again.
    */
   restartGame(): void {
+    if (this.state.travel) return;
     if (this.engine?.connected) this.pointerUp();
     window.clearTimeout(this.celebrationGuard);
     this.store.commit(restartedSave(this.store.get()));
     this.store.flush();
-    this.engine = null;
-    this.set({ screen: 'welcome', overlay: null, session: null, maze: null, celebrating: false, reward: null, drawing: false, canContinue: false, showHandDemo: false });
+    this.enter('jungle', () => {
+      this.engine = null;
+      this.set({ screen: 'welcome', overlay: null, session: null, maze: null, celebrating: false, reward: null, drawing: false, canContinue: false, showHandDemo: false });
+    });
   }
 
   wave(characterId: string): void {
@@ -822,9 +882,10 @@ export class Controller {
   }
 
   goHome(): void {
+    if (this.state.travel) return;
     if (this.engine?.connected) this.pointerUp();
     this.persistTrail(true);
-    this.set({ screen: 'welcome', overlay: null, canContinue: this.isResumable(this.store.get()), celebrating: false });
+    this.enter('jungle', () => this.set({ screen: 'welcome', overlay: null, canContinue: this.isResumable(this.store.get()), celebrating: false }));
   }
 
   // ---------------------------------------------------------------------------

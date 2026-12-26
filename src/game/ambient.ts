@@ -19,6 +19,7 @@
  */
 import Phaser from 'phaser';
 import type { Rect } from '../platform/layout';
+import type { World } from './worlds';
 
 export interface AmbientHost {
   scene: Phaser.Scene;
@@ -59,9 +60,12 @@ export class AmbientWorld {
   private nextLeaf = 0;
   private nextTwinkle = 0;
   private extraShiver = { t0: -100, amp: 0 };
+  /** What this world has of the jungle's life (worlds.ts); the rest is off. */
+  private world: Pick<World, 'life' | 'grade'>;
 
-  constructor(host: AmbientHost) {
+  constructor(host: AmbientHost, world: Pick<World, 'life' | 'grade'>) {
     this.host = host;
+    this.world = world;
     const s = host.scene;
     // Sun spots: anchored as fractions of the screen, mostly on the sand around
     // the board, each drifting on its own slow sine.
@@ -85,8 +89,28 @@ export class AmbientWorld {
     this.flies.forEach((f, i) => s.time.delayedCall(900 + i * 1700, () => this.wander(f)));
   }
 
+  /** Another world on screen: its own light, and only as many butterflies as it has. */
+  setWorld(world: Pick<World, 'life' | 'grade'>, picture: string): void {
+    this.world = world;
+    const { count } = world.life.butterflies;
+    this.flies.forEach((f, i) => {
+      if (i >= count) f.img.setVisible(false);
+      const width = f.img.width;
+      f.img.setTexture(picture);
+      f.base *= width / f.img.width;
+      // The plant it sat on is gone: up again.
+      f.restUntil = 0;
+    });
+    this.applyDaylight();
+  }
+
   /** Daylight colour from the local hour: cool morning, neutral day, golden evening, soft dusk. */
   applyDaylight(date = new Date()): void {
+    // A world with its own hour is painted in it already.
+    if (this.world.grade) {
+      this.host.backdrop.clearTint();
+      return;
+    }
     const h = date.getHours() + date.getMinutes() / 60;
     const tint = h < 6 ? 0xe2e8ff : h < 10 ? 0xf1f6ff : h < 16 ? 0xffffff : h < 19.5 ? 0xffefd6 : 0xe6eaff;
     this.host.backdrop.setTint(tint);
@@ -131,7 +155,7 @@ export class AmbientWorld {
 
     // Sun spots drift slowly; they brighten a little as a gust shakes the canopy.
     // The opening has its own light shafts; the spots fade in once it is over.
-    const showLight = !reduced && m.screen !== 'loading' && !m.opening;
+    const showLight = !reduced && this.world.life.sunSpots && m.screen !== 'loading' && !m.opening;
     const gustGlow = Math.max(0, this.wind(vw * 0.5, t) - 1) * 0.04;
     for (const sp of this.spots) {
       sp.img.setVisible(showLight);
@@ -143,7 +167,7 @@ export class AmbientWorld {
     }
 
     // A leaf tumbles down now and then.
-    if (!reduced && time > this.nextLeaf && !m.opening) {
+    if (!reduced && this.world.life.fallingLeaves && time > this.nextLeaf && !m.opening) {
       this.nextLeaf = time + rand(14000, 26000);
       this.dropLeaf();
     }
@@ -209,7 +233,7 @@ export class AmbientWorld {
     const s = this.host.scene;
     if (!f.img.active) return;
     const m = this.host.mode();
-    const show = !this.host.reduced() && (m.screen === 'welcome' || m.screen === 'play' || m.screen === 'reward') && !m.opening;
+    const show = !this.host.reduced() && this.flies.indexOf(f) < this.world.life.butterflies.count && (m.screen === 'welcome' || m.screen === 'play' || m.screen === 'reward') && !m.opening;
     if (!show) {
       f.state = 'hidden';
       f.img.setVisible(false);

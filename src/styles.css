@@ -961,6 +961,48 @@ button:focus-visible,
   }
 }
 
+/* On the way to another world (ui.ts travelCurtains). Closing runs the parting
+   backwards: the far leaves come first, the front ones last, and the clearing
+   behind them appears only once they cover the middle. */
+.curtains.closing .layer-back {
+  transition-delay: 0ms;
+}
+
+.curtains.closing .layer-front-top,
+.curtains.closing .layer-front-bottom {
+  transition-delay: calc(var(--ms) * 0.16), 0ms;
+}
+
+.curtains.closing .curtain-backing {
+  transition-duration: calc(var(--ms) * 0.4);
+  transition-delay: calc(var(--ms) * 0.5);
+}
+
+.curtains.travel.open,
+.curtains.travel.fade {
+  pointer-events: none;
+}
+
+.curtains.travel:not(.fade) {
+  transition-property: opacity;
+  transition-duration: var(--ms);
+}
+
+#ui .curtains.travel:not(.slow) .curtain-spinner {
+  display: none;
+}
+
+.travel-shadow {
+  position: absolute;
+  left: 0;
+  top: 34%;
+  width: 78vw;
+  height: 74%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(14, 34, 12, 0.62), rgba(14, 34, 12, 0.4) 55%, rgba(14, 34, 12, 0));
+  pointer-events: none;
+}
+
 /* Pollen motes drifting up in the light. */
 .mote {
   display: none;
