@@ -190,21 +190,26 @@ Owner review of the build, 5–6 December 2026:
     everyone, the shallows, the glade and the gully. The place changes after each of Giganto's
     mazes: jungle, shallows, glade, gully, and round again. The glade is the **warm** one (dark green
     walls, a rosy dusk); the cold navy look is dropped.
-18. **Dudek moves as one bending picture, calmly** (owner, 26 December 2026, from today / calm /
-    stronger): the calm version ships and the stronger one is dropped. The other four friends get
-    the same treatment, each in their own temper (Giganto stays minimal, decision 9), and the owner
-    sees them before they are switched on.
+18. **The friends move as one bending picture each** (owner, 26-27 December 2026): one sharp painting
+    bends, looks along the child's line and blinks, instead of swapping paintings (`MOVES` in
+    `src/game/puppet.ts`). Dudek first, calm rather than stronger; then the other four, from films
+    beside the old motion. Tempers differ in kind: Miłka's eyes go first and her head floats after
+    them; Rudzia darts, cocks her head and holds still; Czupur swings past once; Giganto hardly
+    moves (decision 9) and stomps on his old beat. At "Wróć" they dip their heads instead of waving,
+    and the expression changes only at the find. The painted wave, cheer, awe and stomp stay.
+    At least 600 ms between two blinks.
+19. **Version 2.0 goes out as a whole** (owner, 27 December 2026): the opening (one friend, one
+    sound), the worlds and the friends' new motion.
 
 Everything else in section 4a (code only) is approved to build. New art in 4b other than A1/A3/A6
 follows the same rule: pilot, then owner review.
 
-### Built, not yet reviewed by the owner (26 December 2026)
+### In 2.0, not commented on by the owner
 
 - **Opening: one friend, one sound.** The friend is heard at the bush in the back; the rise in front
   is silent. Order: Czupur toot, Miłka pop, Rudzia hop, Dudek a lower pop (`openingBeats` in
   `src/game/opening.ts`). The short opening has two sounds. Checked in the sound log, not by ear.
 - The welcome screen and the collection stay in the jungle.
-- Dudek dips his head at "Wróć" instead of waving.
 
 ---
 

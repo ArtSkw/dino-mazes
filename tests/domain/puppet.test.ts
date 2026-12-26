@@ -425,8 +425,8 @@ describe('puppet files', () => {
   // From the file: the game points a puppet's friend at other pictures in the imported one.
   const painted = (JSON.parse(readFileSync('src/data/assetManifest.json', 'utf8')) as { characters: unknown }).characters as Record<string, { atlases: { idle: string }; decodedBytes: { idle: number; wave: number; more: number }; frameWidth: number; frameHeight: number }>;
 
-  it('Dudek ships; the others wait for the owner behind the dev switch', () => {
-    expect([...PUPPETS]).toEqual(['bill']);
+  it('every friend moves as a bending picture', () => {
+    expect([...PUPPETS].sort()).toEqual(Object.keys(painted).sort());
   });
 
   it.each(FRIENDS)('%s: the game loads one set of idle pictures, and the offline download holds exactly that one', (id) => {

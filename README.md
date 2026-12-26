@@ -21,6 +21,9 @@ project, not an official game.
 ## What's in it
 
 - A new maze every round, getting harder as the child gets better at them.
+- Four places to explore: the jungle, a lily lagoon, a meadow with fireflies and
+  a red rock gully. Each of Giganto's mazes opens the way to the next one, and
+  the walls answer the child's line: flowers open, fish swim along, lizards hide.
 - Four jungle friends with their own quests, and Giganto as a special guest.
 - A collection of treasures to fill.
 - Draw with a finger, a pen, a mouse or a trackpad.

@@ -107,10 +107,8 @@ export const MOVES: Partial<Record<CharacterId, Moves>> = {
   },
 };
 
-/** On for everyone. The others join with `?puppet=<id>` or `?puppet=all`, on the dev server only, until the owner has seen them. */
-const SHIPPED: readonly CharacterId[] = ['bill'];
-const SWITCH = import.meta.env.DEV && typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('puppet') : null;
-export const PUPPETS: ReadonlySet<CharacterId> = new Set((Object.keys(MOVES) as CharacterId[]).filter((id) => SHIPPED.includes(id) || id === SWITCH || SWITCH === 'all'));
+/** The friends drawn as a bending picture: all of them. */
+export const PUPPETS: ReadonlySet<CharacterId> = new Set(Object.keys(MOVES) as CharacterId[]);
 
 // The puppet's layers load in place of the painted idle frames, under the same key, so
 // loading and releasing stay as they are (characterTextures.ts) and nothing is held twice.
