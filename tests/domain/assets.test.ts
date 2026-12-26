@@ -7,6 +7,9 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import manifest from '../../src/data/assetManifest.json';
+import { ASSETS } from '../../src/game/assets';
+import { RIG_ATLAS_KEY } from '../../src/game/rigData';
+import { VISITOR_KINDS } from '../../src/game/visitorPath';
 import { UNUSED_AT_RUNTIME } from '../../vite.config';
 
 type Atlas = { textures: Array<{ image: string; size: { w: number; h: number }; frames: Array<{ filename: string; trimmed: boolean; sourceSize: { w: number; h: number }; frame: { w: number; h: number } }> }> };
@@ -102,7 +105,51 @@ describe('character atlases (V3)', () => {
   });
 });
 
+const rigs = ASSETS.rigs!;
+const treasureIds = Object.keys(manifest.treasures);
+
+describe('painted parts: one shared atlas, one per treasure (26 December 2026)', () => {
+  it('every part, pose and master is in the atlas its asset names, on its canvas', () => {
+    for (const [id, a] of Object.entries(rigs.assets)) {
+      const file = rigs.atlases[a.atlas];
+      expect(file, `${id}: ${a.atlas}`).toBeDefined();
+      const sizes = new Map(atlas(file!.atlas).textures.flatMap((t) => t.frames.map((f) => [f.filename, f.sourceSize] as const)));
+      for (const f of [...a.parts.map((p) => p.frame), ...Object.values(a.poses ?? {}), ...(a.master ? [a.master] : [])]) expect(sizes.get(f), f).toEqual({ w: a.canvas[0], h: a.canvas[1] });
+    }
+  });
+
+  it('a treasure has an atlas of its own; what plays outside one maze is in the shared one', () => {
+    const own = treasureIds.map((id) => rigs.assets[id]?.atlas);
+    expect(own).toEqual(treasureIds.map((id) => `rig-${id}`));
+    expect(Object.keys(rigs.atlases).sort()).toEqual([RIG_ATLAS_KEY, ...own].sort());
+    for (const id of ['butterfly', 'banana-plant', 'fern', 'monstera', 'confetti', 'pointer', ...VISITOR_KINDS]) expect(rigs.assets[id]?.atlas, id).toBe(RIG_ATLAS_KEY);
+    for (const [id, a] of Object.entries(rigs.assets)) if (!treasureIds.includes(id)) expect(a.atlas, id).toBe(RIG_ATLAS_KEY);
+    // Frames the worlds draw by name from the shared atlas (the gully's dandelion seeds).
+    const shared = names(atlas(rigs.atlases[RIG_ATLAS_KEY]!.atlas));
+    const drawn = [...readFileSync(resolve(ROOT, 'src/game/worldLife.ts'), 'utf8').matchAll(/RIG_ATLAS_KEY, '([^']+)'/g)].map((m) => m[1]!);
+    expect(drawn).toContain('dandelion/seed');
+    for (const f of drawn) expect(shared.has(f), f).toBe(true);
+  });
+
+  it('the manifest tells the true size of each atlas, and no page is over 2048 px', () => {
+    for (const [key, file] of Object.entries(rigs.atlases)) {
+      const pages = atlas(file.atlas).textures;
+      expect(pages.reduce((n, t) => n + t.size.w * t.size.h * 4, 0), key).toBe(file.decodedBytes);
+      for (const t of pages) expect(Math.max(t.size.w, t.size.h), key).toBeLessThanOrEqual(2048);
+    }
+  });
+});
+
 describe('offline and size (9 December 2026)', () => {
+  it('every atlas of painted parts is there and precached for offline play', () => {
+    for (const file of Object.values(rigs.atlases)) {
+      for (const f of [file.atlas, ...atlas(file.atlas).textures.map((t) => `assets/rigs/${t.image}`)]) {
+        expect(readFileSync(resolve(ROOT, 'public', f)).length, f).toBeGreaterThan(0);
+        expect(UNUSED_AT_RUNTIME.some((re) => re.test(f)), f).toBe(false);
+      }
+    }
+  });
+
   it('every image the game draws is precached for offline play (none matches UNUSED_AT_RUNTIME)', () => {
     const images: string[] = [];
     const walk = (v: unknown, key: string): void => {
@@ -126,21 +173,21 @@ describe('offline and size (9 December 2026)', () => {
 });
 
 describe('GPU memory per screen (PRD §9: ≤ 96 MiB)', () => {
-  it('counts the parts atlas', () => {
-    expect((manifest as { rigs?: { decodedBytes?: number } }).rigs?.decodedBytes).toBeGreaterThan(0);
-  });
-
   const img = (v: { width: number; height: number }): number => v.width * v.height * 4;
+  const largest = (sizes: number[], n: number): number => sizes.sort((a, b) => b - a).slice(0, n).reduce((a, v) => a + v, 0);
   // Phaser textures that live for the whole session (the collection backdrop is DOM; the ground is
   // only read by the board painter, on the CPU).
   const baseline =
     img(manifest.backgrounds.jungle) +
     Object.values(manifest.foliage).reduce((a, v) => a + img(v), 0) +
-    // Treasure stills: the maze's own, one in flight to the collection and one that arrived late
-    // after the maze changed (scene.ts releaseStills frees the rest).
-    Object.values(manifest.treasures).map(img).sort((a, b) => b - a).slice(0, 3).reduce((a, v) => a + v, 0) +
-    // The painted parts of the treasures and the butterfly (one atlas, loaded at boot).
-    ((manifest as { rigs?: { decodedBytes?: number } }).rigs?.decodedBytes ?? 0);
+    // The painted parts that play outside one maze (loaded at boot).
+    rigs.atlases[RIG_ATLAS_KEY]!.decodedBytes +
+    // Treasures, each a still and its painted parts: the maze's own, one in flight to the collection
+    // and one that arrived late after the maze changed (scene.ts releaseTreasures frees the rest).
+    largest(Object.values(manifest.treasures).map(img), 3) +
+    largest(treasureIds.map((id) => rigs.atlases[rigs.assets[id]!.atlas]!.decodedBytes), 3);
+  // Seconds into a maze the sharp jungle replaces the soft one and the stage chest's layers arrive.
+  const inMaze = img(manifest.backgrounds.jungleHd) - img(manifest.backgrounds.jungle) + 3 * img(manifest.chest.stage);
   const BOARD = 2048 * 2048 * 4; // painted maze texture, capped at 2048 px
   const ids = Object.keys(chars);
   const sum = (id: string, groups: Array<'idle' | 'wave' | 'more' | 'stage' | 'stageExtra'>): number => groups.reduce((a, g) => a + (chars[id]?.decodedBytes[g] ?? 0), 0);
@@ -155,11 +202,11 @@ describe('GPU memory per screen (PRD §9: ≤ 96 MiB)', () => {
   it('quest intro (stage pose + corner idle for the reveal), worst friend', () => {
     // The stage breakdowns (stageExtra) join the stage pose once it is on screen.
     const worst = Math.max(...ids.map((id) => sum(id, ['stage', 'stageExtra', 'idle'])));
-    expect((baseline + BOARD + worst) / MiB).toBeLessThanOrEqual(96);
+    expect((baseline + inMaze + BOARD + worst) / MiB).toBeLessThanOrEqual(96);
   });
 
   it('play and reward (full corner set), worst friend', () => {
     const worst = Math.max(...ids.map((id) => sum(id, ['idle', 'wave', 'more'])));
-    expect((baseline + BOARD + worst) / MiB).toBeLessThanOrEqual(96);
+    expect((baseline + inMaze + BOARD + worst) / MiB).toBeLessThanOrEqual(96);
   });
 });

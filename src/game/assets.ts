@@ -126,8 +126,8 @@ interface Manifest {
   trailer?: TrailerAssets;
   intro: IntroAssets;
   entry: EntryAssets;
-  /** Painted parts of the treasures and the butterfly, one atlas (tools/art/rigs.py). */
-  rigs?: { atlas?: string; decodedBytes?: number; assets?: Record<string, RigAsset> };
+  /** Painted parts (tools/art/rigs.py): one shared atlas (RIG_ATLAS_KEY) and one per treasure; each asset names its own. */
+  rigs?: { atlases: Record<string, AtlasAsset>; assets: Record<string, RigAsset> };
   /** The chest on the collection button: closed layers, open pose, lid hinge (fractions). */
   chest?: { base?: string; lid?: string; open?: string; width?: number; height?: number; lidPivot?: [number, number]; stage?: { base: string; lid: string; open: string; width: number; height: number } };
 }
@@ -136,7 +136,7 @@ export const ASSETS = manifestJson as unknown as Manifest;
 
 /** A treasure's or the butterfly's rig, when its painted parts exist. */
 export function rigFor(id: string): RigAsset | null {
-  return (ASSETS.rigs?.atlas && ASSETS.rigs.assets?.[id]) || null;
+  return ASSETS.rigs?.assets[id] ?? null;
 }
 
 /** Size and painted area of a friend's frame, for layout. */

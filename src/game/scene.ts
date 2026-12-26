@@ -186,8 +186,8 @@ export class GameScene extends Phaser.Scene {
   private companionSerial = 0;
   private castSerial = 0;
   private releaseTimer: Phaser.Time.TimerEvent | null = null;
-  /** Treasure stills requested and still on their way (withTreasureStill). */
-  private readonly stillsLoading = new Set<string>();
+  /** Treasure art (stills, painted parts) requested and still on its way (loadTreasure). */
+  private readonly artLoading = new Set<string>();
 
   constructor(ctrl: Controller, ui: UiBridge) {
     super({ key: 'game' });
@@ -200,23 +200,22 @@ export class GameScene extends Phaser.Scene {
 
   preload(): void {
     this.load.on('loaderror', (file: Phaser.Loader.File) => {
-      // A treasure still that fails mid-game leaves its clearing empty (the maze still plays and
-      // rewards); the next maze with that treasure asks for it again.
-      if (file.key.startsWith('tr-')) {
-        this.stillsLoading.delete(file.key);
-        // Its waiting callbacks go too: a later request starts afresh.
-        this.load.off(`filecomplete-image-${file.key}`);
-        return;
-      }
-      this.ctrl.failLoading();
+      // A treasure's art that fails mid-game never stops the game: without its still the clearing is
+      // empty (the maze still plays and rewards), without its parts the still stands there.
+      if (!isTreasureArt(file.multiFile?.key ?? file.key)) this.ctrl.failLoading();
+    });
+    this.load.on('complete', () => {
+      // Whatever is still awaited has failed (the download or the picture itself): its waiting
+      // callbacks go, and the next maze with that treasure asks for it again.
+      for (const key of this.artLoading) this.textures.off(`addtexture-${key}`);
+      this.artLoading.clear();
     });
     this.load.image('bg-jungle', assetUrl(ASSETS.backgrounds.jungle.image));
     this.load.image('ground', assetUrl(ASSETS.backgrounds.ground.image));
     for (const [name, item] of Object.entries(ASSETS.foliage)) this.load.image(`fol-${name}`, assetUrl(item.image));
-    // Treasure stills are fetched per maze (withTreasureStill), not at boot: twelve of them would
-    // slow the first screen (docs/TRAILER_POLISH.md decision 15).
-    const rigAtlas = ASSETS.rigs?.atlas;
-    if (rigAtlas) this.load.multiatlas(RIG_ATLAS_KEY, assetUrl(rigAtlas), assetUrl(rigAtlas.slice(0, rigAtlas.lastIndexOf('/') + 1)));
+    // A treasure's still and painted parts are fetched per maze (loadTreasure), not at boot: all of
+    // them would slow the first screen and fill the GPU (docs/TRAILER_POLISH.md decision 15).
+    this.loadRigAtlas(RIG_ATLAS_KEY);
     this.load.image('amb-leaf', assetUrl(ASSETS.ui['panel-leaf']?.image ?? ''));
     // Only what the first screen shows: every friend's corner idle frames
     // (other atlases load on demand; see characterTextures.ts).
@@ -544,19 +543,22 @@ export class GameScene extends Phaser.Scene {
     this.treasureGlow = this.add.image(0, 0, 'spark').setDepth(D.treasureGlow).setBlendMode(light).setTint(this.world.id === 'jungle' ? Phaser.Display.Color.HexStringToColor(tr.glow).color : 0xffe08e).setAlpha(0.75);
     const stand = this.add.image(0, 0, this.stillKey(session.treasureId)).setDepth(D.treasure);
     this.treasure = stand;
-    this.releaseStills(`tr-${session.treasureId}`);
+    this.releaseTreasures(session.treasureId);
     this.refreshTreasureRig();
     this.placeTreasure();
-    if (!this.textures.exists(`tr-${session.treasureId}`)) {
-      // Its still arrives in a moment; until then the clearing is empty.
-      this.withTreasureStill(session.treasureId, () => {
-        // Too late for this maze's find (the celebration has the empty clearing): keep it for the next.
-        if (this.treasure !== stand || !stand.active || this.celebration) return;
-        stand.setTexture(`tr-${session.treasureId}`);
-        this.refreshTreasureRig();
-        this.placeTreasure();
-      });
-    }
+    // Its still arrives in a moment (until then the clearing is empty), its parts with it or just after.
+    this.loadTreasure(session.treasureId, () => {
+      if (this.treasure !== stand || !stand.active) return;
+      if (stand.texture.key !== '__DEFAULT') {
+        this.refreshTreasureRig(true);
+        return;
+      }
+      // A still too late for this maze's find (the celebration has the empty clearing) is kept for the next.
+      if (this.celebration || this.stillKey(session.treasureId) === '__DEFAULT') return;
+      stand.setTexture(this.stillKey(session.treasureId));
+      this.refreshTreasureRig();
+      this.placeTreasure();
+    });
     this.drawTrail();
     this.life?.line(this.ctrl.engine?.solved ? null : (this.ctrl.engine?.endpoint ?? null), false);
     this.shownScreen = 'rebuilding';
@@ -825,9 +827,10 @@ export class GameScene extends Phaser.Scene {
   /**
    * Draw the treasure from its painted parts when it has them (and motion is
    * not reduced). The still image stays as the invisible stand-in that every
-   * treasure motion animates; the rig follows it (treasureRig.ts).
+   * treasure motion animates; the rig follows it (rig.ts). `takeOver`: the still
+   * has been on show, so the parts come in over it and the change is not seen.
    */
-  private refreshTreasureRig(): void {
+  private refreshTreasureRig(takeOver = false): void {
     this.treasureRig?.destroy();
     this.treasureRig = null;
     const stand = this.treasure;
@@ -835,11 +838,19 @@ export class GameScene extends Phaser.Scene {
     if (!stand || !session) return;
     stand.cameraFilter = 0;
     const asset = rigFor(session.treasureId);
-    // No rig until the still (its stand-in's size) is here.
-    if (!asset || this.reduced || !this.textures.exists(RIG_ATLAS_KEY) || stand.texture.key === '__DEFAULT') return;
-    this.treasureRig = new PartRig(this, session.treasureId, asset, D.treasure);
-    this.cameras.main.ignore(stand);
-    this.treasureRig.sync(stand, this.time.now);
+    // No rig until the still (its stand-in's size) and the parts are here. A find that began on
+    // the still ends on it: parts that land in the middle would start the show again.
+    if (!asset || this.reduced || !this.textures.exists(asset.atlas) || stand.texture.key === '__DEFAULT' || this.celebration?.found) return;
+    const rig = new PartRig(this, session.treasureId, asset, stand.depth);
+    this.treasureRig = rig;
+    const hideStill = (): void => {
+      if (this.treasureRig === rig) this.cameras.main.ignore(stand);
+    };
+    if (takeOver) {
+      rig.shown = 0;
+      this.tweens.add({ targets: rig, shown: 1, duration: 200, onComplete: hideStill });
+    } else hideStill();
+    rig.sync(stand, this.time.now);
   }
 
   /** The treasure's still texture, or Phaser's empty one while it is still on its way. */
@@ -848,31 +859,40 @@ export class GameScene extends Phaser.Scene {
   }
 
   /**
-   * Free the stills of earlier mazes (GPU memory, PRD §9): only this maze's treasure and any
-   * still a live object shows (a flight to the collection) stay.
+   * Free the stills and parts of earlier mazes' treasures (GPU memory, PRD §9): this maze's
+   * treasure stays, and so does whatever a live object still draws (a flight to the collection).
    */
-  private releaseStills(keep: string): void {
-    const inUse = new Set(this.children.list.map((o) => (o as Phaser.GameObjects.Image).texture?.key));
+  private releaseTreasures(keep: TreasureId): void {
+    // A flight that was cut short: its rig goes now, not on the next frame.
+    this.rigs.sync(this.time.now);
+    const kept = [`tr-${keep}`, rigFor(keep)?.atlas];
+    const drawn = new Set(this.children.list.flatMap((o) => (o instanceof Phaser.GameObjects.Container ? o.list : [o])).map((o) => (o as Phaser.GameObjects.Image).texture?.key));
     for (const key of this.textures.getTextureKeys()) {
-      if (key.startsWith('tr-') && key !== keep && !inUse.has(key)) this.textures.remove(key);
+      if (isTreasureArt(key) && !kept.includes(key) && !drawn.has(key)) this.textures.remove(key);
     }
   }
 
-  /** Fetch a treasure's still if it is not here yet, then call `done` (once). */
-  private withTreasureStill(id: TreasureId, done: () => void): void {
-    const key = `tr-${id}`;
-    const item = ASSETS.treasures[id];
-    if (this.textures.exists(key) || !item) {
-      done();
-      return;
-    }
-    this.load.once(`filecomplete-image-${key}`, done);
-    // A second request for the same still while it loads only waits for it.
-    if (this.stillsLoading.has(key)) return;
-    this.stillsLoading.add(key);
-    this.load.once(`filecomplete-image-${key}`, () => this.stillsLoading.delete(key));
-    this.load.image(key, assetUrl(item.image));
-    if (!this.load.isLoading()) this.load.start();
+  /** Fetch a treasure's still and its painted parts, whatever is not here yet; `arrived` is called for each. */
+  private loadTreasure(id: TreasureId, arrived: () => void): void {
+    const fetch = (key: string, add: () => void): void => {
+      if (this.textures.exists(key)) return;
+      this.textures.once(`addtexture-${key}`, arrived);
+      // A second request for the same picture while it loads only waits for it.
+      if (this.artLoading.has(key)) return;
+      this.artLoading.add(key);
+      this.textures.once(`addtexture-${key}`, () => this.artLoading.delete(key));
+      add();
+    };
+    const still = ASSETS.treasures[id];
+    const parts = rigFor(id)?.atlas;
+    if (still) fetch(`tr-${id}`, () => this.load.image(`tr-${id}`, assetUrl(still.image)));
+    if (parts) fetch(parts, () => this.loadRigAtlas(parts));
+    if (this.load.list.size && !this.load.isLoading()) this.load.start();
+  }
+
+  private loadRigAtlas(key: string): void {
+    const json = ASSETS.rigs?.atlases[key]?.atlas;
+    if (json) this.load.multiatlas(key, assetUrl(json), assetUrl(json.slice(0, json.lastIndexOf('/') + 1)));
   }
 
   private placeTreasure(): void {
@@ -2116,7 +2136,7 @@ export class GameScene extends Phaser.Scene {
     this.markerGlow.setVisible(false);
     this.clearPrints();
     this.solvedTrail = this.trailPointsOnScreen();
-    this.celebration = { timers: [], flyer: null, done: false, reward, journey: false };
+    this.celebration = { timers: [], flyer: null, done: false, reward, found: false, journey: false };
     const c = this.celebration;
     const later = (ms: number, fn: () => void): void => {
       c.timers.push(this.time.delayedCall(ms, fn));
@@ -2452,6 +2472,7 @@ export class GameScene extends Phaser.Scene {
     const treasure = this.treasure;
     if (!layout || !treasure) return;
     const pitch = layout.transform.pitch;
+    if (this.celebration) this.celebration.found = true;
     this.tweens.killTweensOf(treasure);
     if (this.treasureRig) {
       // A rigged treasure performs with its parts, held a little larger;
@@ -3284,6 +3305,8 @@ interface Celebration {
   flyer: Phaser.GameObjects.Image | null;
   done: boolean;
   reward: Reward;
+  /** The treasure has begun its performance (on its parts, or on the still when they are not here). */
+  found: boolean;
   /** Act 2 (the collection) has started. */
   journey: boolean;
 }
@@ -3326,6 +3349,9 @@ function printStamps(pts: Point[], pitch: number, big: boolean): PrintStamp[] {
   }
   return out;
 }
+
+/** The texture of one treasure (its still, its painted parts): it comes and goes with its maze. */
+const isTreasureArt = (key: string): boolean => key.startsWith('tr-') || (key.startsWith('rig-') && key !== RIG_ATLAS_KEY);
 
 /** One plain colour (a backdrop whose picture is missing). */
 function flatTexture(color: string): HTMLCanvasElement {

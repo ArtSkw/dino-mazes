@@ -23,7 +23,7 @@
 import Phaser from 'phaser';
 import type { TreasureId } from '../domain/types';
 import { CELEBRATION_S, GLOW_PARTS, PARENTS, poseOf } from './rigMotion';
-import { PLANT_LAYERS, PLANT_MAX_RELATIVE, RIG_ATLAS_KEY, type RigAsset, type RigKind, type RigPartAsset } from './rigData';
+import { PLANT_LAYERS, PLANT_MAX_RELATIVE, type RigAsset, type RigKind, type RigPartAsset } from './rigData';
 
 export { RIG_ATLAS_KEY, type RigAsset, type RigKind } from './rigData';
 
@@ -44,6 +44,8 @@ interface LivePart {
 
 export class PartRig {
   readonly container: Phaser.GameObjects.Container;
+  /** 0 → 1 while the parts come in over a still that was already on show; 1 otherwise. */
+  shown = 1;
   private readonly id: string;
   private readonly kind: RigKind;
   private readonly parts: LivePart[] = [];
@@ -69,7 +71,7 @@ export class PartRig {
     const parents = PARENTS[id as TreasureId] ?? {};
     for (const p of asset.parts) {
       const [px, py] = p.pivot;
-      const make = (): Phaser.GameObjects.Image => scene.add.image(px - ox, py - oy, RIG_ATLAS_KEY, p.frame).setOrigin(px / cw, py / ch);
+      const make = (): Phaser.GameObjects.Image => scene.add.image(px - ox, py - oy, asset.atlas, p.frame).setOrigin(px / cw, py / ch);
       const img = make().setAlpha(p.restVisible === false ? 0 : p.opacity);
       this.container.add(img);
       let light: Phaser.GameObjects.Image | null = null;
@@ -84,7 +86,7 @@ export class PartRig {
     const perchedFrame = asset.poses?.['perched'];
     if (perchedFrame) {
       // A whole image on the same canvas: placed at the canvas centre.
-      this.perched = scene.add.image(cw / 2 - ox, ch / 2 - oy, RIG_ATLAS_KEY, perchedFrame).setAlpha(0);
+      this.perched = scene.add.image(cw / 2 - ox, ch / 2 - oy, asset.atlas, perchedFrame).setAlpha(0);
       this.container.add(this.perched);
     }
   }
@@ -101,7 +103,7 @@ export class PartRig {
     const dt = Math.min(0.1, Math.max(0, (now - this.last) / 1000));
     this.last = now;
     if (!c.visible) return;
-    c.setAlpha(stand.alpha);
+    c.setAlpha(stand.alpha * this.shown);
     if (this.kind === 'plant') this.syncPlant(stand, now, dt);
     else {
       c.setPosition(stand.x, stand.y).setRotation(stand.rotation);
@@ -223,10 +225,10 @@ export class RigFollowers {
     return this.list.some((f) => f.stand === stand);
   }
 
-  /** Draw `stand` from its parts (when they exist and the atlas is loaded). */
+  /** Draw `stand` from its parts (when they exist and their atlas is loaded). */
   follow(stand: Phaser.GameObjects.Image, id: string, kind: RigKind): void {
     const asset = this.rigFor(id);
-    if (!asset || !this.scene.textures.exists(RIG_ATLAS_KEY) || this.has(stand)) return;
+    if (!asset || !this.scene.textures.exists(asset.atlas) || this.has(stand)) return;
     const rig = new PartRig(this.scene, id, asset, stand.depth, kind);
     this.scene.cameras.main.ignore(stand);
     rig.sync(stand, this.scene.time.now);

@@ -40,6 +40,8 @@ test('after the first visit the game relaunches and plays offline', async ({ pag
   await page.waitForFunction(() => (window as never as { __dino: { ctrl: { state: { screen: string } } } }).__dino.ctrl.state.screen === 'reward', null, { timeout: 20_000 });
   await page.getByRole('button', { name: 'Kolejna przygoda' }).click({ force: true });
   await page.waitForFunction(() => (window as never as { __dino: { ctrl: { state: { screen: string } } } }).__dino.ctrl.state.screen === 'intro');
+  // Its treasure's painted parts come from the cache too (each maze loads its own).
+  await page.waitForFunction(() => !!(window as never as { __dino: { game: { scene: { getScene(k: string): { treasureRig: object | null } } } } }).__dino.game.scene.getScene('game').treasureRig, null, { timeout: 10_000 });
   await context.setOffline(false);
 });
 
