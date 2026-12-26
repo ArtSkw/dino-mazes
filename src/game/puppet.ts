@@ -19,7 +19,7 @@ import { nodeNeighbors, nodePos } from '../domain/maze';
 import type { TrailEngine } from '../domain/trail';
 import type { CharacterId, Point } from '../domain/types';
 import { toScreen, type Layout } from '../platform/layout';
-import type { Eyes } from './actorTiming';
+import { PLATE, type Eyes, type Step } from './actorTiming';
 import { ASSETS } from './assets';
 
 /** The friend shown as a puppet, or null (always null in production). */
@@ -63,7 +63,7 @@ export const REST: Readonly<Pose> = { low: 0, high: 0, head: 0, stretch: 0, brea
 
 const DEG = Math.PI / 180;
 /** The furthest any pose goes (DIRECTION, character pilot). */
-export const LIMIT = { bend: 14 * DEG, head: 12 * DEG, stretch: 0.06, dip: 0.08, breath: 0.015, eye: 0.04, iris: 0.1 } as const;
+export const LIMIT = { bend: 14 * DEG, head: 8 * DEG, stretch: 0.06, dip: 0.08, breath: 0.015, eye: 0.04, iris: 0.1 } as const;
 
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
 /** Smootherstep: no kink in curvature where a bend starts or ends. */
@@ -72,11 +72,16 @@ const smooth = (u: number): number => {
   return t * t * t * (t * (6 * t - 15) + 10);
 };
 
-/** Neck angle at `s` (0 chest … 1 chin): the halves bend one after the other, then it turns into the head's angle. */
-const angleAt = (p: Pose, s: number): number => {
-  const neck = p.low * smooth(s / 0.6) + p.high * smooth((s - 0.25) / 0.6);
-  return neck + (p.head - neck) * smooth((s - 0.62) / 0.38);
-};
+/** Holds `v` within ±`max` by easing toward it, so nothing stops dead at a limit. */
+const soft = (v: number, max: number): number => v / (1 + (v / max) ** 4) ** 0.25;
+/** A smooth hill along the neck: 0 at both ends, 1 at its top, which lies at a / (a + b). */
+const hill = (s: number, a: number, b: number): number => (s ** a * (1 - s) ** b) / ((a / (a + b)) ** a * (b / (a + b)) ** b);
+
+/**
+ * Neck angle at `s` (0 chest … 1 chin). The head's turn builds up over the whole neck, never in a
+ * hinge under the jaw, and the neck's own bend is one low hill on top of it: one clean curve a side.
+ */
+const angleAt = (p: Pose, s: number): number => p.head * smooth(s) + 0.5 * (p.low * hill(s, 1.3, 1.7) + p.high * hill(s, 1.7, 1.3));
 /** Local stretch at `s`: spread along the neck, none at the chest and the chin; averages to `stretch`. */
 const stretchAt = (p: Pose, s: number): number => (p.stretch * smooth(s / 0.3) * smooth((1 - s) / 0.3)) / 0.7;
 
@@ -126,16 +131,21 @@ export function bendPoint(rig: Rig, p: Pose, x: number, y: number): Point {
   return { x: c.x + d * c.cos, y: c.y + d * c.sin };
 }
 
-/** A pose drawn larger: neck and head 1.6×, irises 1.75×, length 1.3×. Rest stays rest. */
-export const amplify = (p: Pose): Pose => ({
-  ...p,
-  low: p.low * 1.6,
-  high: p.high * 1.6,
-  head: p.head * 1.6,
-  stretch: p.stretch * 1.3,
-  eyeX: p.eyeX * 1.75,
-  eyeY: p.eyeY * 1.75,
-});
+/** What `?puppet=strong` may reach: beyond it the neck pinches and the jaw steps out over it. */
+export const STRONG_LIMIT = { bend: 18 * DEG, head: 10 * DEG, stretch: 0.07, dip: 0.095, eye: 0.07 } as const;
+/** A pose drawn larger: 1.6× for everyday movement, easing into STRONG_LIMIT. Rest stays rest. */
+export const amplify = (p: Pose): Pose => {
+  const half = STRONG_LIMIT.bend / 2;
+  return {
+    ...p,
+    low: soft(p.low * 1.6, half),
+    high: soft(p.high * 1.6, half),
+    head: soft(p.head * 1.6, STRONG_LIMIT.head),
+    stretch: soft(p.stretch * 1.3, p.stretch > 0 ? STRONG_LIMIT.stretch : STRONG_LIMIT.dip),
+    eyeX: p.eyeX * 1.75,
+    eyeY: p.eyeY * 1.75,
+  };
+};
 
 // ---------------------------------------------------------------------------
 // Motion
@@ -171,19 +181,34 @@ export const MOTION = {
   /** Ambient life returns this slowly after a painted reaction. */
   wakeS: 0.9,
   /** Back to the plate before a painting takes over (ms): from close by, from the furthest pose. */
-  restMs: [90, 220],
+  restMs: [140, 280],
+  /** The press on the way there: slight, his neck comes down by itself. */
+  press: 0.015,
 } as const;
 
 /** The blink on the puppet: 120 ms, every 3–6 s. */
 export const PUPPET_BLINK = { half: 33, closed: 50, opening: 37, min: 3000, max: 6000 } as const;
 
 /**
- * The press before a painted reaction (actorTiming's `anticipation`, same depth), for a body
- * already in motion: it starts and lets go from a standstill, deepest when the painting takes over.
+ * The press before a painted reaction (instead of actorTiming's `anticipation`), for a body already
+ * in motion: it starts and lets go from a standstill, deepest when the painting takes over.
  */
-export function press(t: number, holdMs: number, depth: number): number {
+export function press(t: number, holdMs: number): number {
   const down = Math.max(110, holdMs);
-  return -depth * (t < down ? smooth(t / down) : 1 - smooth((t - down) / 160));
+  return -MOTION.press * (t < down ? smooth(t / down) : 1 - smooth((t - down) / 160));
+}
+
+/** His own blink and the one that covers the change to a painting stay at least this far apart (ms). */
+export const BLINK_GAP = 600;
+
+/**
+ * One blink into a painted reaction, never two: a blink under way (or sleep) stays shut until the
+ * painting opens the eyes; soon after one (`since` its start, ms) the eyes stay open.
+ */
+export function oneBlink(lead: readonly Step[], lid: Eyes | null, since: number): Step[] {
+  const shut = lid === 'idle-03' || lid === 'idle-04';
+  if (!shut && since > PUPPET_BLINK.half + PUPPET_BLINK.closed + PUPPET_BLINK.opening + BLINK_GAP) return [...lead];
+  return lead.map((s) => ({ frame: PLATE, ms: s.ms, eyes: shut ? 'idle-04' : undefined }));
 }
 
 interface Spring {
@@ -325,7 +350,7 @@ export class Motor {
     const half = LIMIT.bend / 2;
     p.low = clamp((this.bend.x + sway * wave(this.t)) / 2, -half, half);
     p.high = clamp((this.late + sway * wave(this.t - MOTION.lagS)) / 2, -half, half);
-    p.head = clamp((p.low + p.high) * (1 - MOTION.counter) + this.tilt.x, -LIMIT.head, LIMIT.head);
+    p.head = soft((p.low + p.high) * (1 - MOTION.counter) + this.tilt.x, LIMIT.head);
     p.stretch = clamp(this.stretch.x, -LIMIT.dip, LIMIT.stretch);
     p.breath = LIMIT.breath * life * (0.5 - 0.5 * Math.cos((2 * Math.PI * this.t) / MOTION.breathS));
     p.eyeX = clamp(e.x2, -LIMIT.eye, LIMIT.eye);

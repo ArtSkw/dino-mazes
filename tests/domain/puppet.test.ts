@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { generateMaze, nodeNeighbors, profileFor } from '../../src/domain/maze';
 import { TrailEngine } from '../../src/domain/trail';
 import { ASSETS } from '../../src/game/assets';
-import { amplify, bendPoint, LIMIT, lookAt, Motor, press, PUPPET, REST, watchTrail, type Pose, type Rig } from '../../src/game/puppet';
+import { LEAD_IN } from '../../src/game/actorTiming';
+import { amplify, bendPoint, BLINK_GAP, LIMIT, lookAt, MOTION, Motor, oneBlink, press, PUPPET, REST, sectionAt, STRONG_LIMIT, watchTrail, type Pose, type Rig } from '../../src/game/puppet';
 import type { Layout } from '../../src/platform/layout';
 import { centerlinePath } from './helpers';
 
@@ -20,6 +21,14 @@ const FURTHEST: Pose[] = [
   { low: LIMIT.bend / 2, high: LIMIT.bend / 2, head: LIMIT.head, stretch: LIMIT.stretch, breath: LIMIT.breath, eyeX: LIMIT.eye, eyeY: LIMIT.eye, iris: LIMIT.iris },
   { low: -LIMIT.bend / 2, high: -LIMIT.bend / 2, head: -LIMIT.head, stretch: -LIMIT.dip, breath: 0, eyeX: -LIMIT.eye, eyeY: -LIMIT.eye, iris: 0 },
 ];
+/** The furthest the stronger version goes: bent to each side, stretched and dipped. */
+const STRONGEST: Pose[] = [1, -1].map((side) => ({
+  ...REST,
+  low: (side * STRONG_LIMIT.bend) / 2,
+  high: (side * STRONG_LIMIT.bend) / 2,
+  head: side * STRONG_LIMIT.head,
+  stretch: side > 0 ? STRONG_LIMIT.stretch : -STRONG_LIMIT.dip,
+}));
 const dist = (a: { x: number; y: number }, b: { x: number; y: number }): number => Math.hypot(a.x - b.x, a.y - b.y);
 /** The child everywhere at once: looks, dips, glances and eagerness thrown at him at random (seeded). */
 function restless(motor: Motor, dt: number, seconds: number, each: (p: Pose) => void): void {
@@ -62,8 +71,21 @@ describe('puppet pose', () => {
     }
   });
 
+  it('turns the head over the whole neck: no hinge under the jaw', () => {
+    const angle = (pose: Pose, s: number): number => {
+      const c = sectionAt(rig, pose, chest - s * (chest - chin));
+      return Math.atan2(c.sin, c.cos);
+    };
+    for (const pose of [...FURTHEST, ...STRONGEST]) {
+      expect(angle(pose, 1)).toBeCloseTo(pose.head, 6);
+      // No tenth of the neck takes more than a fifth of the head's and the neck's largest turn together.
+      const most = (Math.abs(pose.head) + Math.abs(pose.low + pose.high) / 2) / 5;
+      for (let s = 0; s < 1; s += 0.02) expect(Math.abs(angle(pose, Math.min(1, s + 0.1)) - angle(pose, s))).toBeLessThan(most);
+    }
+  });
+
   it('bends without a cut or a fold', () => {
-    for (const pose of FURTHEST) {
+    for (const pose of [...FURTHEST, ...STRONGEST]) {
       for (const x of [rig.spine.x - 90, rig.spine.x, rig.spine.x + 90]) {
         for (let y = 1; y < H; y++) {
           const gap = dist(bendPoint(rig, pose, x, y), bendPoint(rig, pose, x, y - 1));
@@ -139,7 +161,7 @@ describe('puppet motion', () => {
     for (let i = 0; i < 90; i++) motor.step(1 / 60);
     const before = { ...motor.pose };
     const ms = motor.restMs();
-    expect(ms).toBeLessThanOrEqual(220);
+    expect(ms).toBeLessThanOrEqual(MOTION.restMs[1]);
     motor.toRest(ms);
     // No kick at the start of the way back.
     expect(Math.abs(motor.step(1 / 240).high - before.high)).toBeLessThan(0.002);
@@ -150,6 +172,27 @@ describe('puppet motion', () => {
     for (const v of Object.values(motor.step(1 / 60))) expect(Math.abs(v as number)).toBeLessThan(0.002);
   });
 
+  it('comes back from a stretched neck without a spike of speed', () => {
+    const motor = new Motor(4);
+    motor.look = { bend: 0.15, rise: 0, eyeX: 0.03, eyeY: 0 };
+    motor.eager = true;
+    for (let i = 0; i < 120; i++) motor.step(1 / 60);
+    const at = (): number => bendPoint(rig, motor.pose, rig.spine.x, 0).y;
+    const far = Math.abs(at() - bendPoint(rig, REST, rig.spine.x, 0).y);
+    const ms = motor.restMs();
+    expect(ms).toBeGreaterThan(190);
+    motor.toRest(ms);
+    let last = at();
+    let peak = 0;
+    for (let t = 0; t < ms / 1000; t += 1 / 120) {
+      motor.step(1 / 120);
+      peak = Math.max(peak, Math.abs(at() - last) * 120);
+      last = at();
+    }
+    // A move that swells and dies away peaks at about twice its average speed.
+    expect(peak).toBeLessThan((2.1 * far * 1000) / ms);
+  });
+
   it('lives on when the painting never comes', () => {
     const motor = new Motor(4);
     motor.toRest(100);
@@ -158,11 +201,31 @@ describe('puppet motion', () => {
   });
 
   it('presses from a standstill and lets go completely', () => {
-    expect(press(0, 116, 0.04)).toBeCloseTo(0, 9);
-    expect(press(8, 116, 0.04)).toBeGreaterThan(-0.001);
-    expect(press(116, 116, 0.04)).toBeCloseTo(-0.04, 9);
-    expect(press(1e9, 116, 0.04)).toBeCloseTo(0, 9);
-    expect(press(Infinity, 116, 0.04)).toBeCloseTo(0, 9);
+    expect(press(0, 116)).toBeCloseTo(0, 9);
+    expect(press(8, 116)).toBeGreaterThan(-0.001);
+    expect(press(116, 116)).toBeCloseTo(-MOTION.press, 9);
+    expect(press(1e9, 116)).toBeCloseTo(0, 9);
+    expect(press(Infinity, 116)).toBeCloseTo(0, 9);
+  });
+});
+
+describe('the blink into a painting', () => {
+  const eyes = (lid: Parameters<typeof oneBlink>[1], since: number): Array<string | undefined> => oneBlink([{ frame: 'idle-00', ms: 90 }, ...LEAD_IN], lid, since).map((s) => s.eyes);
+
+  it('covers the end of the way back when he has not blinked lately', () => {
+    expect(eyes(null, Infinity)).toEqual([undefined, 'idle-03', 'idle-04']);
+    expect(eyes(null, BLINK_GAP + 121)).toEqual([undefined, 'idle-03', 'idle-04']);
+  });
+
+  it('never blinks twice: a blink under way stays shut, one just over is not repeated', () => {
+    for (const lid of ['idle-03', 'idle-04'] as const) expect(eyes(lid, 40)).toEqual(['idle-04', 'idle-04', 'idle-04']);
+    expect(eyes('idle-05', 100)).toEqual([undefined, undefined, undefined]);
+    expect(eyes(null, 400)).toEqual([undefined, undefined, undefined]);
+  });
+
+  it('opens sleeping eyes only in the painting, and changes no timing', () => {
+    expect(eyes('idle-04', Infinity)).toEqual(['idle-04', 'idle-04', 'idle-04']);
+    expect(oneBlink([...LEAD_IN], null, 300).map((s) => s.ms)).toEqual(LEAD_IN.map((s) => s.ms));
   });
 });
 
@@ -248,5 +311,18 @@ describe('puppet files', () => {
 describe('the stronger version', () => {
   it('rests on the same painted plate', () => {
     expect(amplify({ ...REST })).toEqual(REST);
+  });
+
+  it('moves more than the calm one and keeps its own limits', () => {
+    for (const pose of FURTHEST) {
+      const p = amplify(pose);
+      expect(Math.abs(p.low + p.high)).toBeGreaterThan(Math.abs(pose.low + pose.high) * 1.1);
+      expect(Math.abs(p.low + p.high)).toBeLessThanOrEqual(STRONG_LIMIT.bend);
+      expect(Math.abs(p.head)).toBeGreaterThan(Math.abs(pose.head) * 1.1);
+      expect(Math.abs(p.head)).toBeLessThanOrEqual(STRONG_LIMIT.head);
+      expect(p.stretch).toBeLessThanOrEqual(STRONG_LIMIT.stretch);
+      expect(p.stretch).toBeGreaterThanOrEqual(-STRONG_LIMIT.dip);
+      expect(Math.max(Math.abs(p.eyeX), Math.abs(p.eyeY))).toBeLessThanOrEqual(STRONG_LIMIT.eye + 1e-9);
+    }
   });
 });
