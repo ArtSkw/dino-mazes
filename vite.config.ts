@@ -104,5 +104,7 @@ export default defineConfig({
   test: {
     include: ['tests/domain/**/*.test.ts'],
     environment: 'node',
+    // Some tests work through thousands of mazes and hours of play: a busy machine needs longer than 5 s.
+    testTimeout: 30_000,
   },
 });

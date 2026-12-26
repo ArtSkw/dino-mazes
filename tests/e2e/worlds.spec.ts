@@ -120,7 +120,11 @@ test.describe('worlds (?world= holds one, dev server only)', () => {
     const [start, ...rest] = await wayIn(page);
     await page.mouse.move(start!.x, start!.y);
     await page.mouse.down();
-    for (const p of rest.slice(0, -1)) await page.mouse.move(p.x, p.y, { steps: 24 });
+    for (const p of rest.slice(0, -1)) {
+      await page.mouse.move(p.x, p.y, { steps: 24 });
+      // At a child's pace: WebKit runs the whole way in a quarter of a second, too short for a fish to follow.
+      await page.waitForTimeout(200);
+    }
     await page.waitForTimeout(1500);
     const seen = await page.evaluate(() => (window as unknown as { __fish: { frames: number; dry: number; swum: number } }).__fish);
     expect(seen.frames).toBeGreaterThan(100);
