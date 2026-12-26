@@ -81,7 +81,6 @@ const HD_BACKDROP = (): { image: string } | undefined => (ASSETS.backgrounds as 
 /** The jungle's pictures are on the GPU from boot, under the keys its rigs and the welcome cast know. */
 const JUNGLE_KEYS: Partial<Record<ArtRole, string>> = {
   backdrop: 'bg-jungle',
-  ground: 'ground',
   wallA: 'fol-hedge-a',
   wallB: 'fol-hedge-b',
   stampA: 'fol-flower-bush',
@@ -106,6 +105,8 @@ export class GameScene extends Phaser.Scene {
   private world: World = WORLDS.jungle;
   /** Its pictures, for the board's painter (the jungle's are read from its textures). */
   private worldArt: BoardImages | null = null;
+  /** The jungle's path. Only the board painter reads it (on the CPU), so it holds no GPU memory (6 MiB). */
+  private ground: ArtImage | null = null;
   private life: WorldLife | null = null;
   /** The code only another world needs: it comes with the first journey, never with the first screen. */
   private kit: WorldKit | null = null;
@@ -229,6 +230,10 @@ export class GameScene extends Phaser.Scene {
     this.textures.addCanvas('star', starTexture());
     this.textures.addCanvas('ring', ringTexture());
     this.textures.addCanvas('hand', handTexture());
+    if (this.textures.exists('ground')) {
+      this.ground = this.textures.get('ground').getSourceImage() as ArtImage;
+      this.textures.remove('ground');
+    }
 
     this.bg = this.add.image(0, 0, 'bg-jungle').setOrigin(0.5).setDepth(D.bg);
     this.trailGfx = this.add.graphics().setDepth(D.trail);
@@ -785,6 +790,7 @@ export class GameScene extends Phaser.Scene {
   private boardImages(): BoardImages {
     if (this.worldArt) return this.worldArt;
     const out: BoardImages = {};
+    if (this.ground) out.ground = this.ground;
     for (const role of Object.keys(JUNGLE_KEYS) as ArtRole[]) {
       const key = JUNGLE_KEYS[role] as string;
       if (this.textures.exists(key)) out[role] = this.textures.get(key).getSourceImage() as ArtImage;

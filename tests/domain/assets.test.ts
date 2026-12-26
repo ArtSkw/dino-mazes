@@ -131,10 +131,10 @@ describe('GPU memory per screen (PRD §9: ≤ 96 MiB)', () => {
   });
 
   const img = (v: { width: number; height: number }): number => v.width * v.height * 4;
-  // Phaser textures that live for the whole session (the collection backdrop is DOM).
+  // Phaser textures that live for the whole session (the collection backdrop is DOM; the ground is
+  // only read by the board painter, on the CPU).
   const baseline =
     img(manifest.backgrounds.jungle) +
-    img(manifest.backgrounds.ground) +
     Object.values(manifest.foliage).reduce((a, v) => a + img(v), 0) +
     // Treasure stills: the maze's own, one in flight to the collection and one that arrived late
     // after the maze changed (scene.ts releaseStills frees the rest).
