@@ -1163,7 +1163,8 @@ test.describe('the reward journey (5 December 2026)', () => {
         pop(a, delay);
       };
     });
-    await next.click();
+    // The button breathes for as long as it waits, so it is never "stable" (as "Graj").
+    await next.click({ force: true });
     await page.waitForFunction(() => (window as never as { __dino: { ctrl: { state: { screen: string } } } }).__dino.ctrl.state.screen === 'intro');
     expect(await state<string>(page, 'c.state.session.id')).not.toBe(id0);
     expect(await state<string | null>(page, 'c.state.overlay')).toBeNull();
