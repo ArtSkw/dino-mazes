@@ -35,6 +35,13 @@ export interface Moves {
   spring: readonly [number, number];
   /** Irises: two filters this long, so they start and stop softly twice this far behind the finger. */
   eyeS: number;
+  /** The body sets off this long after the eyes. */
+  waitS: number;
+  /** She looks in darts, from one still pose to the next: the body goes on only when the line is this
+   *  far from where she looks (share of `reach`), and not sooner than this (s). */
+  dart?: readonly [number, number];
+  /** Every other pose has the head cocked, the crown away from the line (rad). */
+  cock?: number;
   /** Time between looks around, and the length of each, against the painted friends' (GLANCE). */
   pace: number;
   /** How slowly and how seldom she blinks, against PUPPET_BLINK. */
@@ -51,8 +58,11 @@ export interface Moves {
   reach: number;
   /** She grows or sinks this much toward a point high above or far below. */
   rise: number;
-  /** The head's tilt in the sympathetic dip. */
+  /** The sympathetic dip: the head's tilt, how long it is held (s), and how much of the look the neck
+   *  keeps meanwhile (it sinks toward the middle, not further out). */
   tilt: number;
+  dipS: number;
+  keep: number;
   /** Back to the plate before a painting takes over (ms): from close by, from the furthest pose. */
   restMs: readonly [number, number];
   /** The press on the way there: slight, the neck comes down by itself. */
@@ -63,37 +73,37 @@ export const MOVES: Partial<Record<CharacterId, Moves>> = {
   // Dudek: calm. A long neck that follows, a head that stays level.
   bill: {
     limit: { bend: 14 * DEG, head: 8 * DEG, stretch: 0.06, dip: 0.08, breath: 0.015, eye: 0.04, iris: 0.1 },
-    spring: [0.8, 1.2], eyeS: 0.075, pace: 1, blink: 1,
-    breathS: 3.6, sway: 2.5 * DEG, swayS: [7.2, 11.3], lagS: 0.12, counter: 0.6, reach: 12.5 * DEG, rise: 0.03, tilt: 6 * DEG, restMs: [140, 280], press: 0.015,
+    spring: [0.8, 1.2], eyeS: 0.075, waitS: 0.06, pace: 1, blink: 1,
+    breathS: 3.6, sway: 2.5 * DEG, swayS: [7.2, 11.3], lagS: 0.12, counter: 0.6, reach: 12.5 * DEG, rise: 0.03, tilt: 6 * DEG, dipS: 0.6, keep: 1, restMs: [140, 280], press: 0.015,
   },
-  // Miłka: light and curious. Her big eyes go first and furthest (the painter moved them 15 % of
-  // their width); the upper body leans a little and tips the heavy head and its frill along.
+  // Miłka: dreamy. Her big eyes go first and furthest (the painter moved them 15 % of their width);
+  // a good moment later the upper body floats after them, with the heavy head and its frill.
   tiny: {
-    limit: { bend: 9 * DEG, head: 4.5 * DEG, stretch: 0.06, dip: 0.08, breath: 0.015, eye: 0.12, iris: 0.1 },
-    spring: [0.75, 1.3], eyeS: 0.075, pace: 1, blink: 1,
-    breathS: 3, sway: 1.6 * DEG, swayS: [5.3, 8.7], lagS: 0.09, counter: 0.55, reach: 8 * DEG, rise: 0.03, tilt: 3.5 * DEG, restMs: [120, 230], press: 0.02,
+    limit: { bend: 9 * DEG, head: 6.5 * DEG, stretch: 0.06, dip: 0.115, breath: 0.012, eye: 0.12, iris: 0.1 },
+    spring: [0.88, 1.08], eyeS: 0.07, waitS: 0.04, pace: 1, blink: 1,
+    breathS: 3.4, sway: 1.1 * DEG, swayS: [6.3, 9.7], lagS: 0.08, counter: 0.55, reach: 7 * DEG, rise: 0.03, tilt: 5.5 * DEG, dipS: 1, keep: 0.3, restMs: [120, 230], press: 0.02,
   },
-  // Rudzia: quick and curious. The eyes dart, the head is there at once and cocks to the side; she
-  // looks around twice as often as the others and never for long.
+  // Rudzia: quick and curious, a bird. She does not follow, she darts: there at once, the head cocked
+  // for a moment, then quite still until the line has gone on; only her eyes keep up with it.
   mazu: {
-    limit: { bend: 9 * DEG, head: 6 * DEG, stretch: 0.05, dip: 0.07, breath: 0.013, eye: 0.07, iris: 0.1 },
-    spring: [0.72, 1.7], eyeS: 0.05, pace: 0.55, blink: 1,
-    breathS: 2.4, sway: 1.4 * DEG, swayS: [3.7, 6.1], lagS: 0.06, counter: 0.35, reach: 7.5 * DEG, rise: 0.03, tilt: 5 * DEG, restMs: [110, 210], press: 0.022,
+    limit: { bend: 10.5 * DEG, head: 9 * DEG, stretch: 0.05, dip: 0.155, breath: 0.009, eye: 0.07, iris: 0.1 },
+    spring: [0.85, 2.4], eyeS: 0.05, waitS: 0.015, dart: [0.4, 0.5], cock: 5 * DEG, pace: 1.1, blink: 1,
+    breathS: 2.8, sway: 0.3 * DEG, swayS: [6.1, 9.1], lagS: 0.03, counter: 0.8, reach: 9 * DEG, rise: 0.03, tilt: 5 * DEG, dipS: 0.8, keep: 0.3, restMs: [110, 210], press: 0.022,
   },
-  // Czupur: bouncy, a little clumsy. The thin neck swings past where it was going and settles once;
-  // the tall crest comes along late.
+  // Czupur: bouncy, a little clumsy. The thin neck swings well past where it was going, once, and the
+  // tall crest comes along late.
   rocky: {
-    limit: { bend: 10 * DEG, head: 5.5 * DEG, stretch: 0.06, dip: 0.08, breath: 0.015, eye: 0.11, iris: 0.1 },
-    spring: [0.4, 1.45], eyeS: 0.085, pace: 1.1, blink: 1,
-    breathS: 2.7, sway: 1.8 * DEG, swayS: [4.3, 7.1], lagS: 0.13, counter: 0.45, reach: 7.5 * DEG, rise: 0.03, tilt: 4.5 * DEG, restMs: [130, 250], press: 0.022,
+    limit: { bend: 11 * DEG, head: 8.5 * DEG, stretch: 0.06, dip: 0.14, breath: 0.013, eye: 0.11, iris: 0.1 },
+    spring: [0.25, 1.4], eyeS: 0.085, waitS: 0.06, pace: 1.1, blink: 1,
+    breathS: 2.7, sway: 1.5 * DEG, swayS: [4.3, 7.1], lagS: 0.17, counter: 0.2, reach: 5.6 * DEG, rise: 0.03, tilt: 6.5 * DEG, dipS: 0.9, keep: 0, restMs: [130, 250], press: 0.022,
   },
   // Giganto: hardly anything (decisions 9 and 12). The eye goes first; long after it one slow turn of
   // the whole mass, a heavy breath, a slow blink. No stretch, dip or wide eye: those limits are
   // a pixel, so that nothing divides by zero.
   giganto: {
     limit: { bend: 3 * DEG, head: 3 * DEG, stretch: 0.002, dip: 0.002, breath: 0.012, eye: 0.11, iris: 0.005 },
-    spring: [0.92, 0.42], eyeS: 0.14, pace: 2, blink: 1.7,
-    breathS: 5.6, sway: 0.35 * DEG, swayS: [11.7, 17.9], lagS: 0.2, counter: 0.1, reach: 2.6 * DEG, rise: 0, tilt: 0, restMs: [220, 460], press: 0.02,
+    spring: [0.92, 0.42], eyeS: 0.14, waitS: 0.06, pace: 2, blink: 1.7,
+    breathS: 5.6, sway: 0.35 * DEG, swayS: [11.7, 17.9], lagS: 0.2, counter: 0.1, reach: 2.6 * DEG, rise: 0, tilt: 0, dipS: 0.6, keep: 1, restMs: [200, 340], press: 0.02,
   },
 };
 
@@ -227,8 +237,6 @@ export interface Look {
 
 /** The same for every friend. */
 const MOTION = {
-  /** The sympathetic dip: how long it is held. */
-  dipHoldS: 0.6,
   /** Ambient life returns this slowly after a painted reaction. */
   wakeS: 0.9,
 } as const;
@@ -245,16 +253,16 @@ export function press(t: number, holdMs: number, depth: number): number {
   return -depth * (t < down ? smooth(t / down) : 1 - smooth((t - down) / 160));
 }
 
-/** His own blink and the one that covers the change to a painting stay at least this far apart (ms). */
+/** Any two blinks stay at least this far apart (ms), from the eyes open to the next lid. */
 export const BLINK_GAP = 600;
 
 /**
  * One blink into a painted reaction, never two: a blink under way (or sleep) stays shut until the
- * painting opens the eyes; soon after one (`since` its start, ms) the eyes stay open.
+ * painting opens the eyes; soon after one (`since` the lids were last seen, ms) the eyes stay open.
  */
 export function oneBlink(lead: readonly Step[], lid: Eyes | null, since: number): Step[] {
   const shut = lid === 'idle-03' || lid === 'idle-04';
-  if (!shut && since > PUPPET_BLINK.half + PUPPET_BLINK.closed + PUPPET_BLINK.opening + BLINK_GAP) return [...lead];
+  if (!shut && since >= BLINK_GAP) return [...lead];
   return lead.map((s) => ({ frame: PLATE, ms: s.ms, eyes: shut ? 'idle-04' : undefined }));
 }
 
@@ -300,9 +308,14 @@ export class Motor {
   private bend: Spring = { x: 0, v: 0 };
   private late = 0;
   private stretch: Spring = { x: 0, v: 0 };
+  private lean = 0;
   private tilt: Spring = { x: 0, v: 0 };
   private iris: Spring = { x: 0, v: 0 };
   private eye = { x1: 0, x2: 0, y1: 0, y2: 0 };
+  /** Where the body looks: with `dart`, not always where the line is by now. */
+  private held: Look | null = null;
+  private heldFor = 0;
+  private cocked = false;
   private dipFor = 0;
   private glanceFor = 0;
   private glanceTo: Look = { bend: 0, rise: 0, eyeX: 0, eyeY: 0 };
@@ -321,7 +334,7 @@ export class Motor {
 
   /** The neck gives way and the head tilts, once: a wrong turn, a fresh start. */
   dip(): void {
-    this.dipFor = MOTION.dipHoldS;
+    this.dipFor = this.moves.dipS;
   }
 
   /** A look around: at `to`, or somewhere to the `side` (1 right, -1 left). */
@@ -351,7 +364,9 @@ export class Motor {
   /** From the plate, back to life: every movement starts from zero. */
   wake(): void {
     this.rest = null;
-    this.life = this.quiet = this.aim = this.late = this.dipFor = this.glanceFor = 0;
+    this.life = this.quiet = this.aim = this.late = this.lean = this.dipFor = this.glanceFor = this.heldFor = 0;
+    this.held = null;
+    this.cocked = false;
     for (const s of [this.bend, this.stretch, this.tilt, this.iris]) s.x = s.v = 0;
     this.eye = { x1: 0, x2: 0, y1: 0, y2: 0 };
     Object.assign(this.pose, REST);
@@ -386,12 +401,32 @@ export class Motor {
     this.glanceFor = Math.max(0, this.glanceFor - dt);
     const eager = this.eager && !!this.look && !dipping && !this.asleep;
 
+    // Where the body goes: along with the line, or in darts.
+    this.heldFor += dt;
+    const was = this.held;
+    if (!look) {
+      this.held = null;
+      this.cocked = false;
+    } else if (!m.dart || !was) {
+      this.held = look;
+      this.cocked = !!m.cock;
+    } else if (this.heldFor > m.dart[1] && Math.max(Math.abs(look.bend - was.bend) / m.reach, Math.abs(look.rise - was.rise) / m.rise) > m.dart[0]) {
+      this.held = look;
+      this.cocked = !this.cocked;
+    }
+    if (this.held !== was) this.heldFor = 0;
+    if (dipping) this.cocked = false;
+    const to = this.held;
+
     // The neck: a spring toward the look, its upper half a little later.
-    this.aim = lag(this.aim, look ? clamp(look.bend, -m.reach, m.reach) : 0, dt, 0.06);
+    this.aim = lag(this.aim, to ? clamp(to.bend, -m.reach, m.reach) * (dipping ? m.keep : 1) : 0, dt, m.waitS);
     this.spring(this.bend, this.aim, dt);
     this.late = lag(this.late, this.bend.x, dt, m.lagS);
-    this.spring(this.stretch, dipping ? -limit.dip * this.full : this.asleep ? -limit.dip * 0.5 : eager ? limit.stretch * this.full : clamp(look?.rise ?? 0, -m.rise, m.rise), dt);
-    this.spring(this.tilt, dipping ? m.tilt : this.asleep ? m.tilt * 0.6 : 0, dt);
+    this.spring(this.stretch, dipping ? -limit.dip * this.full : this.asleep ? -limit.dip * 0.5 : eager ? limit.stretch * this.full : clamp(to?.rise ?? 0, -m.rise, m.rise), dt);
+    const tilt = dipping ? m.tilt : this.asleep ? m.tilt * 0.6 : this.cocked ? -Math.sign(to?.bend || 1) * (m.cock ?? 0) : 0;
+    // From cocked one way to the other is far: a quick head sets off softly.
+    this.lean = m.cock ? lag(this.lean, tilt, dt, 0.03) : tilt;
+    this.spring(this.tilt, this.lean, dt);
     this.spring(this.iris, eager ? limit.iris * this.full : 0, dt);
 
     // Life of its own: breath and sway, the sway quieter while he watches.

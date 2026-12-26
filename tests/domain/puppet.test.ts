@@ -1,11 +1,13 @@
 import { readFileSync, statSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { generateMaze, nodeNeighbors, profileFor } from '../../src/domain/maze';
 import { TrailEngine } from '../../src/domain/trail';
 import type { CharacterId } from '../../src/domain/types';
+import { CharacterActor } from '../../src/game/actor';
 import { LEAD_IN } from '../../src/game/actorTiming';
 import { ASSETS } from '../../src/game/assets';
-import { bendPoint, BLINK_GAP, lookAt, Motor, MOVES, oneBlink, press, PUPPETS, REST, sectionAt, watchTrail, type Moves, type Pose, type Rig } from '../../src/game/puppet';
+import { CharacterTextures } from '../../src/game/characterTextures';
+import { bendPoint, BLINK_GAP, lookAt, Motor, MOVES, oneBlink, press, PUPPETS, REST, sectionAt, watchTrail, type Moves, type Pose, type Rig, type Watch } from '../../src/game/puppet';
 import type { Layout } from '../../src/platform/layout';
 import { UNUSED_AT_RUNTIME } from '../../vite.config';
 import { centerlinePath } from './helpers';
@@ -247,6 +249,120 @@ describe('the blink into a painting', () => {
   it('opens sleeping eyes only in the painting, and changes no timing', () => {
     expect(eyes('idle-04', Infinity)).toEqual(['idle-04', 'idle-04', 'idle-04']);
     expect(oneBlink([...LEAD_IN], null, 300).map((s) => s.ms)).toEqual(LEAD_IN.map((s) => s.ms));
+  });
+});
+
+/** Just enough of a scene for a friend to live in: a clock, the names in the sheets, a sprite and a mesh without pixels. */
+function onStage(id: CharacterId, puppet: boolean) {
+  (PUPPETS as Set<CharacterId>)[puppet ? 'add' : 'delete'](id);
+  const sheets = new Map<string, object>(
+    (['idle', 'wave', 'more'] as const).map((group) => {
+      const file = group === 'idle' && puppet ? 'puppet/puppet' : group;
+      const { textures } = JSON.parse(readFileSync(`public/${DIR}/${id}/${file}.json`, 'utf8')) as Sheet;
+      const names = new Set(textures.flatMap((t) => t.frames.map((f) => f.filename)));
+      const box = { x: 0, y: 0, cutX: 0, cutY: 0, cutWidth: 100, cutHeight: 100, realWidth: 1000 };
+      return [`char-${id}-${group}`, { has: (n: string) => names.has(n), get: () => box, customData: { rig: textures[0]!.rig }, source: [{ width: 2048, height: 2048 }] }] as const;
+    }),
+  );
+  const thing = (own: object): object => {
+    const it: object = new Proxy({ x: 200, y: 700, scaleX: 0.4, scaleY: 0.4, originX: 0.3, originY: 1, width: 700, height: 700, displayWidth: 280, displayHeight: 280, visible: true, active: true, cameraFilter: 0, ...own }, {
+      get: (o, k) => (k in o ? (o as Record<PropertyKey, unknown>)[k] : (): object => it),
+    });
+    return it;
+  };
+  const sprite = { texture: { key: '' }, frame: { name: '' }, getData: () => 0.4, setTexture(key: string, name: string) { this.texture.key = key; this.frame.name = name; }, setFrame(name: string) { this.frame.name = name; } };
+  let tick = (): void => {};
+  const scene = {
+    time: { now: 1000 },
+    renderer: { gl: 1 },
+    textures: { exists: (k: string) => sheets.has(k), get: (k: string) => sheets.get(k) },
+    tweens: { isTweening: () => false },
+    cameras: { main: { id: 1, zoom: 1, ignore: () => {} } },
+    events: { on: (_: string, f: () => void) => void (tick = f), once: () => {}, off: () => {} },
+    add: { sprite: (_x: number, _y: number, key: string, name: string) => (sprite.setTexture(key, name), thing(sprite)), mesh2d: () => thing({}) },
+  } as unknown as Phaser.Scene;
+  const actor = new CharacterActor(scene, id, false, new CharacterTextures(scene));
+  return {
+    actor,
+    now: (): number => scene.time.now,
+    frame: (line: Watch | null = null): void => {
+      scene.time.now += 1000 / 60;
+      actor.watch(() => line);
+      tick();
+    },
+    /** Lids on the plate's eyes right now. */
+    lids: (): boolean => !!actor['puppet']?.active && actor['puppet'].lid !== null,
+  };
+}
+
+describe.each(FRIENDS)('a friend on the stage: %s', (id) => {
+  const shipped = PUPPETS.has(id);
+  const seeded = (seed: number): (() => number) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  afterEach(() => {
+    (PUPPETS as Set<CharacterId>)[shipped ? 'add' : 'delete'](id);
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it('never blinks twice in a row: the eyes stay open for BLINK_GAP whatever the child does', () => {
+    vi.stubGlobal('window', { innerWidth: 1024, innerHeight: 768 });
+    const rand = seeded(11);
+    vi.spyOn(Math, 'random').mockImplementation(seeded(5));
+    const s = onStage(id, true);
+    const treasure = { x: 700, y: 200 };
+    let line: Watch | null = null;
+    let was = false;
+    let openAt = -Infinity;
+    let blinks = 0;
+    for (let i = 0; i < 60 * 240; i++) {
+      const r = rand();
+      if (r < 0.012) {
+        s.actor.react('drawing');
+        line = { tip: { x: rand() * 1000, y: rand() * 700 }, treasure, close: rand() < 0.1, deadEnd: false };
+      } else if (r < 0.1 && line) line = Object.assign({}, line as Watch, { tip: { x: (line as Watch).tip.x + 9, y: 300 }, deadEnd: rand() < 0.1 });
+      else if (r < 0.103) line = null;
+      else if (r < 0.105) s.actor.sympathise();
+      else if (r < 0.1055) s.actor.cheer(1500);
+      else if (r < 0.106) s.actor.react('encouragement');
+      else if (r < 0.1065) s.actor.talk(900);
+      else if (r < 0.108) s.actor.glance();
+      s.frame(line);
+      const lids = s.lids();
+      if (lids && !was) {
+        blinks++;
+        expect(s.now() - openAt).toBeGreaterThanOrEqual(BLINK_GAP - 1);
+      }
+      if (!lids && was) openAt = s.now();
+      was = lids;
+    }
+    expect(blinks).toBeGreaterThan(20);
+  });
+
+  it('answers the solve on time: a stomp lands where the painted one does, before the treasure performs', () => {
+    vi.stubGlobal('window', { innerWidth: 1024, innerHeight: 768 });
+    const beat = (puppet: boolean, seed: number): number | null => {
+      vi.spyOn(Math, 'random').mockImplementation(seeded(seed));
+      const s = onStage(id, puppet);
+      const line: Watch = { tip: { x: 900, y: 300 }, treasure: { x: 940, y: 200 }, close: true, deadEnd: false };
+      s.actor.react('drawing');
+      for (let i = 0; i < 100 + seed * 7; i++) s.frame({ ...line, tip: { x: 500 + i, y: 300 } });
+      const solve = s.now();
+      let at: number | null = null;
+      s.actor.onAccent = (kind) => void (kind === 'stomp' && (at = s.now() - solve));
+      s.actor.cheer(3000);
+      for (let i = 0; i < 120; i++) s.frame(line);
+      return at;
+    };
+    for (let seed = 1; seed <= 12; seed++) {
+      const painted = beat(false, seed);
+      const puppet = beat(true, seed);
+      if (id !== 'giganto') {
+        expect(puppet).toBeNull();
+        continue;
+      }
+      expect(Math.abs(puppet! - painted!)).toBeLessThanOrEqual(50);
+      expect(puppet!).toBeLessThan(1000);
+    }
   });
 });
 

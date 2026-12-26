@@ -315,6 +315,46 @@ def _fit(lid: np.ndarray, a: np.ndarray, c: tuple[float, float], hull: list[tupl
     return np.clip(out, 0, 255).astype(np.float32)
 
 
+def _under_lid(lid: np.ndarray, ball: np.ndarray, hull: list[tuple[int, int]], beside: np.ndarray, cut: float) -> np.ndarray:
+    """
+    The hole in a half-closed lid, 0..1: the eye's hull, but along the lid as the lid itself runs. There
+    the hull is no good: a black pupil meets a black lash and an iris is in shadow, so strips of the lid
+    frame's own eye were left over. The lid's edge is where its skin ends, and its dark line (or lash)
+    below, as thick as beside the white. That line is carried down to the hole, over what is mixed with
+    the eye. Beside what stands in front the hole goes on 8 px (the frame is a few px off there).
+    """
+    H, W = ball.shape
+    inside = (_mask(hull, (W, H)) > 0.5) & ball
+    own = np.nonzero(inside.any(axis=0))[0]
+    top = inside[:, own].argmax(axis=0)
+    light = lid[..., :3] @ LUMA
+    start = top.min() - 25
+    skin = (start + (light[start : top.min() + 40, own] < 50).argmax(axis=0)).astype(float)
+    # From the middle outward: a jump is the eye's outline, not the lid.
+    fine = np.zeros(len(own), bool)
+    for way in (range(len(own) // 2, len(own)), range(len(own) // 2, -1, -1)):
+        last = skin[len(own) // 2]
+        for q in way:
+            fine[q] = abs(skin[q] - last) < 2.5
+            last = skin[q] if fine[q] else last
+    white = lid[top, own, 2] > 140
+    line = top - skin
+    beside_white = white & fine & (line < np.median(line[white & fine]) + 1.5)
+    edge = np.where(fine & ~beside_white, skin + np.interp(own, own[beside_white], line[beside_white]), top)
+    known = fine | white
+    k = np.exp(-0.5 * (np.arange(-6, 7) / 2.5) ** 2)
+    edge = np.interp(np.arange(-6, W + 6), own[known], edge[known])
+    edge = np.convolve(edge, k / k.sum(), "valid")
+
+    yy = np.arange(H)[:, None]
+    hole = np.maximum.accumulate(_mask(hull, (W, H), cut, 0.7)[::-1], axis=0)[::-1]  # open to the top, down to the lower lid
+    hole = np.where(beside, _aside(hole, 8), hole) * np.clip(yy - edge + 0.5, 0, 1)
+    dark = np.where((yy > edge - 7) & (yy < edge + 1), light, 999).argmin(axis=0)
+    under = (yy > dark) & (yy < edge + 3) & (hole.max(axis=0) > 0.5)
+    lid[..., :3] = np.where(under[..., None], lid[dark, np.arange(W), :3][None], lid[..., :3])
+    return hole.astype(np.float32)
+
+
 def _bleed(im: np.ndarray, steps: int = 12) -> np.ndarray:
     """The colours of what is opaque, carried on over its edge, one pixel a step."""
     rgb, full = im[..., :3].copy(), im[..., 3] > 100
@@ -516,9 +556,9 @@ def build(cid: str, src_root: str, public_root: str, review: str | None) -> None
                 cover = np.maximum(cover, np.array(lash).astype(np.float32) / 255)
             cover *= 1 - front
             if spec["look"] and n != "idle-04":
-                # What stands in front is a few px off in a lid frame: look clear of it, then open sideways up to it.
-                gap = _mask(opening_hull(eyeball(lid) & ~beside, eye), (W, H), spec["cut"], 0.7)
-                cover *= 1 - np.where(beside, _aside(gap, 8), gap)
+                # What stands in front is a few px off in a lid frame: look clear of it.
+                ball = eyeball(lid) & ~beside
+                cover *= 1 - _under_lid(lid, ball, opening_hull(ball, eye), beside, spec["cut"])
             # Its soft outer pixels keep the lid's own colour.
             lid[..., :3] = _bleed(lid)
             lid[..., 3] = cover * a
