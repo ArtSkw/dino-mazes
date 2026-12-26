@@ -9,10 +9,8 @@
  */
 import { assetUrl } from './assets';
 import type { ArtImage, BoardImages } from './boardPainter';
+import { GIVE_UP_MS } from './worldKit';
 import { WORLDS, type ArtRole, type Grade, type World, type WorldId } from './worlds';
-
-/** A slow network never keeps a child behind the curtains longer than this. */
-const GIVE_UP_MS = 8000;
 
 const ready = new Map<WorldId, Promise<BoardImages>>();
 
@@ -21,7 +19,7 @@ export function loadWorldArt(id: WorldId): Promise<BoardImages> {
   let p = ready.get(id);
   if (!p) {
     const files = Object.entries(WORLDS[id].files) as Array<[ArtRole, string]>;
-    p = Promise.all(files.map(async ([role, path]) => [role, await inItsHour(WORLDS[id], role, await loadImage(assetUrl(path)))] as const)).then((all) => {
+    p = Promise.all(files.map(async ([role, path]) => [role, await loadImage(assetUrl(path)).then((img) => inItsHour(WORLDS[id], role, img)).catch(() => null)] as const)).then((all) => {
       // Try the missing ones again next time.
       if (all.some(([, img]) => !img)) ready.delete(id);
       return Object.fromEntries(all) as BoardImages;
@@ -30,6 +28,9 @@ export function loadWorldArt(id: WorldId): Promise<BoardImages> {
   }
   return p;
 }
+
+/** How many of its pictures are here. */
+export const picturesIn = (art: BoardImages): number => Object.values(art).filter(Boolean).length;
 
 /** Let go of every world's pictures but these. */
 export function releaseWorldArt(keep: readonly WorldId[]): void {

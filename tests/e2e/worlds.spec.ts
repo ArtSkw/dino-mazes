@@ -218,6 +218,92 @@ test.describe('worlds (?world= holds one, dev server only)', () => {
     expect(await textures(page)).toEqual([]);
   });
 
+  test('off again while the curtains still part: they stay shut until the next place is there', async ({ page }) => {
+    await page.goto('?test&world=shallows');
+    await settled(page, 'welcome');
+    await page.getByRole('button', { name: 'Graj' }).click({ force: true });
+    await settled(page, 'intro');
+    await page.getByRole('button', { name: 'Szukajmy' }).click({ force: true });
+    await settled(page, 'play');
+    const shown = await page.evaluate(async () => {
+      const { ctrl } = window.__dino as unknown as { ctrl: { state: { screen: string; travel: unknown }; goHome(): void; play(): void } };
+      const frame = (): Promise<unknown> => new Promise((r) => requestAnimationFrame(r));
+      ctrl.goHome();
+      while (ctrl.state.travel || ctrl.state.screen !== 'welcome') await frame();
+      // The first moment the buttons work again.
+      ctrl.play();
+      const seen = new Set<boolean>();
+      const from = performance.now();
+      // Past the moment the last curtains are put away.
+      while (performance.now() - from < 1000) {
+        await frame();
+        // The next ones come with the first frames.
+        if (performance.now() - from > 450) seen.add(!document.querySelector<HTMLElement>('.curtains')!.hidden);
+      }
+      return [...seen];
+    });
+    expect(shown).toEqual([true]);
+  });
+
+  test('pictures that failed at the door come in with the next maze', async ({ page }) => {
+    let broken = true;
+    await page.route(/\/worlds\/shallows\/.*\.webp/, (route) => (broken ? route.abort() : route.continue()));
+    await page.goto('?test&world=shallows');
+    await settled(page, 'welcome');
+    await page.getByRole('button', { name: 'Graj' }).click({ force: true });
+    await settled(page, 'intro');
+    expect(await world(page)).toBe('shallows');
+    const painted = (): Promise<boolean> =>
+      page.evaluate(() => {
+        const { textures } = window.__dino.game.scene.getScene('game') as unknown as { textures: { get(k: string): { getSourceImage(): unknown } } };
+        return textures.get('w-shallows-backdrop').getSourceImage() instanceof HTMLImageElement;
+      });
+    expect(await painted()).toBe(false);
+    broken = false;
+    // Asked for with one maze, there for the one after it.
+    for (let maze = 0; maze < 2; maze++) {
+      await page.getByRole('button', { name: 'Szukajmy' }).click({ force: true });
+      await settled(page, 'play');
+      await solve(page);
+      await settled(page, 'reward');
+      await page.getByRole('button', { name: 'Kolejna przygoda' }).click({ force: true, timeout: 15_000 });
+      await settled(page, 'intro');
+    }
+    expect(await painted()).toBe(true);
+    expect(await page.evaluate(() => window.__dino.game.scene.getScene('game').life !== null)).toBe(true);
+  });
+
+  test('code that never comes: the curtains open and the maze is played in the jungle', async ({ page }) => {
+    await page.route(/worldLife\.ts/, () => undefined);
+    await page.goto('?test&world=shallows');
+    await settled(page, 'welcome');
+    await page.getByRole('button', { name: 'Graj' }).click({ force: true });
+    await settled(page, 'intro');
+    expect(await world(page)).toBe('jungle');
+    await page.getByRole('button', { name: 'Szukajmy' }).click({ force: true });
+    await settled(page, 'play');
+  });
+
+  for (const step of ['enterWorld', 'buildMaze'] as const) {
+    test(`${step} fails behind the curtains: they open and the way home works`, async ({ page }) => {
+      await page.goto('?test&world=shallows');
+      await settled(page, 'welcome');
+      await page.evaluate((name) => {
+        const scene = window.__dino.game.scene.getScene('game') as unknown as Record<string, unknown>;
+        scene[name] = () => {
+          delete scene[name];
+          throw new Error('on purpose');
+        };
+      }, step);
+      await page.getByRole('button', { name: 'Graj' }).click({ force: true });
+      await settled(page, 'intro');
+      await expect(page.locator('.curtains')).toBeHidden();
+      await page.evaluate(() => (window.__dino.ctrl as unknown as { goHome(): void }).goHome());
+      await settled(page, 'welcome');
+      expect(await world(page)).toBe('jungle');
+    });
+  }
+
   for (const [done, id] of [[1, 'shallows'], [2, 'glade'], [3, 'gully'], [4, 'jungle']] as const) {
     test(`after Giganto's maze number ${done} the game goes on in: ${id}`, async ({ page }) => {
       await page.addInitScript((gigantoCompleted) => {

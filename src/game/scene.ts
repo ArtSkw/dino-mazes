@@ -24,6 +24,7 @@ import { canopyShower, confettiBurst } from './confetti';
 import { Visitors } from './visitors';
 import { OpeningDirector, preloadOpening, type OpeningStep } from './opening';
 import type { WorldLife } from './worldLife';
+import { importKit, type WorldKit } from './worldKit';
 import { WORLDS, type ArtRole, type World } from './worlds';
 
 export interface UiBridge {
@@ -93,7 +94,6 @@ const JUNGLE_KEYS: Partial<Record<ArtRole, string>> = {
 const TRAIL = { outline: 0x8a4f12, core: 0xffc93c, glowCore: 0xffe46b, highlight: 0xfff4c4, glow: 0xffe17a };
 const CAST_ORDER: CharacterId[] = ['giganto', 'rocky', 'tiny', 'mazu', 'bill'];
 
-type WorldKit = typeof import('./worldArt') & typeof import('./worldLife');
 
 export class GameScene extends Phaser.Scene {
   private ctrl: Controller;
@@ -105,6 +105,8 @@ export class GameScene extends Phaser.Scene {
   private world: World = WORLDS.jungle;
   /** Its pictures, for the board's painter (the jungle's are read from its textures). */
   private worldArt: BoardImages | null = null;
+  /** The world on screen was entered without some of its pictures: what it has, and the fuller set once that is here. */
+  private short: { art: BoardImages; fuller: BoardImages | null } | null = null;
   /** The jungle's path. Only the board painter reads it (on the CPU), so it holds no GPU memory (6 MiB). */
   private ground: ArtImage | null = null;
   private life: WorldLife | null = null;
@@ -475,6 +477,10 @@ export class GameScene extends Phaser.Scene {
   private buildMaze(): void {
     const { maze, session } = this.ctrl.state;
     if (!maze || !session) return;
+    if (this.kit && this.short) {
+      if (this.short.fuller) this.enterWorld(this.kit, this.world, this.short.fuller);
+      this.fetchMissing(this.kit);
+    }
     this.clearHint();
     this.cancelCelebration();
     this.sinkPrints();
@@ -584,7 +590,7 @@ export class GameScene extends Phaser.Scene {
     // On the real clock, like the curtains (CSS): the scene's own falls behind in the frame that paints the board.
     const later = (ms: number, fn: () => void): number => window.setTimeout(fn, ms);
     const wait = (ms: number): Promise<void> => new Promise((resolve) => later(ms, resolve));
-    void Promise.race([this.ui.prepareCurtains(), wait(400)]).then(() => {
+    void Promise.race([this.ui.prepareCurtains(), wait(400)]).then(async () => {
       const from = performance.now();
       this.ui.travelCurtains('close', shut);
       this.ctrl.sfx('curtains', giant ? 1 : 0.6);
@@ -602,24 +608,34 @@ export class GameScene extends Phaser.Scene {
       }
       const slow = later(1500, () => this.ui.travelCurtains('wait', 0));
       // Between the two footsteps: painting the board may take a frame or three.
-      void Promise.all([pictures, wait(shut + (giant ? 220 : 30))]).then(([art]) => {
-        window.clearTimeout(slow);
-        const open = Math.max(openAfter - (performance.now() - from), 120);
-        // Without the code (offline before it was cached) the maze is played here: a child never waits for ever.
+      const [art] = await Promise.all([pictures, wait(shut + (giant ? 220 : 30))]);
+      window.clearTimeout(slow);
+      const open = Math.max(openAfter - (performance.now() - from), 120);
+      // Without the code (offline before it was cached) the maze is played here: a child never waits for ever.
+      try {
         if (this.kit && art) this.enterWorld(this.kit, WORLDS[t.to], art);
-        // Whoever comes on stage waits until the view is open.
-        const paintedAt = performance.now();
-        this.stageFreeAt = this.time.now + open + part;
-        this.castGoneAt = this.time.now + open + (this.reduced ? 0 : 100);
-        this.ctrl.arrive(!!art);
-        const quest = this.ctrl.state.screen === 'intro';
-        this.stageEmpty = quest;
-        later(open - (performance.now() - paintedAt), () => {
-          this.ui.travelCurtains('open', part);
-          if (quest) this.holdStage(part, art ? hold : 0, gap);
-          else this.ctrl.endTravel();
-        });
+      } catch (err) {
+        console.error(err);
+      }
+      const there = this.world.id === t.to;
+      // Whoever comes on stage waits until the view is open.
+      const paintedAt = performance.now();
+      this.stageFreeAt = this.time.now + open + part;
+      this.castGoneAt = this.time.now + open + (this.reduced ? 0 : 100);
+      this.ctrl.arrive(there);
+      const quest = this.ctrl.state.screen === 'intro';
+      this.stageEmpty = quest;
+      later(open - (performance.now() - paintedAt), () => {
+        this.ui.travelCurtains('open', part);
+        if (quest) this.holdStage(part, there ? hold : 0, gap);
+        else this.ctrl.endTravel();
       });
+    }).catch((err: unknown) => {
+      // Whatever went wrong behind them, the curtains open and the buttons work.
+      console.error(err);
+      this.ui.travelCurtains('open', part);
+      this.ctrl.arrive(this.world.id === t.to);
+      this.ctrl.endTravel();
     });
   }
 
@@ -669,13 +685,16 @@ export class GameScene extends Phaser.Scene {
   }
 
   private async loadKit(): Promise<WorldKit | null> {
-    try {
-      const [art, life] = await Promise.all([import('./worldArt'), import('./worldLife')]);
-      this.kit = { ...art, ...life };
-    } catch {
-      // Asked for again on the next journey.
-    }
-    return this.kit;
+    return (this.kit ??= await importKit());
+  }
+
+  /** Pictures that were too slow at the door are asked for again; they come in with the next maze. */
+  private fetchMissing(kit: WorldKit): void {
+    const { short, world } = this;
+    if (!short) return;
+    void kit.loadWorldArt(world.id).then((art) => {
+      if (this.short === short && kit.picturesIn(art) > kit.picturesIn(short.art)) short.fuller = art;
+    });
   }
 
   /** Swap the place: everything of the last one goes at once (the curtains are shut), pictures and life included. */
@@ -684,6 +703,9 @@ export class GameScene extends Phaser.Scene {
     const old = this.world;
     this.world = world;
     this.worldArt = world.id === 'jungle' ? null : art;
+    // Before the new ones: the same world with more of its pictures keeps their names.
+    const gone = old.id === 'jungle' ? [...Object.values(JUNGLE_KEYS), 'bg-jungle-hd'] : this.textures.getTextureKeys().filter((k) => k.startsWith(`w-${old.id}-`));
+    for (const key of gone) if (this.textures.exists(key)) this.textures.remove(key);
     const drawn: ArtRole[] = ['backdrop', 'fern', 'monstera', 'banana'];
     // Only what the scene draws itself goes to the GPU (the jungle's board pictures are read back from there).
     for (const role of world.id === 'jungle' ? (Object.keys(JUNGLE_KEYS) as ArtRole[]) : drawn) {
@@ -696,8 +718,7 @@ export class GameScene extends Phaser.Scene {
     }
     this.bg.setTexture(this.artKey('backdrop'));
     this.bg.setScale(Math.max(this.vw / this.bg.width, this.vh / this.bg.height));
-    const gone = old.id === 'jungle' ? [...Object.values(JUNGLE_KEYS), 'bg-jungle-hd'] : this.textures.getTextureKeys().filter((k) => k.startsWith(`w-${old.id}-`));
-    for (const key of gone) if (this.textures.exists(key)) this.textures.remove(key);
+    this.short = kit.picturesIn(art) < Object.keys(world.files).length ? { art, fuller: null } : null;
     kit.releaseWorldArt([world.id]);
     this.sand.setParticleTint(world.dust);
     this.ambient.setWorld(world, this.flierKey(kit, world));

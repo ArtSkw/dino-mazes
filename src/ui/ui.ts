@@ -1026,6 +1026,9 @@ export class Ui implements UiBridge {
     return this.curtainsReady;
   }
 
+  /** Puts the curtains away once they have parted. */
+  private curtainsAway = 0;
+
   /** The leaf curtains on the way to another world (the renderer's timeline, scene.ts `travel`). */
   travelCurtains(step: 'close' | 'wait' | 'open', ms: number): void {
     const c = this.curtains;
@@ -1037,6 +1040,8 @@ export class Ui implements UiBridge {
       return;
     }
     if (step === 'close') {
+      // A child quick enough to leave while the last ones still part.
+      window.clearTimeout(this.curtainsAway);
       c.style.setProperty('--ms', '0ms');
       c.classList.add('travel', 'closing', away);
       show(c, true);
@@ -1052,7 +1057,7 @@ export class Ui implements UiBridge {
     void c.offsetWidth;
     c.classList.add(away);
     if (away === 'open') this.fallingLeaves(ms, true);
-    window.setTimeout(() => {
+    this.curtainsAway = window.setTimeout(() => {
       c.classList.remove('travel', 'open', 'fade');
       show(c, false);
     }, ms + 60);
