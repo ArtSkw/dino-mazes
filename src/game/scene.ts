@@ -14,7 +14,7 @@ import { CharacterActor } from './actor';
 import { BUSH_LEAD, PASSAGE_PACE, passageOf, SINK_SETTLE, temperOf, WAVE_AFTER_ARRIVAL, type Temperament } from './actorTiming';
 import { ASSETS, CAST_SCALE, assetUrl, baseHidden, faceRect, friendFrame, rigFor, grainTexture, handTexture, pawTexture, ringTexture, sparkTexture, starTexture } from './assets';
 import { AmbientWorld } from './ambient';
-import { footprint, paintBoard } from './boardPainter';
+import { footprint, paintBoard, type ArtImage, type BoardImages, type PaintedBoard } from './boardPainter';
 import { atlasKey, CharacterTextures, cornerGroupOf, type AtlasRef } from './characterTextures';
 import { pinnedPopUp, popUp, spring } from './motion';
 import { PartRig, RIG_ATLAS_KEY, RigFollowers } from './rig';
@@ -22,6 +22,7 @@ import { HOPPERS, STAR_FLARE, TURNERS } from './rigMotion';
 import { canopyShower, confettiBurst } from './confetti';
 import { Visitors } from './visitors';
 import { OpeningDirector, preloadOpening, type OpeningStep } from './opening';
+import { WORLDS, type ArtRole, type World } from './worlds';
 
 export interface UiBridge {
   rectOf(name: 'collection' | 'chest' | 'reset' | 'hint' | 'quest-treasure'): DOMRect | null;
@@ -67,6 +68,19 @@ interface TrailerArt {
 const TRAILER = (): TrailerArt => (ASSETS as unknown as { trailer?: TrailerArt }).trailer ?? {};
 const HD_BACKDROP = (): { image: string } | undefined => (ASSETS.backgrounds as unknown as { jungleHd?: { image: string } }).jungleHd;
 
+/** The jungle's pictures are on the GPU from boot, under the keys its rigs and the welcome cast know. */
+const JUNGLE_KEYS: Partial<Record<ArtRole, string>> = {
+  backdrop: 'bg-jungle',
+  ground: 'ground',
+  wallA: 'fol-hedge-a',
+  wallB: 'fol-hedge-b',
+  stampA: 'fol-flower-bush',
+  stampB: 'fol-rocks',
+  fern: 'fol-fern',
+  monstera: 'fol-monstera',
+  banana: 'fol-banana-plant',
+};
+
 const TRAIL = { outline: 0x8a4f12, core: 0xffc93c, glowCore: 0xffe46b, highlight: 0xfff4c4, glow: 0xffe17a };
 const CAST_ORDER: CharacterId[] = ['giganto', 'rocky', 'tiny', 'mazu', 'bill'];
 
@@ -76,6 +90,8 @@ export class GameScene extends Phaser.Scene {
   private dpr = 1;
   private shownScreen: string = 'loading';
 
+  /** The place on screen now (worlds.ts). */
+  private world: World = WORLDS.jungle;
   private bg!: Phaser.GameObjects.Image;
   private board: Phaser.GameObjects.Image | null = null;
   private boardKey: string | null = null;
@@ -513,14 +529,7 @@ export class GameScene extends Phaser.Scene {
   private paintBoardTexture(): void {
     const { maze, layout } = this.ctrl.state;
     if (!maze || !layout) return;
-    const tex = (k: string): HTMLImageElement => this.textures.get(k).getSourceImage() as HTMLImageElement;
-    const painted = paintBoard(maze, {
-      ground: tex('ground'),
-      hedgeA: tex('fol-hedge-a'),
-      hedgeB: tex('fol-hedge-b'),
-      rocks: tex('fol-rocks'),
-      flowers: tex('fol-flower-bush'),
-    }, layout.transform.pitch, this.dpr);
+    const painted = paintBoard(maze, this.world.board, this.boardImages(), layout.transform.pitch, this.dpr);
     const key = `board-${++this.boardSerial}`;
     this.textures.addCanvas(key, painted.canvas);
     const prevKey = this.boardKey;
@@ -533,10 +542,20 @@ export class GameScene extends Phaser.Scene {
     this.placeBoard();
   }
 
+  /** The pictures the board is painted from. */
+  private boardImages(): BoardImages {
+    const out: BoardImages = {};
+    for (const role of Object.keys(JUNGLE_KEYS) as ArtRole[]) {
+      const key = JUNGLE_KEYS[role] as string;
+      if (this.textures.exists(key)) out[role] = this.textures.get(key).getSourceImage() as ArtImage;
+    }
+    return out;
+  }
+
   private placeBoard(): void {
     const { layout } = this.ctrl.state;
     if (!this.board || !layout) return;
-    const painted = this.board.getData('painted') as ReturnType<typeof paintBoard>;
+    const painted = this.board.getData('painted') as PaintedBoard;
     const p = toScreen(layout.transform, painted.origin);
     this.board.setPosition(p.x, p.y);
     this.board.setDisplaySize(painted.size.w * layout.transform.pitch, painted.size.h * layout.transform.pitch);
@@ -1079,7 +1098,7 @@ export class GameScene extends Phaser.Scene {
       this.drawTrail();
       this.updateHandDemo();
     });
-    const painted = board.getData('painted') as ReturnType<typeof paintBoard>;
+    const painted = board.getData('painted') as PaintedBoard;
     const o = toScreen(layout.transform, painted.origin);
     const fullW = painted.size.w * layout.transform.pitch;
     const fullH = painted.size.h * layout.transform.pitch;
