@@ -176,6 +176,8 @@ Owner review of the build, 5–6 December 2026:
     lighter; final tablet profile welcome ≈ 2.9 s (was ≈ 3.4 s), drawable ≈ 3.2 s (was ≈ 3.7 s).
     GPU memory has little headroom (≈ 95.5 of 96 MiB at the quest intro): the next rigged art
     should load per maze instead of in the boot atlas.
+    Done on 26 December 2026: one shared atlas at boot and one per treasure, loaded and freed with
+    its still. Worst friend in play on a full-size board: 91.6 MiB; first screen 475 KB lighter.
     The board never changes size while it is on screen (owner, 9 December 2026: it jumped after
     "Kolejna przygoda" and on a first open). Its layout is not recomputed while it folds away
     (the next maze is already set up behind it); in a maze the host's place is kept from the
