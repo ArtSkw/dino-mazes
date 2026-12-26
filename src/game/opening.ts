@@ -61,14 +61,20 @@ export interface OpeningBeat {
 
 /**
  * The friends after Giganto, left to right, each with the one sound of their
- * entrance: Czupur toots his crest, the others pop, a little higher each time.
+ * entrance, different enough to be four friends and not one who squeaks four
+ * times: Czupur toots his crest, Miłka pops, Rudzia springs (her clip is
+ * mastered hotter, so it plays softer), big Dudek pops lower. `at` is when
+ * each bush appears in the full opening, uneven so the row never ticks.
  */
-const FRIENDS: ReadonlyArray<{ who: CharacterId; sound: NonNullable<OpeningBeat['sound']> }> = [
-  { who: 'rocky', sound: { name: 'toot' } },
-  { who: 'tiny', sound: { name: 'pop', rate: 1 } },
-  { who: 'mazu', sound: { name: 'pop', rate: 1.12 } },
-  { who: 'bill', sound: { name: 'pop', rate: 1.26 } },
+const FRIENDS: ReadonlyArray<{ who: CharacterId; at: number; sound: NonNullable<OpeningBeat['sound']> }> = [
+  { who: 'rocky', at: 4300, sound: { name: 'toot' } },
+  { who: 'tiny', at: 4650, sound: { name: 'pop' } },
+  { who: 'mazu', at: 5080, sound: { name: 'hop', gain: 0.8 } },
+  { who: 'bill', at: 5470, sound: { name: 'pop', rate: 0.86 } },
 ];
+
+/** The short opening is too quick for four sounds (they would rattle): only these friends are heard. */
+const HEARD_IN_SHORT: readonly CharacterId[] = ['rocky', 'mazu'];
 
 /** How long the mound runs from the bush to the front; the friend rises as it arrives. */
 const MOUND_MS = 280;
@@ -79,7 +85,7 @@ export function openingBeats(mode: 'full' | 'short'): OpeningBeat[] {
     return [
       { at: 80, act: 'curtains', ms: 650 },
       { at: 300, act: 'rise', who: 'giganto', sound: { name: 'bum', gain: 0.4 } },
-      ...FRIENDS.map((f, i): OpeningBeat => ({ at: 500 + i * 190, act: 'rise', ...f })),
+      ...FRIENDS.map(({ who, sound }, i): OpeningBeat => ({ at: 500 + i * 190, act: 'rise', who, ...(HEARD_IN_SHORT.includes(who) ? { sound } : {}) })),
       { at: 1150, act: 'sign', ms: 560 },
       { at: 1600, act: 'sprout', ms: 420 },
       { at: 2100, act: 'end' },
@@ -93,16 +99,13 @@ export function openingBeats(mode: 'full' | 'short'): OpeningBeat[] {
     { at: 2250, act: 'peek' },
     // Giganto steps in front: the third footstep.
     { at: 3950, act: 'rise', who: 'giganto', sound: { name: 'bum' } },
-    ...FRIENDS.flatMap(({ who, sound }, i): OpeningBeat[] => {
-      const t = 4300 + i * 380;
-      return [
-        { at: t, act: 'bush', who, sound },
-        { at: t + 330, act: 'show', who },
-        { at: t + 620, act: 'duck', who },
-        { at: t + 720, act: 'mound', who },
-        { at: t + 720 + MOUND_MS, act: 'rise', who },
-      ];
-    }),
+    ...FRIENDS.flatMap(({ who, at, sound }): OpeningBeat[] => [
+      { at, act: 'bush', who, sound },
+      { at: at + 330, act: 'show', who },
+      { at: at + 620, act: 'duck', who },
+      { at: at + 720, act: 'mound', who },
+      { at: at + 720 + MOUND_MS, act: 'rise', who },
+    ]),
     { at: 6200, act: 'sign', ms: 800, sound: { name: 'sign' } },
     { at: 6900, act: 'sprout', ms: 520 },
     { at: 7500, act: 'end' },
