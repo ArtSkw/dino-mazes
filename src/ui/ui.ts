@@ -987,18 +987,18 @@ export class Ui implements UiBridge {
     window.setTimeout(() => burst.forEach((b) => b.remove()), 1000);
   }
 
-  /** Leaves loosened by the parting curtains drift down across the screen. */
-  private fallingLeaves(ms: number): void {
+  /** Leaves loosened by the parting curtains drift down across the screen; only along its `sides` where a quest is being read. */
+  private fallingLeaves(ms: number, sides = false): void {
     const leaves = ASSETS.entry.leaves;
     const layer = h('div', { class: 'falling-leaves', 'aria-hidden': 'true' });
-    for (let i = 0; i < 9; i++) {
+    for (let i = 0; i < (sides ? 6 : 9); i++) {
       const leaf = leaves[(i * 2 + 1) % leaves.length] as { image: string };
-      const x = 8 + ((i * 41) % 84);
+      const x = sides ? (i % 2 ? 94 - i : i) : 8 + ((i * 41) % 84);
       layer.append(
         h('img', {
           src: assetUrl(leaf.image),
           alt: '',
-          style: `left:${x}%;--d:${(1.8 + (i % 4) * 0.35).toFixed(2)}s;--delay:${((i * 0.11) % 0.6).toFixed(2)}s;--sway:${(i % 2 ? 1 : -1) * (40 + i * 9)}px;--rot:${(i % 2 ? 1 : -1) * (200 + i * 30)}deg;--s:${(0.6 + (i % 3) * 0.2).toFixed(2)}`,
+          style: `left:${x}%;--d:${(1.8 + (i % 4) * 0.35).toFixed(2)}s;--delay:${((i * 0.11) % 0.6).toFixed(2)}s;--sway:${(i % 2 ? 1 : -1) * (sides ? 12 : 40 + i * 9)}px;--rot:${(i % 2 ? 1 : -1) * (200 + i * 30)}deg;--s:${(0.6 + (i % 3) * 0.2).toFixed(2)}`,
         }),
       );
     }
@@ -1048,7 +1048,7 @@ export class Ui implements UiBridge {
     c.style.setProperty('--ms', `${Math.round(ms / 1.16)}ms`);
     void c.offsetWidth;
     c.classList.add(away);
-    if (away === 'open') this.fallingLeaves(ms);
+    if (away === 'open') this.fallingLeaves(ms, true);
     window.setTimeout(() => {
       c.classList.remove('travel', 'open', 'fade');
       show(c, false);

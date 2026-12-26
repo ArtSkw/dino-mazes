@@ -22,8 +22,7 @@ import { HOPPERS, STAR_FLARE, TURNERS } from './rigMotion';
 import { canopyShower, confettiBurst } from './confetti';
 import { Visitors } from './visitors';
 import { OpeningDirector, preloadOpening, type OpeningStep } from './opening';
-import { loadWorldArt, mothPicture, openGround, releaseWorldArt, stampPicture, stampPx, tuftTexture } from './worldArt';
-import { WorldLife } from './worldLife';
+import type { WorldLife } from './worldLife';
 import { WORLDS, type ArtRole, type World } from './worlds';
 
 export interface UiBridge {
@@ -90,6 +89,8 @@ const JUNGLE_KEYS: Partial<Record<ArtRole, string>> = {
 const TRAIL = { outline: 0x8a4f12, core: 0xffc93c, glowCore: 0xffe46b, highlight: 0xfff4c4, glow: 0xffe17a };
 const CAST_ORDER: CharacterId[] = ['giganto', 'rocky', 'tiny', 'mazu', 'bill'];
 
+type WorldKit = typeof import('./worldArt') & typeof import('./worldLife');
+
 export class GameScene extends Phaser.Scene {
   private ctrl: Controller;
   private ui: UiBridge;
@@ -101,6 +102,8 @@ export class GameScene extends Phaser.Scene {
   /** Its pictures, for the board's painter (the jungle's are read from its textures). */
   private worldArt: BoardImages | null = null;
   private life: WorldLife | null = null;
+  /** The code only another world needs: it comes with the first journey, never with the first screen. */
+  private kit: WorldKit | null = null;
   private bg!: Phaser.GameObjects.Image;
   private board: Phaser.GameObjects.Image | null = null;
   private boardKey: string | null = null;
@@ -556,7 +559,7 @@ export class GameScene extends Phaser.Scene {
   private travel(): void {
     const t = this.ctrl.state.travel;
     if (!t) return;
-    const pictures = loadWorldArt(t.to);
+    const pictures = this.loadKit().then((kit) => kit?.loadWorldArt(t.to));
     const giant = t.giant && !this.reduced;
     const [shut, openAfter, part] = this.reduced ? [200, 260, 300] : giant ? [600, 1300, 900] : [450, 620, 700];
     // On the real clock, like the curtains (CSS): the scene's own falls behind in the frame that paints the board.
@@ -581,12 +584,13 @@ export class GameScene extends Phaser.Scene {
       void Promise.all([pictures, wait(shut + (giant ? 220 : 30))]).then(([art]) => {
         window.clearTimeout(slow);
         const open = Math.max(openAfter - (performance.now() - from), 120);
-        this.enterWorld(WORLDS[t.to], art);
+        // Without the code (offline before it was cached) the maze is played here: a child never waits for ever.
+        if (this.kit && art) this.enterWorld(this.kit, WORLDS[t.to], art);
         // Whoever comes on stage waits until the view is open.
         const paintedAt = performance.now();
         this.stageFreeAt = this.time.now + open + part;
         this.castGoneAt = this.time.now + open + (this.reduced ? 0 : 100);
-        this.ctrl.arrive();
+        this.ctrl.arrive(!!art);
         later(open - (performance.now() - paintedAt), () => {
           this.ui.travelCurtains('open', part);
           this.ctrl.endTravel();
@@ -595,8 +599,18 @@ export class GameScene extends Phaser.Scene {
     });
   }
 
+  private async loadKit(): Promise<WorldKit | null> {
+    try {
+      const [art, life] = await Promise.all([import('./worldArt'), import('./worldLife')]);
+      this.kit = { ...art, ...life };
+    } catch {
+      // Asked for again on the next journey.
+    }
+    return this.kit;
+  }
+
   /** Swap the place: everything of the last one goes at once (the curtains are shut), pictures and life included. */
-  private enterWorld(world: World, art: BoardImages): void {
+  private enterWorld(kit: WorldKit, world: World, art: BoardImages): void {
     this.clearStage();
     const old = this.world;
     this.world = world;
@@ -609,19 +623,19 @@ export class GameScene extends Phaser.Scene {
       if (this.textures.exists(key)) continue;
       if (img instanceof HTMLCanvasElement) this.textures.addCanvas(key, img);
       else if (img) this.textures.addImage(key, img as HTMLImageElement);
-      else if (drawn.includes(role)) this.textures.addCanvas(key, role === 'backdrop' ? flatTexture(world.palette.path) : tuftTexture(world));
+      else if (drawn.includes(role)) this.textures.addCanvas(key, role === 'backdrop' ? flatTexture(world.palette.path) : kit.tuftTexture(world));
     }
     this.bg.setTexture(this.artKey('backdrop'));
     this.bg.setScale(Math.max(this.vw / this.bg.width, this.vh / this.bg.height));
     const gone = old.id === 'jungle' ? [...Object.values(JUNGLE_KEYS), 'bg-jungle-hd'] : this.textures.getTextureKeys().filter((k) => k.startsWith(`w-${old.id}-`));
     for (const key of gone) if (this.textures.exists(key)) this.textures.remove(key);
-    releaseWorldArt([world.id]);
+    kit.releaseWorldArt([world.id]);
     this.sand.setParticleTint(world.dust);
-    this.ambient.setWorld(world, this.flierKey(world));
+    this.ambient.setWorld(world, this.flierKey(kit, world));
     this.rigs.release();
     this.followAmbient();
-    const open = openGround(world.life.lizards ? art.backdrop : null);
-    this.life = world.id === 'jungle' ? null : new WorldLife({
+    const open = kit.openGround(world.life.lizards ? art.backdrop : null);
+    this.life = world.id === 'jungle' ? null : new kit.WorldLife({
       scene: this,
       vw: () => this.vw,
       vh: () => this.vh,
@@ -631,8 +645,8 @@ export class GameScene extends Phaser.Scene {
         return st.screen === 'play' || st.screen === 'reward' ? st.layout : null;
       },
       texture: (role, px) => {
-        const key = `${this.artKey(role)}-${stampPx(px)}`;
-        if (!this.textures.exists(key)) this.textures.addCanvas(key, stampPicture(world, art[role], stampPx(px)));
+        const key = `${this.artKey(role)}-${kit.stampPx(px)}`;
+        if (!this.textures.exists(key)) this.textures.addCanvas(key, kit.stampPicture(world, art[role], kit.stampPx(px)));
         return key;
       },
       openGround: (p) => open((p.x - this.bg.x) / this.bg.displayWidth + 0.5, (p.y - this.bg.y) / this.bg.displayHeight + 0.5),
@@ -641,10 +655,10 @@ export class GameScene extends Phaser.Scene {
   }
 
   /** The butterflies' picture in this world. */
-  private flierKey(world: World): string {
+  private flierKey(kit: WorldKit, world: World): string {
     if (!world.life.butterflies.moth) return 'fol-butterfly';
     const key = `w-${world.id}-moth`;
-    if (!this.textures.exists(key)) this.textures.addCanvas(key, mothPicture(this.textures.get('fol-butterfly').getSourceImage() as ArtImage));
+    if (!this.textures.exists(key)) this.textures.addCanvas(key, kit.mothPicture(this.textures.get('fol-butterfly').getSourceImage() as ArtImage));
     return key;
   }
 
@@ -1135,6 +1149,7 @@ export class GameScene extends Phaser.Scene {
       this.marker.setVisible(false);
       this.markerGlow.setVisible(false);
       this.ring.setVisible(false);
+      if (screen === 'welcome') this.time.delayedCall(1500, () => this.fetchAhead());
       return;
     }
 
@@ -2191,7 +2206,7 @@ export class GameScene extends Phaser.Scene {
   private fetchAhead(): void {
     const next = this.ctrl.worldAhead();
     if (!next) return;
-    void loadWorldArt(next);
+    void this.loadKit().then((kit) => kit?.loadWorldArt(next));
     void this.ui.prepareCurtains();
   }
 

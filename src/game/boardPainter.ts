@@ -324,7 +324,7 @@ export function paintBoard(maze: Maze, look: BoardLook, images: BoardImages, pit
     const hair = u(0.012);
     roundRectPath(hg, frame.x + hair, frame.y + hair, frame.w - 2 * hair, frame.h - 2 * hair, u(0.42) - hair);
     hg.clip();
-    for (const [color, more] of [[shelf.color, 0.034], [look.dabs.color, 0]] as const) {
+    for (const [color, more] of [[shelf.color, 0.024], [look.dabs.color, 0]] as const) {
       paintDabs(hg, maze, look.dabs, toPx, u, wave, color, more);
       dabFrame(hg, look.dabs, frame, u, wave, color, more);
     }

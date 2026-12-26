@@ -228,6 +228,7 @@ export const WORLDS: Record<WorldId, World> = {
     board: {
       base: ['#2e8f99', '#237a86'],
       tile: 5,
+      tone: 'rgba(0, 54, 78, 0.2)',
       cover: null,
       accents: {
         rules: [
@@ -249,7 +250,7 @@ export const WORLDS: Record<WorldId, World> = {
         { grow: 0.044, color: '#fff6e2' },
         { grow: 0.03, color: '#d8b478' },
       ],
-      dabs: { grow: 0.036, size: [0.004, 0.044], step: 0.02, color: '#fff6e2' },
+      dabs: { grow: 0.034, size: [0.004, 0.034], step: 0.02, color: '#fff6e2' },
       relief: { kind: 'sunken', bank: 0.15, shore: '#d8b478', shade: 'rgba(0, 48, 66, 0.5)' },
       path: '#f6e3b4',
       wash: 'rgba(255, 244, 214, 0.3)',
@@ -302,7 +303,7 @@ export const WORLDS: Record<WorldId, World> = {
       // The low sun stays in the top left corner; the rest of the meadow is already blue.
       backdrop: [
         { mode: 'color', stops: [[0, 'rgba(112,100,180,0)'], [0.24, 'rgba(112,100,180,0.42)'], [1, 'rgba(98,88,176,0.6)']] },
-        { mode: 'multiply', stops: [[0, 'rgba(255,240,230,0.6)'], [0.25, 'rgba(246,238,255,0.7)'], [1, 'rgba(240,232,255,0.8)']] },
+        { mode: 'multiply', stops: [[0, 'rgba(255,240,230,0.6)'], [0.25, 'rgba(250,244,255,0.5)'], [1, 'rgba(250,244,255,0.5)']] },
       ],
       plants: [
         { mode: 'color', stops: [[0, 'rgba(88,92,170,0.5)'], [1, 'rgba(78,78,166,0.66)']] },
@@ -330,7 +331,7 @@ export const WORLDS: Record<WorldId, World> = {
       stack: {
         rules: [
           { art: 'wallA', upTo: 0.42, size: [0.46, 0.84], turn: [-0.2, 0.2], tones: STONE_TONES },
-          { art: 'wallB', upTo: 0.86, size: [0.46, 0.84], turn: [-0.2, 0.2], tones: STONE_TONES },
+          { art: 'wallB', upTo: 1, size: [0.46, 0.84], turn: [-0.2, 0.2], tones: STONE_TONES },
         ],
         step: 0.44,
         jitter: 0.1,
@@ -350,9 +351,9 @@ export const WORLDS: Record<WorldId, World> = {
       stubRim: 'rgba(140, 82, 50, 0.4)',
       edge: [{ grow: 0.04, color: '#5d2c1b' }],
       frame: { width: 0.035, color: '#6e3420' },
-      relief: { kind: 'raised', block: 'rgba(84, 36, 20, 0.45)', wall: 'rgba(96, 42, 24, 0.46)' },
+      relief: { kind: 'raised', block: 'rgba(84, 36, 20, 0.45)', wall: 'rgba(96, 42, 24, 0.38)' },
       path: '#fbebd0',
-      wash: 'rgba(251, 230, 196, 0.42)',
+      wash: 'rgba(255, 243, 220, 0.62)',
       clearing: { glow: ['rgba(255, 220, 130, 0.55)', 'rgba(255, 212, 124, 0.24)', 'rgba(255, 212, 124, 0)'], pebble: [196, 128, 92] },
       prints: 'rgba(150, 92, 56, 0.34)',
     },

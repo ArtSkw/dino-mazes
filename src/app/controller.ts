@@ -336,13 +336,13 @@ export class Controller {
     this.emit({ type: 'travel' });
   }
 
-  /** The renderer has shut the curtains and set up the new world: the maze (or the welcome screen) goes in. */
-  arrive(): void {
+  /** The renderer has shut the curtains and set up the new world: the maze (or the welcome screen) goes in. Not `there`: it goes on where it was. */
+  arrive(there = true): void {
     const { travel } = this.state;
     const go = this.onArrival;
     if (!travel || !go) return;
     this.onArrival = null;
-    this.state = { ...this.state, world: travel.to };
+    if (there) this.state = { ...this.state, world: travel.to };
     go();
   }
 

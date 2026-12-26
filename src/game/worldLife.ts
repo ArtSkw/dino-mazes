@@ -278,11 +278,11 @@ class WallLayer {
     }
     g.clear();
     while (this.rings[0] && now - this.rings[0].t0 > RING_MS) this.rings.shift();
-    for (const r of this.rings) {
+    for (const [j, r] of this.rings.entries()) {
       const k = (now - r.t0) / RING_MS;
-      const radius = CORRIDOR_RADIUS + RING_REACH * (1 - (1 - k) * (1 - k));
+      const radius = ringRadius(now - r.t0);
       g.lineStyle(0.034 - 0.018 * k, 0xe4fff8, 0.85 * (1 - k) * Math.min(1, k * 8));
-      // Only where there is water: the ring breaks at every sandbar.
+      // Only where there is water, and behind every younger ring: crossed arcs in a narrow channel read as scratches.
       const n = Math.round(24 + radius * 28);
       let open = false;
       g.beginPath();
@@ -290,7 +290,7 @@ class WallLayer {
         const a = (i / n) * TAU;
         const x = r.at.x + Math.cos(a) * radius;
         const y = r.at.y + Math.sin(a) * radius;
-        if (!this.isWater(x, y)) open = false;
+        if (!this.isWater(x, y) || this.rings.some((q, m) => m > j && Math.hypot(x - q.at.x, y - q.at.y) < ringRadius(now - q.t0))) open = false;
         else if (open) g.lineTo(x, y);
         else {
           g.moveTo(x, y);
@@ -314,6 +314,8 @@ const FISH_LENGTH = 0.26;
 const RING_MS = 950;
 /** How far a ring runs past the path (cells): into the water beside the line, not across the next path. */
 const RING_REACH = 0.62;
+/** Radius of a ring this old (cells): quick at first, then it settles. */
+const ringRadius = (age: number): number => CORRIDOR_RADIUS + RING_REACH * (1 - (1 - Math.min(1, age / RING_MS)) ** 2);
 
 /** True on the water (a grid of 1/16 cell, a little clear of the shore's foam). */
 function waterMask(maze: Maze): (x: number, y: number) => boolean {
