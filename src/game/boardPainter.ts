@@ -37,6 +37,8 @@ export interface PaintedBoard {
   /** Logical size of the canvas. */
   size: { w: number; h: number };
   live: LiveStamp[];
+  /** Where the lizards bask and hide. */
+  runs: RimRun[];
 }
 
 export const CLEARING_RADIUS = 0.4;
@@ -195,6 +197,7 @@ export function paintBoard(maze: Maze, look: BoardLook, images: BoardImages, pit
     hg.fillRect(frame.x, frame.y, frame.w, frame.h);
   }
   const live: LiveStamp[] = [];
+  const runs = rimRuns(maze, look.lizards ?? 0, rng);
   const stamp = (rule: StampRule, p: Point, s: number, turn: number, alpha: number, square: boolean): void => {
     const at = toPx(p);
     const img = images[rule.art];
@@ -221,7 +224,7 @@ export function paintBoard(maze: Maze, look: BoardLook, images: BoardImages, pit
     }
   }
   if (look.stack) {
-    const { rules, step, jitter } = look.stack;
+    const { rules, step, jitter, stretch } = look.stack;
     const sprites = new Map<string, HTMLCanvasElement>();
     let row = 0;
     for (let y = -FRAME_MARGIN - 0.1; y < maze.height + FRAME_MARGIN + 0.3; y += step * 0.8, row++) {
@@ -232,6 +235,7 @@ export function paintBoard(maze: Maze, look: BoardLook, images: BoardImages, pit
         const turn = rng.range(...rule.turn);
         const p = { x: x + rng.range(-jitter, jitter), y: y + rng.range(-jitter, jitter) };
         const tone = rule.tones?.[rng.int(rule.tones.length)];
+        const [sx, sy] = [rng.range(...stretch), rng.range(...stretch)];
         const img = images[rule.art];
         if (!img || !tone) {
           stamp(rule, p, s, turn, 1, false);
@@ -243,15 +247,16 @@ export function paintBoard(maze: Maze, look: BoardLook, images: BoardImages, pit
         // The sprite has a margin for its shadow (TONED_PAD on each side).
         const at = toPx(p);
         const w = u(s) * (1 + 2 * TONED_PAD);
+        const h = (w * sprite.height) / sprite.width;
         hg.save();
         hg.translate(at.x, at.y);
         hg.rotate(turn);
-        hg.drawImage(sprite, -w / 2, -w / 2, w, (w * sprite.height) / sprite.width);
+        hg.drawImage(sprite, (-w * sx) / 2, (-h * sy) / 2, w * sx, h * sy);
         hg.restore();
       }
     }
   }
-  if (look.accents.fit) fitAccents(maze, look, rng, (rule, p, s, turn) => {
+  if (look.accents.fit) fitAccents(maze, look, images, rng, runs, (rule, p, s, turn) => {
     if (rule.live) live.push({ art: rule.art, x: p.x, y: p.y, size: s, turn, ...(rule.opens ? { opens: rule.opens } : {}) });
     else stamp(rule, p, s, turn, 1, false);
   });
@@ -456,7 +461,60 @@ export function paintBoard(maze: Maze, look: BoardLook, images: BoardImages, pit
     footprint(g, fx, fy, u(0.17), dir);
   }
 
-  return { canvas: out, origin, scale, size, live };
+  return { canvas: out, origin, scale, size, live, runs };
+}
+
+/** Nose to tail (cells): a lizard fits across the rim with room to spare. */
+export const LIZARD = 1.12;
+
+/** A stretch of the block's rim kept for a lizard: it basks at `home`, its burrow is at `hole`; between `from` and `to` nothing stands. */
+export interface RimRun {
+  home: Point;
+  hole: Point;
+  from: Point;
+  to: Point;
+}
+
+/**
+ * Where the lizards live. The first beside the way to the treasure, so a
+ * solved maze meets its lizard; the others on other sides. None so close to
+ * the entrance that the first touch would send it away unseen.
+ */
+export function rimRuns(maze: Maze, count: number, rng: Rng): RimRun[] {
+  if (!count) return [];
+  const { width: W, height: H } = maze;
+  const way = maze.metrics.solution.map((n) => nodePos(maze, n));
+  const sides = [
+    { at: (k: number): Point => ({ x: k, y: -RIM }), reach: W },
+    { at: (k: number): Point => ({ x: k, y: H + RIM }), reach: W },
+    { at: (k: number): Point => ({ x: -RIM, y: k }), reach: H },
+    { at: (k: number): Point => ({ x: W + RIM, y: k }), reach: H },
+  ];
+  const all: Array<RimRun & { side: number; onWay: boolean }> = [];
+  sides.forEach(({ at, reach: end }, side) => {
+    for (let home = 0.6; home <= end - 0.6; home += 0.2) {
+      for (const reach of [-2.6, 2.6, -2, 2]) {
+        const hole = home + reach;
+        if (hole < 0.5 || hole > end - 0.5) continue;
+        const dir = Math.sign(reach);
+        // From the tail of the basking lizard to the back of its burrow.
+        const a = at(home - dir * LIZARD * 0.5);
+        const b = at(hole + dir * 0.3);
+        const h = at(home);
+        const door = maze.entrance.outside;
+        if (Math.hypot(door.x - h.x, door.y - h.y) < 2.6 || distToSegment(door, a, b) < 1.1) continue;
+        all.push({ home: h, hole: at(hole), from: a, to: b, side, onWay: way.some((p) => Math.hypot(p.x - h.x, p.y - h.y) < 0.9) });
+      }
+    }
+  });
+  const out: typeof all = [];
+  for (let i = 0; i < count; i++) {
+    const free = all.filter((r) => out.every((o) => o.side !== r.side));
+    const best = i === 0 ? free.filter((r) => r.onWay) : [];
+    const pool = best.length ? best : free;
+    if (pool.length) out.push(pool[rng.int(pool.length)]!);
+  }
+  return out;
 }
 
 /** The rule whose share of the roll `v` falls in. */
@@ -464,17 +522,35 @@ function pickRule(rules: readonly StampRule[], v: number): StampRule | undefined
   return rules.find((r) => v < r.upTo);
 }
 
-/** Whole stamps on the wall: each as large as its spot allows, never over a path. */
-function fitAccents(maze: Maze, look: BoardLook, rng: Rng, put: (rule: StampRule, p: Point, size: number, turn: number) => void): void {
+/** Accents that stand whole on the wall: each as large as its rule and the room allow, or not at all. */
+export function fitAccents(maze: Maze, look: BoardLook, images: BoardImages, rng: Rng, runs: readonly RimRun[], put: (rule: StampRule, p: Point, size: number, turn: number) => void): void {
+  const fit = look.accents.fit;
+  if (!fit) return;
+  const taken: Point[] = [];
   for (const spot of wallSpots(maze)) {
     const rule = pickRule(look.accents.rules, rng.next());
     const want = rng.range(0, 1);
     const turn = rng.range(0, 1);
-    if (!rule) continue;
-    const size = Math.min(rule.size[0] + want * (rule.size[1] - rule.size[0]), 1.84 * wallRoom(maze, spot));
+    if (!rule || runs.some((r) => distToSegment(spot, r.from, r.to) < 0.42) || taken.some((q) => Math.hypot(q.x - spot.x, q.y - spot.y) < fit.apart)) continue;
+    const img = images[rule.art];
+    const size = roomFor(maze, spot, Math.min(rule.size[0] + want * (rule.size[1] - rule.size[0]), fit.share * 2 * wallRoom(maze, spot) * (img ? Math.max(1, img.width / img.height) : 1)), img ? img.height / img.width : 1, fit.shore);
     if (size < rule.size[0] * 0.8) continue;
+    taken.push(spot);
     put(rule, spot, size, rule.turn[0] + turn * (rule.turn[1] - rule.turn[0]));
   }
+}
+
+/** The widest a stamp can be here, up to `want` cells, with its whole outline (an ellipse, `aspect` = height / width) on the wall. */
+function roomFor(maze: Maze, at: Point, want: number, aspect: number, shore: number): number {
+  for (let w = want; w > 0.1; w -= 0.02) {
+    let clear = true;
+    for (let i = 0; i < 16 && clear; i++) {
+      const t = (i / 16) * Math.PI * 2;
+      clear = wallRoom(maze, { x: at.x + (Math.cos(t) * w) / 2, y: at.y + (Math.sin(t) * w * aspect) / 2 }) >= shore;
+    }
+    if (clear) return w;
+  }
+  return 0;
 }
 
 /** A stamp whose picture is not here yet: a plain disc in the palette. */

@@ -87,10 +87,12 @@ export interface BoardLook {
   tone?: string;
   /** The dense cover of the wall (leaves, tufts, stones), over a jittered grid. */
   cover: { rules: StampRule[]; step: number; jitter: number; alpha: Range } | null;
-  /** Or stamps stacked like stones: staggered rows from the top, each one leaning on the row above. */
-  stack?: { rules: StampRule[]; step: number; jitter: number };
-  /** Single stamps on the wall's thickest spots. `fit`: kept whole, clear of the path. */
-  accents: { rules: StampRule[]; fit: boolean };
+  /** Or stamps stacked like stones: staggered rows from the top, each one leaning on the row above. `stretch`: width and height vary on their own, so one picture gives many stones and none turns against the light. */
+  stack?: { rules: StampRule[]; step: number; jitter: number; stretch: Range };
+  /** Single stamps on the wall's thickest spots. `fit`: kept whole on the wall, `shore` cells clear of its edge, at most `share` of its width, `apart` cells from the next. */
+  accents: { rules: StampRule[]; fit?: { shore: number; share: number; apart: number } };
+  /** Lizards that live on the rim. */
+  lizards?: number;
   /** Light across the wall, top left to bottom right. */
   light: Array<[number, string]>;
   /** Lines along every path, widest first; `grow` in cells beyond the path's edge. */
@@ -124,7 +126,6 @@ export interface WorldLifeSpec {
   dragonflies?: number;
   fish?: number;
   fireflies?: number;
-  lizards?: number;
   fluff?: number;
 }
 
@@ -134,7 +135,7 @@ export type Interaction =
   | { kind: 'ripples'; everyMs: number }
   /** The line is a lantern: buds in reach open and glow. */
   | { kind: 'lantern'; reach: number; holdMs: number }
-  /** Loose stones in reach rock. */
+  /** Loose stones in reach rock, two swings and still, and shed a few grains. */
   | { kind: 'wobble'; reach: number; degrees: number };
 
 export interface World {
@@ -152,7 +153,7 @@ export interface World {
 
 const TURN: Range = [0, Math.PI * 2];
 /** Sandstone as it comes: as painted, in shade, sunlit, redder. */
-const STONE_TONES = ['rgba(0,0,0,0)', 'rgba(104,30,16,0.26)', 'rgba(255,190,110,0.13)', 'rgba(150,40,40,0.18)'];
+const STONE_TONES = ['rgba(0,0,0,0)', 'rgba(104,30,16,0.3)', 'rgba(255,196,120,0.2)', 'rgba(150,40,40,0.2)', 'rgba(92,40,48,0.24)', 'rgba(240,140,70,0.18)'];
 const foliage = (name: string): string => ASSETS.foliage[name]?.image ?? '';
 const art = (id: WorldId): World['files'] => {
   const at = (name: string): string => `assets/worlds/${id}/${name}.webp`;
@@ -202,7 +203,6 @@ export const WORLDS: Record<WorldId, World> = {
           { art: 'stampA', upTo: 0.11, size: [0.3, 0.4], turn: [-0.6, 0.6] },
           { art: 'stampB', upTo: 0.16, size: [0.26, 0.34], turn: [-0.6, 0.6] },
         ],
-        fit: false,
       },
       light: [
         [0, 'rgba(255,240,180,0.16)'],
@@ -232,12 +232,13 @@ export const WORLDS: Record<WorldId, World> = {
       cover: null,
       accents: {
         rules: [
-          { art: 'stampA', upTo: 0.07, size: [0.3, 0.5], turn: [-0.25, 0.25], live: true },
-          { art: 'wallA', upTo: 0.18, size: [0.34, 0.6], turn: [-0.3, 0.3], live: true },
-          { art: 'wallB', upTo: 0.3, size: [0.34, 0.6], turn: [-0.3, 0.3], live: true },
-          { art: 'stampB', upTo: 0.36, size: [0.24, 0.42], turn: [-0.1, 0.1] },
+          { art: 'stampA', upTo: 0.09, size: [0.3, 0.46], turn: [-0.25, 0.25], live: true },
+          { art: 'wallA', upTo: 0.21, size: [0.3, 0.54], turn: [-0.3, 0.3], live: true },
+          { art: 'wallB', upTo: 0.31, size: [0.3, 0.54], turn: [-0.3, 0.3], live: true },
+          { art: 'stampB', upTo: 0.37, size: [0.24, 0.38], turn: [-0.1, 0.1] },
         ],
-        fit: true,
+        // Whole on the open water, inside the foam.
+        fit: { shore: 0.066, share: 0.8, apart: 1.05 },
       },
       light: [
         [0, 'rgba(150,240,225,0.12)'],
@@ -284,7 +285,7 @@ export const WORLDS: Record<WorldId, World> = {
           { art: 'wallA', upTo: 0.3, size: [0.38, 0.46], turn: [-0.2, 0.2], live: true, opens: 'stampA' },
           { art: 'stampB', upTo: 0.36, size: [0.32, 0.4], turn: [-0.12, 0.12] },
         ],
-        fit: true,
+        fit: { shore: 0.016, share: 1, apart: 0 },
       },
       light: [
         [0, 'rgba(255,190,170,0.14)'],
@@ -330,19 +331,21 @@ export const WORLDS: Record<WorldId, World> = {
       cover: null,
       stack: {
         rules: [
-          { art: 'wallA', upTo: 0.42, size: [0.46, 0.84], turn: [-0.2, 0.2], tones: STONE_TONES },
-          { art: 'wallB', upTo: 1, size: [0.46, 0.84], turn: [-0.2, 0.2], tones: STONE_TONES },
+          { art: 'wallA', upTo: 0.42, size: [0.4, 0.96], turn: [-0.26, 0.26], tones: STONE_TONES },
+          { art: 'wallB', upTo: 1, size: [0.4, 0.96], turn: [-0.26, 0.26], tones: STONE_TONES },
         ],
-        step: 0.44,
-        jitter: 0.1,
+        step: 0.42,
+        jitter: 0.15,
+        stretch: [0.78, 1.34],
       },
       accents: {
         rules: [
-          { art: 'stampA', upTo: 0.12, size: [0.3, 0.4], turn: [-0.2, 0.2] },
-          { art: 'stampB', upTo: 0.3, size: [0.28, 0.36], turn: [0, 0], live: true },
+          { art: 'stampA', upTo: 0.09, size: [0.3, 0.4], turn: [-0.2, 0.2] },
+          { art: 'stampB', upTo: 0.34, size: [0.44, 0.48], turn: [0, 0], live: true },
         ],
-        fit: true,
+        fit: { shore: 0.006, share: 1, apart: 1.25 },
       },
+      lizards: 2,
       light: [
         [0, 'rgba(255,214,150,0.12)'],
         [0.5, 'rgba(255,214,150,0)'],
@@ -358,7 +361,48 @@ export const WORLDS: Record<WorldId, World> = {
       prints: 'rgba(150, 92, 56, 0.34)',
     },
     dust: [0xd8b48c, 0xc79c72, 0xe8ccaa],
-    life: { butterflies: { count: 0 }, sunSpots: true, fallingLeaves: false, visitors: false, lizards: 2, fluff: 5 },
-    touch: { kind: 'wobble', reach: 1, degrees: 3 },
+    life: { butterflies: { count: 0 }, sunSpots: true, fallingLeaves: false, visitors: false, fluff: 5 },
+    touch: { kind: 'wobble', reach: 1, degrees: 9 },
   },
 };
+
+/**
+ * The glade in a warmer dusk (?dusk=warm, dev server only): teal walls, a rosy
+ * path, plants that keep more of their own green. A function, so the build
+ * drops it with its only caller until one of the two dusks is chosen.
+ */
+export function warmDusk(cold: World): World {
+  return {
+    ...cold,
+    palette: { wallLight: '#3f6466', wallDark: '#2c4a52', path: '#f0d6d0', accent: '#ffd96b' },
+    board: {
+      ...cold.board,
+      base: ['#35575b', '#2c4a52'],
+      light: [
+        [0, 'rgba(255,196,150,0.16)'],
+        [0.5, 'rgba(190,120,140,0.05)'],
+        [1, 'rgba(40,20,56,0.18)'],
+      ],
+      stubRim: 'rgba(104, 66, 78, 0.4)',
+      edge: [{ grow: 0.035, color: 'rgba(24, 36, 48, 0.66)' }],
+      relief: { kind: 'raised', block: 'rgba(52, 30, 48, 0.42)', wall: 'rgba(60, 34, 50, 0.4)' },
+      path: '#f0d6d0',
+      wash: 'rgba(238, 208, 214, 0.6)',
+    },
+    grade: {
+      backdrop: [
+        { mode: 'color', stops: [[0, 'rgba(176,132,142,0)'], [0.24, 'rgba(176,132,142,0.5)'], [1, 'rgba(158,122,150,0.6)']] },
+        { mode: 'multiply', stops: [[0, 'rgba(255,238,226,0.6)'], [0.25, 'rgba(255,248,248,0.4)'], [1, 'rgba(250,242,248,0.4)']] },
+      ],
+      // Half of the cold dusk.
+      plants: [
+        { mode: 'color', stops: [[0, 'rgba(88,92,170,0.25)'], [1, 'rgba(78,78,166,0.33)']] },
+        { mode: 'multiply', stops: [[0, 'rgba(226,220,250,0.35)'], [1, 'rgba(190,182,238,0.4)']] },
+      ],
+      wall: [
+        { mode: 'color', stops: [[0, 'rgba(56,102,114,0.7)'], [1, 'rgba(56,102,114,0.7)']] },
+        { mode: 'multiply', stops: [[0, 'rgba(166,190,200,0.85)'], [1, 'rgba(166,190,200,0.85)']] },
+      ],
+    },
+  };
+}

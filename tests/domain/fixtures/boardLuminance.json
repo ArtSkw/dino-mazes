@@ -1,22 +1,27 @@
 {
   "jungle": {
-    "look": "b34c89656c208b70",
+    "look": "d26ed816a09c5e65",
     "wall": 44.7,
     "path": 84.2
   },
   "shallows": {
-    "look": "560bf9d911552709",
-    "wall": 56.1,
+    "look": "df9629cb32933ae9",
+    "wall": 55.2,
     "path": 92
   },
   "glade": {
-    "look": "e0337472d29e9b04",
-    "wall": 34.2,
+    "look": "30910212a6a6b74b",
+    "wall": 34.8,
     "path": 86.7
   },
   "gully": {
-    "look": "02c9f5429ea330e4",
+    "look": "354ae895840a9ae6",
     "wall": 49.9,
     "path": 90.9
+  },
+  "glade-warm": {
+    "look": "bd6ea046a0f4ca03",
+    "wall": 35,
+    "path": 83.1
   }
 }

@@ -635,7 +635,6 @@ export class GameScene extends Phaser.Scene {
     this.ambient.setWorld(world, this.flierKey(kit, world));
     this.rigs.release();
     this.followAmbient();
-    const open = kit.openGround(world.life.lizards ? art.backdrop : null);
     this.life = world.id === 'jungle' ? null : new kit.WorldLife({
       scene: this,
       vw: () => this.vw,
@@ -650,8 +649,7 @@ export class GameScene extends Phaser.Scene {
         if (!this.textures.exists(key)) this.textures.addCanvas(key, kit.stampPicture(world, art[role], kit.stampPx(px)));
         return key;
       },
-      openGround: (p) => open((p.x - this.bg.x) / this.bg.displayWidth + 0.5, (p.y - this.bg.y) / this.bg.displayHeight + 0.5),
-      depth: { ground: D.board - 1, wall: D.board + 1, glow: D.trail + 2, air: D.ambient },
+      depth: { wall: D.board + 1, glow: D.trail + 2, air: D.ambient },
     }, world);
   }
 

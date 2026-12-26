@@ -207,7 +207,7 @@ function lizard(): HTMLCanvasElement {
     g.shadowBlur = 7;
     g.shadowOffsetX = 3;
     g.shadowOffsetY = 6;
-    strokeLegs(13, line);
+    strokeLegs(16, line);
     body();
     g.fillStyle = line;
     g.fill();
@@ -246,6 +246,94 @@ function lizard(): HTMLCanvasElement {
   });
 }
 
+/** A dark gap in the rock, its mouth to the right; it sinks into the stones around it with a soft edge. */
+function burrow(): HTMLCanvasElement {
+  return sheet(128, 144, (g) => {
+    const gap = (grow: number): void => {
+      g.beginPath();
+      g.moveTo(26 - grow, 76);
+      g.bezierCurveTo(22 - grow, 40 - grow, 52, 20 - grow, 78, 24 - grow);
+      g.bezierCurveTo(98 + grow, 30 - grow, 106 + grow, 52, 104 + grow, 74);
+      g.bezierCurveTo(106 + grow, 98, 94 + grow, 118 + grow, 72, 120 + grow);
+      g.bezierCurveTo(46, 122 + grow, 28 - grow, 104 + grow, 26 - grow, 76);
+      g.closePath();
+    };
+    g.save();
+    g.shadowColor = 'rgba(70, 22, 10, 0.9)';
+    g.shadowBlur = 16;
+    g.fillStyle = '#6e3220';
+    gap(1);
+    g.fill();
+    g.restore();
+    const dark = g.createRadialGradient(56, 74, 8, 66, 72, 52);
+    dark.addColorStop(0, '#1b0905');
+    dark.addColorStop(0.65, '#2c1009');
+    dark.addColorStop(1, '#5a2716');
+    g.fillStyle = dark;
+    gap(-3);
+    g.fill();
+  });
+}
+
+/** A closed bud's width, as a share of its tuft: a good third of the open flower's area. */
+export const BUD_SIZE = 0.7;
+
+/** A closed poppy: petals folded to a point in a cup of leaves, lit from the top left, its warm colour kept low until the lantern comes. */
+function bud(): HTMLCanvasElement {
+  return sheet(96, 112, (g) => {
+    const leaf = (angle: number, length: number, color: string): void => {
+      g.save();
+      g.translate(48, 76);
+      g.rotate(angle);
+      g.beginPath();
+      g.moveTo(-8, 4);
+      g.quadraticCurveTo(-15, -length * 0.5, 0, -length);
+      g.quadraticCurveTo(15, -length * 0.5, 8, 4);
+      g.closePath();
+      g.fillStyle = color;
+      g.fill();
+      g.lineWidth = 2.2;
+      g.strokeStyle = '#28384f';
+      g.stroke();
+      g.restore();
+    };
+    leaf(-1.75, 38, '#587a8a');
+    leaf(1.75, 38, '#4b6c7e');
+    const petals = g.createLinearGradient(24, 24, 72, 84);
+    petals.addColorStop(0, '#ffdf9c');
+    petals.addColorStop(0.45, '#eeb066');
+    petals.addColorStop(1, '#a9605a');
+    g.beginPath();
+    g.moveTo(50, 8);
+    g.bezierCurveTo(76, 30, 80, 62, 66, 78);
+    g.bezierCurveTo(58, 88, 38, 88, 30, 78);
+    g.bezierCurveTo(16, 62, 22, 30, 50, 8);
+    g.closePath();
+    g.fillStyle = petals;
+    g.fill();
+    g.lineWidth = 3;
+    g.strokeStyle = '#6a3c50';
+    g.stroke();
+    // The outer petal wraps over the inner one.
+    g.lineCap = 'round';
+    g.lineWidth = 3;
+    g.strokeStyle = 'rgba(120, 62, 66, 0.8)';
+    g.beginPath();
+    g.moveTo(50, 10);
+    g.bezierCurveTo(38, 34, 40, 60, 58, 80);
+    g.stroke();
+    g.lineWidth = 2;
+    g.strokeStyle = 'rgba(120, 62, 66, 0.45)';
+    g.beginPath();
+    g.moveTo(54, 18);
+    g.bezierCurveTo(66, 38, 68, 56, 62, 72);
+    g.stroke();
+    leaf(-0.95, 36, '#6f94a0');
+    leaf(0.95, 36, '#5a7e8e');
+    leaf(0, 24, '#658a98');
+  });
+}
+
 /** Texture keys of the creatures, made once when a world first needs them. */
 export const SPRITES = {
   'life-dragonfly': dragonflyBody,
@@ -254,5 +342,7 @@ export const SPRITES = {
   'life-fish-tail': fishTail,
   'life-firefly': firefly,
   'life-lizard': lizard,
+  'life-burrow': burrow,
+  'life-bud': bud,
 } as const;
 export type SpriteKey = keyof typeof SPRITES;

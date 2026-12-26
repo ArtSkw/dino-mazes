@@ -127,23 +127,6 @@ export function mothPicture(butterfly: ArtImage): HTMLCanvasElement {
   return c;
 }
 
-/** Where the backdrop is open ground (its pale colour), in shares of its width and height: nothing basks on a painted plant. */
-export function openGround(backdrop: ArtImage | null | undefined): (x: number, y: number) => boolean {
-  const w = 96;
-  const h = 64;
-  const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
-  const g = c.getContext('2d', { willReadFrequently: true });
-  if (!g || !backdrop) return () => true;
-  g.drawImage(backdrop, 0, 0, w, h);
-  const { data } = g.getImageData(0, 0, w, h);
-  return (x, y) => {
-    const i = (Math.min(h - 1, Math.max(0, Math.floor(y * h))) * w + Math.min(w - 1, Math.max(0, Math.floor(x * w)))) * 4;
-    return (data[i] ?? 0) > 215 && (data[i + 1] ?? 0) > 170 && (data[i + 2] ?? 0) > 110;
-  };
-}
-
 function scaled(img: ArtImage, width: number): HTMLCanvasElement {
   const c = document.createElement('canvas');
   c.width = width;

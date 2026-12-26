@@ -100,17 +100,24 @@ test.describe('worlds behind ?world= (dev server only)', () => {
 
   test('path and wall as painted: measured for the unit test (UPDATE_LUMINANCE=1 writes them)', async ({ page, browserName }) => {
     test.skip(browserName !== 'chromium', 'one browser measures');
-    await page.goto('?test');
-    await settled(page, 'welcome');
     const measured: Record<string, Luminance> = {};
-    for (const id of WORLD_ORDER) {
+    const looks = [...WORLD_ORDER, 'glade-warm'] as const;
+    for (const look of looks) {
+      const id = look === 'glade-warm' ? 'glade' : look;
+      if (look === 'jungle' || look === 'glade-warm') {
+        await page.goto(look === 'glade-warm' ? '?test&dusk=warm' : '?test');
+        await settled(page, 'welcome');
+      }
       const { wall, path, world } = await page.evaluate(
         async (id) => {
-          const load = (m: string): Promise<never> => import(/* @vite-ignore */ m) as Promise<never>;
+          // The copy the game itself runs on: a server that saw edits serves them under stamped addresses.
+          const used = performance.getEntriesByType('resource').map((e) => e.name);
+          const load = (m: string): Promise<never> => import(/* @vite-ignore */ used.find((u) => new URL(u).pathname.endsWith(m)) ?? m) as Promise<never>;
           const { paintBoard, wallRoom } = (await load('/src/game/boardPainter.ts')) as typeof import('../../src/game/boardPainter');
           const { loadWorldArt } = (await load('/src/game/worldArt.ts')) as typeof import('../../src/game/worldArt');
           const { generateMaze, profileFor } = (await load('/src/domain/maze.ts')) as typeof import('../../src/domain/maze');
           const { WORLDS } = (await load('/src/game/worlds.ts')) as typeof import('../../src/game/worlds');
+          const { BUD_SIZE, SPRITES } = (await load('/src/game/worldSprites.ts')) as typeof import('../../src/game/worldSprites');
           const world = WORLDS[id];
           const maze = generateMaze('luminance', profileFor('expert', { cols: 9, rows: 9 }));
           const art = await loadWorldArt(id);
@@ -125,6 +132,11 @@ test.describe('worlds behind ?world= (dev server only)', () => {
             g.translate((l.x - painted.origin.x) * painted.scale, (l.y - painted.origin.y) * painted.scale);
             g.rotate(l.turn);
             g.drawImage(img, -w / 2, (-w * img.height) / img.width / 2, w, (w * img.height) / img.width);
+            if (l.opens) {
+              const bud = SPRITES['life-bud']();
+              const b = w * BUD_SIZE;
+              g.drawImage(bud, -b / 2, (-b * bud.height) / bud.width / 2, b, (b * bud.height) / bud.width);
+            }
             g.restore();
           }
           const { data, width, height } = g.getImageData(0, 0, painted.canvas.width, painted.canvas.height);
@@ -148,13 +160,13 @@ test.describe('worlds behind ?world= (dev server only)', () => {
         },
         id,
       );
-      measured[id] = { look: lookHash(world), wall: Math.round(wall * 10) / 10, path: Math.round(path * 10) / 10 };
-      expect(path - wall, id).toBeGreaterThanOrEqual(35);
+      measured[look] = { look: lookHash(world), wall: Math.round(wall * 10) / 10, path: Math.round(path * 10) / 10 };
+      expect(path - wall, look).toBeGreaterThanOrEqual(35);
     }
     console.info(JSON.stringify(measured));
     if (process.env.UPDATE_LUMINANCE) writeFileSync(LUMINANCE_FILE, `${JSON.stringify(measured, null, 2)}\n`);
     const kept = JSON.parse(readFileSync(LUMINANCE_FILE, 'utf8')) as Record<string, Luminance>;
-    for (const id of WORLD_ORDER) {
+    for (const id of looks) {
       expect(kept[id]?.look, id).toBe(measured[id]!.look);
       expect(Math.abs(kept[id]!.wall - measured[id]!.wall), id).toBeLessThan(1);
       expect(Math.abs(kept[id]!.path - measured[id]!.path), id).toBeLessThan(1);
