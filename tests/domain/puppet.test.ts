@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { generateMaze, nodeNeighbors, profileFor } from '../../src/domain/maze';
 import { TrailEngine } from '../../src/domain/trail';
 import { ASSETS } from '../../src/game/assets';
-import { bendPoint, LIMIT, lookAt, Motor, press, PUPPET, REST, watchTrail, type Pose, type Rig } from '../../src/game/puppet';
+import { amplify, bendPoint, LIMIT, lookAt, Motor, press, PUPPET, REST, watchTrail, type Pose, type Rig } from '../../src/game/puppet';
 import type { Layout } from '../../src/platform/layout';
 import { centerlinePath } from './helpers';
 
@@ -242,5 +242,11 @@ describe('puppet files', () => {
       // Painted, not an empty stand-in.
       expect(f!.spriteSourceSize.h, name).toBeGreaterThan(corner.frameHeight * 0.9);
     }
+  });
+});
+
+describe('the stronger version', () => {
+  it('rests on the same painted plate', () => {
+    expect(amplify({ ...REST })).toEqual(REST);
   });
 });

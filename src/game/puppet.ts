@@ -23,8 +23,10 @@ import type { Eyes } from './actorTiming';
 import { ASSETS } from './assets';
 
 /** The friend shown as a puppet, or null (always null in production). */
-export const PUPPET: CharacterId | null =
-  import.meta.env.DEV && typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('puppet') === 'bill' ? 'bill' : null;
+const SWITCH = import.meta.env.DEV && typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('puppet') : null;
+export const PUPPET: CharacterId | null = SWITCH === 'bill' || SWITCH === 'strong' ? 'bill' : null;
+/** `?puppet=strong`: the same motion drawn larger, for the author to compare; the loser goes. */
+const STRONG = SWITCH === 'strong';
 
 // The puppet's layers load in place of the painted idle frames, under the same key, so
 // loading and releasing stay as they are (characterTextures.ts) and nothing is held twice.
@@ -123,6 +125,17 @@ export function bendPoint(rig: Rig, p: Pose, x: number, y: number): Point {
   const d = (x - rig.spine.x) * c.width;
   return { x: c.x + d * c.cos, y: c.y + d * c.sin };
 }
+
+/** A pose drawn larger: neck and head 1.6×, irises 1.75×, length 1.3×. Rest stays rest. */
+export const amplify = (p: Pose): Pose => ({
+  ...p,
+  low: p.low * 1.6,
+  high: p.high * 1.6,
+  head: p.head * 1.6,
+  stretch: p.stretch * 1.3,
+  eyeX: p.eyeX * 1.75,
+  eyeY: p.eyeY * 1.75,
+});
 
 // ---------------------------------------------------------------------------
 // Motion
@@ -491,7 +504,7 @@ export class Puppet {
       }
       m.step(dtMs / 1000);
     }
-    this.draw(m.pose);
+    this.draw(STRONG ? amplify(m.pose) : m.pose);
   }
 
   destroy(): void {
