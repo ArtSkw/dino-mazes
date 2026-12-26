@@ -282,19 +282,23 @@ class WallLayer {
   private swim(f: Fish, now: number, dt: number, tip: Point | null): void {
     const L = this.lattice;
     if (!L) return;
-    // The line draws them along: they take the water beside it.
-    const chase = tip && Math.hypot(tip.x - f.at.x, tip.y - f.at.y) < 4.5 ? L.nearest(tip) : -1;
-    if (chase >= 0 && chase !== f.from && f.way[f.way.length - 1] !== chase) {
+    // The line draws them along: each takes the water beside it that is the shortest swim, and stays while the line does.
+    const beside = tip && Math.hypot(tip.x - f.at.x, tip.y - f.at.y) < 6 ? L.around(tip) : [];
+    if (beside.length && !beside.includes(f.way[f.way.length - 1] ?? f.from)) {
       // Half way along a channel it first swims to its end: straight to the new point would be across the sand.
       const ahead = f.way[0];
-      f.way = ahead === undefined ? L.route(f.from, chase) : [ahead, ...L.route(ahead, chase)];
+      const start = ahead ?? f.from;
+      const ways = beside.map((n) => ({ n, way: L.route(start, n) })).filter(({ n, way }) => way.length || n === start);
+      const best = ways.sort((a, b) => a.way.length - b.way.length)[0];
+      if (best) f.way = ahead === undefined ? best.way : [ahead, ...best.way];
     }
-    if (!f.way.length && now > f.restUntil) {
+    const drawn = beside.includes(f.way[f.way.length - 1] ?? f.from);
+    if (!f.way.length && !drawn && now > f.restUntil) {
       const next = L.wander(f.from, f.heading);
       if (next >= 0) f.way = [next];
       if (Math.random() < 0.3) f.restUntil = now + rand(600, 2200);
     }
-    const want = f.way.length ? (chase >= 0 ? 1.9 : now < f.restUntil ? 0.1 : 0.42) : 0;
+    const want = f.way.length ? (drawn ? 2.1 : now < f.restUntil ? 0.1 : 0.42) : 0;
     f.speed += (want - f.speed) * ease(dt, want > f.speed ? 0.18 : 0.6);
     const goal = L.nodes[f.way[0] ?? f.from] as Point;
     const dx = goal.x - f.at.x;
@@ -437,17 +441,13 @@ class WallLattice {
     }
   }
 
-  nearest(p: Point): number {
-    let best = -1;
-    let d = Infinity;
+  /** The corners of the cell this point is in: the water on every side of it. */
+  around(p: Point): number[] {
+    const near: number[] = [];
     this.nodes.forEach((n, i) => {
-      const q = Math.hypot(n.x - p.x, n.y - p.y);
-      if (q < d && this.next[i]?.length) {
-        d = q;
-        best = i;
-      }
+      if (Math.hypot(n.x - p.x, n.y - p.y) < 0.95 && this.next[i]?.length) near.push(i);
     });
-    return best;
+    return near;
   }
 
   /** The way from one point to another (breadth first), or as far as the water goes. */
