@@ -892,6 +892,8 @@ test.describe('living treasures (14 October 2026)', () => {
     const art = (): Promise<string[]> => state(page, 'd.game.textures.getTextureKeys().filter((k) => /^(tr|rig)-/.test(k)).sort()');
     expect(await art()).toEqual(['rig-shared']);
     await startQuest(page);
+    // The first maze's own art first: what lands after its maze has gone is kept until the next change.
+    await expect.poll(async () => (await rigState(page)).rig, { timeout: 10_000 }).toBe(true);
     for (const id of ['watermelon', 'stone', 'watermelon', 'gigaflower']) {
       await host(page, id, `giganto-${id}`);
       await expect.poll(async () => (await rigState(page)).rig, { timeout: 10_000 }).toBe(true);
