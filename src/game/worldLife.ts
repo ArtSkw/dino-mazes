@@ -592,6 +592,8 @@ interface Roamer {
   update(now: number, dt: number, tip: Tip | null, tipOnScreen: Point | null): void;
   /** The board or the screen changed: find a new place. */
   settle(): void;
+  /** The curtains part on this world: show that it lives. */
+  greet(now: number): void;
   destroy(): void;
 }
 
@@ -627,6 +629,11 @@ export class WorldLife {
   /** The line's end (cells); null when it is cleared. `moved`: the child is drawing it now. */
   line(at: Point | null, moved: boolean): void {
     this.tip = at ? { at, movedAt: moved ? this.host.scene.time.now : (this.tip?.movedAt ?? -Infinity) } : null;
+  }
+
+  /** The view opens: everything around the board is on the move while the child looks. */
+  greet(): void {
+    for (const r of this.roamers) r.greet(this.host.scene.time.now);
   }
 
   update(now: number): void {
@@ -706,10 +713,13 @@ class Dragonfly implements Roamer {
   private leaveAt = 0;
   private heading = 0;
   private shown = false;
+  private across = false;
+  private readonly i: number;
   private readonly phase = rand(0, TAU);
 
   constructor(host: LifeHost, i: number) {
     this.host = host;
+    this.i = i;
     const s = host.scene;
     this.wings = s.add.image(18, 0, creature(s, 'life-dragonfly-wings'));
     this.box = s.add.container(-200, -200, [this.wings, s.add.image(0, 0, creature(s, 'life-dragonfly'))]).setDepth(host.depth.air).setVisible(false);
@@ -718,6 +728,12 @@ class Dragonfly implements Roamer {
 
   settle(): void {
     this.leaveAt = Math.min(this.leaveAt, this.host.scene.time.now + rand(100, 900));
+  }
+
+  /** Right across the view, one after another, and on again soon. */
+  greet(now: number): void {
+    this.across = true;
+    this.leaveAt = now + 420 + this.i * 330;
   }
 
   update(now: number, dt: number): void {
@@ -743,9 +759,13 @@ class Dragonfly implements Roamer {
   }
 
   private dart(now: number, size: number): void {
-    this.leaveAt = now + rand(1800, 4600);
+    const across = this.across;
+    this.across = false;
+    this.leaveAt = now + (across ? rand(900, 1300) : rand(1800, 4600));
     const near = this.shown ? { x: this.box.x, y: this.box.y } : null;
-    const p = freeSpot(this.host, size * 0.6, (q) => !near || Math.hypot(q.x - near.x, q.y - near.y) > 70);
+    const vw = this.host.vw();
+    const right = near ? near.x < vw / 2 : this.i % 2 === 0;
+    const p = freeSpot(this.host, size * 0.6, (q) => (across ? (right ? q.x > vw * 0.62 : q.x < vw * 0.38) && q.y < this.host.vh() * 0.7 : !near || Math.hypot(q.x - near.x, q.y - near.y) > 70));
     if (!p) {
       // No room beside this board (a phone): it is somewhere else for now.
       this.box.setVisible(false);
@@ -753,7 +773,7 @@ class Dragonfly implements Roamer {
       return;
     }
     // The first time it comes in from the nearer side of the screen.
-    this.from = near ?? { x: p.x < this.host.vw() / 2 ? -60 : this.host.vw() + 60, y: p.y - 40 };
+    this.from = near ?? { x: p.x < vw / 2 !== across ? -60 : vw + 60, y: p.y + (across ? 120 : -40) };
     this.to = p;
     this.t0 = now;
     this.ms = Phaser.Math.Clamp(Math.hypot(p.x - this.from.x, p.y - this.from.y) * 1.7, 260, 820);
@@ -776,6 +796,8 @@ class Firefly implements Roamer {
   private home: Point | null = null;
   private readonly phase = rand(0, TAU);
   private readonly rate = rand(0.55, 0.95);
+  /** 1 as the curtains part, fading: how brightly it answers. */
+  private flare = 0;
 
   constructor(host: LifeHost, i: number) {
     this.host = host;
@@ -788,6 +810,12 @@ class Firefly implements Roamer {
   settle(): void {
     this.home = null;
     if (this.i === 0) Firefly.wake = [];
+  }
+
+  /** They light up together and spread out from the middle. */
+  greet(): void {
+    this.flare = 1;
+    this.img.setPosition(this.host.vw() * rand(0.38, 0.62), this.host.vh() * rand(0.4, 0.66));
   }
 
   update(now: number, dt: number, tip: Tip | null, at: Point | null): void {
@@ -817,9 +845,10 @@ class Firefly implements Roamer {
     this.img.setPosition(this.img.x + (x - this.img.x) * k, this.img.y + (y - this.img.y) * k);
     // A slow glow of its own, never quite dark while it follows.
     const pulse = 0.5 + 0.5 * Math.sin(t * this.rate * 2.6 + this.phase * 3);
-    const want = following ? 0.72 + 0.28 * pulse : 0.18 + 0.82 * pulse * pulse;
+    this.flare *= Math.exp(-dt / 1.6);
+    const want = Math.max(this.flare, following ? 0.72 + 0.28 * pulse : 0.18 + 0.82 * pulse * pulse);
     this.img.setAlpha(this.img.alpha + (want - this.img.alpha) * ease(dt, 0.2));
-    const size = Phaser.Math.Clamp(Math.min(this.host.vw(), this.host.vh()) * 0.05, 26, 44) * (0.8 + (this.i % 4) * 0.1);
+    const size = Phaser.Math.Clamp(Math.min(this.host.vw(), this.host.vh()) * 0.05, 26, 44) * (0.8 + (this.i % 4) * 0.1) * (1 + 1.1 * this.flare);
     this.img.setDisplaySize(size, size);
   }
 
@@ -837,6 +866,7 @@ class Fluff implements Roamer {
   private readonly speed = rand(9, 17);
   private readonly phase = rand(0, TAU);
   private readonly size = rand(0.8, 1.2);
+  private gust = 0;
 
   constructor(host: LifeHost, i: number, of: number) {
     this.host = host;
@@ -850,12 +880,19 @@ class Fluff implements Roamer {
 
   settle(): void {}
 
+  /** The air the curtains push sends it on its way. */
+  greet(): void {
+    this.gust = 1;
+  }
+
   update(now: number, dt: number): void {
     const img = this.img;
     if (!img) return;
     img.setVisible(!this.host.reduced());
     const t = now / 1000 + this.phase;
-    this.x += this.speed * (1 + 0.6 * Math.sin(t * 0.31)) * dt;
+    this.gust *= Math.exp(-dt / 0.9);
+    this.x += this.speed * (1 + 0.6 * Math.sin(t * 0.31) + 14 * this.gust) * dt;
+    this.y -= 46 * this.gust * dt;
     if (this.x > this.host.vw() + 40) {
       this.x = -40;
       this.y = rand(0.08, 0.8) * this.host.vh();

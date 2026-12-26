@@ -83,7 +83,7 @@ export interface AppState {
   /** The world on screen. The welcome screen is always the jungle; it changes only behind closed curtains. */
   world: WorldId;
   /** On the way to another world: the leaf curtains are shut or closing, input rests. `giant`: Giganto's maze ended the last one. */
-  travel: { to: WorldId; giant: boolean } | null;
+  travel: { to: WorldId; giant: boolean; arriving?: true } | null;
 }
 
 export type GameEvent =
@@ -91,6 +91,8 @@ export type GameEvent =
   | { type: 'maze' }
   /** Close the curtains on the way to `state.travel.to`; the renderer calls `arrive()` behind them. */
   | { type: 'travel' }
+  /** A tap while the new place is still empty: the friend and the quest come at once. */
+  | { type: 'arrival-skip' }
   | { type: 'trail' }
   | { type: 'trail-reset' }
   | { type: 'drawing-start' }
@@ -342,13 +344,17 @@ export class Controller {
     const go = this.onArrival;
     if (!travel || !go) return;
     this.onArrival = null;
-    if (there) this.state = { ...this.state, world: travel.to };
+    this.state = { ...this.state, world: there ? travel.to : this.state.world, travel: { ...travel, arriving: true } };
     go();
   }
 
-  /** The curtains part: input is back. */
+  /** Arrived: input is back, and with it the quest card (it stays away while `travel.arriving`). */
   endTravel(): void {
     if (this.state.travel) this.set({ travel: null });
+  }
+
+  skipArrival(): void {
+    if (this.state.travel?.arriving) this.emit({ type: 'arrival-skip' });
   }
 
   /** The world the child may walk into next from here, if it is another one (its pictures can be fetched ahead). */

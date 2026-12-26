@@ -995,12 +995,35 @@ button:focus-visible,
 .travel-shadow {
   position: absolute;
   left: 0;
-  top: 34%;
-  width: 78vw;
-  height: 74%;
-  border-radius: 50%;
-  background: radial-gradient(closest-side, rgba(14, 34, 12, 0.62), rgba(14, 34, 12, 0.4) 55%, rgba(14, 34, 12, 0));
+  bottom: -5%;
+  width: auto;
+  height: min(66%, 100vw);
+  max-width: none;
   pointer-events: none;
+}
+
+.travel-shadow.across {
+  --shade: 0.3;
+}
+
+/* Upright, the leaves cover everything: only the shadow on them is seen. */
+@media (orientation: portrait) {
+  .travel-shadow {
+    height: min(66%, 130vw);
+  }
+
+  .travel-shadow.across {
+    --shade: 0.62;
+  }
+}
+
+/* A step swings the leaves about their stems, at the outer edge. */
+.curtains.travel .curtain.left .layer {
+  transform-origin: 0 60%;
+}
+
+.curtains.travel .curtain.right .layer {
+  transform-origin: 100% 60%;
 }
 
 /* Pollen motes drifting up in the light. */

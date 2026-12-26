@@ -19,7 +19,7 @@ type Dino = {
     closeOverlay(): void;
   };
   store: { get(): { totalCompleted: number; gigantoCompleted: number } };
-  game: { scene: { getScene(key: string): { textures: { getTextureKeys(): string[] }; life: { counts: Record<string, number> } | null } } };
+  game: { scene: { getScene(key: string): { textures: { getTextureKeys(): string[] }; life: { counts: Record<string, number> } | null; stageEmpty: boolean } } };
 };
 declare global {
   interface Window {
@@ -88,6 +88,87 @@ test.describe('worlds behind ?world= (dev server only)', () => {
       expect(errors).toEqual([]);
     });
   }
+
+  test('a new world opens empty: the friend, then the quest, and "Szukajmy!" works from its first moment', async ({ page }) => {
+    await page.goto('?test&world=shallows');
+    await settled(page, 'welcome');
+    // Every frame of the passage: what the child can see, and when.
+    await page.evaluate(() => {
+      const seen: Record<string, number> = {};
+      const mark = (k: string, v: unknown): void => {
+        if (v && !(k in seen)) seen[k] = performance.now();
+      };
+      const curtains = document.querySelector<HTMLElement>('.curtains')!;
+      const card = document.querySelector<HTMLElement>('.intro')!;
+      const frame = (): void => {
+        const { state } = window.__dino.ctrl;
+        const scene = window.__dino.game.scene.getScene('game');
+        const arriving = (state.travel as { arriving?: true } | null)?.arriving;
+        if (state.screen === 'intro' && !card.hidden && !curtains.hidden && !curtains.classList.contains('open')) mark('cardUnderCurtains', true);
+        mark('parted', arriving && seen['parting'] && curtains.hidden);
+        mark('parting', arriving && curtains.classList.contains('open'));
+        mark('friend', seen['parted'] && !scene.stageEmpty);
+        mark('card', state.screen === 'intro' && !card.hidden);
+        if (seen['card'] && !seen['clicked']) {
+          mark('clicked', true);
+          card.querySelector<HTMLButtonElement>('.btn-go')!.click();
+          mark('play', window.__dino.ctrl.state.screen === 'play');
+        }
+        if (!seen['play']) requestAnimationFrame(frame);
+      };
+      requestAnimationFrame(frame);
+      (window as unknown as { __seen: typeof seen }).__seen = seen;
+    });
+    await page.getByRole('button', { name: 'Graj' }).click({ force: true });
+    await settled(page, 'play');
+    const seen = await page.evaluate(() => (window as unknown as { __seen: Record<string, number> }).__seen);
+    expect(seen['cardUnderCurtains']).toBeUndefined();
+    expect(seen['friend']! - seen['parted']!, 'a moment with nobody there').toBeGreaterThan(300);
+    expect(seen['card']! - seen['friend']!, 'the card follows the friend').toBeGreaterThan(250);
+    expect(seen['play'], 'the first click on it counts').toBeDefined();
+    await solve(page);
+    await settled(page, 'reward');
+  });
+
+  test('a tap on the empty place brings the friend and the quest at once', async ({ page }) => {
+    await page.goto('?test&world=gully');
+    await settled(page, 'welcome');
+    await page.getByRole('button', { name: 'Graj' }).click({ force: true });
+    await page.waitForFunction(() => (window.__dino.ctrl.state.travel as { arriving?: true } | null)?.arriving && document.querySelector<HTMLElement>('.curtains')!.hidden && window.__dino.game.scene.getScene('game').stageEmpty);
+    await expect(page.locator('.intro')).toBeHidden();
+    const came = await page.evaluate(async () => {
+      const from = performance.now();
+      document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+      while (document.querySelector<HTMLElement>('.intro')!.hidden) await new Promise(requestAnimationFrame);
+      return { ms: performance.now() - from, travel: window.__dino.ctrl.state.travel, empty: window.__dino.game.scene.getScene('game').stageEmpty };
+    });
+    expect(came.ms).toBeLessThan(200);
+    expect(came).toMatchObject({ travel: null, empty: false });
+    await page.getByRole('button', { name: 'Szukajmy' }).click({ force: true });
+    await settled(page, 'play');
+  });
+
+  test('gully: the lizard by the way dashes off, looks out and comes back', async ({ page }) => {
+    await page.goto('?test&world=gully');
+    await settled(page, 'welcome');
+    await page.getByRole('button', { name: 'Graj' }).click({ force: true });
+    await settled(page, 'intro');
+    await page.getByRole('button', { name: 'Szukajmy' }).click({ force: true });
+    await settled(page, 'play');
+    // The line comes up to it and stops there, as far as the lizard knows.
+    const states = await page.evaluate(async () => {
+      const { life } = window.__dino.game.scene.getScene('game') as unknown as { life: { line(at: Pt, moved: boolean): void; layers: Array<{ lizards: Array<{ run: { home: Pt } }> }>; counts: { lizards: string[] } } };
+      const list: string[] = [life.counts.lizards[0]!];
+      const from = performance.now();
+      while (performance.now() - from < 12_000 && !(list.length > 1 && list.at(-1) === 'bask')) {
+        if (list.length === 1) life.line(life.layers[0]!.lizards[0]!.run.home, true);
+        await new Promise(requestAnimationFrame);
+        if (life.counts.lizards[0] !== list.at(-1)) list.push(life.counts.lizards[0]!);
+      }
+      return list;
+    });
+    expect(states).toEqual(['bask', 'dash', 'hidden', 'peek', 'back', 'bask']);
+  });
 
   test('without the switch the game stays in the jungle', async ({ page }) => {
     await page.goto('?test');

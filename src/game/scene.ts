@@ -47,7 +47,8 @@ export interface UiBridge {
   /** The leaf curtains between two worlds: their pictures, their moves, Giganto's footsteps behind them. */
   prepareCurtains(): Promise<void>;
   travelCurtains(step: 'close' | 'wait' | 'open', ms: number): void;
-  travelFootstep(k: number, shadow: boolean): void;
+  travelFootstep(k: number, side: 'left' | 'right'): void;
+  travelShadow(outline: HTMLCanvasElement | null, start: number, end: number): void;
 }
 
 const D = {
@@ -65,6 +66,9 @@ const D = {
   foreground: 55,
   fly: 60,
 } as const;
+
+/** Giganto's outline comes in this long before his first step lands. */
+const STEP_LEAD = 260;
 
 /** Trailer art (docs/TRAILER_POLISH.md §4b), present once exported into the manifest. */
 interface TrailerArt {
@@ -139,6 +143,10 @@ export class GameScene extends Phaser.Scene {
   private castLeaving: CharacterActor[] = [];
   /** When the leaving cast is gone, and how to drop it at once (a resize). */
   private castGoneAt = 0;
+  /** The curtains have parted on a new world and nobody is there yet: the friend waits below the edge. */
+  private stageEmpty = false;
+  /** Cuts that moment short. */
+  private skipHold: (() => void) | null = null;
   private dropLeavingCast: (() => void) | null = null;
   private castPlants: Phaser.GameObjects.Image[] = [];
   private hand!: Phaser.GameObjects.Image;
@@ -388,6 +396,9 @@ export class GameScene extends Phaser.Scene {
         this.scheduleRelease(6000);
         break;
       }
+      case 'arrival-skip':
+        this.skipHold?.();
+        break;
       case 'opening-skip':
         this.opening?.skip();
         break;
@@ -562,7 +573,7 @@ export class GameScene extends Phaser.Scene {
     if (!t) return;
     const pictures = this.loadKit().then((kit) => kit?.loadWorldArt(t.to));
     const giant = t.giant && !this.reduced;
-    const [shut, openAfter, part] = this.reduced ? [200, 260, 300] : giant ? [600, 1300, 900] : [450, 620, 700];
+    const [shut, openAfter, part, hold, gap] = this.reduced ? [200, 260, 300, 500, 200] : giant ? [560, 1240, 740, 800, 400] : [450, 620, 700, 500, 400];
     // On the real clock, like the curtains (CSS): the scene's own falls behind in the frame that paints the board.
     const later = (ms: number, fn: () => void): number => window.setTimeout(fn, ms);
     const wait = (ms: number): Promise<void> => new Promise((resolve) => later(ms, resolve));
@@ -571,13 +582,15 @@ export class GameScene extends Phaser.Scene {
       this.ui.travelCurtains('close', shut);
       this.ctrl.sfx('curtains', giant ? 1 : 0.6);
       if (giant) {
+        // His first step lands on the left as the leaves meet, the second on the right.
+        this.ui.travelShadow(this.gigantoOutline(), shut - STEP_LEAD, openAfter + 160);
         later(shut, () => {
           this.ctrl.sfx('bum-far');
-          this.ui.travelFootstep(1, true);
+          this.ui.travelFootstep(1, 'left');
         });
-        later(shut + 500, () => {
-          this.ctrl.sfx('bum-far', 0.6);
-          this.ui.travelFootstep(0.6, false);
+        later(shut + 420, () => {
+          this.ctrl.sfx('bum-far', 0.7);
+          this.ui.travelFootstep(0.8, 'right');
         });
       }
       const slow = later(1500, () => this.ui.travelCurtains('wait', 0));
@@ -592,12 +605,60 @@ export class GameScene extends Phaser.Scene {
         this.stageFreeAt = this.time.now + open + part;
         this.castGoneAt = this.time.now + open + (this.reduced ? 0 : 100);
         this.ctrl.arrive(!!art);
+        const quest = this.ctrl.state.screen === 'intro';
+        this.stageEmpty = quest;
         later(open - (performance.now() - paintedAt), () => {
           this.ui.travelCurtains('open', part);
-          this.ctrl.endTravel();
+          if (quest) this.holdStage(part, art ? hold : 0, gap);
+          else this.ctrl.endTravel();
         });
       });
     });
+  }
+
+  /**
+   * The curtains part on the new place with nobody in it: `hold` ms to look at
+   * it, then the friend rises, and `gap` ms later the quest card comes. A tap
+   * brings both at once (never under the parting leaves).
+   */
+  private holdStage(part: number, hold: number, gap: number): void {
+    const clearAt = performance.now() + part;
+    this.life?.greet();
+    const friend = (): void => {
+      if (!this.stageEmpty) return;
+      this.stageEmpty = false;
+      if (this.companion) this.introEntrance(this.companion);
+    };
+    const card = (): void => {
+      this.skipHold = null;
+      friend();
+      this.ctrl.endTravel();
+    };
+    const timers = [window.setTimeout(friend, part + hold), window.setTimeout(card, part + hold + gap)];
+    this.skipHold = () => {
+      this.skipHold = null;
+      timers.forEach((t) => window.clearTimeout(t));
+      window.setTimeout(card, Math.max(0, clearAt - performance.now()));
+    };
+  }
+
+  /** Giganto's outline for his shadow: the host's own picture in one dark green, small, so it falls soft. */
+  private gigantoOutline(): HTMLCanvasElement | null {
+    const key = atlasKey('giganto', 'idle');
+    if (!this.textures.exists(key)) return null;
+    const f = this.textures.getFrame(key, this.textures.get(key).getFrameNames()[0]);
+    const k = 220 / f.realHeight;
+    const c = document.createElement('canvas');
+    c.width = Math.round(f.realWidth * k);
+    c.height = 220;
+    const g = c.getContext('2d');
+    if (!g) return null;
+    g.drawImage(f.source.image as CanvasImageSource, f.cutX, f.cutY, f.cutWidth, f.cutHeight, f.x * k, f.y * k, f.cutWidth * k, f.cutHeight * k);
+    // Not quite flat: his comb, jaw and brow just show, as against the light.
+    g.globalCompositeOperation = 'source-atop';
+    g.fillStyle = 'rgba(16, 44, 24, 0.9)';
+    g.fillRect(0, 0, c.width, c.height);
+    return c;
   }
 
   private async loadKit(): Promise<WorldKit | null> {
@@ -1532,6 +1593,8 @@ export class GameScene extends Phaser.Scene {
     const wait = Math.max(0, this.stageFreeAt - this.time.now);
     this.companionMoving = true;
     this.placeCompanion(false);
+    // Below the edge until holdStage calls her.
+    if (this.stageEmpty) return;
     this.companionMoving = false;
     const arrival = this.riseCompanion(actor, this.companionPlants, wait);
     // Not forced: a solve in the meantime (a cheer, Giganto's stomp) outranks the hello wave.

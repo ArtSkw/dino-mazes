@@ -121,7 +121,10 @@ export class Ui implements UiBridge {
     this.ctrl = ctrl;
     this.build();
     ctrl.on((e) => this.onEvent(e));
+    // A new world with nobody in it yet: a tap anywhere goes on.
+    document.addEventListener('pointerdown', () => this.ctrl.skipArrival(), { capture: true });
     document.addEventListener('keydown', (e) => {
+      this.ctrl.skipArrival();
       if (this.ctrl.state.awaitingTap) {
         this.pressStart();
         return;
@@ -1055,24 +1058,55 @@ export class Ui implements UiBridge {
     }, ms + 60);
   }
 
-  /** Giganto passes behind the shut curtains: they tremble (`k` 0..1), and with the first step his shadow crosses them. */
-  travelFootstep(k: number, shadow: boolean): void {
-    for (const side of this.curtains.querySelectorAll<HTMLElement>('.curtain')) {
-      const x = 9 * k * (side.classList.contains('left') ? 1 : -1);
-      side.animate([{ translate: '0 0' }, { translate: `${x}px ${5 * k}px` }, { translate: `${-x * 0.7}px ${-3 * k}px` }, { translate: `${x * 0.3}px 0` }, { translate: '0 0' }], { duration: 200, easing: 'ease-in-out' });
+  /**
+   * One of Giganto's steps behind the shut curtains: the leaves answer it. The
+   * front ones on his side swing most, the far ones and the other side less and
+   * a moment later, like a knock running through a hedge.
+   */
+  travelFootstep(k: number, side: 'left' | 'right'): void {
+    const swing: ReadonlyArray<readonly [number, number]> = [[0, 0], [0.11, 1], [0.31, -0.6], [0.52, 0.34], [0.73, -0.16], [0.88, 0.06], [1, 0]];
+    for (const curtain of this.curtains.querySelectorAll<HTMLElement>('.curtain')) {
+      const left = curtain.classList.contains('left');
+      const near = left === (side === 'left');
+      const out = left ? -1 : 1;
+      for (const [name, amp, delay] of [['front-bottom', 1, 0], ['front-top', 0.85, 25], ['mid', 0.5, 50], ['back', 0.22, 75]] as const) {
+        const layer = curtain.querySelector<HTMLElement>(`.layer-${name}`);
+        const a = amp * k * (near ? 1 : 0.45);
+        layer?.animate(
+          swing.map(([offset, v]) => ({ offset, translate: `${(out * 22 * a * v).toFixed(1)}px ${(15 * a * v).toFixed(1)}px`, rotate: `${(out * 1.5 * a * v).toFixed(2)}deg`, easing: 'ease-in-out' })),
+          { duration: 700, delay: delay + (near ? 0 : 90), composite: 'add' },
+        );
+      }
     }
-    if (!shadow) return;
-    const s = h('div', { class: 'travel-shadow' });
-    this.curtains.append(s);
-    s.animate(
-      [
-        { translate: '-90vw 0', opacity: 0 },
-        { opacity: 1, offset: 0.35 },
-        { opacity: 1, offset: 0.65 },
-        { translate: '120vw 0', opacity: 0 },
-      ],
-      { duration: 1000, easing: 'cubic-bezier(0.4, 0.1, 0.6, 0.9)' },
-    ).onfinish = () => s.remove();
+  }
+
+  /** His shadow walks past, left to right: clear in the light between the leaves, faint across them. It is gone at `end`. */
+  travelShadow(outline: HTMLCanvasElement | null, start: number, end: number): void {
+    if (!outline) return;
+    for (const place of ['behind', 'across'] as const) {
+      const s = document.createElement('canvas');
+      s.className = `travel-shadow ${place}`;
+      s.width = outline.width;
+      s.height = outline.height;
+      s.getContext('2d')?.drawImage(outline, 0, 0);
+      if (place === 'behind') this.curtains.querySelector('.curtain-backing')?.after(s);
+      else this.curtains.append(s);
+      const shade = place === 'behind' ? 0.92 : getComputedStyle(s).getPropertyValue('--shade') || 0.3;
+      // Two strides, each landing heavily: he sinks a little as the foot comes down.
+      s.animate(
+        [
+          { offset: 0, opacity: 0, translate: 'calc(12vw - 50%) 3%', easing: 'ease-in-out' },
+          { offset: 0.12, opacity: shade },
+          { offset: 0.22, translate: 'calc(30vw - 50%) -1%', easing: 'ease-in' },
+          { offset: 0.32, translate: 'calc(36vw - 50%) 4%', easing: 'ease-in-out' },
+          { offset: 0.52, translate: 'calc(50vw - 50%) -1%', easing: 'ease-in' },
+          { offset: 0.68, translate: 'calc(58vw - 50%) 4%', easing: 'ease-in-out' },
+          { offset: 0.88, opacity: shade },
+          { offset: 1, opacity: 0, translate: 'calc(90vw - 50%) -1%' },
+        ],
+        { duration: end - start, delay: start, fill: 'both' },
+      ).onfinish = () => s.remove();
+    }
   }
 
   /** On a desktop the curtain layers follow the mouse a little, each at its own depth. */
@@ -1304,7 +1338,9 @@ export class Ui implements UiBridge {
     show(this.welcome, screen === 'welcome');
     this.playLabel.textContent = this.ctrl.tr(s.canContinue ? 'continue' : 'play');
     // The card sinks away (180 ms) as its treasure hops into the maze; it never just blinks out.
-    if (screen === 'intro') {
+    // On the way to another world the quest waits until the child has seen the place.
+    const arriving = !!s.travel?.arriving;
+    if (screen === 'intro' && !arriving) {
       window.clearTimeout(this.introLeaving);
       this.introLeaving = 0;
       this.intro.classList.remove('leaving');
@@ -1341,14 +1377,15 @@ export class Ui implements UiBridge {
       place(this.homeBtn, s.layout.home);
       this.homeBtn.style.setProperty('--btn', `${s.layout.cluster.size}px`);
     }
-    if (screen !== this.shownScreen) {
+    if (arriving && !inGame) this.hideBubble(true);
+    if (screen !== this.shownScreen && !(arriving && screen === 'intro')) {
       this.shownScreen = screen;
       // The quest card is read aloud once the friend has stepped on stage.
       if (screen === 'intro') {
         window.clearTimeout(this.narrateTimer);
         this.narrateTimer = window.setTimeout(() => {
           if (this.ctrl.state.screen === 'intro') this.ctrl.narrateQuest();
-        }, s.travel ? (s.travel.giant ? 2400 : 1700) : 900);
+        }, 900);
       }
       if (!inGame) this.hideBubble(true);
     }
