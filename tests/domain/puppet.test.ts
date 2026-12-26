@@ -4,10 +4,11 @@ import { generateMaze, nodeNeighbors, profileFor } from '../../src/domain/maze';
 import { TrailEngine } from '../../src/domain/trail';
 import type { CharacterId } from '../../src/domain/types';
 import { CharacterActor } from '../../src/game/actor';
-import { LEAD_IN } from '../../src/game/actorTiming';
+import { chartDuration, LEAD_IN } from '../../src/game/actorTiming';
 import { ASSETS } from '../../src/game/assets';
 import { CharacterTextures } from '../../src/game/characterTextures';
-import { bendPoint, BLINK_GAP, lookAt, Motor, MOVES, oneBlink, press, PUPPETS, REST, sectionAt, watchTrail, type Moves, type Pose, type Rig, type Watch } from '../../src/game/puppet';
+import { GESTURES, type Spots } from '../../src/game/gestures';
+import { bendPoint, BLINK_GAP, lookAt, Motor, MOVES, oneBlink, press, PUPPETS, REST, sectionAt, watchTrail, type Beat, type Moves, type Pose, type Rig, type Watch } from '../../src/game/puppet';
 import type { Layout } from '../../src/platform/layout';
 import { UNUSED_AT_RUNTIME } from '../../vite.config';
 import { centerlinePath } from './helpers';
@@ -270,7 +271,7 @@ function onStage(id: CharacterId, puppet: boolean) {
     });
     return it;
   };
-  const sprite = { texture: { key: '' }, frame: { name: '' }, getData: () => 0.4, setTexture(key: string, name: string) { this.texture.key = key; this.frame.name = name; }, setFrame(name: string) { this.frame.name = name; } };
+  const sprite = { texture: { key: '' }, frame: { name: '' }, getData: () => 0.4, setTexture(key: string, name: string) { this.texture.key = key; this.frame.name = name; }, setFrame(name: string) { this.frame.name = name; }, setScale(x: number, y: number) { Object.assign(this, { scaleX: x, scaleY: y }); } };
   let tick = (): void => {};
   const scene = {
     time: { now: 1000 },
@@ -362,6 +363,76 @@ describe.each(FRIENDS)('a friend on the stage: %s', (id) => {
       }
       expect(Math.abs(puppet! - painted!)).toBeLessThanOrEqual(50);
       expect(puppet!).toBeLessThan(1000);
+    }
+  });
+});
+
+describe.each(Object.values(GESTURES).flat())('the child touches the screen during a gesture: $id', (gesture) => {
+  const FRAME = 1000 / 60;
+  const spots: Spots = { play: { x: 590, y: 445 }, head: (id) => (id === 'giganto' ? { x: 150, y: 560 } : { x: 440, y: 630 }), moves: (id) => MOVES[id]! };
+  const parts = (): Array<[CharacterId, Beat[]]> => Object.entries(gesture.parts(spots, (ms) => ms * 1.15)) as Array<[CharacterId, Beat[]]>;
+  /** The friend in the middle of her part, `frames` after it began (or just over: her body still swings). */
+  const playing = (id: CharacterId, beats: Beat[], frames: number): ReturnType<typeof onStage> => {
+    vi.stubGlobal('window', { innerWidth: 1180, innerHeight: 820 });
+    const s = onStage(id, true);
+    for (let i = 0; i < 20; i++) s.frame();
+    expect(s.actor.act(beats)).toBe(true);
+    for (let i = 0; i < frames; i++) s.frame();
+    return s;
+  };
+  const resting = (s: ReturnType<typeof onStage>): boolean => {
+    const puppet = s.actor['puppet']!;
+    return puppet.active && puppet.lid === null && Math.abs(s.actor.sprite.scaleY - 0.4) < 1e-9 && Object.values(puppet.motor.pose).every((v) => Math.abs(v) < 1e-9);
+  };
+  afterEach(() => void vi.unstubAllGlobals());
+
+  it('on any frame: over at once, and at rest within 230 ms', () => {
+    for (const [id, beats] of parts()) {
+      for (let k = 1; k * FRAME < chartDuration(beats); k++) {
+        const s = playing(id, beats, k);
+        expect(s.actor.acting, `${id} ${k}`).toBe(true);
+        s.actor.dropAct();
+        expect(s.actor.acting).toBe(false);
+        const at = s.now();
+        while (!resting(s) && s.now() - at < 1000) s.frame();
+        expect(s.now() - at, `${id}, frame ${k}`).toBeLessThanOrEqual(230);
+      }
+    }
+  });
+
+  it('on any frame: a tapped friend waves once, behind one blink, and does not go on with the gesture', () => {
+    for (const [id, beats] of parts()) {
+      for (let k = 1; k * FRAME < chartDuration(beats); k++) {
+        const s = playing(id, beats, k);
+        let lids = s.lids();
+        let shut = Number(lids);
+        let waves = 0;
+        let painted = false;
+        s.actor.dropAct();
+        for (let i = 0; i < 90; i++) {
+          // The click comes a moment after the finger.
+          if (i === (k % 9)) s.actor.react('encouragement', true);
+          s.frame();
+          expect(s.actor.acting).toBe(false);
+          const now = !s.actor['puppet']!.active;
+          if (now && !painted) waves++;
+          painted = now;
+          if (waves) continue;
+          if (s.lids() && !lids) shut++;
+          lids = s.lids();
+        }
+        expect(waves, `${id}, frame ${k}`).toBe(1);
+        expect(shut, `${id}, frame ${k}`).toBeLessThanOrEqual(1);
+      }
+    }
+  });
+
+  it('left alone, it plays to its end and the body comes home', () => {
+    for (const [id, beats] of parts()) {
+      const s = playing(id, beats, Math.ceil(chartDuration(beats) / FRAME) + 1);
+      expect(s.actor.acting).toBe(false);
+      expect(s.actor['puppet']!.motor.act).toBeNull();
+      expect(s.actor.busy).toBe(false);
     }
   });
 });

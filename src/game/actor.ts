@@ -46,7 +46,7 @@
  * open/closed swap; each reaction shows one static pose.
  */
 import type Phaser from 'phaser';
-import type { CharacterId } from '../domain/types';
+import type { CharacterId, Point } from '../domain/types';
 import { ASSETS, type Reaction } from './assets';
 import {
   ANTICIPATION,
@@ -93,7 +93,7 @@ import {
   type Eyes,
   type Step,
 } from './actorTiming';
-import { BLINK_GAP, oneBlink, press, PUPPET_BLINK, PUPPETS, Puppet, type Watch } from './puppet';
+import { BLINK_GAP, oneBlink, press, PUPPET_BLINK, PUPPETS, Puppet, type Beat, type Moves, type Watch } from './puppet';
 import { atlasKey, cornerGroupOf, hasAtlas, hasPaintedFrame, stageGroupOf, type CharacterTextures } from './characterTextures';
 
 export type { Reaction };
@@ -115,17 +115,26 @@ const STATIC_FRAME: Record<Reaction, string> = {
 const STAGE_STATIC: Partial<Record<Reaction, string>> = { idle: 'idle-00', encouragement: 'encouragement-19' };
 /** The breath and lean pause for a reaction's first 300 ms. */
 const AMBIENT_PAUSE = 300;
+/** A dropped gesture is back on the plate within this (ms), from wherever it was. */
+const DROP_MS = 200;
 
-type Clip = 'idle' | 'blink' | 'glance' | Pose;
+type Clip = 'idle' | 'blink' | 'glance' | 'act' | Pose;
 
 interface Playing {
   clip: Clip;
-  steps: Step[];
+  steps: Beat[];
   start: number;
   /** Index of the step on screen (-1 before the first frame is shown). */
   index: number;
   /** Called when the chart is over (not when interrupted). */
   then: () => void;
+}
+
+/** One dip of the body, from a standstill to a standstill; let go at `left`, it eases out within DROP_MS. */
+function bobAt({ at, ms, depth, left }: { at: number; ms: number; depth: number; left: number }, now: number): number {
+  const u = Math.min(now, left) - at;
+  if (u <= 0 || u >= ms) return 0;
+  return -depth * Math.sin((Math.PI * u) / ms) ** 2 * (1 - ease((now - Math.min(now, left)) / DROP_MS));
 }
 
 export class CharacterActor {
@@ -172,6 +181,8 @@ export class CharacterActor {
   private stretchAt = -Infinity;
   private stretchAmount = 0;
   private dipAt = -Infinity;
+  /** The dip of a gesture's beat (Beat.bob): since when, how long, how deep; let go early at `left`. */
+  private bob = { at: -Infinity, ms: 1, depth: 0, left: Infinity };
   /** Scale the actor wrote last (to tell whether someone else changed it since). */
   private wroteScale: { x: number; y: number } | null = null;
   private wroteRotation = 0;
@@ -376,6 +387,66 @@ export class CharacterActor {
     return true;
   }
 
+  /** Where her head is on screen (a gesture looks from here), or null: no bending picture. */
+  get head(): Point | null {
+    return this.puppet?.head ?? null;
+  }
+
+  /** How she moves (a gesture stays within it). */
+  get moves(): Moves | null {
+    return this.puppet?.motor.moves ?? null;
+  }
+
+  /** Something is going on with her: a reaction, sleep. (A blink, a look around or a gesture is not.) */
+  get busy(): boolean {
+    return this.current !== 'idle' || this.sleeping;
+  }
+
+  /** A gesture may start now: awake, on the bending picture, eyes open and not looking around. */
+  get ready(): boolean {
+    return !this.destroyed && !this.reduced && !this.busy && !this.playing && !!this.puppet?.active && !this.puppet.watching && !this.puppet.motor.glancing;
+  }
+
+  get acting(): boolean {
+    return this.playing?.clip === 'act';
+  }
+
+  /** No looking around until then (scene time, ms): someone is making a gesture. */
+  hush(until: number): void {
+    this.nextGlanceAt = Math.max(this.nextGlanceAt, until);
+  }
+
+  /** Play a gesture (gestures.ts) from here. Anything else she does takes over from it; it is never resumed. */
+  act(beats: Beat[]): boolean {
+    if (!this.ready) return false;
+    this.play('act', beats, () => {
+      this.playing = null;
+      this.show(PLATE);
+      this.nextBlinkAt = Math.max(this.nextBlinkAt, this.scene.time.now + 1200);
+    });
+    return true;
+  }
+
+  /** The child touched the screen: the gesture is over, and she is on her plate within DROP_MS. */
+  dropAct(): void {
+    const { puppet, playing } = this;
+    if (!puppet || playing?.clip !== 'act') return;
+    const now = this.scene.time.now;
+    const { motor, lid } = puppet;
+    this.letGo(now);
+    motor.toRest(Math.min(DROP_MS, motor.restMs()));
+    this.playing = null;
+    this.nextBlinkAt = Math.max(this.nextBlinkAt, now + 1200);
+    // Lids on their way finish it.
+    if (lid) this.play('blink', this.puppetBlink().slice(lid === 'idle-03' ? 1 : 2), () => this.toIdle());
+  }
+
+  /** A gesture's hold on the body ends (its pose stays where it is, for whatever comes next). */
+  private letGo(now: number): void {
+    if (this.puppet) this.puppet.motor.act = null;
+    this.bob.left = Math.min(this.bob.left, now);
+  }
+
   /**
    * Anticipation squash (4 %, 80 ms) on demand, e.g. when the scene starts a
    * move of its own. Ignored while a scene tween runs on the sprite.
@@ -562,9 +633,10 @@ export class CharacterActor {
     });
   }
 
-  private play(clip: Clip, steps: Step[], then: () => void): void {
+  private play(clip: Clip, steps: Beat[], then: () => void): void {
     this.pressing = false;
-    if (this.puppet?.active && clip !== 'blink' && clip !== 'idle') steps = this.fromRest(this.puppet, steps, clip);
+    if (this.acting) this.letGo(this.scene.time.now);
+    if (this.puppet?.active && clip !== 'blink' && clip !== 'idle' && clip !== 'act') steps = this.fromRest(this.puppet, steps, clip);
     this.playing = { clip, steps, start: this.scene.time.now, index: -1, then };
     this.advance(this.scene.time.now);
   }
@@ -636,14 +708,17 @@ export class CharacterActor {
     if (!p) return;
     const i = stepAt(p.steps, now - p.start);
     if (i === -1) {
+      if (p.clip === 'act') this.letGo(now);
       this.playing = null;
       p.then();
       return;
     }
     if (i === p.index) return;
     p.index = i;
-    const s = p.steps[i] as Step;
+    const s = p.steps[i] as Beat;
     this.show(s.frame, s.eyes);
+    if (this.puppet && s.act !== undefined) this.puppet.motor.act = s.act;
+    if (s.bob) this.bob = { at: p.start + stepStart(p.steps, i), ms: s.ms, depth: s.bob, left: Infinity };
     if (s.stretch && !this.reduced) {
       this.stretchAt = p.start + stepStart(p.steps, i);
       this.stretchAmount = s.stretch;
@@ -860,7 +935,7 @@ export class CharacterActor {
     // No press where the friend has none (Giganto before his stomp).
     const squash = this.pressing && this.puppet ? press(since, this.squashHold, this.squashDepth === 0 ? 0 : this.puppet.motor.moves.press) : anticipation(since, this.squashHold, this.squashDepth ?? ANTICIPATION.depth);
     const stretch = settle(now - this.stretchAt, this.stretchAmount);
-    const d = dip(now - this.dipAt);
+    const d = dip(now - this.dipAt) + bobAt(this.bob, now);
     const y = 1 + b.y * w + squash + stretch + d;
     const x = 1 + b.x * w - squash * 0.5 - stretch * 0.4 - d * 0.4;
     s.setScale(base * x, base * y);

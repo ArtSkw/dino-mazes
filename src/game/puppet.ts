@@ -233,6 +233,22 @@ export interface Look {
   eyeY: number;
 }
 
+/** Where a gesture puts the body (gestures.ts), in place of a look around: a look, and what a look alone cannot say. */
+export interface Act extends Look {
+  /** Length of the neck (fraction, within `limit`), instead of the look's own `rise`. */
+  stretch?: number;
+  /** Eyes wide open, 0..1. */
+  wide?: number;
+}
+
+/** One step of a gesture's chart: the actor's own step (actorTiming.ts), and where the body goes from here on. */
+export interface Beat extends Step {
+  /** Absent: as before; null: let go. */
+  act?: Act | null;
+  /** The whole body dips once within this step (fraction of its height). */
+  bob?: number;
+}
+
 /** The same for every friend. */
 const MOTION = {
   /** Ambient life returns this slowly after a painted reaction. */
@@ -299,6 +315,8 @@ export class Motor {
   eager = false;
   /** Asleep: the head hangs a little and nothing follows the line. */
   asleep = false;
+  /** A gesture is being played. The child's line and sleep come first. */
+  act: Act | null = null;
   private t: number;
   private life = 0;
   private quiet = 0;
@@ -340,6 +358,10 @@ export class Motor {
     const { reach, limit } = this.moves;
     this.glanceTo = to ?? { bend: side * reach * (0.32 + Math.random() * 0.18), rise: 0, eyeX: side * limit.eye, eyeY: (Math.random() - 0.7) * 0.75 * limit.eye };
     this.glanceFor = holdS;
+  }
+
+  get glancing(): boolean {
+    return this.glanceFor > 0;
   }
 
   /** How long the way back to the plate takes from here (ms). */
@@ -392,8 +414,8 @@ export class Motor {
 
     const m = this.moves;
     const { limit } = m;
-    const glancing = this.glanceFor > 0 && !this.look;
-    const look = this.asleep ? null : (this.look ?? (glancing ? this.glanceTo : null));
+    const act = this.look || this.asleep ? null : this.act;
+    const look = this.asleep ? null : (this.look ?? act ?? (this.glancing ? this.glanceTo : null));
     const dipping = this.dipFor > 0;
     this.dipFor = Math.max(0, this.dipFor - dt);
     this.glanceFor = Math.max(0, this.glanceFor - dt);
@@ -420,12 +442,12 @@ export class Motor {
     this.aim = lag(this.aim, to ? clamp(to.bend, -m.reach, m.reach) * (dipping ? m.keep : 1) : 0, dt, m.waitS);
     this.spring(this.bend, this.aim, dt);
     this.late = lag(this.late, this.bend.x, dt, m.lagS);
-    this.spring(this.stretch, dipping ? -limit.dip * this.full : this.asleep ? -limit.dip * 0.5 : eager ? limit.stretch * this.full : clamp(to?.rise ?? 0, -m.rise, m.rise), dt);
+    this.spring(this.stretch, dipping ? -limit.dip * this.full : this.asleep ? -limit.dip * 0.5 : eager ? limit.stretch * this.full : act?.stretch !== undefined ? clamp(act.stretch, -limit.dip * this.full, limit.stretch * this.full) : clamp(to?.rise ?? 0, -m.rise, m.rise), dt);
     const tilt = dipping ? m.tilt : this.asleep ? m.tilt * 0.6 : this.cocked ? -Math.sign(to?.bend || 1) * (m.cock ?? 0) : 0;
     // From cocked one way to the other is far: a quick head sets off softly.
     this.lean = m.cock ? lag(this.lean, tilt, dt, 0.03) : tilt;
     this.spring(this.tilt, this.lean, dt);
-    this.spring(this.iris, eager ? limit.iris * this.full : 0, dt);
+    this.spring(this.iris, (eager ? 1 : (act?.wide ?? 0)) * limit.iris * this.full, dt);
 
     // Life of its own: breath and sway, the sway quieter while he watches.
     this.life = Math.min(1, this.life + dt / MOTION.wakeS);
@@ -556,6 +578,13 @@ export class Puppet {
     return this.motor.look !== null;
   }
 
+  /** Where his head is on screen, at the height of the eyes. */
+  get head(): Point {
+    const [cw, ch] = this.rig.canvas;
+    const s = this.sprite;
+    return { x: s.x + (this.rig.spine.x / cw - s.originX) * s.displayWidth, y: s.y + (this.rig.eyes.l.iris[1] / ch - s.originY) * s.displayHeight };
+  }
+
   /** Take over from the painted frames (at the plate), with these lids. */
   show(lid: Eyes | null): void {
     this.lid = lid;
@@ -608,13 +637,9 @@ export class Puppet {
     if (still) m.wake();
     else {
       const w = this.watched;
-      const s = this.sprite;
       m.asleep = asleep;
       if (w && !asleep && now - this.movedAt < (w.close ? WATCH_CLOSE_MS : WATCH_MS)) {
-        const [cw, ch] = this.rig.canvas;
-        const eye = this.rig.eyes.l.iris;
-        const head = { x: s.x + (this.rig.spine.x / cw - s.originX) * s.displayWidth, y: s.y + (eye[1] / ch - s.originY) * s.displayHeight };
-        m.look = lookAt(m.moves, head, w.close ? w.treasure : w.tip, { w: window.innerWidth, h: window.innerHeight });
+        m.look = lookAt(m.moves, this.head, w.close ? w.treasure : w.tip, { w: window.innerWidth, h: window.innerHeight });
         m.eager = w.close;
       } else {
         m.look = null;

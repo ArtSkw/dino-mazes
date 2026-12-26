@@ -23,6 +23,7 @@ import { HOPPERS, STAR_FLARE, TURNERS } from './rigMotion';
 import { canopyShower, confettiBurst } from './confetti';
 import { Visitors } from './visitors';
 import { OpeningDirector, preloadOpening, type OpeningStep } from './opening';
+import type { Gestures } from './gestures';
 import type { WorldLife } from './worldLife';
 import { importKit, type WorldKit } from './worldKit';
 import { WORLDS, type ArtRole, type World } from './worlds';
@@ -152,6 +153,8 @@ export class GameScene extends Phaser.Scene {
   private skipHold: (() => void) | null = null;
   private dropLeavingCast: (() => void) | null = null;
   private castPlants: Phaser.GameObjects.Image[] = [];
+  /** The friends' gestures on the welcome screen: a pilot, on the dev server only. */
+  private gestures: Gestures | null = null;
   private hand!: Phaser.GameObjects.Image;
   /** Frames of the painted hand (up, pressing) and its height in still pixels. */
   private handFrames: { up: string; press: string; height: number } | null = null;
@@ -311,6 +314,11 @@ export class GameScene extends Phaser.Scene {
     this.nextFootsteps = this.time.now + 40000;
     this.unsubscribe = this.ctrl.on((e) => this.onEvent(e));
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.unsubscribe?.());
+    // ?gestures=rocky (&rate=0.5|1|2): the build drops these lines and the file.
+    if (import.meta.env.DEV) {
+      const params = new URLSearchParams(window.location.search);
+      if (params.has('gestures')) void import('./gestures').then(({ Gestures }) => (this.gestures = new Gestures(this, this.ctrl, () => this.cast, params)));
+    }
     this.ctrl.ready();
   }
 
@@ -3273,7 +3281,7 @@ export class GameScene extends Phaser.Scene {
   /** Now and then on the welcome screen, Giganto stomps somewhere nearby. */
   private distantFootsteps(time: number): void {
     const st = this.ctrl.state;
-    const idle = st.screen === 'welcome' && !st.opening && !st.overlay && !this.reduced;
+    const idle = st.screen === 'welcome' && !st.opening && !st.overlay && !this.reduced && !this.gestures?.busy;
     if (!idle) {
       this.nextFootsteps = Math.max(this.nextFootsteps, time + 20000);
       return;
@@ -3303,6 +3311,7 @@ export class GameScene extends Phaser.Scene {
     this.life?.update(this.time.now);
     this.distantFootsteps(time);
     this.sleepyFriend(time);
+    this.gestures?.update();
     this.companion?.watch(() => watchTrail(this.ctrl.engine, this.ctrl.state.layout, this.ctrl.state.screen));
     this.companion?.update(time);
     for (const a of this.cast) if (a.sprite.visible) a.update(time);
