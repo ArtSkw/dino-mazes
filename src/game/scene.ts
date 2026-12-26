@@ -11,6 +11,7 @@ import type { Hint } from '../domain/trail';
 import type { CharacterId, Point, TreasureId } from '../domain/types';
 import { castSlots, introCharacterRect, plantClearOfFace, toScreen, type Rect } from '../platform/layout';
 import { CharacterActor } from './actor';
+import { watchTrail } from './puppet';
 import { BUSH_LEAD, PASSAGE_PACE, passageOf, SINK_SETTLE, temperOf, WAVE_AFTER_ARRIVAL, type Temperament } from './actorTiming';
 import { ASSETS, CAST_SCALE, assetUrl, baseHidden, faceRect, friendFrame, rigFor, grainTexture, handTexture, pawTexture, ringTexture, sparkTexture, starTexture } from './assets';
 import { AmbientWorld } from './ambient';
@@ -345,7 +346,7 @@ export class GameScene extends Phaser.Scene {
         this.life?.line(this.ctrl.engine?.endpoint ?? null, true);
         break;
       case 'trail-reset':
-        this.companion?.react('encouragement');
+        if (!this.companion?.sympathise()) this.companion?.react('encouragement');
         this.clearHint();
         this.drawTrail();
         break;
@@ -3193,6 +3194,7 @@ export class GameScene extends Phaser.Scene {
     this.life?.update(this.time.now);
     this.distantFootsteps(time);
     this.sleepyFriend(time);
+    this.companion?.watch(() => watchTrail(this.ctrl.engine, this.ctrl.state.layout, this.ctrl.state.screen));
     this.companion?.update(time);
     for (const a of this.cast) if (a.sprite.visible) a.update(time);
     for (const a of this.castLeaving) if (a.sprite.active) a.update(time);
