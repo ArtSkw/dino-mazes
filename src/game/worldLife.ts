@@ -381,7 +381,7 @@ class WallLayer {
 }
 
 /** One rock of a loose stone, from the first lean to stillness (seconds). */
-const ROCK_S = 0.5;
+const ROCK_S = 0.65;
 const FISH_LENGTH = 0.31;
 const RING_MS = 600;
 /** How far a ring runs past the path (cells): into the water beside the line, not across the next path. */

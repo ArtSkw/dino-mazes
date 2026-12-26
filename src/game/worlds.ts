@@ -362,7 +362,7 @@ export const WORLDS: Record<WorldId, World> = {
     },
     dust: [0xd8b48c, 0xc79c72, 0xe8ccaa],
     life: { butterflies: { count: 0 }, sunSpots: true, fallingLeaves: false, visitors: false, fluff: 5 },
-    touch: { kind: 'wobble', reach: 1, degrees: 9 },
+    touch: { kind: 'wobble', reach: 1, degrees: 14 },
   },
 };
 
