@@ -271,10 +271,11 @@ class WallLayer {
     const at = L.nodes[from] as Point;
     const box = s.add.container(at.x, at.y, [tail, body]);
     // It starts along the water, not across it.
-    const heading = rand(0, TAU);
-    const behind = L.nodes[L.wander(from, heading)] ?? at;
+    const behind = L.nodes[L.wander(from, rand(0, TAU))] ?? at;
     const run = Math.hypot(behind.x - at.x, behind.y - at.y) || 1;
     const tailAt = { x: at.x + ((behind.x - at.x) / run) * FISH_LENGTH, y: at.y + ((behind.y - at.y) / run) * FISH_LENGTH };
+    // As it lies: any other way it would think its goal is behind it, and turn round onto the sand.
+    const heading = Math.atan2(at.y - tailAt.y, at.x - tailAt.x);
     this.box.add(box);
     this.fish.push({ box, tail, way: [], at: { ...at }, tailAt, from, heading, speed: 0, phase: rand(0, TAU), restUntil: 0, up: 0, turning: false });
   }
@@ -316,6 +317,8 @@ class WallLayer {
     if (f.turning) {
       // Waits where it is.
     } else if (d <= Math.max(step, 0.03)) {
+      // Right onto the point: a slow frame's long step would leave it short, and the next stretch would cut the corner.
+      if (d <= step) f.at = { ...goal };
       const reached = f.way.shift();
       if (reached !== undefined) f.from = reached;
     } else {
