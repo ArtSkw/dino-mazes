@@ -187,6 +187,21 @@ Owner review of the build, 5–6 December 2026:
 Everything else in section 4a (code only) is approved to build. New art in 4b other than A1/A3/A6
 follows the same rule: pilot, then owner review.
 
+### Built, waiting for the owner (26 December 2026)
+
+Nothing here is decided. Worlds and the puppet sit behind dev-server switches that production
+ignores; the opening is changed on this branch.
+
+- **Opening: one friend, one sound.** The friend is heard at the bush in the back; the rise in front
+  is silent. Order: Czupur toot, Miłka pop, Rudzia hop, Dudek a lower pop (`openingBeats` in
+  `src/game/opening.ts`). The short opening has two sounds. Checked in the sound log, not by ear.
+- **Worlds** (`?world=shallows|glade|gully|auto`): the place changes after Giganto's maze, five mazes
+  a place, after a first six in the jungle. No map and no change to the save. The welcome screen and
+  the collection stay in the jungle. The glade has a cold and a warm look (`?dusk=warm`).
+- **Dudek as one bending picture** (`?puppet=bill`, larger motion `?puppet=strong`): a pilot on one
+  friend. He dips his head at "Wróć" instead of waving. His files stay out of the offline download
+  until the owner accepts him (`UNUSED_AT_RUNTIME` in `vite.config.ts`).
+
 ---
 
 # Dino Mazes — creative and motion direction for the trailer polish
