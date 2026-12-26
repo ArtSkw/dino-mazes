@@ -266,10 +266,10 @@ export const WORLDS: Record<WorldId, World> = {
   glade: {
     id: 'glade',
     files: art('glade'),
-    // (DIRECTION's #5e7f62 / #33524e taken into the dusk: beside the jungle the green read as the same place.)
-    palette: { wallLight: '#5f6c98', wallDark: '#343f6c', path: '#f4ddbc', accent: '#ffd96b' },
+    // A warm dusk (owner, 26 December 2026): teal walls, a rosy path, plants that keep their own green.
+    palette: { wallLight: '#3f6466', wallDark: '#2c4a52', path: '#f0d6d0', accent: '#ffd96b' },
     board: {
-      base: ['#4c5a86', '#343f6c'],
+      base: ['#35575b', '#2c4a52'],
       tile: 4,
       cover: {
         rules: [
@@ -288,31 +288,33 @@ export const WORLDS: Record<WorldId, World> = {
         fit: { shore: 0.016, share: 1, apart: 0 },
       },
       light: [
-        [0, 'rgba(255,190,170,0.14)'],
-        [0.5, 'rgba(120,110,190,0.04)'],
-        [1, 'rgba(28,20,72,0.2)'],
+        [0, 'rgba(255,196,150,0.16)'],
+        [0.5, 'rgba(190,120,140,0.05)'],
+        [1, 'rgba(40,20,56,0.18)'],
       ],
-      stubRim: 'rgba(92, 70, 94, 0.4)',
-      edge: [{ grow: 0.035, color: 'rgba(30, 26, 66, 0.66)' }],
-      relief: { kind: 'raised', block: 'rgba(38, 30, 60, 0.42)', wall: 'rgba(44, 36, 66, 0.4)' },
-      path: '#f4ddbc',
-      wash: 'rgba(255, 244, 224, 0.26)',
+      stubRim: 'rgba(104, 66, 78, 0.4)',
+      edge: [{ grow: 0.035, color: 'rgba(24, 36, 48, 0.66)' }],
+      relief: { kind: 'raised', block: 'rgba(52, 30, 48, 0.42)', wall: 'rgba(60, 34, 50, 0.4)' },
+      path: '#f0d6d0',
+      wash: 'rgba(238, 208, 214, 0.6)',
       clearing: { glow: ['rgba(255, 214, 120, 0.55)', 'rgba(255, 208, 120, 0.24)', 'rgba(255, 208, 120, 0)'], pebble: [168, 146, 158] },
       prints: 'rgba(120, 84, 66, 0.36)',
     },
     grade: {
-      // The low sun stays in the top left corner; the rest of the meadow is already blue.
+      // Overlay: the pale ground turns rosy while the dark leaves keep their green; then half a dusk over both.
       backdrop: [
-        { mode: 'color', stops: [[0, 'rgba(112,100,180,0)'], [0.24, 'rgba(112,100,180,0.42)'], [1, 'rgba(98,88,176,0.6)']] },
-        { mode: 'multiply', stops: [[0, 'rgba(255,240,230,0.6)'], [0.25, 'rgba(250,244,255,0.5)'], [1, 'rgba(250,244,255,0.5)']] },
+        { mode: 'overlay', stops: [[0, 'rgba(122,144,166,0)'], [0.24, 'rgba(122,144,166,0.6)'], [1, 'rgba(120,146,172,0.7)']] },
+        { mode: 'color', stops: [[0, 'rgba(150,132,146,0)'], [0.24, 'rgba(150,132,146,0.3)'], [1, 'rgba(136,120,150,0.36)']] },
+        { mode: 'multiply', stops: [[0, 'rgba(255,238,226,0.6)'], [0.25, 'rgba(250,244,250,0.4)'], [1, 'rgba(240,234,250,0.4)']] },
       ],
+      // Half of the ground's dusk.
       plants: [
-        { mode: 'color', stops: [[0, 'rgba(88,92,170,0.5)'], [1, 'rgba(78,78,166,0.66)']] },
-        { mode: 'multiply', stops: [[0, 'rgba(226,220,250,0.7)'], [1, 'rgba(190,182,238,0.8)']] },
+        { mode: 'color', stops: [[0, 'rgba(88,92,170,0.25)'], [1, 'rgba(78,78,166,0.33)']] },
+        { mode: 'multiply', stops: [[0, 'rgba(226,220,250,0.35)'], [1, 'rgba(190,182,238,0.4)']] },
       ],
       wall: [
-        { mode: 'color', stops: [[0, 'rgba(78,90,154,0.68)'], [1, 'rgba(78,90,154,0.68)']] },
-        { mode: 'multiply', stops: [[0, 'rgba(190,190,236,0.8)'], [1, 'rgba(190,190,236,0.8)']] },
+        { mode: 'color', stops: [[0, 'rgba(56,102,114,0.7)'], [1, 'rgba(56,102,114,0.7)']] },
+        { mode: 'multiply', stops: [[0, 'rgba(166,190,200,0.85)'], [1, 'rgba(166,190,200,0.85)']] },
       ],
     },
     dust: [0xc9a27a, 0xb58d68, 0xdcb890],
@@ -365,46 +367,3 @@ export const WORLDS: Record<WorldId, World> = {
     touch: { kind: 'wobble', reach: 1, degrees: 14 },
   },
 };
-
-/**
- * The glade in a warmer dusk (?dusk=warm, dev server only): teal walls, a rosy
- * path, plants that keep more of their own green. A function, so the build
- * drops it with its only caller until one of the two dusks is chosen.
- */
-export function warmDusk(cold: World): World {
-  return {
-    ...cold,
-    palette: { wallLight: '#3f6466', wallDark: '#2c4a52', path: '#f0d6d0', accent: '#ffd96b' },
-    board: {
-      ...cold.board,
-      base: ['#35575b', '#2c4a52'],
-      light: [
-        [0, 'rgba(255,196,150,0.16)'],
-        [0.5, 'rgba(190,120,140,0.05)'],
-        [1, 'rgba(40,20,56,0.18)'],
-      ],
-      stubRim: 'rgba(104, 66, 78, 0.4)',
-      edge: [{ grow: 0.035, color: 'rgba(24, 36, 48, 0.66)' }],
-      relief: { kind: 'raised', block: 'rgba(52, 30, 48, 0.42)', wall: 'rgba(60, 34, 50, 0.4)' },
-      path: '#f0d6d0',
-      wash: 'rgba(238, 208, 214, 0.6)',
-    },
-    grade: {
-      // Overlay: the pale ground turns rosy while the dark leaves keep their green; then half a dusk over both.
-      backdrop: [
-        { mode: 'overlay', stops: [[0, 'rgba(122,144,166,0)'], [0.24, 'rgba(122,144,166,0.6)'], [1, 'rgba(120,146,172,0.7)']] },
-        { mode: 'color', stops: [[0, 'rgba(150,132,146,0)'], [0.24, 'rgba(150,132,146,0.3)'], [1, 'rgba(136,120,150,0.36)']] },
-        { mode: 'multiply', stops: [[0, 'rgba(255,238,226,0.6)'], [0.25, 'rgba(250,244,250,0.4)'], [1, 'rgba(240,234,250,0.4)']] },
-      ],
-      // Half of the cold dusk.
-      plants: [
-        { mode: 'color', stops: [[0, 'rgba(88,92,170,0.25)'], [1, 'rgba(78,78,166,0.33)']] },
-        { mode: 'multiply', stops: [[0, 'rgba(226,220,250,0.35)'], [1, 'rgba(190,182,238,0.4)']] },
-      ],
-      wall: [
-        { mode: 'color', stops: [[0, 'rgba(56,102,114,0.7)'], [1, 'rgba(56,102,114,0.7)']] },
-        { mode: 'multiply', stops: [[0, 'rgba(166,190,200,0.85)'], [1, 'rgba(166,190,200,0.85)']] },
-      ],
-    },
-  };
-}

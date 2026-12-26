@@ -7,7 +7,7 @@ import { Controller, type OpeningPolicy } from './app/controller';
 import { ASSETS, assetUrl } from './game/assets';
 import { SoundBoard } from './game/audio';
 import { createGame } from './game/game';
-import { WORLDS, parseWorldPolicy, warmDusk } from './game/worlds';
+import { parseWorldPolicy } from './game/worlds';
 import { PointerAdapter } from './input/pointer';
 import { registerServiceWorker } from './platform/offline';
 import { SaveStore, probeStorage } from './storage/save';
@@ -52,13 +52,9 @@ const policy: OpeningPolicy =
       : 'auto';
 ctrl.planOpening(policy);
 
-// The worlds are still being chosen: ?world=shallows|glade|gully|auto plays them on the dev
-// server only (the build drops this branch and every maze stays in the jungle).
-// ?dusk=warm shows the glade in its second colouring, for comparison.
-if (import.meta.env.DEV) {
-  ctrl.worlds = parseWorldPolicy(params.get('world')) ?? ctrl.worlds;
-  if (params.get('dusk') === 'warm') WORLDS.glade = warmDusk(WORLDS.glade);
-}
+// The place follows progress. ?world=jungle|shallows|glade|gully stays in one, on the dev
+// server only (the build drops this line).
+if (import.meta.env.DEV) ctrl.worlds = parseWorldPolicy(params.get('world')) ?? ctrl.worlds;
 
 const uiRoot = document.getElementById('ui') as HTMLElement;
 const ui = new Ui(uiRoot, ctrl);

@@ -6,7 +6,7 @@ import { gridCandidates, generateMaze, nodePos, phoneGridCandidates, profileFor 
 import { createRng } from '../../src/domain/rng';
 import type { Maze } from '../../src/domain/types';
 import { fitAccents, rimRuns, wallRoom, type BoardImages } from '../../src/game/boardPainter';
-import { parseWorldPolicy, warmDusk, WORLD_ORDER, worldFor, WORLDS, type World, type WorldId } from '../../src/game/worlds';
+import { parseWorldPolicy, WORLD_ORDER, worldFor, WORLDS, type WorldId } from '../../src/game/worlds';
 import { UNUSED_AT_RUNTIME } from '../../vite.config';
 import { LUMINANCE_FILE, lookHash, type Luminance } from '../boardLook';
 
@@ -38,12 +38,11 @@ describe('which world a maze is played in', () => {
 });
 
 describe('path and wall read at a glance (CIE L* of the painted board)', () => {
-  const measured = JSON.parse(readFileSync(LUMINANCE_FILE, 'utf8')) as Record<WorldId | 'glade-warm', Luminance>;
-  const looks: Record<WorldId | 'glade-warm', World> = { ...WORLDS, 'glade-warm': warmDusk(WORLDS.glade) };
-  for (const id of [...WORLD_ORDER, 'glade-warm'] as const) {
+  const measured = JSON.parse(readFileSync(LUMINANCE_FILE, 'utf8')) as Record<WorldId, Luminance>;
+  for (const id of WORLD_ORDER) {
     it(`${id}: the path is at least 35 L* lighter than the wall`, () => {
       const { look, wall, path } = measured[id];
-      expect(look, 'the look has changed: measure it again with UPDATE_LUMINANCE=1 npx playwright test worlds -g "as painted"').toBe(lookHash(looks[id]));
+      expect(look, 'the look has changed: measure it again with UPDATE_LUMINANCE=1 npx playwright test worlds -g "as painted"').toBe(lookHash(WORLDS[id]));
       expect(path - wall).toBeGreaterThanOrEqual(35);
     });
   }

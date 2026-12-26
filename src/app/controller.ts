@@ -140,8 +140,8 @@ export class Controller {
   /** Taps on the companion in the current maze (drives which line it says). */
   private talks = 0;
   private musicNow: MusicId | null = null;
-  /** Which world a maze is played in. The jungle, unless the dev switch asks for more (main.ts). */
-  worlds: WorldPolicy = 'jungle';
+  /** Which world a maze is played in: progress decides, unless the dev switch holds one (main.ts). */
+  worlds: WorldPolicy = 'auto';
   /** What waits for the curtains to close (see `enter`). */
   private onArrival: (() => void) | null = null;
   /** Length of the last spoken greeting / maze line (ms, 0 when silent), for bubble timing. */

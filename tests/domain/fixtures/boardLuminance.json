@@ -10,18 +10,13 @@
     "path": 92
   },
   "glade": {
-    "look": "30910212a6a6b74b",
-    "wall": 34.8,
-    "path": 86.7
+    "look": "4251314004f3081a",
+    "wall": 35,
+    "path": 83.1
   },
   "gully": {
     "look": "354ae895840a9ae6",
     "wall": 49.9,
     "path": 90.9
-  },
-  "glade-warm": {
-    "look": "4251314004f3081a",
-    "wall": 35,
-    "path": 83.1
   }
 }

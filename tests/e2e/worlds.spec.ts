@@ -54,7 +54,7 @@ async function solve(page: Page): Promise<void> {
   await page.mouse.up();
 }
 
-test.describe('worlds behind ?world= (dev server only)', () => {
+test.describe('worlds (?world= holds one, dev server only)', () => {
   for (const id of WORLD_ORDER) {
     test(`${id}: a maze is solved there and the way home leads back to the jungle`, async ({ page }) => {
       const errors: string[] = [];
@@ -209,7 +209,7 @@ test.describe('worlds behind ?world= (dev server only)', () => {
     expect(states).toEqual(['bask', 'dash', 'hidden', 'peek', 'back', 'bask']);
   });
 
-  test('without the switch the game stays in the jungle', async ({ page }) => {
+  test('a new child starts in the jungle and loads no other world', async ({ page }) => {
     await page.goto('?test');
     await settled(page, 'welcome');
     await page.getByRole('button', { name: 'Graj' }).click({ force: true });
@@ -218,16 +218,30 @@ test.describe('worlds behind ?world= (dev server only)', () => {
     expect(await textures(page)).toEqual([]);
   });
 
+  for (const [done, id] of [[1, 'shallows'], [2, 'glade'], [3, 'gully'], [4, 'jungle']] as const) {
+    test(`after Giganto's maze number ${done} the game goes on in: ${id}`, async ({ page }) => {
+      await page.addInitScript((gigantoCompleted) => {
+        localStorage.setItem('dino-mazes:save', JSON.stringify({
+          schemaVersion: 1, settings: { lang: 'pl', muted: true, difficulty: 'easy', motion: 'system' }, langChosen: true,
+          collection: {}, recentQuestIds: [], recentLayoutHashes: [], questBag: [], completedOrdinaryMazes: 5 * gigantoCompleted,
+          ordinaryCompletionsSinceGiganto: 0, gigantoUnlocked: true, gigantoCompleted, totalCompleted: 6 * gigantoCompleted, introDone: true,
+        }));
+      }, done);
+      await page.goto('?test');
+      await settled(page, 'welcome');
+      expect((await page.evaluate(() => window.__dino.store.get())).gigantoCompleted, 'the save was read').toBe(done);
+      await page.getByRole('button', { name: /^Graj/ }).click({ force: true });
+      await settled(page, 'intro');
+      expect(await world(page)).toBe(id);
+    });
+  }
+
   test('path and wall as painted: measured for the unit test (UPDATE_LUMINANCE=1 writes them)', async ({ page, browserName }) => {
     test.skip(browserName !== 'chromium', 'one browser measures');
     const measured: Record<string, Luminance> = {};
-    const looks = [...WORLD_ORDER, 'glade-warm'] as const;
-    for (const look of looks) {
-      const id = look === 'glade-warm' ? 'glade' : look;
-      if (look === 'jungle' || look === 'glade-warm') {
-        await page.goto(look === 'glade-warm' ? '?test&dusk=warm' : '?test');
-        await settled(page, 'welcome');
-      }
+    await page.goto('?test');
+    await settled(page, 'welcome');
+    for (const id of WORLD_ORDER) {
       const { wall, path, world } = await page.evaluate(
         async (id) => {
           // The copy the game itself runs on: a server that saw edits serves them under stamped addresses.
@@ -280,13 +294,13 @@ test.describe('worlds behind ?world= (dev server only)', () => {
         },
         id,
       );
-      measured[look] = { look: lookHash(world), wall: Math.round(wall * 10) / 10, path: Math.round(path * 10) / 10 };
-      expect(path - wall, look).toBeGreaterThanOrEqual(35);
+      measured[id] = { look: lookHash(world), wall: Math.round(wall * 10) / 10, path: Math.round(path * 10) / 10 };
+      expect(path - wall, id).toBeGreaterThanOrEqual(35);
     }
     console.info(JSON.stringify(measured));
     if (process.env.UPDATE_LUMINANCE) writeFileSync(LUMINANCE_FILE, `${JSON.stringify(measured, null, 2)}\n`);
     const kept = JSON.parse(readFileSync(LUMINANCE_FILE, 'utf8')) as Record<string, Luminance>;
-    for (const id of looks) {
+    for (const id of WORLD_ORDER) {
       expect(kept[id]?.look, id).toBe(measured[id]!.look);
       expect(Math.abs(kept[id]!.wall - measured[id]!.wall), id).toBeLessThan(1);
       expect(Math.abs(kept[id]!.path - measured[id]!.path), id).toBeLessThan(1);
