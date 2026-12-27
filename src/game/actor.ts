@@ -181,6 +181,8 @@ export class CharacterActor {
   onAccent: ((kind: 'land' | 'pump' | 'stomp', temper: Temperament) => void) | null = null;
   /** He breathes out over what grows in front of him (Beat.puff). */
   onPuff: ((share: number) => void) | null = null;
+  /** How high the leaves beside her reach (share of her height); absent: none. */
+  leaves: (() => number) | null = null;
   private stretchAt = -Infinity;
   private stretchAmount = 0;
   private dipAt = -Infinity;
@@ -511,7 +513,7 @@ export class CharacterActor {
   private chart(kind: Reaction, fromPlate: boolean): Beat[] {
     const has = (f: string): boolean => this.hasFrame(f);
     const greeting = kind === 'encouragement' && this.puppet?.greets && GREETINGS[this.id];
-    if (greeting) return oneBlinkFirst(greeting(!!this.puppet?.motor.arm?.raised), this.puppet?.lid ?? null, this.scene.time.now - this.lidsAt);
+    if (greeting) return oneBlinkFirst(greeting(!!this.puppet?.motor.arm?.raised, this.leaves?.()), this.puppet?.lid ?? null, this.scene.time.now - this.lidsAt);
     if (this.tier === 'stage') return kind === 'encouragement' ? this.waveOrGreet(has, 'stage', fromPlate) : [];
     switch (kind) {
       case 'encouragement':
@@ -801,8 +803,9 @@ export class CharacterActor {
   /** Reduced motion: one pose for the reaction; with an arm of her own she only puts her hand up. */
   private showStill(kind: Reaction): void {
     const still = kind === 'encouragement' && this.puppet?.greets ? STILL_GREETING[this.id] : undefined;
+    const arm = typeof still?.arm === 'function' ? still.arm(this.leaves?.() ?? 0) : still?.arm;
     this.show(still ? PLATE : this.staticFrame(kind));
-    this.puppet?.motor.hold(still?.arm ?? null, still?.mouth ?? 0, still?.bow);
+    this.puppet?.motor.hold(arm ?? null, still?.mouth ?? 0, still?.bow);
   }
 
   private staticFrame(kind: Reaction): string {

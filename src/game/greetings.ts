@@ -92,31 +92,39 @@ export function mazuGreeting(up: boolean): Beat[] {
 // Dudek: shy. He ducks and shuts his eyes, and meanwhile the hand slips away behind the leaves beside him;
 // first its fingertips look out, then he does. The fingers say hello for him; the head stays level all the while.
 
-export const BILL_UP: ArmAim = { up: -38 * DEG, upper: 1.08, fore: 62 * DEG, lower: 0.62, shape: 'open', behind: false };
-/** On its way there, low and out to the side: where he sits a leaf hides it. */
-export const BILL_SLIP: ArmAim = { ...BILL_UP, fore: 16 * DEG, lower: 0.1 };
-/** No more than the fingertips. */
-export const BILL_TIPS: ArmAim = { ...BILL_UP, lower: 0.3 };
-const wiggle = (deg: number): ArmAim => ({ ...BILL_UP, hand: deg * 0.5 * DEG, fingers: deg * DEG });
+/**
+ * How far his hand goes: over the leaves beside him, which reach up to `leaves` of his height (a third on a
+ * tablet, over half on a phone held upright). `slip`: on its way there, low and out to the side, where they
+ * hide it; `tips`: no more than the fingertips.
+ */
+export function billArm(leaves: number): Record<'up' | 'slip' | 'tips', ArmAim> {
+  const k = Math.min(1, Math.max(0, (leaves - 0.35) / 0.22));
+  const mix = (low: number, high: number): number => low + (high - low) * k;
+  const lower = mix(0.63, 1.73);
+  const up: ArmAim = { up: mix(-38, -60) * DEG, upper: mix(1.08, 1.1), fore: mix(62, 56) * DEG, lower, shape: 'open', behind: false };
+  return { up, slip: { ...up, fore: 16 * DEG, lower: 0.1 }, tips: { ...up, lower: lower - 0.32 } };
+}
 
-export function billGreeting(up: boolean): Beat[] {
+export function billGreeting(raised: boolean, leaves = 0): Beat[] {
+  const { up, slip, tips } = billArm(leaves);
+  const wiggle = (deg: number): ArmAim => ({ ...up, hand: deg * 0.5 * DEG, fingers: deg * DEG });
   const shy = at(6.5, { eyeX: 0.04, eyeY: 0.04, stretch: -0.1 });
   return [
-    ...(up
+    ...(raised
       ? []
       : [
           step(140, { act: at(0, { wide: 1, stretch: 0.02 }) }),
           step(PUPPET_BLINK.half * 2, { eyes: 'idle-03', act: shy }),
-          step(300, { eyes: 'idle-04', act: shy, arm: BILL_SLIP, mouth: 0.25 }),
-          step(380, { eyes: 'idle-05', act: at(3, { stretch: -0.06 }), arm: BILL_TIPS, mouth: 0.4 }),
-          step(340, { act: at(-4, { stretch: 0.02 }), arm: BILL_UP, mouth: 0.8 }),
+          step(300, { eyes: 'idle-04', act: shy, arm: slip, mouth: 0.25 }),
+          step(380, { eyes: 'idle-05', act: at(3, { stretch: -0.06 }), arm: tips, mouth: 0.4 }),
+          step(340, { act: at(-4, { stretch: 0.02 }), arm: up, mouth: 0.8 }),
         ]),
     ...[16, -12, 16, -12].map((deg, i) => step(170, { arm: wiggle(deg), act: at(i % 2 ? -4.6 : -3.4, { stretch: 0.02 }), mouth: 1 })),
-    step(200, { arm: BILL_UP, mouth: 0.8 }),
+    step(200, { arm: up, mouth: 0.8 }),
     // Enough. Down with it, and a slow blink (not when his hand was up already: he has just had one).
-    step(PUPPET_BLINK.half * 2, { eyes: up ? undefined : 'idle-03', arm: null, act: at(1, { stretch: -0.05 }), mouth: 0.3 }),
-    step(PUPPET_BLINK.closed * 2, { eyes: up ? undefined : 'idle-04', mouth: 0 }),
-    step(PUPPET_BLINK.opening * 2, { eyes: up ? undefined : 'idle-05' }),
+    step(PUPPET_BLINK.half * 2, { eyes: raised ? undefined : 'idle-03', arm: null, act: at(1, { stretch: -0.05 }), mouth: 0.3 }),
+    step(PUPPET_BLINK.closed * 2, { eyes: raised ? undefined : 'idle-04', mouth: 0 }),
+    step(PUPPET_BLINK.opening * 2, { eyes: raised ? undefined : 'idle-05' }),
     step(420, { act: null }),
   ];
 }
@@ -189,12 +197,18 @@ export function stir(scene: Phaser.Scene, plants: readonly Phaser.GameObjects.Im
   }
 }
 
+/** How high the leaves reach where a hand comes up beside her (share of her height). */
+export function leavesBeside(her: Phaser.GameObjects.Sprite, plants: readonly Phaser.GameObjects.Image[]): number {
+  const x = her.x + (0.86 - her.originX) * her.displayWidth;
+  return Math.max(0, ...plants.filter((p) => p.active && Math.abs(p.x - x) < p.displayWidth * 0.4).map((p) => (her.y - p.y + p.displayHeight) / her.displayHeight));
+}
+
 /** The still for reduced motion: a hand up and a mouth open, or a bowed head. */
 export interface Still {
-  arm?: ArmAim;
+  arm?: ArmAim | ((leaves: number) => ArmAim);
   mouth?: number;
   bow?: number;
 }
-export const STILL_GREETING: Partial<Record<CharacterId, Still>> = { rocky: { arm: UP, mouth: 1 }, tiny: { arm: TINY_UP, mouth: 1 }, mazu: { arm: MAZU_UP, mouth: 1 }, bill: { arm: BILL_UP, mouth: 1 }, giganto: { bow: 6 * DEG } };
-export const GREETINGS: Partial<Record<CharacterId, (up: boolean) => Beat[]>> = { rocky: rockyGreeting, tiny: tinyGreeting, mazu: mazuGreeting, bill: billGreeting, giganto: bowGreeting };
+export const STILL_GREETING: Partial<Record<CharacterId, Still>> = { rocky: { arm: UP, mouth: 1 }, tiny: { arm: TINY_UP, mouth: 1 }, mazu: { arm: MAZU_UP, mouth: 1 }, bill: { arm: (leaves) => billArm(leaves).up, mouth: 1 }, giganto: { bow: 6 * DEG } };
+export const GREETINGS: Partial<Record<CharacterId, (up: boolean, leaves?: number) => Beat[]>> = { rocky: rockyGreeting, tiny: tinyGreeting, mazu: mazuGreeting, bill: billGreeting, giganto: bowGreeting };
 export const NAPES: Partial<Record<CharacterId, Nape>> = { giganto: NAPE };

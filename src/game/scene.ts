@@ -24,7 +24,7 @@ import { canopyShower, confettiBurst } from './confetti';
 import { Visitors } from './visitors';
 import { OpeningDirector, preloadOpening, type OpeningStep } from './opening';
 import { Gestures } from './gestures';
-import { stir } from './greetings';
+import { leavesBeside, stir } from './greetings';
 import type { WorldLife } from './worldLife';
 import { importKit, type WorldKit } from './worldKit';
 import { WORLDS, type ArtRole, type World } from './worlds';
@@ -1510,6 +1510,7 @@ export class GameScene extends Phaser.Scene {
       const a = new CharacterActor(this, id, this.reduced, this.chars);
       a.sprite.setDepth(D.companion);
       a.onPuff = (share) => !this.reduced && stir(this, this.castPlants, a.sprite, share);
+      a.leaves = () => leavesBeside(a.sprite, this.castPlants);
       this.cast.push(a);
     }
     const plants = ['fern', 'banana-plant', 'monstera', 'fern', 'banana-plant', 'monstera'];

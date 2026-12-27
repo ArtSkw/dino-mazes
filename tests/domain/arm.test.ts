@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { CharacterId } from '../../src/domain/types';
 import { across, ARM_REST, ArmMotor, elbow, handOn, inPicture, layHand, layUpper, SWAP, type ArmAim, type ArmPose, type ArmRig, type Hand, type Rib } from '../../src/game/arm';
-import { ARM_TEMPERS, blown } from '../../src/game/greetings';
+import { ARM_TEMPERS, billArm, blown } from '../../src/game/greetings';
 
 const rigOf = (id: string): ArmRig => (JSON.parse(readFileSync(`public/assets/characters/${id}/arm/arm.json`, 'utf8')) as { textures: [{ rig: { arm: ArmRig } }] }).textures[0].rig.arm;
 const dist = (a: { x: number; y: number }, b: { x: number; y: number }): number => Math.hypot(a.x - b.x, a.y - b.y);
@@ -90,4 +90,22 @@ it('his breath presses the leaves for as long as it lasts, then they swing back 
   }
   for (let ms = 300; ms < 820; ms += 20) expect(blown(ms)).toBeGreaterThan(0.85);
   expect(Math.abs(was)).toBeLessThan(0.02);
+});
+
+it("Dudek's whole hand looks out over the leaves beside him, however high they reach, and stays in the picture; on its way there they hide it", () => {
+  const rig = rigOf('bill');
+  const [W, H] = (JSON.parse(readFileSync('public/assets/characters/bill/arm/arm.json', 'utf8')) as { textures: [{ rig: { canvas: [number, number] } }] }).textures[0].rig.canvas;
+  const end = (aim: ArmAim, hand: Hand): Rib => layHand(rig, hand, { ...ARM_REST, ...aim }, 12)[12]!;
+  // The picture of a leaf has air above it.
+  for (let leaves = 0.33; leaves <= 0.57; leaves += 0.02) {
+    const top = H * (1 - leaves * 0.86);
+    const { up, slip, tips } = billArm(leaves);
+    const hand = end(up, 'open');
+    expect(top - hand.y, `${leaves}`).toBeGreaterThan(0.11 * H);
+    expect(hand.x + 62).toBeLessThan(W);
+    const out = top - end(tips, 'open').y;
+    expect(out, `${leaves}`).toBeGreaterThan(0.02 * H);
+    expect(out, `${leaves}`).toBeLessThan(0.11 * H);
+    expect(end(slip, 'rest').y).toBeGreaterThan(top);
+  }
 });

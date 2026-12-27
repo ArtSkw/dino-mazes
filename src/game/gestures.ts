@@ -17,7 +17,7 @@ import type { CharacterId, Point } from '../domain/types';
 import type { CharacterActor } from './actor';
 import { PLATE, type Rand } from './actorTiming';
 import type { ArmAim } from './arm';
-import { BILL_SLIP, BILL_TIPS, tilt, UP } from './greetings';
+import { billArm, tilt, UP } from './greetings';
 import { PUPPET_BLINK, type Act, type Beat, type Look, type Moves } from './puppet';
 
 // ---------------------------------------------------------------------------
@@ -158,6 +158,8 @@ export interface Spots {
   play: Point;
   head: (id: CharacterId) => Point;
   moves: (id: CharacterId) => Moves;
+  /** How high the leaves beside her reach (share of her height). */
+  leaves: (id: CharacterId) => number;
 }
 
 export interface Gesture extends Rule {
@@ -458,19 +460,21 @@ const hide: Gesture = {
 const half: Gesture = {
   id: 'half',
   once: true,
-  parts: ({ moves }, hold) => {
+  parts: ({ moves, leaves }, hold) => {
     const { limit } = moves('bill');
+    const { slip, tips } = billArm(leaves('bill'));
+    const out = { ...tips, lower: (tips.lower as number) + 0.12 };
     const shy = { ...AHEAD, bend: 6 * DEG, stretch: -0.08, eyeX: limit.eye, eyeY: limit.eye };
     const peek = { ...AHEAD, bend: 1 * DEG, stretch: -0.02 };
     return {
       bill: [
         step(PUPPET_BLINK.half * 2, { eyes: 'idle-03', act: shy }),
-        step(320, { eyes: 'idle-05', arm: BILL_SLIP }),
-        step(hold(420), { eyes: 'idle-05', arm: BILL_TIPS }),
+        step(320, { eyes: 'idle-05', arm: slip }),
+        step(hold(420), { eyes: 'idle-05', arm: tips }),
         // The eyes come up to the child, and the fingers move, once.
-        step(240, { act: peek, arm: { ...BILL_TIPS, lower: 0.42, fingers: 18 * DEG } }),
-        step(200, { act: { ...peek, wide: 1 }, arm: { ...BILL_TIPS, lower: 0.42, fingers: -10 * DEG } }),
-        step(hold(320), { arm: { ...BILL_TIPS, lower: 0.42 } }),
+        step(240, { act: peek, arm: { ...out, fingers: 18 * DEG } }),
+        step(200, { act: { ...peek, wide: 1 }, arm: { ...out, fingers: -10 * DEG } }),
+        step(hold(320), { arm: out }),
         step(330, { arm: null, act: { ...AHEAD, bend: 3 * DEG, stretch: -0.12 } }),
         ...blink({ ...AHEAD, stretch: -0.02 }, 2.4),
         step(700, { act: null }),
@@ -600,6 +604,7 @@ export class Gestures {
       play: button ? { x: button.x + button.width / 2, y: button.y + button.height / 2 } : { x: window.innerWidth / 2, y: window.innerHeight / 2 },
       head: (id) => of(id).head as Point,
       moves: (id) => of(id).moves as Moves,
+      leaves: (id) => of(id).leaves?.() ?? 0,
     };
     const parts = Object.entries(g.parts(spots, (ms) => ms * (0.85 + 0.3 * Math.random()), Math.random() < 0.5 ? 1 : -1)) as Array<[CharacterId, Beat[]]>;
     if (!parts.every(([id]) => who.get(id)?.ready)) return false;

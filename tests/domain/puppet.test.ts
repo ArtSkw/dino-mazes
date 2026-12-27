@@ -372,7 +372,7 @@ describe.each(FRIENDS)('a friend on the stage: %s', (id) => {
 
 describe.each(Object.values(GESTURES).flat())('the child touches the screen during a gesture: $id', (gesture) => {
   const FRAME = 1000 / 60;
-  const spots: Spots = { play: { x: 590, y: 445 }, head: (id) => ({ giganto: { x: 150, y: 560 }, rocky: { x: 440, y: 630 }, tiny: { x: 620, y: 650 }, mazu: { x: 830, y: 600 }, bill: { x: 1050, y: 590 } })[id], moves: (id) => MOVES[id]! };
+  const spots: Spots = { play: { x: 590, y: 445 }, head: (id) => ({ giganto: { x: 150, y: 560 }, rocky: { x: 440, y: 630 }, tiny: { x: 620, y: 650 }, mazu: { x: 830, y: 600 }, bill: { x: 1050, y: 590 } })[id], moves: (id) => MOVES[id]!, leaves: () => 0.35 };
   const parts = (side: 1 | -1 = 1): Array<[CharacterId, Beat[]]> => Object.entries(gesture.parts(spots, (ms) => ms * 1.15, side)) as Array<[CharacterId, Beat[]]>;
   /** The friend in the middle of her part, `frames` after it began (or just over: her body still swings). */
   const playing = (id: CharacterId, beats: Beat[], frames: number): ReturnType<typeof onStage> => {
