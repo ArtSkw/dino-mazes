@@ -12,7 +12,7 @@ type Kit = { loadWorldArt(id: string): Promise<unknown>; loadPassage(from: strin
 /** The live scene, with what these tests reach into. */
 type Live = { bg: { texture: { key: string } }; kit: Kit; loadKit(): Promise<Kit>; companion: unknown; load: { isLoading(): boolean }; loadStageChest(): void; chars: { ensure(refs: Array<[string, string]>): Promise<void> } };
 type Dino = {
-  ctrl: { state: { screen: string; travel: { arriving?: true } | null; world: string; celebrating: boolean; session: { special: boolean } | null; maze: { width: number; entranceNode: number; entrance: { outside: { x: number; y: number } }; metrics: { solution: number[] } }; layout: { transform: { ox: number; oy: number; pitch: number } } }; sfx(name: string, ...rest: number[]): void; goHome(): void };
+  ctrl: { state: { screen: string; travel: { arriving?: true } | null; world: string; celebrating: boolean; session: { special: boolean } | null; maze: { width: number; entranceNode: number; entrance: { outside: { x: number; y: number } }; metrics: { solution: number[] } }; layout: { transform: { ox: number; oy: number; pitch: number } } }; sfx(name: string, ...rest: number[]): void; goHome(): void; worldAhead(): string | null };
   game: { scene: { getScene(key: string): (Film & { textures: Textures; scene: { isVisible(): boolean } }) | null } };
 };
 
@@ -95,6 +95,12 @@ async function solved(page: Page, done = 0): Promise<void> {
     return state.screen === 'reward' && !state.celebrating;
   }, null, { timeout: 30_000 });
   await quiet(page);
+  // Fetched is not unpacked yet: on a busy machine the film would be left out for being late.
+  await page.evaluate(async () => {
+    const { ctrl, game } = (window as unknown as { __dino: Dino }).__dino;
+    const next = ctrl.worldAhead();
+    if (next) await (game.scene.getScene('game') as unknown as Live).kit.loadPassage(ctrl.state.world, next);
+  });
 }
 
 /** All that a maze brings with it. */

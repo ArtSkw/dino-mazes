@@ -315,7 +315,7 @@ test.describe('worlds (?world= holds one, dev server only)', () => {
     const painted = (): Promise<boolean> =>
       page.evaluate(() => {
         const { textures } = window.__dino.game.scene.getScene('game') as unknown as { textures: { get(k: string): { getSourceImage(): unknown } } };
-        return textures.get('w-shallows-backdrop').getSourceImage() instanceof HTMLImageElement;
+        return textures.get('w-shallows-backdrop').getSourceImage() instanceof ImageBitmap;
       });
     expect(await painted()).toBe(false);
     broken = false;

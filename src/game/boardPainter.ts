@@ -154,7 +154,7 @@ export interface SprigSpot {
 /** A share of the path's straight sides, the same ones for the same maze; none by the treasure or at the way in. */
 export function sprigSpots(maze: Maze, share: number): SprigSpot[] {
   const dice = createRng(`${maze.seed}|${maze.layoutHash}`, 'sprigs');
-  const out: SprigSpot[] = [];
+  const out: Array<SprigSpot & { roll: number }> = [];
   for (let y = 0; y < maze.height; y++) {
     for (let x = 0; x < maze.width; x++) {
       for (let side = 0; side < 4; side++) {
@@ -162,13 +162,14 @@ export function sprigSpots(maze: Maze, share: number): SprigSpot[] {
         const [dx, dy] = [Math.round(Math.cos((side * Math.PI) / 2)), Math.round(Math.sin((side * Math.PI) / 2))];
         const at = { x: x + 0.5 + dx * ROOT - dy * along, y: y + 0.5 + dy * ROOT + dx * along };
         // On the wall, just behind a straight edge of it (not in a rounded corner, not where the way goes on).
-        if (roll >= share || Math.abs(wallRoom(maze, at) - (ROOT - CORRIDOR_RADIUS)) > 0.01) continue;
+        if (Math.abs(wallRoom(maze, at) - (ROOT - CORRIDOR_RADIUS)) > 0.01) continue;
         if ([maze.goal.center, maze.entrance.outside].some((p) => Math.hypot(p.x - at.x, p.y - at.y) < 1.1)) continue;
-        out.push({ ...at, angle: Math.atan2(-dy, -dx) + (along > 0 ? turn : -turn), leaves: more < 0.45 ? 2 : more < 0.6 ? 3 : 1 });
+        out.push({ roll, ...at, angle: Math.atan2(-dy, -dx) + (along > 0 ? turn : -turn), leaves: more < 0.45 ? 2 : more < 0.6 ? 3 : 1 });
       }
     }
   }
-  return out;
+  // Every maze its share, a small one too: the lowest rolls.
+  return out.sort((a, b) => a.roll - b.roll).slice(0, Math.round(share * out.length));
 }
 
 /** Middle of the thick band around the block: where stamps on its rim stand. */
