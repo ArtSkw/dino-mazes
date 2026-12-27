@@ -863,6 +863,111 @@
         }
       ],
       "pick": 2
+    },
+    {
+      "id": "theme-hill",
+      "label": "Otwarcie: wzgórze mruga (od lekkiego napięcia do motywu z dżungli)",
+      "event": "the opening 'The hill blinks' (8 s) and on into the welcome screen: 0-3 s a green hill, a butterfly lands; 3 s the hill opens an eye; 3-6 s his breath carries the butterfly, it lands, stillness; from 6 s the clearing with the friends. Hands over to welcome-bed, which is in G major at about 90 BPM",
+      "model": "music_v2_5",
+      "takes": 2,
+      "chunks": [
+        {
+          "text": "[Instrumental intro, quiet suspense]",
+          "ms": 3000,
+          "styles": [
+            "G major",
+            "90 BPM, steady",
+            "children's cartoon jungle",
+            "acoustic instruments, close and warm",
+            "hushed, curious, tiptoeing suspense with a smile",
+            "something very big is asleep",
+            "soft low pizzicato double bass pulse",
+            "one long held low clarinet note, slowly swelling",
+            "a few single kalimba drops",
+            "very sparse",
+            "stays on the dominant, asks a question"
+          ],
+          "avoid": [
+            "vocals",
+            "singing",
+            "epic",
+            "scary",
+            "horror",
+            "dark",
+            "trailer",
+            "heavy drums",
+            "electric guitar",
+            "synthesizer",
+            "slide whistle",
+            "cheerful melody"
+          ]
+        },
+        {
+          "text": "[Instrumental, the wonder]",
+          "ms": 3000,
+          "styles": [
+            "G major",
+            "90 BPM, steady",
+            "children's cartoon jungle",
+            "acoustic instruments, close and warm",
+            "the suspense melts into tender wonder",
+            "warm major chord blooms softly",
+            "light rising kalimba and celesta figure like a butterfly taking off",
+            "soft strings, one gentle breath",
+            "ends on a tiny held pause"
+          ],
+          "avoid": [
+            "vocals",
+            "singing",
+            "epic",
+            "scary",
+            "horror",
+            "dark",
+            "trailer",
+            "heavy drums",
+            "electric guitar",
+            "synthesizer",
+            "slide whistle",
+            "loud hit",
+            "cymbal crash"
+          ]
+        },
+        {
+          "text": "[Instrumental theme]",
+          "ms": 12000,
+          "styles": [
+            "G major",
+            "90 BPM, steady",
+            "children's cartoon jungle",
+            "acoustic instruments, close and warm",
+            "cheerful, gentle children's cartoon jungle theme arrives",
+            "kalimba melody",
+            "soft marimba",
+            "light pizzicato strings",
+            "ukulele",
+            "soft shaker",
+            "relaxed and warm",
+            "no big drums",
+            "keeps going evenly so it can blend into a calm loop"
+          ],
+          "avoid": [
+            "vocals",
+            "singing",
+            "epic",
+            "scary",
+            "horror",
+            "dark",
+            "trailer",
+            "heavy drums",
+            "electric guitar",
+            "synthesizer",
+            "slide whistle",
+            "final flourish",
+            "ending chord"
+          ]
+        }
+      ],
+      "note": "Owner, 27 December 2026: new music, or a longer intro, that starts when the hill appears, builds a light tension and then changes into today's cheerful, gentle jungle theme; everything has to fit together."
     }
   ],
   "voices": [
