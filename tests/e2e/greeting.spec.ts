@@ -16,13 +16,14 @@ const SKIN = 1;
 /**
  * Friends whose arm piece exists: their skin (a pixel's hue, degrees; `lit`: how bright and how colourful it is at least), the frame of the
  * greeting that is its top, the plate's own pieces of the arm, the painted ones, and where the arm is on today's
- * painted frame (shares of the canvas). `belly`: skin that was painted in behind the arm, compared with the skin round it.
+ * painted frame (shares of the canvas). `belly`: skin that was painted in behind the arm, compared with the skin round it (`pale`: as `lit`).
  * Giganto has no arm: he bows, and all of him moves. So his skin and his belly are compared as they are on the screen.
  */
-interface Armed { id: string; skin: [number, number]; lit?: [number, number]; top: number; own: string[]; painted: string[]; box: [number, number, number, number]; belly?: [number, number]; bows?: true }
+interface Armed { id: string; skin: [number, number]; lit?: [number, number]; top: number; own: string[]; painted: string[]; box: [number, number, number, number]; belly?: [number, number]; pale?: [number, number]; bows?: true }
 const ARMED: Armed[] = [
   { id: 'rocky', skin: [0, 20], top: 38, own: ['arm-upper', 'arm-rest'], painted: ['arm-open', 'arm-scratch'], box: [0.03, 0.44, 0.31, 0.38] },
   { id: 'tiny', skin: [62, 90], top: 62, own: ['arm-upper', 'arm-rest'], painted: ['arm-open'], box: [0.55, 0.6, 0.3, 0.38], belly: [36, 48] },
+  { id: 'mazu', skin: [20, 37], top: 50, own: ['arm-upper', 'arm-rest'], painted: ['arm-open'], box: [0.72, 0.4, 0.28, 0.4], belly: [38, 48], pale: [150, 40] },
   { id: 'giganto', skin: [60, 95], top: 150, own: [], painted: [], box: [0.01, 0.56, 0.25, 0.3], belly: [32, 46], bows: true },
 ];
 
@@ -43,7 +44,7 @@ interface Actor {
   puppet: {
     mouthAt: number;
     strips: Array<{ at: number; n: number }>;
-    rig: { arm?: { shade?: number[] } };
+    rig: { arm?: { shade?: number[]; under?: true } };
     mesh: { x: number; y: number; scaleX: number; scaleY: number; indices: number[]; vertices: number[]; setVisible(on: boolean): void };
     motor: { pose: Record<string, number>; step: () => unknown; arm: { raised: boolean; pose: object; shape: string } | null; hold(arm: object | null, mouth: number, bow?: number): void };
   };
@@ -123,7 +124,7 @@ async function measure(page: Page, armed: Armed): Promise<Measured> {
       // Where arm and mouth are: the mesh's own cells after the plate and the eyes.
       const m = a.puppet.mesh;
       const from = Math.min(a.puppet.mouthAt < 0 ? Infinity : a.puppet.mouthAt, ...a.puppet.strips.map((x) => x.at)) / 4;
-      const soft = a.puppet.rig.arm?.shade ? a.puppet.strips[0]! : null;
+      const soft = a.puppet.rig.arm?.shade ? a.puppet.strips[a.puppet.rig.arm.under ? 1 : 0]! : null;
       const cells: Cells = { arm: [], shade: [] };
       if (which === 'rest' || which === 'top')
         for (let i = 0; i + 7 < m.indices.length; i += 8) {
@@ -153,7 +154,7 @@ async function measure(page: Page, armed: Armed): Promise<Measured> {
   const gone = await shot('gone');
 
   return page.evaluate(
-    async ({ rest, top, painted, gone, clip, armed: { id, skin, lit: least, own: mine, painted: names, box: wave, belly: cream, bows }, CHANGED }) => {
+    async ({ rest, top, painted, gone, clip, armed: { id, skin, lit: least, own: mine, painted: names, box: wave, belly: cream, pale, bows }, CHANGED }) => {
       const w = window as unknown as Stage;
       const px = async (png: string): Promise<ImageData> => {
         const im = await createImageBitmap(await (await fetch(`data:image/png;base64,${png}`)).blob());
@@ -265,14 +266,14 @@ async function measure(page: Page, armed: Armed): Promise<Measured> {
         const shown: number[][] = [];
         const beside: number[][] = [];
         for (let i = 0; i < b!.data.length; i += 4) {
-          if (now[i + 3] || !near[i + 3] || !within(b!.data, i, cream)) continue;
+          if (now[i + 3] || !near[i + 3] || !within(b!.data, i, cream, pale)) continue;
           (was[i + 3] ? shown : beside).push([b!.data[i]!, b!.data[i + 1]!, b!.data[i + 2]!]);
         }
         if (shown.length < 500 || beside.length < 500) throw new Error(`belly: ${shown.length} pixels behind the arm, ${beside.length} beside it`);
         behind = deltaE(median(beside), median(shown));
         const lit = (p: ImageData): number[][] => {
           const all: number[][] = [];
-          for (let i = 0; i < p.data.length; i += 4) if (!arm[i + 3] && differs(a!, none!, i) && within(a!.data, i, cream) && within(p.data, i, cream)) all.push([p.data[i]!, p.data[i + 1]!, p.data[i + 2]!]);
+          for (let i = 0; i < p.data.length; i += 4) if (!arm[i + 3] && differs(a!, none!, i) && within(a!.data, i, cream, pale) && within(p.data, i, cream, pale)) all.push([p.data[i]!, p.data[i + 1]!, p.data[i + 2]!]);
           return all;
         };
         today = deltaE(median(lit(a!)), median(lit(c!)));

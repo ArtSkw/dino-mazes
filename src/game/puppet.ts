@@ -63,6 +63,8 @@ export interface Moves {
   /** The sympathetic dip: the head's tilt, how long it is held (s), and how much of the look the neck
    *  keeps meanwhile (it sinks toward the middle, not further out). */
   tilt: number;
+  /** How deep that dip is, where a gesture may take her deeper (`limit.dip` is the bound of both). */
+  dip?: number;
   dipS: number;
   keep: number;
   /** Back to the plate before a painting takes over (ms): from close by, from the furthest pose. */
@@ -74,9 +76,9 @@ export interface Moves {
 export const MOVES: Partial<Record<CharacterId, Moves>> = {
   // Dudek: calm. A long neck that follows, a head that stays level.
   bill: {
-    limit: { bend: 14 * DEG, head: 8 * DEG, stretch: 0.06, dip: 0.08, breath: 0.015, eye: 0.04, iris: 0.1 },
+    limit: { bend: 14 * DEG, head: 8 * DEG, stretch: 0.06, dip: 0.15, breath: 0.015, eye: 0.04, iris: 0.1 },
     spring: [0.8, 1.2], eyeS: 0.075, waitS: 0.06, pace: 1, blink: 1,
-    breathS: 3.6, sway: 2.5 * DEG, swayS: [7.2, 11.3], lagS: 0.12, counter: 0.6, reach: 12.5 * DEG, rise: 0.03, tilt: 6 * DEG, dipS: 0.6, keep: 1, restMs: [140, 280], press: 0.015,
+    breathS: 3.6, sway: 2.5 * DEG, swayS: [7.2, 11.3], lagS: 0.12, counter: 0.6, reach: 12.5 * DEG, rise: 0.03, tilt: 6 * DEG, dip: 0.08, dipS: 0.6, keep: 1, restMs: [140, 280], press: 0.015,
   },
   // Miłka: dreamy. Her big eyes go first and furthest (the painter moved them 15 % of their width);
   // a good moment later the upper body floats after them, with the heavy head and its frill.
@@ -115,7 +117,7 @@ export const PUPPETS: ReadonlySet<CharacterId> = new Set(Object.keys(MOVES) as C
 // The puppet's layers load in place of the painted idle frames, under the same key, so
 // loading and releasing stay as they are (characterTextures.ts) and nothing is held twice.
 /** Friends whose sheet has an arm of its own (arm.ts). */
-const ARMED: readonly CharacterId[] = ['rocky', 'tiny'];
+const ARMED: readonly CharacterId[] = ['rocky', 'tiny', 'mazu'];
 for (const id of PUPPETS) ASSETS.characters[id].atlases.idle = `assets/characters/${id}/${ARMED.includes(id) ? 'arm/arm' : 'puppet/puppet'}.json`;
 // Who greets on the bending picture shows no painted wave: of those sheets only the half-open mouth is
 // needed, and on the quest card the plate the picture is drawn over (tools/art/still.py).
@@ -429,7 +431,7 @@ export class Motor {
     if (this.rest) return Math.max(arm, (this.rest.T - this.rest.t) * 1000);
     const p = this.pose;
     const { limit, restMs } = this.moves;
-    const far = Math.max(Math.abs(p.low + p.high) / limit.bend, Math.abs(p.stretch) / limit.dip, Math.abs(p.head) / limit.head, Math.abs(p.bow) / BOW.max, p.breath / (limit.breath * 2));
+    const far = Math.max(Math.abs(p.low + p.high) / limit.bend, Math.abs(p.stretch) / (this.moves.dip ?? limit.dip), Math.abs(p.head) / limit.head, Math.abs(p.bow) / BOW.max, p.breath / (limit.breath * 2));
     return Math.max(arm, restMs[0] + (restMs[1] - restMs[0]) * Math.min(1, far));
   }
 
@@ -516,7 +518,7 @@ export class Motor {
     this.aim = lag(this.aim, to ? clamp(to.bend, -m.reach, m.reach) * (dipping ? m.keep : 1) : 0, dt, m.waitS);
     this.spring(this.bend, this.aim, dt);
     this.late = lag(this.late, this.bend.x, dt, m.lagS);
-    this.spring(this.stretch, dipping ? -limit.dip * this.full : this.asleep ? -limit.dip * 0.5 : eager ? limit.stretch * this.full : act?.stretch !== undefined ? clamp(act.stretch, -limit.dip * this.full, limit.stretch * this.full) : clamp(to?.rise ?? 0, -m.rise, m.rise), dt);
+    this.spring(this.stretch, dipping ? -(m.dip ?? limit.dip) * this.full : this.asleep ? -(m.dip ?? limit.dip) * 0.5 : eager ? limit.stretch * this.full : act?.stretch !== undefined ? clamp(act.stretch, -limit.dip * this.full, limit.stretch * this.full) : clamp(to?.rise ?? 0, -m.rise, m.rise), dt);
     const tilt = dipping ? m.tilt : this.asleep ? m.tilt * 0.6 : act?.tilt !== undefined ? clamp(act.tilt, -limit.head, limit.head) : this.cocked ? -Math.sign(to?.bend || 1) * (m.cock ?? 0) : 0;
     // From cocked one way to the other is far: a quick head sets off softly.
     this.lean = m.cock ? lag(this.lean, tilt, dt, 0.03) : tilt;
@@ -827,7 +829,7 @@ export class Puppet {
       for (let r = 0; r < GAPE_ROWS; r++) for (let c = 0; c + 1 < w; c++) cell(first + r * w + c, first + r * w + c + 1, first + (r + 1) * w + c, first + (r + 1) * w + c + 1);
     }
 
-    // The arm: a hand that goes behind the head first of all, the rest over everything.
+    // The arm: a hand that goes behind the head and an arm that comes from behind the body first of all, the rest over everything.
     this.strips = [];
     const arm = this.motor.arm;
     if (rig && arm) {
@@ -854,6 +856,8 @@ export class Puppet {
       const always = (name: Hand) => (): Rib[] | null => (handOn(arm.pose, arm.shape) === name ? layHand(rig, name, arm.pose, HAND_RIBS) : null);
       indices = [];
       for (const [name, p] of hands) if (p.behind) strip(`arm-${name}`, p, HAND_RIBS, split(p), HAND_RIBS, on(name, true));
+      const upper = (): void => strip('arm-upper', rig.upper, UPPER_RIBS, 0, UPPER_RIBS, () => layUpper(rig, rig.upper, arm.pose, UPPER_RIBS));
+      if (rig.under) upper();
       indices.push(...front);
       if (rig.shade) {
         const [a, b, c, d] = rig.shade;
@@ -873,7 +877,7 @@ export class Puppet {
         for (const q of at) vertices.push(0, 0, ...l.uv(q.x, q.y));
         for (let i = 0; i < SHADE_ROWS; i++) cell(first + i * 2, first + i * 2 + 1, first + i * 2 + 2, first + i * 2 + 3);
       }
-      strip('arm-upper', rig.upper, UPPER_RIBS, 0, UPPER_RIBS, () => layUpper(rig, rig.upper, arm.pose, UPPER_RIBS));
+      if (!rig.under) upper();
       for (const [name, p] of hands) {
         if (p.behind) strip(`arm-${name}`, p, HAND_RIBS, split(p), HAND_RIBS, on(name, false));
         strip(`arm-${name}`, p, HAND_RIBS, 0, p.behind ? split(p) : HAND_RIBS, always(name));

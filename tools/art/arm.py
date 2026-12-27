@@ -61,17 +61,58 @@ ARMS = {
         "back": [(860, 667), (880, 672), (900, 679), (930, 690), (957, 701), (989, 715), (1024, 731), (1040, 739), (1080, 754), (1130, 772), (1182, 788), (1210, 801), (1253, 822)],
         "lit": (150, 90, "green"),
     },
+    # `under`: her upper arm comes out from behind the belly and the strap, whose edges are the body's.
+    "mazu": {
+        "under": True,
+        "upper": {"from": (928, 742), "to": (1050, 950), "out": (36, 50), "half": (46, 50)},
+        "rest": {"from": (1050, 950), "to": (905, 1040), "out": (56, 50), "half": (118, 128), "wrist": 40, "knuckles": 96},
+        "open": {"from": (627, 1000), "to": (627, 624), "out": (54, 18), "half": (112, 108), "wrist": 214, "knuckles": 312, "scale": 0.385, "elbow": (603, 1070)},
+        "arm": [("free", [(996, 947), (987, 920), (982.5, 903), (982, 895), (975.5, 860), (970.5, 830), (964.5, 800), (959.5, 780), (955.5, 760), (951.5, 745), (948, 740), (953, 728), (957, 718), (966, 712), (1110, 880), (1110, 965), (1000, 965)])],
+        "fore": [
+            ("ink", [(991, 1112), (982, 1120), (968, 1126), (952, 1123), (938, 1113), (930, 1100)]),
+            ("ink", [(925, 1090), (907, 1097), (890, 1091), (878, 1080), (873, 1065)]),
+            ("ink", [(868, 1053), (855, 1050), (842, 1040), (839, 1025), (845, 1010), (860, 992), (880, 972), (905, 952), (930, 942), (960, 940), (984, 943)]),
+            ("free", [(990, 939), (998, 944)]),
+            ("ink", [(1004, 945), (1015, 932), (1030, 921), (1048, 918), (1065, 920), (1078, 928)]),
+            ("free", [(1110, 935), (1110, 1000), (1075, 1040), (1052, 1060), (1020, 1100), (1003, 1111)]),
+        ],
+        "fit": [((947, 800), (928, 742)), ((1057, 1040), (1050, 950)), ((983.4, 783.3), (950.3, 728.9)), ((1107, 1017), (1080.6, 932))],
+        "belly": [(745, 946), (760, 950), (780, 954), (800, 959), (830, 965), (860, 970), (895, 977), (920, 981), (940, 983), (1000, 988), (1040, 990), (1080, 988), (1100, 985.5), (1120, 982), (1140, 977), (1160, 973), (1200, 965), (1252, 952)],
+        "back": [(745, 950), (760, 954), (780, 958), (800, 963), (830, 969), (860, 974), (895, 981), (920, 985), (940, 987), (1000, 992.5), (1040, 995), (1080, 995.5), (1100, 996.5), (1120, 998.5), (1140, 1001), (1160, 1004), (1200, 1008), (1252, 1012)],
+        "lit": (150, 90, "orange"),
+    },
+    "bill": {
+        "under": True,
+        "upper": {"from": (768, 1011), "to": (886, 1162), "out": (46, 50), "half": (48, 48)},
+        "rest": {"from": (886, 1162), "to": (805, 1110), "out": (60, 62), "half": (92, 76), "wrist": 24, "knuckles": 66},
+        "open": {"from": (627, 1000), "to": (627, 624), "out": (52, 20), "half": (106, 104), "wrist": 214, "knuckles": 300, "scale": 0.4, "elbow": (608, 1078)},
+        "arm": [("free", [(786, 1064), (785, 1055), (776, 1030), (766, 1000), (759, 970), (752, 940), (748.5, 922), (747, 912), (760, 912), (800, 965), (900, 1080), (950, 1140), (950, 1200), (880, 1200), (800, 1100)])],
+        "fore": [
+            ("ink", [(829, 1176), (820, 1177), (808, 1174), (797, 1164), (791, 1150)]),
+            ("ink", [(790, 1145), (777, 1149), (763, 1144), (754, 1131), (752, 1112), (757, 1093), (770, 1076), (787, 1063), (800, 1058), (812, 1056), (826, 1058), (842, 1065), (858, 1074), (872, 1085), (883, 1099), (890, 1115), (893, 1130)]),
+            ("ink", [(895, 1131), (905, 1138), (915, 1149), (921, 1160)]),
+            ("free", [(927, 1166), (945, 1170), (965, 1185), (950, 1235), (880, 1235), (845, 1206), (835, 1187)]),
+        ],
+        "fit": [((770, 990), (768, 1011)), ((880, 1145), (886, 1162)), ((805.9, 964.5), (798.5, 986.6)), ((920.8, 1116), (918.8, 1135.8))],
+        "belly": [(900, 743), (940, 749), (970, 756), (1000, 763), (1030, 773), (1055, 782), (1080, 790.5), (1100, 796.5), (1120, 802), (1150, 809.5), (1185, 816), (1220, 824), (1252, 828)],
+        "back": [(900, 746), (920, 749.5), (960, 758.5), (1000, 771), (1030, 783.5), (1060, 796), (1090, 806.5), (1120, 816), (1150, 826), (1190, 838), (1200, 842), (1220, 849), (1252, 858)],
+        "lit": (60, 20, "grey"),
+    },
 }
 MOUTHS = {
     # The upper lip from left to right, and how far down the open jaw reaches.
     "rocky": {"lip": [(531, 672), (560, 690), (600, 700), (650, 700), (700, 684), (742, 655)], "bottom": 772, "jaw": [(520, 660), (745, 640), (748, 655), (722, 692), (706, 725), (690, 752), (668, 774), (625, 774), (600, 752), (560, 752)]},
     # `ajar`: how far open it is at its least: the lower beak then lies on the closed one.
     "tiny": {"lip": [(449, 862), (459, 842), (480, 822), (510, 805.5), (550, 797), (590, 790), (612, 780), (628, 773), (640, 775)], "bottom": 926, "jaw": [(437, 872), (452, 838), (480, 812), (540, 790), (600, 768), (650, 762), (662, 800), (646, 856), (604, 908), (540, 934), (466, 934)], "ajar": 0.62},
+    "mazu": {"lip": [(516, 465), (530, 471), (550, 482), (580, 497), (610, 509), (650, 522), (700, 533), (750, 538), (800, 539), (850, 534), (890, 525), (920, 514), (940, 501), (951, 483)], "bottom": 690, "jaw": [(503, 455), (960, 455), (960, 505), (946, 562), (912, 622), (862, 667), (792, 690), (718, 688), (638, 662), (576, 612), (530, 540), (506, 490)]},
+    "bill": {"lip": [(653, 514), (665, 525), (677, 532), (690, 538), (702, 542), (715, 544.5), (728, 545.5), (740, 545), (753, 541.5), (765, 537)], "bottom": 572, "jaw": [(648, 505), (780, 505), (772, 540), (762, 554), (742, 566), (704, 568), (672, 550)]},
 }
 
 
 # Whose skin it is, not the claws' or the belly's.
-SKIN = {"green": lambda c: c[..., 1] > c[..., 0]}
+SKIN = {"green": lambda c: c[..., 1] > c[..., 0], "orange": lambda c: c[..., 2] < c[..., 0] * 0.5, "grey": lambda c: c[..., 2] > c[..., 0]}
+# The belly, against the back beside it.
+CREAM = {"green": lambda c: (c[..., 0] > c[..., 1] * 1.1) & (c[..., 0] > 150), "orange": lambda c: (c[..., 2] > 110) & (c[..., 0] > 150), "grey": lambda c: (c[..., 0] > 140) & (c[..., 0] > c[..., 2] * 1.2)}
 
 
 def _curve(points: list[tuple[float, float]], k: int = 8) -> list[tuple[float, float]]:
@@ -232,24 +273,31 @@ def _straightened(body: np.ndarray, spec: dict) -> np.ndarray:
     rows = np.arange(H, dtype=np.float32)
     want = {k: np.interp(rows, [p[1] for p in _curve([(x, y) for y, x in spec[k]])], [p[0] for p in _curve([(x, y) for y, x in spec[k]])]) for k in ("belly", "back")}
     top, x0 = spec["belly"][0][0], int(min(x for _, x in spec["belly"])) - 40
-    r, g, a = body[..., 0], body[..., 1], body[..., 3]
+    a, belly = body[..., 3], CREAM[spec["lit"][2]](body)
     has = {"belly": np.full(H, np.nan), "back": np.full(H, np.nan)}
     for y in range(int(top), H):
         x1 = int(want["back"][y]) + 40
         edge = np.nonzero(a[y, x0:x1] > 128)[0]
-        cream = np.nonzero((r[y, x0:x1] > g[y, x0:x1] * 1.1) & (r[y, x0:x1] > 150) & (a[y, x0:x1] > 200))[0]
+        cream = np.nonzero(belly[y, x0:x1] & (a[y, x0:x1] > 200))[0]
         if len(edge) and len(cream):
             has["belly"][y], has["back"][y] = x0 + cream.max(), x0 + edge.max()
     # A steady line: one odd row (a band's shade) does not move it.
     ok = np.isfinite(has["belly"])
-    fit = {k: np.polyval(np.polyfit(rows[ok] - 1000, v[ok], 5), rows - 1000) for k, v in has.items()}
+    if spec.get("under"):
+        # Where the back comes out from behind the belly the line has a corner: follow it.
+        bell = np.exp(-0.5 * (np.arange(-24, 25) / 8.0) ** 2)
+        steady = lambda v: np.convolve(np.pad(np.array([np.median(v[max(0, i - 6) : i + 7]) for i in range(H)]), 24, "edge"), bell / bell.sum(), "valid")
+        fit = {k: steady(np.interp(rows, rows[ok], v[ok])) for k, v in has.items()}
+    else:
+        fit = {k: np.polyval(np.polyfit(rows[ok] - 1000, v[ok], 5), rows - 1000) for k, v in has.items()}
     pm = np.dstack([body[..., :3] * body[..., 3:] / 255, body[..., 3]])
     out = pm.copy()
     xs = np.arange(W, dtype=np.float32)
     for y in range(int(top), H):
         ease = min(1.0, (y - top) / 24)
         b, k = (fit[n][y] + (want[n][y] - fit[n][y]) * ease for n in ("belly", "back"))
-        src = np.interp(xs, [x0 - 40, b, k, k + 60, W], [x0 - 40, fit["belly"][y], fit["back"][y], fit["back"][y] + 60, W])
+        k = max(k, b + 1)
+        src = np.interp(xs, [x0 - 40, b, k, k + 60, W], [x0 - 40, fit["belly"][y], max(fit["back"][y], fit["belly"][y] + 1), fit["back"][y] + 60, W])
         j = np.clip(np.floor(src).astype(int), 0, W - 2)
         u = (src - j)[:, None]
         out[y] = pm[y, j] * (1 - u) + pm[y, j + 1] * u
@@ -266,18 +314,35 @@ def painted(cid: str, plate: np.ndarray, src_root: str) -> tuple[dict[str, np.nd
     arm = _fill(_outline(spec["arm"], plate), (W, H)) * (1 - fore)
     rest = _with(plate, fore)
     whole = _fitted(load("upper"), spec["fit"])
-    whole = _match(whole, plate, 1 - _soft(arm, -6, 0.1))
+    whole = _match(whole, plate, 1 - _soft(arm, -6, 0.1), spec["lit"][2])
     t, _, L = _along(spec["upper"], xx, yy)
     # What is seen of it stays the plate's; not the forearm's own outline, which the plate paints on it.
     seen = arm * (1 - _soft(fore, 3, 1))
-    end = _with(whole, np.clip((t - 0.35 * L) / 10, 0, 1) * _soft(fore, 6, 1))
-    upper = _mix(end, plate, seen)
+    if spec.get("under"):
+        # Both its ends are painted, and what lies on the body's edge: that edge is not hers.
+        upper = _mix(whole, plate, seen * (1 - _soft(np.clip(plate[..., 3] / 255 - arm - fore, 0, 1), 5, 1)))
+    else:
+        upper = _mix(_with(whole, np.clip((t - 0.35 * L) / 10, 0, 1) * _soft(fore, 6, 1)), plate, seen)
     hidden = np.maximum(arm, fore)
-    behind = _match(_straightened(load("armless"), spec), plate, hidden)
-    body = _mix(plate, behind, np.maximum(_soft(arm, 10, 3), _soft(fore, 24, 8)))
+    behind = _match(_straightened(load("armless"), spec), plate, hidden, spec["lit"][2])
+    # The belly that shows when the arm is up: evenly to the belly round it.
+    cream = CREAM[spec["lit"][2]]
+    round_it = (_soft(fore, 60, 0.1) > 0.5) & (_soft(fore, 24, 0.1) < 0.5) & (hidden < 0.01) & cream(plate) & (plate[..., 3] > 250)
+    shown = cream(behind)
+    behind[..., :3] += shown[..., None] * (np.median(plate[round_it][:, :3], axis=0) - np.median(behind[(fore > 0.5) & shown & (behind[..., 3] > 250)][:, :3], axis=0))
+    behind[..., :3] = np.clip(behind[..., :3], 0, 255)
+    # An arm from behind stops at the body's edge: that edge stays the plate's.
+    body = _mix(plate, behind, np.maximum(_soft(arm, *((2, 1) if spec.get("under") else (10, 3))), _soft(fore, 24, 8)))
     # The arm's soft shadow on the body is a layer of its own: it goes when the arm lifts, and at rest the whole is the plate.
-    shade = _shade(plate, body, np.maximum(_soft(fore, 36, 4), _soft(arm, 18, 3)))
-    rest = _over(rest, _shade(plate, _over(upper, _over(shade, body)), _soft(fore, 8, 2)))
+    # (Nothing of the arm itself: it would show for a moment under the one that lifts. On an arm from behind the belly's shadow counts too.)
+    near = np.maximum(_soft(fore, 36, 4), _soft(arm, 18, 3)) * (1 - _soft(fore if spec.get("under") else np.maximum(arm, fore), -1, 0.7))
+    if spec.get("under"):
+        shade = _shade(plate, _over(body, upper), near)
+        whole_again = _over(shade, _over(body, upper))
+    else:
+        shade = _shade(plate, body, near)
+        whole_again = _over(upper, _over(shade, body))
+    rest = _over(rest, _shade(plate, whole_again, _soft(fore, 8, 2)))
     out = {"arm-shade": shade, "arm-upper": upper, "arm-rest": rest}
     joints = lambda p: {k: v for k, v in p.items() if k not in ("scale", "elbow")}
     rig = {"upper": spec["upper"], "hands": {"rest": spec["rest"]}}
@@ -325,7 +390,7 @@ def _snap(points: list[tuple[float, float]], plate: np.ndarray) -> list[tuple[fl
     return [tuple(q) for q in p + (off - 0.3)[:, None] * n]
 
 
-def _match(under: np.ndarray, plate: np.ndarray, hole: np.ndarray) -> np.ndarray:
+def _match(under: np.ndarray, plate: np.ndarray, hole: np.ndarray, of: str) -> np.ndarray:
     """The painted-in picture in the plate's own colours: evenly corrected by what differs round the hole."""
     known = (1 - _soft(hole, 5, 0.1)) * (plate[..., 3] > 250) * (under[..., 3] > 250)
     # Only flat skin tells the tint: not lines that moved a little.
@@ -334,10 +399,10 @@ def _match(under: np.ndarray, plate: np.ndarray, hole: np.ndarray) -> np.ndarray
     bell = np.exp(-0.5 * (np.arange(-78, 79) / 26.0) ** 2)
     line = lambda v: np.convolve(v, bell / bell.sum(), "same")
     blur = lambda a: np.apply_along_axis(line, 0, np.apply_along_axis(line, 1, a.astype(np.float64)))
-    # Cream learns from cream, green from green.
-    cream = lambda p: (p[..., 0] > p[..., 1] * 1.12).astype(np.float32)
+    # Cream learns from cream, skin from skin.
+    cream = CREAM[of](under).astype(np.float32)
     out = under.copy()
-    for kind in (cream(under), 1 - cream(under)):
+    for kind in (cream, 1 - cream):
         w = known * kind
         den = blur(w)
         for i in range(3):
@@ -414,7 +479,10 @@ def build(cid: str, src_root: str, public_root: str, review: str | None) -> None
     with open(os.path.join(out, "arm.json"), "w") as fh:
         json.dump({"textures": [texture], "meta": {"app": "tools/art/arm.py", "version": "1"}}, fh, separators=(",", ":"))
     print(f"{cid} arm: {page.width}x{page.height}, {rig['decodedBytes'] / 2**20:.2f} MiB decoded, {kb:.0f} KB")
-    whole_again = _over(limbs["arm-rest"], _over(limbs["arm-upper"], _over(limbs["arm-shade"], body) if "arm-shade" in limbs else body))
+    under = [limbs["arm-upper"], body, limbs["arm-shade"]] if arm.get("under") else [body, *([limbs["arm-shade"]] if "arm-shade" in limbs else []), limbs["arm-upper"]]
+    whole_again = np.zeros_like(body)
+    for layer in [*under, limbs["arm-rest"]]:
+        whole_again = _over(layer, whole_again)
     err = np.abs(whole_again - layers["plate"]).max(axis=-1)
     print(f"{cid} arm at rest vs the plate: max {err.max():.0f}/255, pixels off by > 12: {(err > 12).sum()}, by > 40: {(err > 40).sum()}")
     if review:

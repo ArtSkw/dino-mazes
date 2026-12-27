@@ -15,6 +15,8 @@ export const ARM_TEMPERS: Partial<Record<CharacterId, ArmTemper>> = {
   rocky: { up: [0.62, 2.6], fore: [0.5, 2.9], hand: [0.5, 3.4], trail: [0.75, 0.9], trailS: [0.06, 0.055] },
   // Miłka: it floats up and settles; the fingers come last, one long soft ripple.
   tiny: { up: [0.86, 1.7], fore: [0.78, 1.8], hand: [0.62, 2.1], trail: [0.55, 1.1], trailS: [0.09, 0.1] },
+  // Rudzia: there at once, then still; nothing dangles.
+  mazu: { up: [0.8, 3.1], fore: [0.74, 3.2], hand: [0.72, 4.2], trail: [0.3, 0.45], trailS: [0.035, 0.04] },
 };
 
 /** Czupur's hand up beside his neck. */
@@ -61,6 +63,26 @@ export function tinyGreeting(up: boolean): Beat[] {
     step(160, { arm: TINY_UP, mouth: 0.5 }),
     step(180, { arm: { ...TINY_UP, fore: 70 * DEG, up: 0 }, act: at(-1), mouth: 0.2 }),
     step(420, { arm: null, act: null, mouth: 0 }),
+  ];
+}
+
+// ---------------------------------------------------------------------------
+// Rudzia: a bird. She has seen you: the head cocked, quite still. Then the hand is up, all at once, and still again;
+// the head goes over to the other side and the fingers say it once more.
+
+export const MAZU_UP: ArmAim = { up: -3 * DEG, upper: 0.76, fore: 135 * DEG, lower: 0.78, shape: 'open', behind: false };
+const flick = (deg: number): ArmAim => ({ ...MAZU_UP, fore: (MAZU_UP.fore as number) + deg * 0.3 * DEG, hand: deg * DEG, fingers: deg * 0.6 * DEG });
+
+export function mazuGreeting(up: boolean): Beat[] {
+  const seen = at(-3, { tilt: -8 * DEG, stretch: 0.03, wide: 1 });
+  const other = at(3.5, { tilt: 8 * DEG, stretch: 0.045, wide: 0.5 });
+  return [
+    ...(up ? [] : [step(330, { act: seen }), step(60, { arm: { up: 3 * DEG, fore: -6 * DEG } }), step(380, { arm: MAZU_UP, mouth: 1 })]),
+    step(90, { act: other }),
+    ...[17, -15, 17, -13].map((deg) => step(95, { arm: flick(deg), mouth: 1 })),
+    step(430, { arm: MAZU_UP, mouth: 0.85 }),
+    step(120, { arm: { ...MAZU_UP, fore: 100 * DEG }, act: at(0), mouth: 0.3 }),
+    step(300, { arm: null, act: null, mouth: 0 }),
   ];
 }
 
@@ -138,6 +160,6 @@ export interface Still {
   mouth?: number;
   bow?: number;
 }
-export const STILL_GREETING: Partial<Record<CharacterId, Still>> = { rocky: { arm: UP, mouth: 1 }, tiny: { arm: TINY_UP, mouth: 1 }, giganto: { bow: 6 * DEG } };
-export const GREETINGS: Partial<Record<CharacterId, (up: boolean) => Beat[]>> = { rocky: rockyGreeting, tiny: tinyGreeting, giganto: bowGreeting };
+export const STILL_GREETING: Partial<Record<CharacterId, Still>> = { rocky: { arm: UP, mouth: 1 }, tiny: { arm: TINY_UP, mouth: 1 }, mazu: { arm: MAZU_UP, mouth: 1 }, giganto: { bow: 6 * DEG } };
+export const GREETINGS: Partial<Record<CharacterId, (up: boolean) => Beat[]>> = { rocky: rockyGreeting, tiny: tinyGreeting, mazu: mazuGreeting, giganto: bowGreeting };
 export const NAPES: Partial<Record<CharacterId, Nape>> = { giganto: NAPE };

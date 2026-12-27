@@ -332,16 +332,19 @@ const giggle: Gesture = {
 const inspect: Gesture = {
   id: 'inspect',
   parts: ({ moves }, hold, side) => {
-    const { limit, reach, cock = 0 } = moves('mazu');
-    const first = { bend: 0.8 * side * reach, rise: 0, stretch: 0.02, eyeX: side * limit.eye, eyeY: -0.8 * limit.eye, tilt: -side * cock };
-    const second = { bend: -0.7 * side * reach, rise: 0, stretch: -0.03, eyeX: -side * limit.eye, eyeY: 0.7 * limit.eye, tilt: side * cock };
+    const { limit, reach } = moves('mazu');
+    const first = { bend: side * reach, rise: 0, stretch: 0.045, eyeX: side * limit.eye, eyeY: -limit.eye, tilt: -8 * side * DEG };
+    const second = { bend: -side * reach, rise: 0, stretch: -0.1, eyeX: -side * limit.eye, eyeY: limit.eye, tilt: 8 * side * DEG };
     return {
       mazu: [
-        step(hold(1050), { act: first }),
-        step(hold(900), { act: second }),
-        step(260, { act: { ...second, stretch: -0.08 } }),
-        step(300, { act: { ...second, stretch: -0.02 } }),
-        ...blink(AHEAD),
+        step(hold(1000), { act: first }),
+        // The lids go along when she looks down: half shut is how a child sees that she does.
+        step(PUPPET_BLINK.half, { eyes: 'idle-03', act: second }),
+        step(hold(850), { eyes: 'idle-05' }),
+        // Noted: one nod.
+        step(230, { eyes: 'idle-05', act: { ...second, stretch: -0.15 } }),
+        step(PUPPET_BLINK.closed, { eyes: 'idle-04', act: { ...second, stretch: -0.06 } }),
+        step(PUPPET_BLINK.opening, { eyes: 'idle-05', act: AHEAD }),
         step(250, { act: null }),
       ],
     };
@@ -353,12 +356,17 @@ const notes: Gesture = {
   id: 'notes',
   parts: ({ moves }, hold) => {
     const { limit, reach } = moves('mazu');
-    const sky = { ...AHEAD, bend: 0.35 * reach, stretch: 0.04, eyeX: 0.35 * limit.eye, eyeY: -limit.eye, tilt: 6 * DEG };
+    const bag = { ...AHEAD, bend: -reach, stretch: -0.15, eyeX: -limit.eye, eyeY: limit.eye, tilt: -8 * DEG };
+    const sky = { ...AHEAD, bend: 0.4 * reach, stretch: 0.05, eyeX: 0.35 * limit.eye, eyeY: -limit.eye, tilt: 8 * DEG };
     return {
       mazu: [
         // The bag hangs at her other side, on the left.
-        step(hold(1000), { act: { ...AHEAD, bend: -0.75 * reach, stretch: -0.12, eyeX: -0.9 * limit.eye, eyeY: limit.eye, tilt: -5 * DEG } }),
-        step(hold(1200), { act: sky }),
+        step(PUPPET_BLINK.half, { eyes: 'idle-03', act: bag }),
+        step(hold(620), { eyes: 'idle-05' }),
+        // Yes, there it is.
+        step(180, { eyes: 'idle-05', act: { ...bag, stretch: -0.11 } }),
+        step(220, { eyes: 'idle-05', act: bag }),
+        step(hold(1200), { act: { ...sky, wide: 1 } }),
         ...blink(sky, 1.8),
         step(300, { act: AHEAD }),
         step(200, { act: null }),
@@ -373,12 +381,12 @@ const above: Gesture = {
   once: true,
   parts: ({ head, moves }, hold) => {
     const [she, he] = [moves('mazu'), moves('bill')];
-    const there = toward(she, head('mazu'), { x: head('bill').x, y: head('bill').y - Math.abs(head('bill').x - head('mazu').x) }, 0.7);
-    const her = toward(he, head('bill'), head('mazu'), 0.6);
+    const there = toward(she, head('mazu'), { x: head('bill').x, y: head('bill').y - Math.abs(head('bill').x - head('mazu').x) }, 1);
+    const her = toward(he, head('bill'), head('mazu'), 1);
     const long = hold(1000);
     return {
       mazu: [
-        step(long, { act: { ...there, stretch: 0.03, tilt: -5 * DEG } }),
+        step(long, { act: { ...there, stretch: 0.05, tilt: -8 * DEG, wide: 1 } }),
         step(2500, { act: { ...AHEAD, tilt: 0 } }),
         ...blink(AHEAD),
         step(200, { act: null }),
@@ -386,9 +394,10 @@ const above: Gesture = {
       bill: [
         step(450),
         step(260, { act: { ...AHEAD, eyeY: -he.limit.eye } }),
-        step(1100, { act: { ...AHEAD, eyeY: -he.limit.eye, stretch: 0.05, tilt: 3 * DEG } }),
-        step(250, { act: { ...AHEAD, eyeX: her.eyeX, eyeY: 0, stretch: 0.03 } }),
-        step(900, { act: { ...her, eyeY: 0 } }),
+        step(1100, { act: { ...AHEAD, eyeY: -he.limit.eye, stretch: 0.06, tilt: 6 * DEG, wide: 1 } }),
+        // Nothing. He looks at her.
+        ...blink({ ...her, eyeY: 0, stretch: 0.02 }, 1.4),
+        step(1000),
         ...blink(AHEAD, 1.8),
         step(700, { act: null }),
       ],
@@ -397,41 +406,48 @@ const above: Gesture = {
 };
 
 // Dudek (bill): timid and hungry, with the best nose. His head stays level, the neck does the travelling.
+// His irises have hardly any room (4 px), so his lids and his neck do the talking.
 
-/** D1: he finds the world with his nose. */
+/** D1: he finds the world with his nose, and with his eyes shut. */
 const sniff: Gesture = {
   id: 'sniff',
   parts: ({ moves }, hold, side) => {
     const { limit, reach } = moves('bill');
-    const up = { ...AHEAD, eyeX: 0.6 * side * limit.eye, eyeY: -0.6 * limit.eye };
-    const smell = { ...up, bend: 0.75 * side * reach, stretch: 0.03, eyeX: side * limit.eye, eyeY: -0.2 * limit.eye };
+    const up = { ...AHEAD, eyeX: side * limit.eye, eyeY: -limit.eye, tilt: 4 * side * DEG };
+    const smell = { ...up, bend: side * reach, stretch: 0.05, eyeY: 0 };
     return {
       bill: [
-        step(170, { act: up }),
-        step(520, { act: { ...up, stretch: 0.045, tilt: 3 * side * DEG } }),
-        ...[0, 1].flatMap(() => [step(170, { act: { ...up, stretch: 0.06, tilt: 3 * side * DEG } }), step(150, { act: { ...up, stretch: 0.03, tilt: 3 * side * DEG } })]),
-        step(750 + hold(650), { act: smell }),
-        ...blink(smell, 2.4),
-        step(650, { act: null }),
+        // Something is in the air: up goes the neck, two sniffs.
+        step(420, { act: { ...up, stretch: 0.03 } }),
+        ...[0, 1].flatMap(() => [step(170, { act: { ...up, stretch: 0.06 }, bob: 0.012 }), step(170, { act: { ...up, stretch: -0.02 } })]),
+        // From over there. The eyes close, the nose goes ahead.
+        step(PUPPET_BLINK.half * 2.4, { eyes: 'idle-03', act: smell }),
+        step(900 + hold(450), { eyes: 'idle-04' }),
+        step(PUPPET_BLINK.opening * 2.4, { eyes: 'idle-05' }),
+        step(320),
+        step(700, { act: null }),
       ],
     };
   },
 };
 
-/** D3: somebody is looking at him. He makes himself small; then one eye at a time, so to speak, he comes back. */
+/** D3: somebody is looking at him. He shuts his eyes and sinks: now nobody can see him. Then he looks whether it has worked. */
 const hide: Gesture = {
   id: 'hide',
   parts: ({ moves }, hold, side) => {
     const { limit, reach } = moves('bill');
-    const small = { ...AHEAD, bend: 0.35 * side * reach, stretch: -0.075, eyeX: 0.8 * side * limit.eye, eyeY: 0.8 * limit.eye };
+    const small = { ...AHEAD, bend: 0.5 * side * reach, stretch: -0.15 };
     return {
       bill: [
-        step(420, { act: { ...AHEAD, wide: 1 } }),
-        step(hold(900), { act: small }),
-        // Still there?
-        step(hold(700), { act: { ...small, eyeX: 0, eyeY: 0 } }),
-        step(700, { act: { ...AHEAD, bend: 0.15 * side * reach, stretch: -0.03 } }),
-        ...blink({ ...AHEAD, stretch: 0.02 }, 2.2),
+        step(450, { act: { ...AHEAD, stretch: 0.03, wide: 1 } }),
+        step(PUPPET_BLINK.half, { eyes: 'idle-03', act: small }),
+        step(hold(1000), { eyes: 'idle-04' }),
+        // Half a lid: still there?
+        step(hold(650), { eyes: 'idle-05', act: { ...small, eyeX: -side * limit.eye } }),
+        step(PUPPET_BLINK.closed * 2, { eyes: 'idle-04' }),
+        step(PUPPET_BLINK.opening * 2, { eyes: 'idle-05', act: { ...AHEAD, bend: 0.2 * side * reach, stretch: -0.04 } }),
+        step(600),
+        ...blink(AHEAD, 2.2),
         step(700, { act: null }),
       ],
     };

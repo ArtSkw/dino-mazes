@@ -37,6 +37,8 @@ export interface ArmRig {
   /** The skin of the upper arm's elbow end without its outline: it closes the elbow over the forearm. Not where the forearm is the thicker one. */
   core?: Piece;
   hands: Partial<Record<Hand, Piece>> & { rest: Piece };
+  /** The upper arm comes out from behind the body. */
+  under?: true;
   /** The box of the soft shadow the resting arm throws on the body. */
   shade?: [number, number, number, number];
 }
