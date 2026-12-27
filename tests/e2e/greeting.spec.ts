@@ -17,12 +17,12 @@ const SKIN = 1;
  * Friends whose arm piece exists: the switch that turns it on, their skin (a pixel's hue, degrees), the frame of the
  * greeting that is its top, the plate's own pieces of the arm, the painted ones, and where the arm is on today's
  * painted frame (shares of the canvas). `belly`: skin that was painted in behind the arm, compared with the skin round it.
+ * Giganto has no arm: he bows, and all of him moves. So his skin and his belly are compared as they are on the screen.
  */
-interface Armed { id: string; query: string; skin: [number, number]; top: number; own: string[]; painted: string[]; box: [number, number, number, number]; belly?: [number, number] }
+interface Armed { id: string; query: string; skin: [number, number]; top: number; own: string[]; painted: string[]; box: [number, number, number, number]; belly?: [number, number]; bows?: true }
 const ARMED: Armed[] = [
   { id: 'rocky', query: '&gestures=rocky', skin: [0, 20], top: 38, own: ['arm-upper', 'arm-rest'], painted: ['arm-open', 'arm-scratch'], box: [0.03, 0.44, 0.31, 0.38] },
-  // His whole arm is the plate's; behind it the belly was painted in. (The bow, ?greet=b, has no piece at all.)
-  { id: 'giganto', query: '&greet=a', skin: [60, 95], top: 120, own: ['limb'], painted: [], box: [0.01, 0.56, 0.25, 0.3], belly: [32, 46] },
+  { id: 'giganto', query: '', skin: [60, 95], top: 150, own: [], painted: [], box: [0.01, 0.56, 0.25, 0.3], belly: [32, 46], bows: true },
 ];
 
 type Which = 'rest' | 'top' | 'painted' | 'gone';
@@ -41,7 +41,7 @@ interface Actor {
     mouthAt: number;
     strips: Array<{ at: number }>;
     mesh: { x: number; y: number; scaleX: number; scaleY: number; indices: number[]; vertices: number[]; setVisible(on: boolean): void };
-    motor: { pose: Record<string, number>; step: () => unknown; arm: { high: boolean; pose: object; shape: string }; hold(arm: object | null, mouth: number): void };
+    motor: { pose: Record<string, number>; step: () => unknown; arm: { raised: boolean; pose: object; shape: string } | null; hold(arm: object | null, mouth: number, bow?: number): void };
   };
 }
 interface Scene {
@@ -66,6 +66,9 @@ interface Measured {
   belly: number | null;
   /** The same belly on today's painted frame, against the plate's. */
   paintedBelly: number | null;
+  /** Skin and belly as they are on the screen, the further of the two: at the top of the greeting, and on the painted frame. */
+  seen: number | null;
+  seenPainted: number | null;
 }
 
 async function measure(page: Page, armed: Armed): Promise<Measured> {
@@ -86,9 +89,9 @@ async function measure(page: Page, armed: Armed): Promise<Measured> {
     // The top of the real greeting: its arm and its mouth, on a body at rest.
     a.react('encouragement', true);
     for (let i = 0; i < at; i++) w.__step(1000 / 60);
-    if (!motor.arm.high) throw new Error('the hand is not up');
-    // (A shoulder that heaves moves the plate itself; what is compared here is its colour, so it stays down.)
-    const top = { ...motor.arm.pose, shape: motor.arm.shape, ...(at > 100 ? { up: 0 } : {}) };
+    if (motor.arm ? !motor.arm.raised : motor.pose.bow! < 0.12) throw new Error('this is not the top of the greeting');
+    const top = motor.arm && { ...motor.arm.pose, shape: motor.arm.shape };
+    const bow = motor.pose.bow;
     a.toIdle();
     motor.step = () => motor.pose;
     for (const k of Object.keys(motor.pose)) motor.pose[k] = 0;
@@ -98,7 +101,7 @@ async function measure(page: Page, armed: Armed): Promise<Measured> {
     // In front of the leaves.
     s.setDepth(9999);
     w.__pose = (which: Which) => {
-      motor.hold(which === 'top' ? top : null, which === 'top' ? 1 : 0);
+      motor.hold(which === 'top' ? top : null, which === 'top' && motor.arm ? 1 : 0, which === 'top' ? bow : 0);
       if (which === 'painted') a.show('encouragement-20');
       else a.show('idle-00');
       if (which === 'painted' && s.frame.name !== 'encouragement-20') throw new Error(`the painted frame is not shown: ${s.frame.name}`);
@@ -138,7 +141,7 @@ async function measure(page: Page, armed: Armed): Promise<Measured> {
   const gone = await shot('gone');
 
   return page.evaluate(
-    async ({ rest, top, painted, gone, clip, armed: { id, skin, own: mine, painted: names, box: wave, belly: cream }, CHANGED }) => {
+    async ({ rest, top, painted, gone, clip, armed: { id, skin, own: mine, painted: names, box: wave, belly: cream, bows }, CHANGED }) => {
       const w = window as unknown as Stage;
       const px = async (png: string): Promise<ImageData> => {
         const im = await createImageBitmap(await (await fetch(`data:image/png;base64,${png}`)).blob());
@@ -227,11 +230,12 @@ async function measure(page: Page, armed: Armed): Promise<Measured> {
       const key = `char-${id}-idle`;
       // The plate's own arm: the two pieces cut from it. Together, because its light is uneven (the upper arm lies in
       // shade, the resting hand in light: 5 apart on one picture). The other hands were painted: they are measured.
-      const own = median(mine.flatMap((n) => pixels(key, n)));
+      const own = mine.length ? median(mine.flatMap((n) => pixels(key, n))) : null;
+      const from = (p: number[] | null, q: number[]): number => (p ? deltaE(p, q) : 0);
       // The belly that shows when the arm is up, and the belly right beside it.
       let behind: number | null = null;
       let today: number | null = null;
-      if (cream) {
+      if (cream && !bows) {
         const mask = (cells: number[][], width: number): Uint8ClampedArray => {
           const g = new OffscreenCanvas(a!.width, a!.height).getContext('2d')!;
           g.lineWidth = width;
@@ -261,16 +265,29 @@ async function measure(page: Page, armed: Armed): Promise<Measured> {
         };
         today = deltaE(median(lit(a!)), median(lit(c!)));
       }
+      let seen: number | null = null;
+      let seenPainted: number | null = null;
+      if (cream && bows) {
+        const on = (p: ImageData, hue: readonly [number, number]): number[] => {
+          const all: number[][] = [];
+          for (let i = 0; i < p.data.length; i += 4) if (differs(p, none!, i) && within(p.data, i, hue)) all.push([p.data[i]!, p.data[i + 1]!, p.data[i + 2]!]);
+          return median(all);
+        };
+        const off = (p: ImageData): number => Math.max(...[skin, cream].map((hue) => deltaE(on(a!, hue), on(p, hue))));
+        [seen, seenPainted] = [off(b!), off(c!)];
+      }
       const body = off(a!, b!);
       return {
         body: body.n,
         bodyPixels: body.of,
         moved,
         painted: off(a!, c!).n,
-        skin: Object.fromEntries(names.map((n) => [n, deltaE(own, median(pixels(key, n)))])),
-        paintedSkin: deltaE(own, median(pixels(`char-${id}-wave`, 'encouragement-20', wave))),
+        skin: Object.fromEntries(names.map((n) => [n, from(own, median(pixels(key, n)))])),
+        paintedSkin: from(own, median(pixels(`char-${id}-wave`, 'encouragement-20', wave))),
         belly: behind,
         paintedBelly: today,
+        seen,
+        seenPainted,
       };
     },
     { rest, top, painted, gone, clip, armed, CHANGED },
@@ -293,13 +310,17 @@ for (const armed of ARMED) {
     test.info().annotations.push({ type: 'measured', description: JSON.stringify(m) });
     console.info(id, JSON.stringify(m));
     expect(m.bodyPixels).toBeGreaterThan(50_000);
+    if (armed.bows) {
+      expect(m.seen).toBeLessThan(SKIN);
+      expect(m.seenPainted).toBeGreaterThan(SKIN);
+      return;
+    }
     expect(m.moved).toBeGreaterThan(10_000);
     expect(m.body).toBeLessThan(BODY);
     for (const [name, d] of Object.entries(m.skin)) expect(d, name).toBeLessThan(SKIN);
     if (armed.belly) expect(m.belly).toBeLessThan(SKIN);
     // The gate is worth something: the painted wave does not pass it.
     expect(m.painted).toBeGreaterThan(BODY * 20);
-    // Czupur's painted arm is off; Giganto's arm is not, the rest of him is.
     expect(Math.max(m.paintedSkin, m.paintedBelly ?? 0)).toBeGreaterThan(SKIN);
   });
 }

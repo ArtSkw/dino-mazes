@@ -511,7 +511,7 @@ export class CharacterActor {
   private chart(kind: Reaction, fromPlate: boolean): Beat[] {
     const has = (f: string): boolean => this.hasFrame(f);
     const greeting = kind === 'encouragement' && this.puppet?.greets && GREETINGS[this.id];
-    if (greeting) return greeting(!!this.puppet?.motor.arm?.high);
+    if (greeting) return greeting(!!this.puppet?.motor.arm?.raised);
     if (this.tier === 'stage') return kind === 'encouragement' ? this.waveOrGreet(has, 'stage', fromPlate) : [];
     switch (kind) {
       case 'encouragement':

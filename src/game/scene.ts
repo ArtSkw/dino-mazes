@@ -1513,7 +1513,7 @@ export class GameScene extends Phaser.Scene {
     for (const id of CAST_ORDER) {
       const a = new CharacterActor(this, id, this.reduced, this.chars);
       a.sprite.setDepth(D.companion);
-      if (import.meta.env.DEV) a.onPuff = () => !this.reduced && stir(this, this.castPlants, a.sprite);
+      a.onPuff = () => !this.reduced && stir(this, this.castPlants, a.sprite);
       this.cast.push(a);
     }
     const plants = ['fern', 'banana-plant', 'monstera', 'fern', 'banana-plant', 'monstera'];
@@ -1632,6 +1632,7 @@ export class GameScene extends Phaser.Scene {
       const actor = new CharacterActor(this, id, this.reduced, this.chars, tier);
       actor.sprite.setDepth(D.companion);
       actor.onAccent = (kind, t) => this.friendSparkle(actor, kind, t);
+      actor.onPuff = () => !this.reduced && stir(this, this.companionPlants, actor.sprite);
       this.companion = actor;
       if (screen === 'intro') this.introEntrance(actor);
       else if (screen === 'play' || screen === 'reward') {

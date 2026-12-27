@@ -22,7 +22,7 @@ import type { TrailEngine } from '../domain/trail';
 import type { CharacterId, Point } from '../domain/types';
 import { toScreen, type Layout } from '../platform/layout';
 import { PLATE, type Eyes, type Step } from './actorTiming';
-import { across, type ArmAim, ArmMotor, type ArmRig, type ArmTemper, type Hand, handOn, heaved, inPicture, layHand, layLimb, layUpper, type LimbRig, type Piece, pieceLength, type Rib } from './arm';
+import { across, type ArmAim, ArmMotor, type ArmRig, type ArmTemper, type Hand, handOn, inPicture, layHand, layUpper, type Piece, pieceLength, type Rib } from './arm';
 import { ASSETS } from './assets';
 import { Homing, lag, stepSpring, type Spring } from './spring';
 
@@ -119,7 +119,6 @@ for (const id of PUPPETS) ASSETS.characters[id].atlases.idle = `assets/character
 if (import.meta.env.DEV && typeof location !== 'undefined') {
   const params = new URLSearchParams(location.search);
   if (params.get('gestures') === 'rocky') ASSETS.characters.rocky.atlases.idle = 'assets/characters/rocky/arm/arm.json';
-  if (params.get('greet') === 'a') ASSETS.characters.giganto.atlases.idle = 'assets/characters/giganto/arm/arm.json';
 }
 
 // ---------------------------------------------------------------------------
@@ -140,8 +139,6 @@ export interface Rig {
   eyes: { l: Eye; r?: Eye };
   /** An arm that is a piece of its own (arm.ts); the plate has none there. */
   arm?: ArmRig;
-  /** Or a forearm that is the plate's own, on a shoulder that heaves (arm.ts). */
-  limb?: LimbRig;
   /** A neck soft enough for a bow (`Nape`). */
   nape?: Nape;
   /** The open mouth: the upper lip (y at even steps from `x[0]` to `x[1]`), and how far down the jaw reaches. */
@@ -629,7 +626,6 @@ interface Strip {
 const UPPER_RIBS = 14;
 const CORE_RIBS = 3;
 const HAND_RIBS = 20;
-const LIMB_COLS = 6;
 /** The open mouth starts at this share of its height, about where the closed jaw ends. */
 const GAPE_MIN = 0.55;
 const GAPE_ROWS = 4;
@@ -663,7 +659,7 @@ export class Puppet {
     this.key = key;
     const { rig } = scene.textures.get(key).customData as { rig: Rig };
     this.rig = nape ? { ...rig, nape } : rig;
-    this.motor = new Motor(id, Math.random() * 60, this.rig.arm || this.rig.limb ? arm : undefined);
+    this.motor = new Motor(id, Math.random() * 60, this.rig.arm ? arm : undefined);
     this.mesh = scene.add.mesh2d(0, 0, key, [], []).setVisible(false);
   }
 
@@ -853,24 +849,6 @@ export class Puppet {
       strip('arm-core', rig.core, CORE_RIBS, 0, CORE_RIBS, () => (arm.raised ? layUpper(rig, rig.core, arm.pose, CORE_RIBS) : null));
     }
 
-    const { limb } = this.rig;
-    if (limb && arm) {
-      const l = layer('limb');
-      const first = vertices.length / 4;
-      const w = LIMB_COLS + 1;
-      const row = (a: Point, b: Point): Point[] => Array.from({ length: w }, (_, c) => ({ x: a.x + ((b.x - a.x) * c) / LIMB_COLS, y: a.y + ((b.y - a.y) * c) / LIMB_COLS }));
-      this.strips.push({
-        at: vertices.length,
-        n: limb.ribs.length * w,
-        points: () => {
-          const line = layLimb(limb, arm.pose);
-          return limb.ribs.flatMap((_, i) => row(line[i * 2] as Point, line[i * 2 + 1] as Point));
-        },
-      });
-      for (const [ux, uy, dx, dy] of limb.ribs) for (const p of row({ x: ux, y: uy }, { x: dx, y: dy })) vertices.push(0, 0, ...l.uv(p.x, p.y));
-      for (let i = 0; i + 1 < limb.ribs.length; i++) for (let c = 0; c < LIMB_COLS; c++) cell(first + i * w + c, first + i * w + c + 1, first + (i + 1) * w + c, first + (i + 1) * w + c + 1);
-    }
-
     this.mesh.vertices = vertices;
     this.mesh.indices = indices;
     // The triangles already come in pairs that share an edge.
@@ -895,15 +873,12 @@ export class Puppet {
     const oy = s.originY * s.height;
     const v = m.vertices;
     const spine = this.rig.spine.x;
-    const { limb } = this.rig;
-    const up = (limb && this.motor.arm?.pose.up) || 0;
     let i = 0;
     for (const y of this.rows) {
       const c = sectionAt(this.rig, p, y);
       for (const x of this.cols) {
-        if (p.bow || up) {
-          const q = up && limb ? heaved(limb, up, x, y) : { x, y };
-          const at = bendPoint(this.rig, p, q.x, q.y);
+        if (p.bow) {
+          const at = bendPoint(this.rig, p, x, y);
           v[i] = at.x * kx - ox;
           v[i + 1] = at.y * ky - oy;
           i += 4;

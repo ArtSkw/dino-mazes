@@ -12,8 +12,6 @@ const DEG = Math.PI / 180;
 
 export const ARM_TEMPERS: Partial<Record<CharacterId, ArmTemper>> = {
   // Czupur: quick and loose. The hand flaps after the arm, the fingers after the hand.
-  // Giganto: heavy. Each joint sets off after the one before it, and nothing swings.
-  giganto: { up: [0.95, 0.75], fore: [0.93, 0.72], hand: [0.9, 0.8], trail: [0.9, 0.8], trailS: [0.2, 0.16] },
   rocky: { up: [0.62, 2.6], fore: [0.5, 2.9], hand: [0.5, 3.4], trail: [0.75, 0.9], trailS: [0.06, 0.055] },
 };
 
@@ -44,46 +42,20 @@ export function rockyGreeting(up: boolean): Beat[] {
 }
 
 // ---------------------------------------------------------------------------
-// Giganto (TRAILER_POLISH.md decisions 9 and 12): slow, heavy, never cheerful. Two versions to choose from.
+// Giganto (TRAILER_POLISH.md decisions 9 and 12): slow, heavy, never cheerful, and his mouth stays shut.
 
 /** Where his head turns, and the band of neck that gives way under it (canvas px): nape, neck, throat, the open air under the jaw. */
 const NAPE: Nape = { at: [350, 790], band: [[215, 480, 820], [430, 630, 900], [590, 680, 940], [720, 790, 945]] };
 
 /** A slow blink on the way: the lids of a giant take their time. */
-const heavyBlink = (then: Partial<Beat> = {}): Beat[] => [
-  step(PUPPET_BLINK.half * 2, { eyes: 'idle-03', ...then }),
+const heavyBlink = (): Beat[] => [
+  step(PUPPET_BLINK.half * 2, { eyes: 'idle-03' }),
   step(PUPPET_BLINK.closed * 2.4, { eyes: 'idle-04' }),
   step(PUPPET_BLINK.opening * 2, { eyes: 'idle-05' }),
 ];
 
-/** His paw raised before his chest, the claws open. */
-const PAW: ArmAim = { up: 1, fore: -21 * DEG, hand: -100 * DEG, fingers: -9 * DEG };
-
 /**
- * a, one slow raised hand: the eye finds the child; he takes the weight back and the shoulder heaves; the forearm
- * comes after it, the paw hanging from the wrist; it unfolds, the claws last. The head nods once, as far as a giant nods.
- */
-export function pawGreeting(up: boolean): Beat[] {
-  const eye = { eyeX: -0.075, eyeY: 0.03 };
-  return [
-    ...(up
-      ? []
-      : [
-          step(170, { act: at(0, eye) }),
-          step(200, { act: at(-1.5, { ...eye, bow: -1 * DEG, air: 1 }), arm: { up: 1 } }),
-          step(560, { arm: { ...PAW, hand: -8 * DEG, fingers: 6 * DEG } }),
-        ]),
-    step(560, { arm: { ...PAW, fingers: 5 * DEG }, act: at(1, { ...eye, bow: 1.8 * DEG, air: 1 }) }),
-    ...heavyBlink({ arm: PAW }),
-    step(620, { act: at(1.3, { ...eye, bow: 2.4 * DEG, air: 0.2 }) }),
-    step(340, { arm: { up: 0.8, fore: -17 * DEG, hand: -30 * DEG, fingers: 4 * DEG }, act: at(0.4, { ...eye, bow: 0.6 * DEG, air: 0 }) }),
-    step(760, { arm: null, act: at(0, { ...eye, bow: 0, air: 0.3 }) }),
-    step(300, { act: null }),
-  ];
-}
-
-/**
- * b, no hand: he bows to the child. The eye finds it first; a breath in, and the great head comes down; he looks;
+ * No hand: he bows to the child. The eye finds it first; a breath in, and the great head comes down; he looks;
  * the breath goes out through the nose and stirs the leaves; he rises.
  */
 export function bowGreeting(): Beat[] {
@@ -143,16 +115,6 @@ export interface Still {
   mouth?: number;
   bow?: number;
 }
-export const STILL_GREETING: Partial<Record<CharacterId, Still>> = { rocky: { arm: UP, mouth: 1 } };
-export const GREETINGS: Partial<Record<CharacterId, (up: boolean) => Beat[]>> = { rocky: rockyGreeting };
-export const NAPES: Partial<Record<CharacterId, Nape>> = {};
-
-/** Giganto's greeting: `a`, one slow raised hand; `b`, a bow. */
-export function useGreet(version: string | null): void {
-  if (version !== 'a' && version !== 'b') return;
-  NAPES.giganto = NAPE;
-  GREETINGS.giganto = version === 'a' ? pawGreeting : bowGreeting;
-  STILL_GREETING.giganto = version === 'a' ? { arm: PAW, bow: 2 * DEG } : { bow: 6 * DEG };
-}
-// ?greet=a|b, on the dev server only.
-if (import.meta.env.DEV && typeof location !== 'undefined') useGreet(new URLSearchParams(location.search).get('greet'));
+export const STILL_GREETING: Partial<Record<CharacterId, Still>> = { rocky: { arm: UP, mouth: 1 }, giganto: { bow: 6 * DEG } };
+export const GREETINGS: Partial<Record<CharacterId, (up: boolean) => Beat[]>> = { rocky: rockyGreeting, giganto: bowGreeting };
+export const NAPES: Partial<Record<CharacterId, Nape>> = { giganto: NAPE };

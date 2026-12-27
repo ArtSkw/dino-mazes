@@ -8,7 +8,7 @@ import { chartDuration, LEAD_IN } from '../../src/game/actorTiming';
 import { ASSETS } from '../../src/game/assets';
 import { CharacterTextures } from '../../src/game/characterTextures';
 import { GESTURES, type Spots } from '../../src/game/gestures';
-import { GREETINGS, NAPES, STILL_GREETING, useGreet } from '../../src/game/greetings';
+import { ARM_TEMPERS, NAPES } from '../../src/game/greetings';
 import { bendPoint, BLINK_GAP, lookAt, Motor, MOVES, oneBlink, press, Puppet, PUPPETS, REST, sectionAt, watchTrail, type Beat, type Moves, type Pose, type Rig, type Watch } from '../../src/game/puppet';
 import type { Layout } from '../../src/platform/layout';
 import { UNUSED_AT_RUNTIME } from '../../vite.config';
@@ -20,7 +20,7 @@ interface Sheet {
 }
 const sheetOf = (id: string): Sheet['textures'][number] => (JSON.parse(readFileSync(`public/${DIR}/${id}/puppet/puppet.json`, 'utf8')) as Sheet).textures[0]!;
 /** Friends with an arm of their own (arm.ts). */
-const ARMED = new Set(Object.keys(GREETINGS) as CharacterId[]);
+const ARMED = new Set(Object.keys(ARM_TEMPERS) as CharacterId[]);
 /** Every friend who has a puppet, shipped or waiting. */
 const FRIENDS = Object.keys(MOVES) as CharacterId[];
 /** The furthest a friend goes: everything at once to each side. */
@@ -427,16 +427,16 @@ describe.each(Object.values(GESTURES).flat())('the child touches the screen duri
           if (i === k % 9) s.actor.react('encouragement', true);
           s.frame();
           expect(s.actor.acting).toBe(false);
-          // With an arm of her own she never leaves the bending picture, and the arm goes on from where it was.
-          const now = arm ? s.actor['current'] === 'encouragement' : !puppet.active;
+          // Who greets on the bending picture never leaves it, and an arm goes on from where it was.
+          const now = puppet.greets ? s.actor['current'] === 'encouragement' : !puppet.active;
+          if (puppet.greets) expect(puppet.active, `${id}, frame ${k}`).toBe(true);
           if (arm) {
-            expect(puppet.active, `${id}, frame ${k}`).toBe(true);
             expect(Math.abs(arm.pose.fore - fore), `${id}, frame ${k}+${i}`).toBeLessThan(0.45);
             fore = arm.pose.fore;
           }
           if (now && !greeting) greetings++;
           greeting = now;
-          if (greetings && !arm) continue;
+          if (greetings && !puppet.greets) continue;
           if (s.lids() && !lids) shut++;
           lids = s.lids();
         }
@@ -540,25 +540,16 @@ describe.each([...ARMED])('a friend with an arm of her own: %s', (id) => {
   });
 });
 
-describe.each(['a', 'b'] as const)('giganto greets on one picture, version %s', (version) => {
+describe('giganto greets on one picture', () => {
   const stage = (): ReturnType<typeof onStage> => {
     vi.stubGlobal('window', { innerWidth: 1180, innerHeight: 820 });
-    const s = onStage('giganto', true, version === 'a' ? 'arm/arm' : undefined);
+    const s = onStage('giganto', true);
     for (let i = 0; i < 20; i++) s.frame();
     return s;
   };
-  const pose = (s: ReturnType<typeof onStage>): { bow: number; hand: number } => {
-    const { motor } = s.actor['puppet']!;
-    return { bow: motor.pose.bow, hand: motor.arm?.pose.hand ?? 0 };
-  };
-  beforeEach(() => {
-    useGreet(version);
-    vi.spyOn(Puppet.prototype as unknown as { draw: () => void }, 'draw').mockImplementation(() => {});
-  });
+  const bow = (s: ReturnType<typeof onStage>): number => s.actor['puppet']!.motor.pose.bow;
+  beforeEach(() => void vi.spyOn(Puppet.prototype as unknown as { draw: () => void }, 'draw').mockImplementation(() => {}));
   afterEach(() => {
-    delete GREETINGS.giganto;
-    delete NAPES.giganto;
-    delete STILL_GREETING.giganto;
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
@@ -568,28 +559,25 @@ describe.each(['a', 'b'] as const)('giganto greets on one picture, version %s', 
     let puffs = 0;
     s.actor.onPuff = () => puffs++;
     s.actor.react('encouragement', true);
-    let far = { bow: 0, hand: 0 };
-    let was = pose(s);
+    let far = 0;
+    let was = bow(s);
     let frames = 0;
     while (s.actor.busy && frames < 600) {
       s.frame();
       frames++;
       expect(s.actor.sprite.frame.name).toBe('idle-00');
-      const now = pose(s);
-      // A giant: nothing on him turns faster than this in one frame.
-      expect(Math.abs(now.bow - was.bow)).toBeLessThan(0.006);
-      expect(Math.abs(now.hand - was.hand)).toBeLessThan(0.07);
-      far = { bow: Math.max(far.bow, now.bow), hand: Math.min(far.hand, now.hand) };
-      was = now;
+      // A giant: his head turns no faster than this in one frame, and his mouth stays shut.
+      expect(Math.abs(bow(s) - was)).toBeLessThan(0.006);
+      expect(s.actor['puppet']!.motor.mouth).toBe(0);
+      was = bow(s);
+      far = Math.max(far, was);
     }
     expect(frames / 60).toBeGreaterThan(2.5);
     expect(frames / 60).toBeLessThan(5);
-    if (version === 'a') expect(far.hand).toBeLessThan(-1.6);
-    else expect(far.bow).toBeGreaterThan(0.13);
-    expect(puffs).toBe(version === 'b' ? 1 : 0);
+    expect(far).toBeGreaterThan(0.13);
+    expect(puffs).toBe(1);
     for (let i = 0; i < 60; i++) s.frame();
-    expect(Math.abs(pose(s).bow)).toBeLessThan(1e-3);
-    expect(s.actor['puppet']!.motor.arm?.resting ?? true).toBe(true);
+    expect(Math.abs(bow(s))).toBeLessThan(1e-3);
   });
 
   it('on any frame another tap goes on from where he is, and a painting waits for the plate', () => {
@@ -597,20 +585,18 @@ describe.each(['a', 'b'] as const)('giganto greets on one picture, version %s', 
       const s = stage();
       s.actor.react('encouragement', true);
       for (let i = 0; i < k; i++) s.frame();
-      let was = pose(s);
+      let was = bow(s);
       s.actor.react('encouragement', true);
       for (let i = 0; i < 30; i++) {
         s.frame();
-        const now = pose(s);
-        expect(Math.abs(now.bow - was.bow) + Math.abs(now.hand - was.hand), `frame ${k}+${i}`).toBeLessThan(0.08);
-        was = now;
+        expect(Math.abs(bow(s) - was), `frame ${k}+${i}`).toBeLessThan(0.006);
+        was = bow(s);
       }
       const puppet = s.actor['puppet']!;
       s.actor.react('celebration', true);
       for (let i = 0; i < 60 && puppet.active; i++) s.frame();
       expect(puppet.active, `frame ${k}`).toBe(false);
       expect(Math.abs(puppet.motor.pose.bow), `frame ${k}`).toBeLessThan(1e-6);
-      expect(puppet.motor.arm?.resting ?? true, `frame ${k}`).toBe(true);
     }
   });
 
@@ -620,14 +606,14 @@ describe.each(['a', 'b'] as const)('giganto greets on one picture, version %s', 
     s.frame();
     s.actor.react('encouragement', true);
     s.frame();
-    const still = pose(s);
-    expect(still.bow).toBeGreaterThan(0);
+    const still = bow(s);
+    expect(still).toBeGreaterThan(0);
     for (let i = 0; i < 30; i++) {
       s.frame();
-      expect(pose(s)).toEqual(still);
+      expect(bow(s)).toEqual(still);
     }
     for (let i = 0; i < 60; i++) s.frame();
-    expect(pose(s)).toEqual({ bow: 0, hand: 0 });
+    expect(bow(s)).toBe(0);
   });
 
   it('bowed, the head is one rigid piece and the picture never folds', () => {

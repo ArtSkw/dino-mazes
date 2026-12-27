@@ -6,10 +6,7 @@ Cut from the plate itself: the upper arm, the forearm with the resting hand. Pai
 edits of the plate): the body behind the arm, a forearm with an open hand, one with a scratching hand, the
 open mouth. At rest the pieces lie where they were, and the whole is the plate.
 
-A limb (Giganto) is simpler: his upper arm is one mass with the body and stays; the forearm with its paw is the
-plate's own, cut out along its outline, and only what lies behind it is painted.
-
-  python3 tools/art/arm.py <art/source> [review folder] [rocky|giganto]
+  python3 tools/art/arm.py <art/source> [review folder] [rocky]
 
 Reads character-<id>-v3 and greeting/<id>; writes public/assets/characters/<id>/arm/arm.json (the puppet's
 multiatlas, puppet.py, with `rig.arm` and `rig.mouth`) and arm-0.webp. Coordinates below: px on the 1254 px source.
@@ -50,28 +47,6 @@ MOUTHS = {
 }
 
 
-FINE = 3
-LIMBS = {
-    # `edge`: the forearm's outline from the crook of the elbow over the back of the paw, round the claws and back under it
-    # to the elbow; `crook`: where it is grown to the upper arm, faded. `ribs`: cross-sections from the elbow to the claws,
-    # a point outside the upper edge and one outside the lower; at the wrist they fan out from the crook of the paw.
-    "giganto": {
-        # The middle of its round end, so that the end turns on the spot.
-        "elbow": (387.5, 1096),
-        "fold": [(364, 1090), (368, 1074), (374, 1063), (381, 1055), (388.5, 1047.2), (396, 1041.6), (405, 1036.6), (415, 1032.6), (424, 1028.8)],
-        "edge": [(427, 1027.4), (440, 1020.5), (460, 1008), (480, 995), (500, 982.5), (520, 973.5), (545, 968.5), (565, 971), (585, 979), (600, 990), (612, 1003), (630, 1018), (645, 1037), (655, 1057), (658.5, 1075), (653, 1088), (653, 1096), (646, 1117), (633, 1131), (618, 1140.5), (609, 1136), (607, 1121), (606, 1112), (604.5, 1121), (600, 1129), (586, 1142), (574, 1148), (566, 1141), (560, 1123), (557, 1107), (545, 1103), (537.5, 1090), (533.5, 1068), (522, 1059), (519.5, 1054), (505, 1067), (480, 1091), (455, 1109), (430, 1125), (405, 1139), (385, 1145), (365, 1138), (350, 1122), (340, 1096), (337, 1066)],
-        "crook": [(337, 1066), (346, 1077), (355, 1085), (364, 1090)],
-        # On the belly's side of `x` the painted-in part is as wide as this, so that its lines meet the plate's.
-        "behind": {"x": 432, "area": [(400, 1010), (420, 985), (440, 940), (500, 950), (560, 945), (640, 970), (690, 1040), (690, 1110), (650, 1170), (560, 1180), (420, 1175), (400, 1150)]},
-        # Belly seen between the claws.
-        "gap": [(606.2, 1117), (606.9, 1120), (607.5, 1125), (608.5, 1130), (610.3, 1135), (613, 1139.7), (616, 1144), (580, 1150), (592, 1140.3), (594.6, 1135.3), (597.7, 1130.3), (600.9, 1125.3), (603.9, 1120.3)],
-        "ribs": [(307, 1075, 387, 1174), (330, 1059, 398, 1158), (355, 1042, 422, 1142), (380, 1026, 446, 1125), (414, 1024, 470, 1106), (439, 1007, 494, 1086), (468, 992, 506, 1068), (496, 977, 513, 1063), (520, 966, 518, 1062), (546, 961, 520, 1063), (572, 964, 522, 1065), (597, 976, 525, 1069), (620, 997, 527, 1075), (640, 1016, 529, 1084), (656, 1036, 531, 1098), (667, 1060, 538, 1111), (669, 1084, 548, 1119), (663, 1109, 552, 1136), (651, 1133, 559, 1152), (637, 1157, 569, 1167)],
-        "wrist": (6, 13),
-        "knuckles": (13, 19),
-        # The shoulder heaves: this soft oval of the plate rises (its reach to the sides, up and down), the whole elbow with it.
-        "heave": {"at": (375, 1060), "r": (165, 310, 190)},
-    },
-}
 
 
 def _curve(points: list[tuple[float, float]], k: int = 8) -> list[tuple[float, float]]:
@@ -238,35 +213,6 @@ def _match(under: np.ndarray, plate: np.ndarray, hole: np.ndarray) -> np.ndarray
     return out
 
 
-def limb(cid: str, plate: np.ndarray, src_root: str) -> tuple[np.ndarray, np.ndarray, dict]:
-    """The plate's own forearm, the body without it, and its rig (source px)."""
-    spec = LIMBS[cid]
-    H, W = plate.shape[:2]
-    under = _floor_alpha(np.array(Image.open(os.path.join(src_root, "greeting", cid, "armless.png")).convert("RGBA"))).astype(np.float32)
-    shape = _fill([*_curve(spec["fold"], 6), *_snap(_curve(spec["edge"], 10), plate), *_curve(spec["crook"], 6)[1:]], (W, H))
-    # Where the claws all but touch, the gap itself is the edge.
-    x0, x1 = spec["gap"][0][0], spec["gap"][5][0]
-    shape = np.maximum(shape, _fill([(x0 - 14, 1105), (x1 + 6, 1105), (x1 + 6, 1130), (x1, 1138), (x0, 1132), (x0 - 14, 1132)], (W, H)))
-    under = _match(under, plate, shape)
-    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
-    # The folds of the elbow stay the plate's.
-    wide = _soft(_fill(_curve(spec["behind"]["area"]), (W, H)), 0, 6) * np.clip((xx - spec["behind"]["x"]) / 8 + 0.5, 0, 1)
-    body = _mix(plate, under, np.maximum(_soft(shape, 7, 3), wide))
-    shape = shape * (1 - _fill(spec["gap"], (W, H)))
-    # Grown to the upper arm in the crook of the elbow: no edge there.
-    ex, ey = spec["elbow"]
-    turn = np.degrees(np.arctan2(yy - ey, xx - ex))
-    inner = np.clip((np.hypot(xx - ex, yy - ey) - 60) / 10, 0, 1)
-    ang = np.where(turn < 0, turn + 360, turn)  # 180 is left, 270 is up
-    grown = np.clip((ang - 160) / 30, 0, 1) * np.clip((262 - ang) / 30, 0, 1) * (1 - inner)
-    crook = np.clip((np.hypot(xx - ex, yy - ey) - 20) / 22, 0, 1)
-    cutout = shape * (1 - grown * crook)
-    # Close cross-sections, or the wrist breaks into steps when it unfolds.
-    up, down = _curve([r[:2] for r in spec["ribs"]], FINE), _curve([r[2:] for r in spec["ribs"]], FINE)
-    rig = {"elbow": spec["elbow"], "ribs": [(*u, *d) for u, d in zip(up, down)], "wrist": [v * FINE for v in spec["wrist"]], "knuckles": [v * FINE for v in spec["knuckles"]], "heave": spec["heave"]}
-    return _with(plate, cutout), body, rig
-
-
 def mouth(cid: str, plate: np.ndarray, src_root: str) -> tuple[np.ndarray, dict]:
     """The open mouth, from the upper lip down: it opens by growing from the lip (Puppet)."""
     spec = MOUTHS[cid]
@@ -306,9 +252,6 @@ def _loose(name: str, arr: np.ndarray, box: tuple[float, float, float, float], c
 def build(cid: str, src_root: str, public_root: str, review: str | None) -> None:
     c = cut(cid, src_root, public_root)
     layers, canvas, (ux0, uy0, _, _), frame = c["layers"], c["canvas"], c["crop"], c["frame"]
-    if cid in LIMBS:
-        build_limb(cid, c, src_root, public_root, review)
-        return
     limbs, body, arm = pieces(cid, layers["plate"], src_root)
     lips, gape = mouth(cid, body, src_root)
     # The painted corner frames others read from this sheet stay whole (puppet.py).
@@ -340,38 +283,6 @@ def build(cid: str, src_root: str, public_root: str, review: str | None) -> None
     if review:
         for n, a in {"body": body, "again": whole_again, "plate": layers["plate"], **limbs, "mouth": lips, "gape": _over(lips, body)}.items():
             Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)).save(os.path.join(review, f"{n}.png"))
-
-
-def build_limb(cid: str, c: dict, src_root: str, public_root: str, review: str | None) -> None:
-    layers, canvas, (ux0, uy0, _, _), frame = c["layers"], c["canvas"], c["crop"], c["frame"]
-    fore, body, limb_ = limb(cid, layers["plate"], src_root)
-    items = _items({**layers, "plate": body}, 1.0, canvas, c["crop"], frame, c["load"])
-    xs, ys = [r[i] for r in limb_["ribs"] for i in (0, 2)], [r[i] for r in limb_["ribs"] for i in (1, 3)]
-    items += _loose("limb", fore, (min(xs), min(ys), max(xs), max(ys)), canvas, (ux0, uy0))
-    page, frames = _pack(items)
-    sp = RIGS[cid]["spine"]
-    at = lambda p: [round(p[0] - ux0, 1), round(p[1] - uy0, 1)]
-    rig = {
-        "canvas": list(canvas),
-        "frame": list(frame),
-        "spine": {"x": sp["x"] - ux0, "chest": sp["chest"] - uy0, "chin": sp["chin"] - uy0},
-        "eyes": c["eyes"],
-        "limb": {"elbow": at(limb_["elbow"]), "ribs": [[*at(r[:2]), *at(r[2:])] for r in limb_["ribs"]], "wrist": list(limb_["wrist"]), "knuckles": list(limb_["knuckles"]), "heave": {"at": at(limb_["heave"]["at"]), "r": list(limb_["heave"]["r"])}},
-        "decodedBytes": page.width * page.height * 4,
-    }
-    out = os.path.join(public_root, "assets", "characters", cid, "arm")
-    os.makedirs(out, exist_ok=True)
-    kb = _save_webp(page, os.path.join(out, "arm-0.webp"), QUALITY, 90) / 1024
-    texture = {"image": "arm-0.webp", "format": "RGBA8888", "size": {"w": page.width, "h": page.height}, "scale": 1, "frames": frames, "rig": rig}
-    with open(os.path.join(out, "arm.json"), "w") as fh:
-        json.dump({"textures": [texture], "meta": {"app": "tools/art/arm.py", "version": "1"}}, fh, separators=(",", ":"))
-    print(f"{cid} limb: {page.width}x{page.height}, {rig['decodedBytes'] / 2**20:.2f} MiB decoded, {kb:.0f} KB")
-    again = _over(fore, body)
-    err = np.abs(again - layers["plate"]).max(axis=-1)
-    print(f"{cid} limb at rest vs the plate: max {err.max():.0f}/255, pixels off by > 12: {(err > 12).sum()}, by > 40: {(err > 40).sum()}")
-    if review:
-        for n, a in {"body": body, "again": again, "plate": layers["plate"], "limb": fore}.items():
-            Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)).save(os.path.join(review, f"{cid}-{n}.png"))
 
 
 if __name__ == "__main__":
