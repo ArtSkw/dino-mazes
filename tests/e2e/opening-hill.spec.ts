@@ -9,7 +9,7 @@ type Hill = {
   store: { get(): { greetedBy?: string } };
   game: {
     textures: { getTextureKeys(): string[] };
-    scene: { getScene(key: string): { cameras: { main: { width: number; zoom: number; scrollX: number; scrollY: number } }; vw: number; cast: Array<{ id: string; puppet: { motor: object } | null }> } };
+    scene: { getScene(key: string): { cameras: { main: { width: number; zoom: number; scrollX: number; scrollY: number } }; vw: number; bg: { visible: boolean; frame: { source: { glTexture: object | null } } }; cast: Array<{ id: string; puppet: { motor: object } | null }> } };
   };
 };
 const hill = <T>(page: Page, fn: (d: Hill) => T): Promise<T> => page.evaluate(`(${fn.toString()})(window.__dino)`) as Promise<T>;
@@ -31,6 +31,10 @@ async function landed(page: Page): Promise<void> {
   await expect(page.locator('.curtain-joint')).toHaveCount(0);
   await expect(page.locator('.curtains.led, .curtains.playing, .tap-start.letting-go')).toHaveCount(0);
   expect(await hill(page, (d) => d.game.textures.getTextureKeys().filter((k) => k.startsWith('intro-')))).toEqual([]);
+  expect(await hill(page, (d) => {
+    const { bg } = d.game.scene.getScene('game');
+    return bg.visible && !!bg.frame.source.glTexture;
+  }), 'the sand is back').toBe(true);
   const { cam, vw, held } = await hill(page, (d) => {
     const g = d.game.scene.getScene('game');
     const c = g.cameras.main;
@@ -59,12 +63,41 @@ test.describe('the hill blinks', () => {
     });
   }
 
-  test('a tap, a key and a turned screen each end it at once', async ({ page }) => {
-    // The start leaf is still letting go: the second tap counts too.
-    await tapIn(page, 'hill');
+  test("an excited child's double tap does not lose the opening", async ({ page }) => {
+    await page.goto('?test&opening=hill');
+    await page.waitForFunction('window.__dino?.ctrl.state.awaitingTap === true', null, { timeout: 30_000 });
+    const playing = await page.evaluate(async () => {
+      document.querySelector<HTMLElement>('.tap-start')!.click();
+      for (let i = 0; i < 3; i++) {
+        await new Promise((r) => setTimeout(r, 60));
+        (document.elementFromPoint(600, 300) as HTMLElement).click();
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: ' ' }));
+      }
+      return (window as never as { __dino: Hill }).__dino.ctrl.state.opening;
+    });
+    expect(playing).toBe('hill');
+    await page.waitForTimeout(700);
     await page.mouse.click(600, 300);
     await over(page, 1_500);
     await landed(page);
+  });
+
+  test("everything on the GPU at the close-up fits in 96 MiB, the page's pictures included", async ({ page }) => {
+    await tapIn(page, 'hill');
+    const { keys, bytes } = await page.evaluate(() => {
+      type Source = { width: number; height: number; glTexture: object | null };
+      const t = (window as never as { __dino: { game: { textures: { getTextureKeys(): string[]; get(k: string): { source: Source[] } } } } }).__dino.game.textures;
+      const game = new Set(t.getTextureKeys().flatMap((k) => t.get(k).source).filter((s) => s.glTexture));
+      const own = new Map([...document.images].filter((i) => i.naturalWidth && i.offsetParent !== null).map((i) => [i.src, i]));
+      const sum = (a: Array<[number, number]>): number => a.reduce((n, [w, h]) => n + w * h * 4, 0);
+      return { keys: t.getTextureKeys(), bytes: sum([...game].map((s) => [s.width, s.height])) + sum([...own.values()].map((i) => [i.naturalWidth, i.naturalHeight])) };
+    });
+    expect(keys).toContain('intro-hill-close');
+    expect(bytes / 2 ** 20).toBeGreaterThan(80);
+    expect(bytes / 2 ** 20).toBeLessThanOrEqual(96);
+  });
+
+  test('a tap, a key and a turned screen each end it at once', async ({ page }) => {
     await tapIn(page, 'hill');
     await page.waitForTimeout(700);
     await page.mouse.click(600, 300);
@@ -89,6 +122,7 @@ test.describe('the hill blinks', () => {
     page.on('request', (r) => void (r.url().includes('hill-close') && asked.push(r.url().replace(/.*\//, ''))));
     await tapIn(page, 'hill');
     expect([...new Set(asked)].sort()).toEqual(['hill-close-s-0.webp', 'hill-close-s.json']);
+    await page.waitForTimeout(600);
     await page.touchscreen.tap(200, 300);
     await over(page, 1_500);
     await landed(page);

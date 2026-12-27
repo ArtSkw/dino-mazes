@@ -131,7 +131,8 @@ export class Ui implements UiBridge {
         return;
       }
       if (this.ctrl.state.opening) {
-        this.ctrl.skipOpening();
+        // The second tap of an excited child is still the first one.
+        if (!this.starting) this.ctrl.skipOpening();
         return;
       }
       if (e.key === 'Escape') {
@@ -992,7 +993,7 @@ export class Ui implements UiBridge {
     window.setTimeout(() => burst.forEach((b) => b.remove()), 1000);
   }
 
-  /** The hill's own start: the picture moves from the very tap, the leaf gives under the finger and lets go. */
+  /** The hill's own start: the picture moves from the very tap, the leaf gives under the finger and lets go; it takes further taps for as long as the other openings do. */
   private pressHill(): void {
     this.starting = true;
     this.ctrl.sfx('ui-leaf');
@@ -1003,7 +1004,7 @@ export class Ui implements UiBridge {
       this.starting = false;
       this.startBtn.classList.remove('starting', 'letting-go');
       this.render();
-    }, 360);
+    }, 420);
   }
 
   /** The curtain's layers, back to front, left then right, with the sway they had when the opening took them over. */

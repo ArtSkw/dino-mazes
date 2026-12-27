@@ -864,11 +864,6 @@ button:focus-visible,
 }
 
 /* The hill's opening: the leaf gives 3 % under the finger and lets go; the picture is already moving. */
-#ui .tap-start.letting-go {
-  /* A second tap already skips. */
-  pointer-events: none;
-}
-
 .tap-start.letting-go .start-pill {
   animation: start-let-go 340ms ease-in-out forwards;
 }

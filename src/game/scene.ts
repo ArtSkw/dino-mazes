@@ -227,7 +227,7 @@ export class GameScene extends Phaser.Scene {
     this.chars = new CharacterTextures(this);
     this.chars.preload(CAST_ORDER.map((id) => [id, 'idle'] as const));
     const plan = this.ctrl.state.openingPlan;
-    if (plan === 'hill' || plan === 'hill-return') preloadHill(this, plan);
+    if (plan === 'hill' || plan === 'hill-return') preloadHill(this, plan, () => this.bg);
     else preloadOpening(this, plan);
   }
 

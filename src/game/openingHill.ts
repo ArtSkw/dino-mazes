@@ -21,7 +21,7 @@ import { spring } from './motion';
 import type { OpeningHost } from './opening';
 import { bendPoint, MOVES, REST, type Motor, type Pose, type Rig } from './puppet';
 import type { CharacterId, Point } from '../domain/types';
-import type { Rect } from '../platform/layout';
+import { isPhone, type Rect } from '../platform/layout';
 
 export type HillMode = 'hill' | 'hill-return';
 
@@ -175,6 +175,13 @@ export const BEATS = {
   'hill-return': { lands: -1000, lidUp: -500, lidOpen: -200, breath: 510, leaves: 670, crest: 1580, off: 1760, wipe: 0, clear: 0, sign: 1220, signMs: 760, leaf: 1760, leafMs: 420, hello: 2180, end: 2520 },
 } as const;
 
+/**
+ * On a phone held sideways the sign hangs down to Czupur's crest. There it comes only when the
+ * butterfly has left, and the butterfly leaves to the open side, over Giganto.
+ */
+const isLow = (vw: number, vh: number): boolean => isPhone(vw, vh) && vw > vh;
+const LOW_RETURN = { sign: 1800, signMs: 700, leaf: 2060, leafMs: 420 } as const;
+
 /** The curtain layers in the order they are drawn. */
 const LAYERS = ['back', 'mid', 'front-top', 'front-bottom'] as const;
 
@@ -184,6 +191,7 @@ export function hillShot(mode: HillMode, s: Stage, t: number): Shot {
   const first = mode === 'hill';
   const { vw, vh, cast } = s;
   const tall = vh > vw;
+  const low = isLow(vw, vh);
   const { giganto, rocky } = cast;
   /** One px of Giganto's canvas on the welcome screen. */
   const g = giganto.box.w / giganto.rig.canvas[0];
@@ -213,6 +221,7 @@ export function hillShot(mode: HillMode, s: Stage, t: number): Shot {
   const out = (at: number, from: Point): Point => {
     const u = part(at, b.off, first ? b.off + 620 : b.end - 60);
     const e = u * u * (2 - u);
+    if (low && !first) return { x: mix(from.x, -vw * 0.04, sine(u)), y: from.y - vh * 0.34 * Math.sin((Math.PI / 2) * sine(u)) };
     return first
       ? { x: from.x + vw * 0.2 * e, y: from.y - vh * 0.34 * Math.sin((Math.PI / 2) * e) }
       : { x: mix(from.x, vw * 1.03, sine(u)), y: from.y - vh * 0.1 * Math.sin(Math.PI * u) + (vh * 0.93 - from.y) * u * u * u };
@@ -290,10 +299,10 @@ export function hillShot(mode: HillMode, s: Stage, t: number): Shot {
         wide: [[0, 440 * g], [880, 405 * g], [2030, 620 * g], [2950, 990 * g], [3600, 1010 * g], [4560, dx * 2.85], [b.crest, dx * 2.7], [b.off, dx * 2.72], [7190, vw]],
       }
     : {
-        at: [[420, 0], [1580, 1]],
-        x: [[0, 0.46], [480, 0.46], [1580, crest.x / vw]],
-        y: [[0, 0.4], [480, 0.4], [1580, crest.y / vh]],
-        wide: [[0, dx * 2.3], [480, dx * 2.4], [990, dx * 2.8], [1580, vw]],
+        at: [[620, 0], [1580, 1]],
+        x: [[0, 0.43], [480, 0.43], [1580, crest.x / vw]],
+        y: [[0, 0.38], [480, 0.38], [990, 0.39], [1580, crest.y / vh]],
+        wide: [[0, dx * 1.95], [480, dx * 2], [990, dx * 2.5], [1580, vw]],
       };
   const m = track(c.at, t);
   const focus = { x: mix(nose.x, crest.x, m), y: mix(nose.y, crest.y, m) };
@@ -372,17 +381,17 @@ export function hillShot(mode: HillMode, s: Stage, t: number): Shot {
           ? [[0, 0], [name === 'front-top' ? 760 : 900, name === 'front-top' ? 0.2 : 0.24], [2030, side < 0 ? 0.44 : 0.36], [3600, side < 0 ? 0.46 : 0.4], [4560, side < 0 ? 0.4 : 0.42], [b.crest, side < 0 ? 0.38 : 0.56], [b.off, side < 0 ? 0.36 : 0.5]]
           : [[0, 0], [140, 0.02], [900, 1.2]];
       // On an upright screen each side is wider than the screen: there it is led by where its inner edge falls.
-      const low = name === 'front-bottom';
-      const edge = across - vw * (low ? 1.12 : 0.44 - 0.3 * track(o, t));
+      const bottom = name === 'front-bottom';
+      const edge = across - vw * (bottom ? 1.12 : 0.44 - 0.3 * track(o, t));
       const aside = tall && front && first ? edge * sine(part(t, 0, 760)) : track(o, t) * across;
       const pose = { x: side * aside, y: 0, r: side * -track(o, t) * 6 + sway * 0.5 };
       if (name === 'front-top') pose.y = -0.05 * track(o, t) * high;
-      if (low) pose.y = (tall ? track([[0, 0], [760, 0.07], [2400, 0.1], [4300, 0.185]], t) : 0.12 * track(o, t)) * high;
+      if (bottom) pose.y = (tall ? track([[0, 0], [760, 0.07], [2400, 0.1], [4300, 0.185]], t) : 0.12 * track(o, t)) * high;
       if (!first || t < b.wipe) return pose;
       const gather = sine(part(t, b.wipe, b.wipe + 330));
       if (side > 0) return { x: mix(pose.x, 0, front ? 1 : gather) + (seam - vw), y: mix(pose.y, 0, gather), r: mix(pose.r, 0, gather) };
       // The left curtain leaves to the left, then follows the right one across.
-      const gone = sine(part(t, b.wipe, b.wipe + (tall && low ? 300 : 190)));
+      const gone = sine(part(t, b.wipe, b.wipe + (tall && bottom ? 300 : 190)));
       if (seam > vw * 0.98) return { ...pose, x: mix(pose.x, -across * 1.2, gone) };
       return { x: seam - 2, y: 0, r: 0 };
     }),
@@ -418,13 +427,32 @@ function crestPoint(s: Stand, p: Pose, give: number): Point {
 const SHEET = 'intro-hill';
 const CLOSE = 'intro-hill-close';
 const CANOPY = 'intro-canopy';
+/** The welcome screen's sand (scene.ts). */
+const SAND = 'bg-jungle';
 /** Over the welcome screen's backdrop, behind everybody. */
 const CANOPY_DEPTH = 0.5;
 /** The far wings are in the shade of the near ones. */
 const SHADE = 0xb98a62;
 
+/**
+ * The jungle covers the sand until the leaves have passed, and the close-up needs the room: until
+ * then the sand is off the GPU. Its picture stays at hand, so it is back at once.
+ */
+function putSandAway(scene: Phaser.Scene): void {
+  const sand = scene.textures.get(SAND).source[0];
+  if (!sand?.glTexture) return;
+  (scene.game.renderer as Phaser.Renderer.WebGL.WebGLRenderer).deleteTexture(sand.glTexture);
+  sand.glTexture = null;
+}
+
+function bringSand(scene: Phaser.Scene, backdrop: Phaser.GameObjects.Image): void {
+  const sand = scene.textures.exists(SAND) ? scene.textures.get(SAND).source[0] : null;
+  if (sand && !sand.glTexture) sand.init(scene.game);
+  backdrop.setVisible(true);
+}
+
 /** Queue the opening's own pictures in the boot preload. */
-export function preloadHill(scene: Phaser.Scene, mode: HillMode): void {
+export function preloadHill(scene: Phaser.Scene, mode: HillMode, backdrop: () => Phaser.GameObjects.Image): void {
   const sheet = (key: string, name: string): void => void scene.load.multiatlas(key, assetUrl(`assets/intro/${name}.json`), assetUrl('assets/intro/'));
   sheet(SHEET, 'hill');
   if (mode !== 'hill') return;
@@ -432,7 +460,11 @@ export function preloadHill(scene: Phaser.Scene, mode: HillMode): void {
   const px = window.innerWidth * Math.min(2, window.devicePixelRatio || 1);
   sheet(CLOSE, px < 1100 ? 'hill-close-s' : 'hill-close');
   scene.load.image(CANOPY, assetUrl(ASSETS.entry.backing.image));
-  scene.events.once(Phaser.Scenes.Events.CREATE, () => hangCanopy(scene));
+  scene.load.once(`filecomplete-image-${SAND}`, () => putSandAway(scene));
+  scene.events.once(Phaser.Scenes.Events.CREATE, () => {
+    hangCanopy(scene);
+    backdrop().setVisible(false);
+  });
 }
 
 /**
@@ -679,6 +711,9 @@ export class HillOpening {
           { at: 2640, run: () => h.ambience(0.65, 430) },
           { at: b.breath, run: () => h.rumble(0.48) },
           { at: 4360, run: () => h.ambience(0.95, 440) },
+          // While Czupur keeps still nobody would see a frame come late; by the sweep it has to be there.
+          { at: 5500, run: () => this.unpackSand() },
+          { at: b.wipe, run: () => bringSand(this.scene, h.backdrop()) },
           { at: 6037, run: () => h.bed(1950) },
           { at: 6200, run: () => h.ambience(1, 800) },
         ]
@@ -688,13 +723,21 @@ export class HillOpening {
           { at: 1540, run: () => h.bed(980) },
           { at: 1740, run: () => h.ambience(1, 420) },
         ];
+    const board = !first && isLow(this.stage.vw, this.stage.vh) ? LOW_RETURN : b;
     return [
       ...cues,
-      { at: b.sign, run: () => h.step('sign', b.signMs) },
-      { at: b.leaf, run: () => h.step('leaf', b.leafMs) },
+      { at: board.sign, run: () => h.step('sign', board.signMs) },
+      { at: board.leaf, run: () => h.step('leaf', board.leafMs) },
       { at: b.hello, run: () => (this.greeter = h.hello()) },
       { at: b.end, run: () => this.finish() },
     ].sort((x, y) => x.at - y.at);
+  }
+
+  /** The picture is unpacked away from the drawing, then goes back to the GPU. */
+  private unpackSand(): void {
+    const { scene } = this;
+    const image = scene.textures.get(SAND).source[0]?.image as HTMLImageElement | undefined;
+    void image?.decode?.().catch(() => undefined).then(() => this.finished || bringSand(scene, this.host.backdrop()));
   }
 
   private get scene(): Phaser.Scene {
@@ -760,8 +803,8 @@ export class HillOpening {
       o.setPosition(view.x + clamp(x, vw - w, w) / view.zoom, view.y + clamp(y, vh - h, h) / view.zoom).setScale(scale / view.zoom);
     };
     const bg = this.host.backdrop();
-    // Far away: it moves and grows less than the friends.
-    const near = view.zoom ** 0.4;
+    // Far away: it moves and grows less than the friends. In the return its leafy border stays in the frame.
+    const near = view.zoom ** (this.mode === 'hill' ? 0.4 : 0.12);
     pin(bg, vw / 2 - view.x * near * 0.6, vh / 2 - view.y * near * 0.25, Math.max(vw / bg.width, vh / bg.height) * near);
     const far = this.canopy;
     if (far) {
@@ -836,6 +879,7 @@ export class HillOpening {
     const slot = this.host.castSlots()[this.host.cast().findIndex((a) => a.id === 'rocky')];
     if (rocky && slot) rocky.sprite.setX(slot.x);
     this.letGo();
+    bringSand(scene, bg);
     for (const o of this.objects) o.destroy();
     this.objects = [];
     for (const key of [SHEET, CANOPY, CLOSE]) if (scene.textures.exists(key)) scene.textures.remove(key);

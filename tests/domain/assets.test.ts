@@ -215,12 +215,28 @@ describe('GPU memory per screen (PRD §9: ≤ 96 MiB)', () => {
     expect((baseline + cast + opening) / MiB).toBeLessThanOrEqual(96);
   });
 
-  it('welcome with the hill opening playing', () => {
-    const cast = ids.reduce((a, id) => a + sum(id, ['idle']), 0);
-    // The clearing behind the leaves is drawn by the game here, not by the page.
-    const backing = 1536 * 1024 * 4;
-    const opening = ['hill', 'hill-close'].reduce((a, n) => a + atlas(`assets/intro/${n}.json`).textures.reduce((b, t) => b + t.size.w * t.size.h * 4, 0), backing);
-    expect((baseline + cast + opening) / MiB).toBeLessThanOrEqual(96);
+  /** Decoded size of a WebP with an alpha channel (its VP8X header). */
+  const webp = (path: string): number => {
+    const b = readFileSync(resolve(ROOT, 'public', path));
+    expect(b.toString('latin1', 12, 16), path).toBe('VP8X');
+    return (b.readUIntLE(24, 3) + 1) * (b.readUIntLE(27, 3) + 1) * 4;
+  };
+  const sheets = (path: string): number => atlas(path).textures.reduce((a, t) => a + t.size.w * t.size.h * 4, 0);
+
+  it("the hill opening's worst moment, the page's own pictures included", () => {
+    // It only plays as the game starts: no treasure has been loaded yet.
+    const game =
+      Object.values(manifest.foliage).reduce((a, v) => a + img(v), 0) +
+      rigs.atlases[RIG_ATLAS_KEY]!.decodedBytes +
+      ids.reduce((a, id) => a + sheets(`assets/characters/${id}/puppet/puppet.json`), 0);
+    // The clearing behind the leaves is drawn by the game here, not by the page. While the close-up
+    // is there the welcome screen's sand is not (openingHill.ts putSandAway).
+    const first = ['hill', 'hill-close'].reduce((a, n) => a + sheets(`assets/intro/${n}.json`), 1536 * 1024 * 4);
+    const back = sheets('assets/intro/hill.json') + img(manifest.backgrounds.jungle);
+    const { entry, chest } = manifest;
+    const page = [...entry.left, ...entry.right].map((l) => l.image).concat('assets/intro/title-sign.webp', 'assets/intro/vine.webp', 'assets/intro/vine-stem.webp', chest.base, chest.lid, chest.open).reduce((a, p) => a + webp(p), 0);
+    expect((game + first + page) / MiB, 'the first opening').toBeLessThanOrEqual(96);
+    expect((game + back + page) / MiB, 'the return').toBeLessThanOrEqual(96);
   });
 
   it('quest intro (stage pose + corner idle for the reveal), worst friend', () => {
