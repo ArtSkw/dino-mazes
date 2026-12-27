@@ -69,6 +69,8 @@ ctrl.on((e) => {
 });
 
 const game = createGame(document.getElementById('game') as HTMLElement, ctrl, ui);
+// ?walk=1: Giganto's walk alone, on the dev server only (the build drops this line).
+if (import.meta.env.DEV && params.has('walk')) void import('./game/giantWalkPage').then((m) => m.openWalk(game, params));
 
 // The treasure collection is opaque and full-screen: let the GPU rest while it
 // covers the canvas (saves battery on tablets), and pick up seamlessly after.
