@@ -312,8 +312,8 @@ export function hillShot(mode: HillMode, s: Stage, t: number): Shot {
   const zoom = vw / Math.exp(track(c.wide.map(([k, v]) => [k, Math.log(v)] as const), t));
   const view: View = { x: focus.x - (track(c.x, t) * vw) / zoom, y: focus.y - (track(c.y, t) * vh) / zoom, zoom };
   // The friends are painted down to the waist: the edge they stand on stays below the frame, or, on
-  // an upright screen, behind the big leaves at its foot.
-  const floor = tall && first ? mix(1, 0.8, part(zoom, 1, 2.4)) : 1;
+  // an upright screen, behind the big leaves at its foot: it is down before the passing leaves let it be seen again.
+  const floor = tall && first ? mix(mix(1, 0.8, part(zoom, 1, 2.4)), 1, sine(part(t, b.wipe, b.wipe + SWEPT))) : 1;
   view.y = Math.min(view.y, vh - (vh / zoom) * floor);
 
   // --- The butterfly.
@@ -385,7 +385,8 @@ export function hillShot(mode: HillMode, s: Stage, t: number): Shot {
           : [[0, 0], [140, 0.02], [900, 1.2]];
       // On an upright screen each side is wider than the screen: there it is led by where its inner edge falls.
       const bottom = name === 'front-bottom';
-      const edge = across - vw * (bottom ? 1.12 : 0.44 - 0.3 * track(o, t));
+      // (Never inwards: the painting ends in a straight line just outside the screen.)
+      const edge = Math.max(0, across - vw * (bottom ? 1.12 : 0.44 - 0.3 * track(o, t)));
       const aside = tall && front && first ? edge * sine(part(t, 0, 760)) : track(o, t) * across;
       const pose = { x: side * aside, y: 0, r: side * -track(o, t) * 6 + sway * 0.5 };
       if (name === 'front-top') pose.y = -0.05 * track(o, t) * high;
@@ -394,7 +395,8 @@ export function hillShot(mode: HillMode, s: Stage, t: number): Shot {
       const gather = sine(part(t, b.wipe, b.wipe + 330));
       if (side > 0) return { x: mix(pose.x, 0, front ? 1 : gather) + (seam - vw), y: mix(pose.y, 0, gather), r: mix(pose.r, 0, gather) };
       // The left curtain leaves to the left, then follows the right one across.
-      const gone = sine(part(t, b.wipe, b.wipe + (tall && bottom ? 300 : 190)));
+      // On an upright screen its big leaf stays at the foot until it is covered: the flat waists and roots are behind it.
+      const gone = tall && bottom ? 0 : sine(part(t, b.wipe, b.wipe + 190));
       if (seam > vw * 0.98) return { ...pose, x: mix(pose.x, -across * 1.2, gone) };
       return { x: seam - 2, y: 0, r: 0 };
     }),
@@ -433,7 +435,11 @@ function crestPoint(s: Stand, p: Pose, give: number): Point {
 // The player
 
 const SHEET = 'intro-hill';
-const CLOSE = 'intro-hill-close';
+export const CLOSE = 'intro-hill-close';
+/** From the start of the leaves' sweep until they fill an upright screen (ms). */
+export const SWEPT = 480;
+/** A sound this late (ms) has missed its moment. */
+const LATE = 500;
 const CANOPY = 'intro-canopy';
 /** The welcome screen's sand (scene.ts). */
 const SAND = 'bg-jungle';
@@ -716,14 +722,16 @@ export class HillOpening {
     const h = this.host;
     const b = BEATS[this.mode];
     const first = this.mode === 'hill';
+    /** Heard at its moment or not at all: a page that comes back from hiding does not play all it missed at once. */
+    const heard = (at: number, run: () => void): { at: number; run: () => void } => ({ at, run: () => void (this.t - at < LATE && run()) });
     const cues = first
       ? [
           // The jungle keeps low under the music, lowest for the discovery.
           { at: 0, run: () => h.ambience(0.75, 400) },
-          { at: 127, run: () => h.rustle(0.4) },
+          heard(127, () => h.rustle(0.4)),
           { at: 1580, run: () => h.ambience(0.25, 420) },
           { at: 2640, run: () => h.ambience(0.5, 460) },
-          { at: b.breath, run: () => h.rumble(0.8) },
+          heard(b.breath, () => h.rumble(0.8)),
           // While Czupur keeps still nobody would see a frame come late; by the sweep it has to be there.
           { at: 5500, run: () => this.unpackSand() },
           { at: b.wipe, run: () => bringSand(this.scene, h.backdrop()) },
@@ -732,7 +740,7 @@ export class HillOpening {
         ]
       : [
           { at: 0, run: () => h.ambience(0.56, 400) },
-          { at: 527, run: () => h.rumble(0.5) },
+          heard(527, () => h.rumble(0.5)),
           { at: 1540, run: () => h.bed(980) },
         ];
     const board = !first && isLow(this.stage.vw, this.stage.vh) ? LOW_RETURN : b;
@@ -741,7 +749,7 @@ export class HillOpening {
       { at: 0, run: () => h.music(this.t) },
       { at: board.sign, run: () => h.step('sign', board.signMs) },
       { at: board.leaf, run: () => h.step('leaf', board.leafMs) },
-      { at: b.hello, run: () => (this.hello = h.hello()) },
+      heard(b.hello, () => void (this.hello = h.hello())),
       { at: b.end, run: () => this.finish() },
     ].sort((x, y) => x.at - y.at);
   }

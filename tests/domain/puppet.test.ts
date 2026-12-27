@@ -303,6 +303,50 @@ function onStage(id: CharacterId, puppet: boolean, sheet = 'puppet/puppet') {
   };
 }
 
+describe.each(FRIENDS)('a greeting cut short leaves nothing behind: %s', (id) => {
+  const shipped = PUPPETS.has(id);
+  const body = (s: ReturnType<typeof onStage>): number[] => {
+    const { motor } = s.actor['puppet']!;
+    return [motor.arm?.raised ? 1 : 0, motor.mouth, motor.pose.bow, motor.act ? 1 : 0];
+  };
+  beforeEach(() => {
+    vi.stubGlobal('window', { innerWidth: 1024, innerHeight: 768 });
+    vi.spyOn(Puppet.prototype as unknown as { draw: () => void }, 'draw').mockImplementation(() => {});
+  });
+  afterEach(() => {
+    (PUPPETS as Set<CharacterId>)[shipped ? 'add' : 'delete'](id);
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  // "Szukajmy!" pressed while she still says hello on the quest card: she goes down and comes up in the maze's corner.
+  it('gone to the corner on any frame, or calmed by reduced motion, she is on her plate', () => {
+    let greeted = 0;
+    for (let k = 6; k < 270; k += 12) {
+      for (const cut of ['corner', 'reduced'] as const) {
+        const s = onStage(id, true, id === 'giganto' ? undefined : 'arm/arm');
+        for (let i = 0; i < 20; i++) s.frame();
+        s.actor.react('encouragement', true);
+        for (let i = 0; i < k; i++) s.frame();
+        if (body(s).some((v) => Math.abs(v) > 0.05)) greeted++;
+        if (cut === 'corner') {
+          // Only the size of her picture differs between the two places: she greeted on the quest card.
+          s.actor['tier'] = 'stage';
+          s.actor.setTier('corner');
+        }
+        if (cut === 'reduced') {
+          s.actor.setReduced(true);
+          for (let i = 0; i < 120; i++) s.frame();
+          s.actor.setReduced(false);
+        }
+        for (let i = 0; i < 90; i++) s.frame();
+        for (const v of body(s)) expect(Math.abs(v), `${cut} at frame ${k}: ${body(s).join()}`).toBeLessThan(0.02);
+      }
+    }
+    expect(greeted).toBeGreaterThan(8);
+  });
+});
+
 describe.each(FRIENDS)('a friend on the stage: %s', (id) => {
   const shipped = PUPPETS.has(id);
   const seeded = (seed: number): (() => number) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;

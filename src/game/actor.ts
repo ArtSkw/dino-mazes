@@ -244,6 +244,8 @@ export class CharacterActor {
     this.eyes = null;
     this.joyUntil = 0;
     this.show(PLATE);
+    // Out of sight here: a greeting cut short does not come along with its hand up and its mouth open.
+    this.puppet?.motor.hold(null, 0);
     this.patch?.destroy();
     this.patch = null;
     if (tier === 'stage') this.fetchStageExtra();

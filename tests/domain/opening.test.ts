@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { decideOpening, localDate } from '../../src/app/controller';
 import { CAST_SCALE } from '../../src/game/assets';
 import { FadeOpening, type OpeningHost } from '../../src/game/opening';
-import { BEATS, HillOpening, hillShot, track, type HillHost, type HillMode, type Shot, type Stage } from '../../src/game/openingHill';
+import { BEATS, SWEPT, HillOpening, hillShot, track, type HillHost, type HillMode, type Shot, type Stage } from '../../src/game/openingHill';
 import { voiceCue } from '../../src/game/audio';
 import { GREETERS, greetingCuts, mouthOf, type Hello } from '../../src/game/openingVoices';
 import { bendPoint, MOVES, REST, type Rig } from '../../src/game/puppet';
@@ -132,7 +132,7 @@ describe.each(['hill', 'hill-return'] as const)('the score of %s', (mode) => {
 });
 
 /** Runs the real player on a fake scene; `until` skips it at that moment. */
-function playHill(mode: HillMode, until = Infinity, [vw, vh]: readonly [number, number] = [1180, 820], hello: Hello = { who: 'bill', ms: 700, laugh: false }): { heard: string[]; heardAt: Record<string, number>; greeter: { step: () => unknown; pose: Record<string, number>; mouth: number }; opened: string[]; tick: (ms: number) => void; steps: string[]; stepAt: Record<string, number>; doneAt: number[]; left: () => string[] } {
+function playHill(mode: HillMode, until = Infinity, [vw, vh]: readonly [number, number] = [1180, 820], hello: Hello = { who: 'bill', ms: 700, laugh: false }, hidden?: { at: number; ms: number }): { heard: string[]; heardAt: Record<string, number>; greeter: { step: () => unknown; pose: Record<string, number>; mouth: number }; opened: string[]; tick: (ms: number) => void; steps: string[]; stepAt: Record<string, number>; doneAt: number[]; left: () => string[] } {
   const s = stageOf(vw, vh);
   // At the tap the game's clock still tells the time of the frame before it, a slow one.
   let now = 5000 - 420;
@@ -212,6 +212,10 @@ function playHill(mode: HillMode, until = Infinity, [vw, vh]: readonly [number, 
   const run = (e: string): void => [...(listeners.get(e) ?? [])].forEach((f) => f());
   for (now = 5000; now < 5000 + 9000; now += 16) {
     if (now - 5000 >= until) opening.skip();
+    if (hidden && now - 5000 >= hidden.at) {
+      now += hidden.ms;
+      hidden = undefined;
+    }
     run('update');
     // The friends draw themselves in between.
     if (!doneAt.length) for (const { id, puppet } of cast) if ((puppet.motor.step(), (puppet.motor as unknown as { mouth: number }).mouth > 0)) opened.add(id);
@@ -250,6 +254,17 @@ describe.each(['hill', 'hill-return'] as const)('playing %s', (mode) => {
       expect(steps.filter((x) => x === 'finish')).toHaveLength(1);
     }
   });
+});
+
+it('back from a hidden page it does not play at once all it missed', () => {
+  for (const mode of ['hill', 'hill-return'] as const) {
+    for (let at = 0; at < BEATS[mode].end; at += 230) {
+      const { heard, heardAt, doneAt, left } = playHill(mode, Infinity, undefined, undefined, { at, ms: 9000 });
+      for (const sound of ['rustle', 'rumble', 'hello']) if (heard.includes(sound)) expect(heardAt[sound], `${mode}: ${sound}, hidden at ${at}`).toBeLessThanOrEqual(at + 16);
+      expect(doneAt, `${mode} hidden at ${at}`).toHaveLength(1);
+      expect(left(), `${mode} hidden at ${at}`).toEqual([]);
+    }
+  }
 });
 
 it('on a phone held sideways the sign comes down only when the butterfly has left the crest under it', () => {
@@ -398,17 +413,31 @@ describe('the pictures of the openings', () => {
 
   // The old opening's Giganto peek: a painting cut straight never shows its cut.
   it("the friends' flat waists stay at or below the edge of the screen, whatever the camera does", () => {
-    for (const [w, h] of [[393, 852], [852, 393], [1180, 820], [768, 1024], [1366, 768]] as const) {
+    for (const [w, h] of [[320, 568], [393, 852], [852, 393], [1180, 820], [768, 1024], [820, 1180], [1024, 1366], [1366, 768]] as const) {
       const s = stageOf(w, h);
       for (const mode of ['hill', 'hill-return'] as const) {
         for (let t = 0; t <= BEATS[mode].end; t += 40) {
           const { view, leaves } = hillShot(mode, s, t);
           const cut = (h - view.y) * view.zoom;
           if (cut >= h - 0.5) continue;
-          // Only close to the hill on an upright screen, and only behind the big leaves at its foot.
-          expect([h > w, mode, leaves !== null], `${mode} ${w}x${h} at ${t}`).toEqual([true, 'hill', true]);
+          // Only close to the hill on an upright screen, and only until the passing leaves fill it.
+          expect([h > w, mode, t < BEATS.hill.wipe + SWEPT], `${mode} ${w}x${h} at ${t}`).toEqual([true, 'hill', true]);
           expect(cut, `${mode} ${w}x${h} at ${t}`).toBeGreaterThanOrEqual(0.79 * h);
+          // The big leaf at its foot is still there, not lower than looked at in the browser, or follows the sweep that covers all.
+          const [left, right] = [leaves[3]!, leaves[7]!];
+          expect(left.y, `${w}x${h} at ${t}`).toBeLessThan(0.2 * Math.max(h, 0.63 * w));
+          if (Math.abs(left.x - right.x - w) > 3) expect(Math.abs(left.x), `${w}x${h} at ${t}`).toBeLessThan(0.45 * w);
         }
+      }
+    }
+  });
+
+  it('the big leaves never come in so far that the straight outer edge of their painting shows', () => {
+    for (const [w, h] of [[320, 568], [393, 852], [768, 1024], [820, 1180], [1024, 1366], [1180, 820], [852, 393]] as const) {
+      const s = stageOf(w, h);
+      for (let t = 0; t < BEATS.hill.wipe; t += 40) {
+        const { leaves } = hillShot('hill', s, t);
+        for (const [i, l] of leaves.entries()) expect(l.x * (i < 4 ? -1 : 1), `leaf ${i} on ${w}x${h} at ${t}`).toBeGreaterThanOrEqual(0);
       }
     }
   });

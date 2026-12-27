@@ -460,8 +460,9 @@ export class Motor {
     this.lingers = false;
   }
 
-  /** At once, without moving: this arm, mouth and bow on the plate. */
+  /** At once, without moving: this arm, mouth and bow on the plate; whatever she was doing is over. */
   hold(arm: ArmAim | null, mouth: number, bow = 0): void {
+    this.act = null;
     this.arm?.snap(arm);
     this.gape = this.mouth = mouth;
     this.pose.bow = this.stillBow = bow;

@@ -23,7 +23,7 @@ import { HOPPERS, STAR_FLARE, TURNERS } from './rigMotion';
 import { canopyShower, confettiBurst } from './confetti';
 import { Visitors } from './visitors';
 import { FadeOpening, type OpeningHost, type OpeningStep } from './opening';
-import { HillOpening, preloadHill, type LeafPose } from './openingHill';
+import { CLOSE, HillOpening, preloadHill, type LeafPose } from './openingHill';
 import { Gestures } from './gestures';
 import { leavesBeside, stir } from './greetings';
 import type { WorldLife } from './worldLife';
@@ -210,8 +210,10 @@ export class GameScene extends Phaser.Scene {
   preload(): void {
     this.load.on('loaderror', (file: Phaser.Loader.File) => {
       // A treasure's art that fails mid-game never stops the game: without its still the clearing is
-      // empty (the maze still plays and rewards), without its parts the still stands there.
-      if (!isTreasureArt(file.multiFile?.key ?? file.key)) this.ctrl.failLoading();
+      // empty (the maze still plays and rewards), without its parts the still stands there. Nor does
+      // the opening's close-up of the eye: the hill itself is there without it.
+      const key = file.multiFile?.key ?? file.key;
+      if (!isTreasureArt(key) && key !== CLOSE) this.ctrl.failLoading();
     });
     this.load.on('complete', () => {
       // Whatever is still awaited has failed (the download or the picture itself): its waiting
