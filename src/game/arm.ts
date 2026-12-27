@@ -34,9 +34,11 @@ export interface Piece {
 /** `arm` in the `rig` block of arm.json. */
 export interface ArmRig {
   upper: Piece;
-  /** The skin of the upper arm's elbow end without its outline: it closes the elbow over the forearm. */
-  core: Piece;
+  /** The skin of the upper arm's elbow end without its outline: it closes the elbow over the forearm. Not where the forearm is the thicker one. */
+  core?: Piece;
   hands: Partial<Record<Hand, Piece>> & { rest: Piece };
+  /** The box of the soft shadow the resting arm throws on the body. */
+  shade?: [number, number, number, number];
 }
 
 /** All zero (lengths: 1) is the plate. Angles in radians, + clockwise on screen. */
@@ -74,6 +76,9 @@ const SHORT = { rest: 0.88, other: 0.58 } as const;
 export const handOn = (pose: ArmPose, shape: Hand): Hand => (Math.abs(pose.fore) < SWAP ? 'rest' : shape);
 /** A forearm turning toward the child looks shorter, with its hand; past that it unfolds. */
 const foreshortened = (fore: number, name: Hand): number => 1 - (1 - SHORT[name === 'rest' ? 'rest' : 'other']) * (1 - smooth(Math.abs(Math.abs(fore) - SWAP) / SWAP));
+
+/** The shadow of the resting arm: all of it at rest; it shrinks away under the hand as that lifts (share of its size). */
+export const shadeOf = (pose: ArmPose): number => 1 - smooth((Math.abs(pose.fore) + Math.abs(pose.up)) / 0.22);
 
 /** One cross-section of a posed piece: its middle, its direction. */
 export interface Rib {

@@ -3,7 +3,7 @@
  * with a seeded random. How one plays and is dropped: puppet.test.ts.
  */
 import { describe, expect, it } from 'vitest';
-import { GESTURES, Planner, WAIT, type Rule } from '../../src/game/gestures';
+import { GESTURES, Planner, REPERTOIRE, WAIT, type Rule } from '../../src/game/gestures';
 
 const seeded = (seed: number): (() => number) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const TEN_MINUTES = 600_000;
@@ -110,7 +110,7 @@ describe('when a gesture comes: ten minutes on the welcome screen', () => {
   });
 
   it("Czupur's own repertoire keeps the same rules: two of the three come once a visit, the scratch may return", () => {
-    const rules = GESTURES.rocky!;
+    const rules = GESTURES.rocky;
     for (const seed of SEEDS) {
       const p = visit(rules, seed);
       for (const r of rules) {
@@ -120,6 +120,45 @@ describe('when a gesture comes: ten minutes on the welcome screen', () => {
         of.slice(1).forEach((g, i) => expect(g.start - of[i]!.start).toBeGreaterThanOrEqual(WAIT.again));
       }
       p.slice(1).forEach((g, i) => expect(g.id).not.toBe(p[i]!.id));
+    }
+  });
+});
+
+describe('five friends, one act at a time: ten minutes on the welcome screen', () => {
+  const by = (id: string): string => REPERTOIRE.find((g) => g.id === id)!.by!;
+
+  it('never the same friend twice in a row, Giganto once in six at most and never among the first three', () => {
+    for (const seed of SEEDS)
+      for (const rate of [1, 2]) {
+        const who = visit(REPERTOIRE, seed, rate, [70_000, 180_000, 181_000, 400_000]).map((g) => by(g.id));
+        expect(who.length).toBeGreaterThan(12);
+        who.slice(1).forEach((w, i) => expect(w).not.toBe(who[i]));
+        expect(who.slice(0, 3)).not.toContain('giganto');
+        for (let i = 0; i + 6 <= who.length; i++) expect(who.slice(i, i + 6).filter((w) => w === 'giganto').length).toBeLessThanOrEqual(1);
+      }
+  });
+
+  it('everybody has a part in the first two minutes a child plays with the screen, in no fixed order', () => {
+    const orders = new Set<string>();
+    for (const seed of SEEDS) {
+      const p = visit(REPERTOIRE, seed, 1, [40_000, 80_000], 120_000).map((g) => by(g.id));
+      expect(new Set(p.filter((w) => w !== 'giganto')).size).toBe(4);
+      orders.add(p.slice(0, 4).join());
+    }
+    expect(orders.size).toBeGreaterThan(8);
+  });
+
+  it('the pilot rules hold for all of them: the waits, a fifth of the time at most, 90 s before one returns, once is once', () => {
+    for (const seed of SEEDS) {
+      const p = visit(REPERTOIRE, seed);
+      gaps(p).forEach((gap, i) => expect(gap).toBeGreaterThanOrEqual((i + 1 < WAIT.tired ? 10_000 : 30_000) - FRAME));
+      expect(p.reduce((a, g) => a + g.end - g.start, 0) / TEN_MINUTES).toBeLessThan(0.2);
+      const last = new Map<string, number>();
+      for (const g of p) {
+        expect(g.start - (last.get(g.id) ?? -Infinity)).toBeGreaterThanOrEqual(WAIT.again);
+        last.set(g.id, g.start);
+      }
+      for (const g of REPERTOIRE.filter((r) => r.once)) expect(p.filter((x) => x.id === g.id).length).toBeLessThanOrEqual(1);
     }
   });
 });

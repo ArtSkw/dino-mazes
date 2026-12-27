@@ -1,11 +1,15 @@
 /**
- * Gestures on the welcome screen: tiny stories with a cause, on top of the smooth motion. A pilot
- * with one friend, Czupur, behind `?gestures=rocky` (`&rate=0.5|1|2`) on the dev server only: the
- * scene loads this file nowhere else.
+ * Gestures on the welcome screen: tiny stories with a cause, on top of the smooth motion. Tempers differ
+ * in how the friends move (puppet.ts MOVES); gestures differ in what each of them cares about: Dudek in
+ * smells and in not being looked at, Miłka in tunes, Rudzia in everything there is to inspect, Czupur in
+ * speed and in Giganto, Giganto in nothing you would know of.
  *
- * Three parts: when one may come (`Planner`, pure), what each one is (`GESTURES`: a chart of beats per
- * friend, played by the actor like every other chart), and `Gestures`, which watches the screen,
+ * Three parts: when one may come and whose (`Planner`, pure), what each one is (`GESTURES`: a chart of
+ * beats per friend, played by the actor like every other chart), and `Gestures`, which watches the screen,
  * starts them and drops them the moment the child touches anything.
+ *
+ * On the dev server `?gestures=<friend>` keeps to one friend's, `?gestures=off` to none, `&rate=0.5|1|2`
+ * changes how often they come.
  */
 import type Phaser from 'phaser';
 import type { Controller } from '../app/controller';
@@ -35,34 +39,46 @@ export const WAIT = {
 /** What the planner needs to know about a gesture. */
 export interface Rule {
   id: string;
+  /** Whose it is (of a pair: who starts it). */
+  by?: CharacterId;
   /** Once per visit to the screen. */
   once?: boolean;
   /** Not sooner than this after the screen came up (ms). */
   from?: number;
 }
 
+/** Giganto: at most every sixth of all, and the first not before this many of the others'. */
+const SELDOM = { every: 6, first: 3 } as const;
+
 /**
- * Decides when the next gesture comes and which: one at a time, from a shuffled bag (all of them
- * before one returns), never the same twice in a row. One planner lives as long as one visit.
+ * Decides when the next gesture comes, whose it is and which: one at a time on the whole screen, never the same
+ * friend twice in a row, everybody once before anybody returns; each friend draws from her own shuffled bag (all of hers before one returns). One planner
+ * lives as long as one visit.
  */
 export class Planner<R extends Rule> {
-  private readonly rules: readonly R[];
   private readonly rand: Rand;
   private readonly rate: number;
-  private readonly startedAt = new Map<string, number>();
   private readonly bornAt: number;
-  private bag: R[] = [];
+  /** Each friend's gestures, and what is left of them in this round. */
+  private readonly hers = new Map<string, readonly R[]>();
+  private readonly bags = new Map<string, R[]>();
+  /** Who has not had a turn yet in this round, in the order they will. */
+  private round: string[];
+  private startedAt = new Map<string, number>();
   private last: R | null = null;
+  private count = 0;
+  private lastSeldom: number = SELDOM.first - SELDOM.every;
   private untouched = 0;
   private wait: number;
   private quietSince: number;
 
   constructor(rules: readonly R[], rand: Rand, rate: number, now: number) {
-    this.rules = rules;
     this.rand = rand;
     this.rate = rate;
     this.wait = WAIT.first / rate;
     this.bornAt = this.quietSince = now;
+    for (const r of rules) this.hers.set(r.by ?? '', [...(this.hers.get(r.by ?? '') ?? []), r]);
+    this.round = this.shuffled([...this.hers.keys()]);
   }
 
   /** The wait is over and there is one to play: it may start as soon as everybody is ready. */
@@ -85,18 +101,36 @@ export class Planner<R extends Rule> {
   next(now: number): R | null {
     const pick = this.pick(now);
     if (!pick) return null;
-    this.bag.splice(this.bag.indexOf(pick), 1);
+    const by = pick.by ?? '';
+    const bag = this.bags.get(by) as R[];
+    bag.splice(bag.indexOf(pick), 1);
+    this.round = this.round.filter((b) => b !== by);
+    // Everybody has had a turn (Giganto may still be waiting for his): the next round goes in another order.
+    if (this.round.every((b) => b === 'giganto')) this.round = this.shuffled([...this.hers.keys()]);
     this.last = pick;
     this.startedAt.set(pick.id, now);
+    if (by === 'giganto') this.lastSeldom = this.count;
+    this.count++;
     this.untouched++;
     this.draw(now);
     return pick;
   }
 
   private pick(now: number): R | null {
+    for (const by of new Set([...this.round, ...this.hers.keys()])) {
+      if (this.hers.size > 1 && by === this.last?.by) continue;
+      if (by === 'giganto' && this.count - this.lastSeldom < SELDOM.every) continue;
+      const r = this.of(by, now);
+      if (r) return r;
+    }
+    return null;
+  }
+
+  private of(by: string, now: number): R | null {
     const spent = (r: R): boolean => !!r.once && this.startedAt.has(r.id);
-    if (this.bag.every(spent)) this.bag = this.shuffled();
-    return this.bag.find((r) => r !== this.last && !spent(r) && now - this.bornAt >= (r.from ?? 0) / this.rate && now - (this.startedAt.get(r.id) ?? -Infinity) >= WAIT.again / this.rate) ?? null;
+    let bag = this.bags.get(by);
+    if (!bag || bag.every(spent)) this.bags.set(by, (bag = this.shuffled(this.hers.get(by) ?? [])));
+    return bag.find((r) => r !== this.last && !spent(r) && now - this.bornAt >= (r.from ?? 0) / this.rate && now - (this.startedAt.get(r.id) ?? -Infinity) >= WAIT.again / this.rate) ?? null;
   }
 
   private draw(now: number): void {
@@ -105,11 +139,11 @@ export class Planner<R extends Rule> {
     this.quietSince = now;
   }
 
-  private shuffled(): R[] {
-    const out = [...this.rules];
+  private shuffled<T>(of: readonly T[]): T[] {
+    const out = [...of];
     for (let i = out.length - 1; i > 0; i--) {
       const j = Math.floor(this.rand() * (i + 1));
-      [out[i], out[j]] = [out[j] as R, out[i] as R];
+      [out[i], out[j]] = [out[j] as T, out[i] as T];
     }
     return out;
   }
@@ -127,19 +161,23 @@ export interface Spots {
 }
 
 export interface Gesture extends Rule {
-  /** Each part starts with the gesture. `hold` varies a still moment by up to 15 %. */
-  parts: (at: Spots, hold: (ms: number) => number) => Partial<Record<CharacterId, Beat[]>>;
+  /** Each part starts with the gesture. `hold` varies a still moment by up to 15 %; `side` (1 right, -1 left) turns one that could go either way. */
+  parts: (at: Spots, hold: (ms: number) => number, side: 1 | -1) => Partial<Record<CharacterId, Beat[]>>;
 }
+
+const DEG = Math.PI / 180;
 
 /** At the child. */
 const AHEAD: Look = { bend: 0, rise: 0, eyeX: 0, eyeY: 0 };
 
-/** A blink on the way from one look to the next. */
-const blink = (act: Act): Beat[] => [
-  { frame: PLATE, eyes: 'idle-03', ms: PUPPET_BLINK.half, act },
-  { frame: PLATE, eyes: 'idle-04', ms: PUPPET_BLINK.closed },
-  { frame: PLATE, eyes: 'idle-05', ms: PUPPET_BLINK.opening },
+/** A blink on the way from one look to the next; a slow one takes `k` times as long. */
+const blink = (act: Act | null, k = 1): Beat[] => [
+  { frame: PLATE, eyes: 'idle-03', ms: PUPPET_BLINK.half * k, act },
+  { frame: PLATE, eyes: 'idle-04', ms: PUPPET_BLINK.closed * k },
+  { frame: PLATE, eyes: 'idle-05', ms: PUPPET_BLINK.opening * k },
 ];
+/** `ms` on the plate, moving as `beat` says. */
+const step = (ms: number, beat: Partial<Beat> = {}): Beat => ({ frame: PLATE, ms, ...beat });
 
 /** A look from a head to something near: all the way there with the eyes, `turn` of the way with the neck. */
 function toward(m: Moves, from: Point, to: Point, turn: number): Look {
@@ -169,8 +207,6 @@ const ready: Gesture = {
     };
   },
 };
-
-const DEG = Math.PI / 180;
 
 /** The hand behind the crest, above the eye. */
 const SCRATCH: ArmAim = { up: 100 * DEG, upper: 1.15, fore: -66 * DEG, lower: 1.6, hand: -6 * DEG, shape: 'scratch', behind: true };
@@ -242,9 +278,191 @@ const fan: Gesture = {
   },
 };
 
-export const GESTURES: Partial<Record<CharacterId, readonly Gesture[]>> = {
-  rocky: [ready, scratch, fan],
+// Miłka (tiny): dreamy and playful. Her eyes set off first, the rest of her floats after them.
+
+/** M1: there is always a tune in her head. She shuts her eyes to hear it, sways, her paw keeps the time; then she finds that you are watching. */
+const hum: Gesture = {
+  id: 'hum',
+  parts: ({ moves }, hold, side) => {
+    const { limit, reach } = moves('tiny');
+    const away = { ...AHEAD, eyeX: 0.7 * side * limit.eye, eyeY: -limit.eye };
+    const sway = (to: 1 | -1): Beat[] => {
+      const act = { ...AHEAD, bend: to * reach, tilt: 5 * to * DEG, stretch: 0.015 };
+      return [step(150, { eyes: 'idle-04', act, arm: { fore: 10 * DEG, hand: 8 * DEG } }), step(370, { eyes: 'idle-04', arm: {}, bob: 0.01 })];
+    };
+    return {
+      tiny: [
+        step(320, { act: away }),
+        step(330, { act: { ...away, bend: 0.4 * side * reach, tilt: 3 * side * DEG } }),
+        step(PUPPET_BLINK.half * 2, { eyes: 'idle-03' }),
+        ...([-side, side, -side, side] as Array<1 | -1>).flatMap(sway),
+        // Caught: the eyes open first, then the rest of her comes to a stop.
+        step(PUPPET_BLINK.opening * 2, { eyes: 'idle-05', arm: null }),
+        step(hold(640), { act: { ...AHEAD, bend: 0.5 * side * reach, tilt: 2 * side * DEG, wide: 1 } }),
+        ...blink(AHEAD),
+        step(500, { act: null }),
+      ],
+    };
+  },
 };
+
+/** M2: a straight face, for as long as she can. */
+const giggle: Gesture = {
+  id: 'giggle',
+  parts: ({ moves }, hold, side) => {
+    const { limit } = moves('tiny');
+    const shake = (i: number): Beat => step(190, { eyes: 'idle-04', laugh: true, bob: 0.018, act: { ...AHEAD, stretch: 0.02, tilt: (i % 2 ? -1.5 : 1.5) * side * DEG }, mouth: i % 2 ? 0.55 : 0.9 });
+    return {
+      tiny: [
+        step(hold(650), { act: { ...AHEAD, stretch: -0.03 } }),
+        step(320, { act: { ...AHEAD, stretch: -0.035, eyeX: 0.7 * side * limit.eye } }),
+        step(PUPPET_BLINK.half, { eyes: 'idle-03' }),
+        ...[0, 1, 2, 3].map(shake),
+        step(420, { eyes: 'idle-04', laugh: true, act: { ...AHEAD, tilt: 5 * side * DEG }, mouth: 0.35 }),
+        step(PUPPET_BLINK.opening, { eyes: 'idle-05', act: AHEAD, mouth: 0 }),
+        step(420, { act: null }),
+      ],
+    };
+  },
+};
+
+// Rudzia (mazu): the scientist. She is there at once, the head cocked, then quite still.
+
+/** R1: something up there, something down here. Noted. */
+const inspect: Gesture = {
+  id: 'inspect',
+  parts: ({ moves }, hold, side) => {
+    const { limit, reach, cock = 0 } = moves('mazu');
+    const first = { bend: 0.8 * side * reach, rise: 0, stretch: 0.02, eyeX: side * limit.eye, eyeY: -0.8 * limit.eye, tilt: -side * cock };
+    const second = { bend: -0.7 * side * reach, rise: 0, stretch: -0.03, eyeX: -side * limit.eye, eyeY: 0.7 * limit.eye, tilt: side * cock };
+    return {
+      mazu: [
+        step(hold(1050), { act: first }),
+        step(hold(900), { act: second }),
+        step(260, { act: { ...second, stretch: -0.08 } }),
+        step(300, { act: { ...second, stretch: -0.02 } }),
+        ...blink(AHEAD),
+        step(250, { act: null }),
+      ],
+    };
+  },
+};
+
+/** R2: a look into the bag with the notes, then up: a girl named after a comet. */
+const notes: Gesture = {
+  id: 'notes',
+  parts: ({ moves }, hold) => {
+    const { limit, reach } = moves('mazu');
+    const sky = { ...AHEAD, bend: 0.35 * reach, stretch: 0.04, eyeX: 0.35 * limit.eye, eyeY: -limit.eye, tilt: 6 * DEG };
+    return {
+      mazu: [
+        // The bag hangs at her other side, on the left.
+        step(hold(1000), { act: { ...AHEAD, bend: -0.75 * reach, stretch: -0.12, eyeX: -0.9 * limit.eye, eyeY: limit.eye, tilt: -5 * DEG } }),
+        step(hold(1200), { act: sky }),
+        ...blink(sky, 1.8),
+        step(300, { act: AHEAD }),
+        step(200, { act: null }),
+      ],
+    };
+  },
+};
+
+/** A pair: she looks at something above Dudek's head. By the time he has looked too, there is nothing, and she looks at the child. */
+const above: Gesture = {
+  id: 'above',
+  once: true,
+  parts: ({ head, moves }, hold) => {
+    const [she, he] = [moves('mazu'), moves('bill')];
+    const there = toward(she, head('mazu'), { x: head('bill').x, y: head('bill').y - Math.abs(head('bill').x - head('mazu').x) }, 0.7);
+    const her = toward(he, head('bill'), head('mazu'), 0.6);
+    const long = hold(1000);
+    return {
+      mazu: [
+        step(long, { act: { ...there, stretch: 0.03, tilt: -5 * DEG } }),
+        step(2500, { act: { ...AHEAD, tilt: 0 } }),
+        ...blink(AHEAD),
+        step(200, { act: null }),
+      ],
+      bill: [
+        step(450),
+        step(260, { act: { ...AHEAD, eyeY: -he.limit.eye } }),
+        step(1100, { act: { ...AHEAD, eyeY: -he.limit.eye, stretch: 0.05, tilt: 3 * DEG } }),
+        step(250, { act: { ...AHEAD, eyeX: her.eyeX, eyeY: 0, stretch: 0.03 } }),
+        step(900, { act: { ...her, eyeY: 0 } }),
+        ...blink(AHEAD, 1.8),
+        step(700, { act: null }),
+      ],
+    };
+  },
+};
+
+// Dudek (bill): timid and hungry, with the best nose. His head stays level, the neck does the travelling.
+
+/** D1: he finds the world with his nose. */
+const sniff: Gesture = {
+  id: 'sniff',
+  parts: ({ moves }, hold, side) => {
+    const { limit, reach } = moves('bill');
+    const up = { ...AHEAD, eyeX: 0.6 * side * limit.eye, eyeY: -0.6 * limit.eye };
+    const smell = { ...up, bend: 0.75 * side * reach, stretch: 0.03, eyeX: side * limit.eye, eyeY: -0.2 * limit.eye };
+    return {
+      bill: [
+        step(170, { act: up }),
+        step(520, { act: { ...up, stretch: 0.045, tilt: 3 * side * DEG } }),
+        ...[0, 1].flatMap(() => [step(170, { act: { ...up, stretch: 0.06, tilt: 3 * side * DEG } }), step(150, { act: { ...up, stretch: 0.03, tilt: 3 * side * DEG } })]),
+        step(750 + hold(650), { act: smell }),
+        ...blink(smell, 2.4),
+        step(650, { act: null }),
+      ],
+    };
+  },
+};
+
+/** D3: somebody is looking at him. He makes himself small; then one eye at a time, so to speak, he comes back. */
+const hide: Gesture = {
+  id: 'hide',
+  parts: ({ moves }, hold, side) => {
+    const { limit, reach } = moves('bill');
+    const small = { ...AHEAD, bend: 0.35 * side * reach, stretch: -0.075, eyeX: 0.8 * side * limit.eye, eyeY: 0.8 * limit.eye };
+    return {
+      bill: [
+        step(420, { act: { ...AHEAD, wide: 1 } }),
+        step(hold(900), { act: small }),
+        // Still there?
+        step(hold(700), { act: { ...small, eyeX: 0, eyeY: 0 } }),
+        step(700, { act: { ...AHEAD, bend: 0.15 * side * reach, stretch: -0.03 } }),
+        ...blink({ ...AHEAD, stretch: 0.02 }, 2.2),
+        step(700, { act: null }),
+      ],
+    };
+  },
+};
+
+// Giganto: hardly there (docs/TRAILER_POLISH.md decisions 9 and 12).
+
+/** G2: one breath, deeper than the others, and the leaves before him bow to it. */
+const breath: Gesture = {
+  id: 'breath',
+  parts: (_, hold) => ({
+    giganto: [
+      step(1900, { act: { ...AHEAD, air: 1 } }),
+      step(hold(300)),
+      step(1500, { act: { ...AHEAD, air: 0 }, puff: 0.4 }),
+      ...blink(AHEAD, 2.4),
+      step(600, { act: null }),
+    ],
+  }),
+};
+
+export const GESTURES: Record<CharacterId, readonly Gesture[]> = {
+  rocky: [ready, scratch, fan],
+  tiny: [hum, giggle],
+  mazu: [inspect, notes, above],
+  bill: [sniff, hide],
+  giganto: [breath],
+};
+/** Everybody's, for the planner. */
+export const REPERTOIRE: readonly Gesture[] = (Object.entries(GESTURES) as Array<[CharacterId, readonly Gesture[]]>).flatMap(([by, of]) => of.map((g) => ({ ...g, by })));
 
 // ---------------------------------------------------------------------------
 // The welcome screen
@@ -265,11 +483,13 @@ export class Gestures {
   private talkUntil = 0;
   private readonly off: () => void;
 
-  constructor(scene: Phaser.Scene, ctrl: Controller, cast: () => readonly CharacterActor[], params: URLSearchParams) {
+  constructor(scene: Phaser.Scene, ctrl: Controller, cast: () => readonly CharacterActor[]) {
     this.scene = scene;
     this.ctrl = ctrl;
     this.cast = cast;
-    this.rules = GESTURES[params.get('gestures') as CharacterId] ?? [];
+    const params = new URLSearchParams(import.meta.env.DEV ? window.location.search : '');
+    const only = params.get('gestures');
+    this.rules = only ? REPERTOIRE.filter((g) => g.by === only) : REPERTOIRE;
     const rate = Number(params.get('rate'));
     this.rate = rate > 0 ? rate : 1;
     document.addEventListener('pointerdown', this.touch, { capture: true, passive: true });
@@ -320,7 +540,7 @@ export class Gestures {
   /** Play one now (films and tests). */
   play(id: string): boolean {
     this.stop();
-    const g = this.rules.find((r) => r.id === id);
+    const g = REPERTOIRE.find((r) => r.id === id);
     return !!g && this.start(g);
   }
 
@@ -340,7 +560,7 @@ export class Gestures {
       head: (id) => of(id).head as Point,
       moves: (id) => of(id).moves as Moves,
     };
-    const parts = Object.entries(g.parts(spots, (ms) => ms * (0.85 + 0.3 * Math.random()))) as Array<[CharacterId, Beat[]]>;
+    const parts = Object.entries(g.parts(spots, (ms) => ms * (0.85 + 0.3 * Math.random()), Math.random() < 0.5 ? 1 : -1)) as Array<[CharacterId, Beat[]]>;
     if (!parts.every(([id]) => who.get(id)?.ready)) return false;
     for (const [id, beats] of parts) if (of(id).act(beats)) this.playing.push(of(id));
     return true;

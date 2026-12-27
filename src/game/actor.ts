@@ -180,7 +180,7 @@ export class CharacterActor {
    */
   onAccent: ((kind: 'land' | 'pump' | 'stomp', temper: Temperament) => void) | null = null;
   /** He breathes out over what grows in front of him (Beat.puff). */
-  onPuff: (() => void) | null = null;
+  onPuff: ((share: number) => void) | null = null;
   private stretchAt = -Infinity;
   private stretchAmount = 0;
   private dipAt = -Infinity;
@@ -742,7 +742,8 @@ export class CharacterActor {
       if (s.act !== undefined) motor.act = s.act;
       if (s.arm !== undefined) motor.arm?.take(s.arm);
       if (s.mouth !== undefined) motor.gape = s.mouth;
-      if (s.puff) this.onPuff?.();
+      if (s.puff) this.onPuff?.(s.puff);
+      this.puppet.laughs = !!s.laugh;
     }
     if (s.bob) this.bob = { at: p.start + stepStart(p.steps, i), ms: s.ms, depth: s.bob, left: Infinity };
     if (s.stretch && !this.reduced) {

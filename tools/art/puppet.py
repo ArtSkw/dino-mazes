@@ -425,8 +425,8 @@ def _items(layers: dict[str, np.ndarray], full: float, canvas: tuple[int, int], 
     return items
 
 
-def cut(cid: str, src_root: str, public_root: str) -> dict:
-    """A friend's layers at the size of the source, where they lie, and how her frames are cropped."""
+def cut(cid: str, src_root: str, public_root: str, more: dict[str, str] | None = None) -> dict:
+    """A friend's layers at the size of the source, where they lie, and how her frames are cropped. `more`: other lids, name -> file."""
     spec = RIGS[cid]
     folder = os.path.join(src_root, f"character-{cid}-v3")
     load = lambda n: _floor_alpha(np.array(Image.open(os.path.join(folder, f"{n}.png")).convert("RGBA")))
@@ -541,8 +541,8 @@ def cut(cid: str, src_root: str, public_root: str) -> dict:
         layers[f"rim-{k}"] = _over(rim, np.dstack([np.zeros((H, W, 3), np.float32), shade]))
 
         hx, hy = float(np.mean([p[0] for p in hull])), float(np.mean([p[1] for p in hull]))
-        for n in LIDS:
-            F = Image.fromarray(load(n))
+        for n in [*LIDS, *(more or {})]:
+            F = Image.fromarray(_floor_alpha(np.array(Image.open(more[n]).convert("RGBA"))) if more and n in more else load(n))
             socket = eye.get("socket", hull)
             box = eye["box"] if socket is hull else (min(p[0] for p in socket) - 24, min(p[1] for p in socket) - 24, max(p[0] for p in socket) + 24, max(p[1] for p in socket) + 24)
             res, dx, dy, s = _register(P, F, socket, box, spec["skin"])
@@ -556,7 +556,7 @@ def cut(cid: str, src_root: str, public_root: str) -> dict:
                 lash = Image.fromarray((ink * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(5)).filter(ImageFilter.GaussianBlur(1))
                 cover = np.maximum(cover, np.array(lash).astype(np.float32) / 255)
             cover *= 1 - front
-            if spec["look"] and n != "idle-04":
+            if spec["look"] and n in ("idle-03", "idle-05"):
                 # What stands in front is a few px off in a lid frame: look clear of it.
                 ball = eyeball(lid) & ~beside
                 cover *= 1 - _under_lid(lid, ball, opening_hull(ball, eye), beside, spec["cut"])

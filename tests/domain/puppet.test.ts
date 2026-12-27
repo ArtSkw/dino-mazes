@@ -372,8 +372,8 @@ describe.each(FRIENDS)('a friend on the stage: %s', (id) => {
 
 describe.each(Object.values(GESTURES).flat())('the child touches the screen during a gesture: $id', (gesture) => {
   const FRAME = 1000 / 60;
-  const spots: Spots = { play: { x: 590, y: 445 }, head: (id) => (id === 'giganto' ? { x: 150, y: 560 } : { x: 440, y: 630 }), moves: (id) => MOVES[id]! };
-  const parts = (): Array<[CharacterId, Beat[]]> => Object.entries(gesture.parts(spots, (ms) => ms * 1.15)) as Array<[CharacterId, Beat[]]>;
+  const spots: Spots = { play: { x: 590, y: 445 }, head: (id) => ({ giganto: { x: 150, y: 560 }, rocky: { x: 440, y: 630 }, tiny: { x: 620, y: 650 }, mazu: { x: 830, y: 600 }, bill: { x: 1050, y: 590 } })[id], moves: (id) => MOVES[id]! };
+  const parts = (side: 1 | -1 = 1): Array<[CharacterId, Beat[]]> => Object.entries(gesture.parts(spots, (ms) => ms * 1.15, side)) as Array<[CharacterId, Beat[]]>;
   /** The friend in the middle of her part, `frames` after it began (or just over: her body still swings). */
   const playing = (id: CharacterId, beats: Beat[], frames: number): ReturnType<typeof onStage> => {
     vi.stubGlobal('window', { innerWidth: 1180, innerHeight: 820 });
@@ -447,7 +447,7 @@ describe.each(Object.values(GESTURES).flat())('the child touches the screen duri
   });
 
   it('left alone, it plays to its end and the body comes home', () => {
-    for (const [id, beats] of parts()) {
+    for (const [id, beats] of [...parts(), ...parts(-1)]) {
       const s = playing(id, beats, Math.ceil(chartDuration(beats) / FRAME) + 1);
       expect(s.actor.acting).toBe(false);
       expect(s.actor['puppet']!.motor.act).toBeNull();
@@ -700,11 +700,40 @@ describe('puppet files', () => {
 
   it.each(FRIENDS)('%s: the game loads one set of idle pictures, and the offline download holds exactly that one', (id) => {
     const puppet = [`${DIR}/${id}/puppet/puppet.json`, `${DIR}/${id}/puppet/puppet-0.webp`];
+    const arm = [`${DIR}/${id}/arm/arm.json`, `${DIR}/${id}/arm/arm-0.webp`];
     const idle = [painted[id]!.atlases.idle, `${DIR}/${id}/idle-0.webp`];
     const on = PUPPETS.has(id);
-    expect(ASSETS.characters[id].atlases.idle).toBe(on ? puppet[0] : idle[0]);
-    for (const f of puppet) expect([f, offline(f), size(f) > 0]).toEqual([f, on, true]);
+    const armed = ARMED.has(id);
+    expect(ASSETS.characters[id].atlases.idle).toBe(armed ? arm[0] : on ? puppet[0] : idle[0]);
+    if (armed) for (const f of arm) expect([f, offline(f), size(f) > 0]).toEqual([f, true, true]);
+    for (const f of puppet) expect([f, offline(f), size(f) > 0]).toEqual([f, on && !armed, true]);
     for (const f of idle) expect([f, offline(f), size(f) > 0]).toEqual([f, !on, true]);
+  });
+
+  it.each(FRIENDS)('%s: who greets on the bending picture loads no painted wave, and it is not in the offline download', (id) => {
+    const greets = ARMED.has(id) || !!NAPES[id];
+    const { atlases } = ASSETS.characters[id];
+    const still = (n: string): string[] => [`${DIR}/${id}/still/${n}.json`, `${DIR}/${id}/still/${n}-0.webp`];
+    expect([atlases.wave, atlases.stage]).toEqual(greets ? [still('mouth')[0], still('stage')[0]] : [`${DIR}/${id}/wave.json`, `${DIR}/${id}/stage.json`]);
+    expect(!!atlases.stageExtra).toBe(!greets);
+    for (const f of [...still('mouth'), ...still('stage')]) expect([f, offline(f), size(f) > 0]).toEqual([f, greets, true]);
+    for (const n of ['wave', 'stage', 'stage-extra']) for (const f of [`${DIR}/${id}/${n}.json`, `${DIR}/${id}/${n}-0.webp`]) expect([f, offline(f), size(f) > 0]).toEqual([f, !greets, true]);
+    if (!greets) return;
+    // What stays of them is what is asked for by name, at the size of the sheets it stands for.
+    const frames = (path: string): Array<{ filename: string; sourceSize: object; spriteSourceSize: object }> => (JSON.parse(readFileSync(`public/${path}`, 'utf8')) as Sheet).textures.flatMap((t) => t.frames);
+    for (const [small, whole, frame] of [[atlases.wave, 'wave', 'mouth-a'], [atlases.stage, 'stage', 'idle-00']] as const) {
+      const was = frames(`${DIR}/${id}/${whole}.json`).find((f) => f.filename === frame)!;
+      expect(frames(small)).toMatchObject([{ filename: frame, sourceSize: was.sourceSize, spriteSourceSize: was.spriteSourceSize }]);
+    }
+  });
+
+  it.each([...ARMED])('%s: her sheet with the arm takes no more memory than the painted idle frames and the painted wave it replaces', (id) => {
+    const { size: s, frames, rig } = (JSON.parse(readFileSync(`public/${DIR}/${id}/arm/arm.json`, 'utf8')) as Sheet).textures[0]!;
+    expect(rig.decodedBytes).toBe(s.w * s.h * 4);
+    expect(rig.decodedBytes).toBeLessThanOrEqual(painted[id]!.decodedBytes.idle + painted[id]!.decodedBytes.wave);
+    expect(Math.max(s.w, s.h)).toBeLessThanOrEqual(2048);
+    const names = new Set(frames.map((f) => f.filename));
+    for (const n of ['plate', 'mouth', 'arm-upper', ...Object.keys(rig.arm!.hands).map((h) => `arm-${h}`)]) for (const k of ['', '@2']) expect(names, n + k).toContain(n + k);
   });
 
   it.each(FRIENDS)('%s: has every layer at both sizes, within the 2048 px edge', (id) => {

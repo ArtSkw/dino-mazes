@@ -13,6 +13,8 @@ const DEG = Math.PI / 180;
 export const ARM_TEMPERS: Partial<Record<CharacterId, ArmTemper>> = {
   // Czupur: quick and loose. The hand flaps after the arm, the fingers after the hand.
   rocky: { up: [0.62, 2.6], fore: [0.5, 2.9], hand: [0.5, 3.4], trail: [0.75, 0.9], trailS: [0.06, 0.055] },
+  // Miłka: it floats up and settles; the fingers come last, one long soft ripple.
+  tiny: { up: [0.86, 1.7], fore: [0.78, 1.8], hand: [0.62, 2.1], trail: [0.55, 1.1], trailS: [0.09, 0.1] },
 };
 
 /** Czupur's hand up beside his neck. */
@@ -42,6 +44,27 @@ export function rockyGreeting(up: boolean): Beat[] {
 }
 
 // ---------------------------------------------------------------------------
+// Miłka: first her eyes have you, then the head comes floating after them, and last of all the hand, beside her cheek.
+
+export const TINY_UP: ArmAim = { up: 4 * DEG, upper: 0.8, fore: 100 * DEG, lower: 0.86, shape: 'open', behind: false };
+const ripple = (deg: number): ArmAim => ({ ...TINY_UP, fore: (TINY_UP.fore as number) + deg * 0.35 * DEG, hand: deg * DEG, fingers: deg * 0.8 * DEG });
+
+export function tinyGreeting(up: boolean): Beat[] {
+  const rise: Beat[] = [
+    step(180, { act: at(0, { wide: 1 }) }),
+    step(120, { act: at(-2.2, { wide: 1, tilt: -4 * DEG, stretch: 0.02 }), arm: { up: -2 * DEG } }),
+    step(420, { arm: TINY_UP, act: at(-3.4, { wide: 0.8, tilt: -6 * DEG, stretch: 0.03 }), mouth: 0.55 }),
+  ];
+  return [
+    ...(up ? [] : rise),
+    ...[14, -11, 13, -10].map((deg, i) => step(230, { arm: ripple(deg), act: at(i % 2 ? -3.6 : -1.6, { wide: 0.5, tilt: (i % 2 ? -6 : -3.5) * DEG, stretch: 0.02 }), mouth: i % 2 ? 0.6 : 1 })),
+    step(160, { arm: TINY_UP, mouth: 0.5 }),
+    step(180, { arm: { ...TINY_UP, fore: 70 * DEG, up: 0 }, act: at(-1), mouth: 0.2 }),
+    step(420, { arm: null, act: null, mouth: 0 }),
+  ];
+}
+
+// ---------------------------------------------------------------------------
 // Giganto (TRAILER_POLISH.md decisions 9 and 12): slow, heavy, never cheerful, and his mouth stays shut.
 
 /** Where his head turns, and the band of neck that gives way under it (canvas px): nape, neck, throat, the open air under the jaw. */
@@ -66,7 +89,7 @@ export function bowGreeting(): Beat[] {
     step(1050, { act: at(1.6, { ...eye, bow: 7.5 * DEG, air: 1 }) }),
     ...heavyBlink(),
     step(260, {}),
-    step(900, { act: at(2.1, { ...eye, bow: 8.6 * DEG, air: 0 }), puff: true }),
+    step(900, { act: at(2.1, { ...eye, bow: 8.6 * DEG, air: 0 }), puff: 1 }),
     step(1150, { act: at(-0.4, { ...eye, bow: 0, air: 0.35 }) }),
     step(300, { act: null }),
   ];
@@ -82,14 +105,14 @@ export function blown(ms: number): number {
 const BREATH_MS = 820;
 const STIR_MS = 2900;
 
-/** His breath over the leaves in front of him: the nearest first and most, away from his nose. */
-export function stir(scene: Phaser.Scene, plants: readonly Phaser.GameObjects.Image[], him: Phaser.GameObjects.Sprite): void {
+/** His breath over the leaves in front of him: the nearest first and most, away from his nose. `share`: how strong, 1 is his greeting. */
+export function stir(scene: Phaser.Scene, plants: readonly Phaser.GameObjects.Image[], him: Phaser.GameObjects.Sprite, share: number): void {
   const nose = him.x + (0.78 - him.originX) * him.displayWidth;
   for (const p of plants) {
     const far = Math.abs(p.x - nose) / him.displayWidth;
     if (!p.active || p.getData('growing') || p.getData('swayTween') || far > 1.1) continue;
     const rest = (p.getData('restAngle') as number | undefined) ?? 0;
-    const push = (p.x < nose - him.displayWidth * 0.35 ? -1 : 1) * 13 * (1 - far / 1.5);
+    const push = (p.x < nose - him.displayWidth * 0.35 ? -1 : 1) * 13 * share * (1 - far / 1.5);
     const k = { ms: 0 };
     const lean = (deg: number): void => void p.setData('sway', deg).setData('baseAngle', rest + deg);
     p.setData(
@@ -115,6 +138,6 @@ export interface Still {
   mouth?: number;
   bow?: number;
 }
-export const STILL_GREETING: Partial<Record<CharacterId, Still>> = { rocky: { arm: UP, mouth: 1 }, giganto: { bow: 6 * DEG } };
-export const GREETINGS: Partial<Record<CharacterId, (up: boolean) => Beat[]>> = { rocky: rockyGreeting, giganto: bowGreeting };
+export const STILL_GREETING: Partial<Record<CharacterId, Still>> = { rocky: { arm: UP, mouth: 1 }, tiny: { arm: TINY_UP, mouth: 1 }, giganto: { bow: 6 * DEG } };
+export const GREETINGS: Partial<Record<CharacterId, (up: boolean) => Beat[]>> = { rocky: rockyGreeting, tiny: tinyGreeting, giganto: bowGreeting };
 export const NAPES: Partial<Record<CharacterId, Nape>> = { giganto: NAPE };

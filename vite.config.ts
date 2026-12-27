@@ -19,7 +19,7 @@ function listFiles(dir: string, base = dir): string[] {
  * dev server: src/game/arm.ts), and the voices, which are kept
  * per language at runtime (sw-template.js, VOICE_CACHE): deployed, not precached.
  */
-export const UNUSED_AT_RUNTIME = [/^assets\/audio\/voice\//, /^assets\/manifest\.json$/, /^assets\/characters\/[^/]+\.json$/, /^assets\/characters\/[^/]+-portrait\.webp$/, /^assets\/characters\/[^/]+\/idle[-.]/, /^assets\/characters\/[^/]+\/arm\//, /^assets\/ui\/cream-pill\.webp$/];
+export const UNUSED_AT_RUNTIME = [/^assets\/audio\/voice\//, /^assets\/manifest\.json$/, /^assets\/characters\/[^/]+\.json$/, /^assets\/characters\/[^/]+-portrait\.webp$/, /^assets\/characters\/[^/]+\/idle[-.]/, /^assets\/characters\/(?:rocky|tiny)\/puppet\//, /^assets\/characters\/(?:rocky|tiny|giganto)\/(?:wave|stage)[-.]/, /^assets\/characters\/(?:mazu|bill)\/still\//, /^assets\/ui\/cream-pill\.webp$/];
 
 /**
  * Content-Security-Policy for the production build (GitHub Pages cannot send

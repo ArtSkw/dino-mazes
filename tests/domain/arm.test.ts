@@ -10,14 +10,17 @@ const dist = (a: { x: number; y: number }, b: { x: number; y: number }): number 
 const seeded = (seed: number): (() => number) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const DT = 1 / 60;
 
-describe.each(['rocky'] as CharacterId[])('the arm of %s', (id) => {
+/** The arm is on the picture's left: raising it turns it the other way than the others'. */
+const LEFT = new Set<CharacterId>(['rocky']);
+
+describe.each(Object.keys(ARM_TEMPERS) as CharacterId[])('the arm of %s', (id) => {
   const rig = rigOf(id);
   const temper = ARM_TEMPERS[id]!;
   const N = 12;
-  const some = (rand: () => number): ArmAim => ({ up: rand() * 1.75, upper: 0.6 + rand() * 0.55, fore: -rand() * 1.6, lower: 0.9 + rand() * 0.7, hand: rand() - 0.5, shape: rand() < 0.5 ? 'open' : 'scratch', behind: rand() < 0.5 });
+  const some = (rand: () => number): ArmAim => ({ up: rand() * 1.75, upper: 0.6 + rand() * 0.55, fore: (LEFT.has(id) ? -1 : 1) * rand() * 1.6, lower: 0.9 + rand() * 0.7, hand: rand() - 0.5, shape: rand() < 0.5 && rig.hands.scratch ? 'scratch' : 'open', behind: rand() < 0.5 });
 
   it('at rest every piece lies where it was painted', () => {
-    for (const [piece, ribs] of [[rig.upper, layUpper(rig, rig.upper, ARM_REST, N)], [rig.core, layUpper(rig, rig.core, ARM_REST, N)]] as const) {
+    for (const [piece, ribs] of [rig.upper, ...(rig.core ? [rig.core] : [])].map((p) => [p, layUpper(rig, p, ARM_REST, N)] as const)) {
       ribs.forEach((r, i) => {
         for (const side of [-piece.half[0], 0, piece.half[1]]) expect(dist(across(r, side), inPicture(piece, i / N, side))).toBeLessThan(0.2);
       });

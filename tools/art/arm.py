@@ -3,10 +3,11 @@ The puppet's sheet with one arm as pieces of its own (src/game/arm.ts): the frie
 stands with, never with another painting of it.
 
 Cut from the plate itself: the upper arm, the forearm with the resting hand. Painted to match (Astra, as
-edits of the plate): the body behind the arm, a forearm with an open hand, one with a scratching hand, the
-open mouth. At rest the pieces lie where they were, and the whole is the plate.
+edits of the plate): the body behind the arm, the upper arm's end that the forearm hides, a forearm with an open
+hand, one with a scratching hand, the open mouth, lids that laugh. At rest the pieces lie where they were, and the
+whole is the plate.
 
-  python3 tools/art/arm.py <art/source> [review folder] [rocky]
+  python3 tools/art/arm.py <art/source> [review folder] [rocky|tiny|mazu|bill]
 
 Reads character-<id>-v3 and greeting/<id>; writes public/assets/characters/<id>/arm/arm.json (the puppet's
 multiatlas, puppet.py, with `rig.arm` and `rig.mouth`) and arm-0.webp. Coordinates below: px on the 1254 px source.
@@ -40,13 +41,37 @@ ARMS = {
         "skin": (0.28, 0.57),
         "outline": 5,
     },
+    # Lines round a piece run clockwise; `ink`: along the painted outline (they are moved to its outer edge), `free`: anywhere.
+    "tiny": {
+        "upper": {"from": (692, 905), "to": (850, 1135), "out": (60, 54), "half": (64, 64)},
+        "rest": {"from": (850, 1135), "to": (640, 1085), "out": (58, 36), "half": (76, 78), "wrist": 122, "knuckles": 176},
+        "open": {"from": (627, 1000), "to": (627, 653), "out": (62, 10), "half": (114, 80), "wrist": 174, "knuckles": 270, "scale": 0.7, "elbow": (621, 1153)},
+        "arm": [("ink", [(739, 1040), (731, 1024), (723, 1007), (715, 989), (707, 971), (701, 957)]), ("free", [(694, 944), (686, 928), (679, 912), (674, 896), (671, 880), (668, 866), (690, 882), (720, 902), (760, 928), (930, 1060), (930, 1160)])],
+        "fore": [
+            ("ink", [(790, 1188), (778, 1182), (765, 1175), (750, 1165), (736, 1153), (725, 1141)]),
+            ("ink", [(712, 1151), (701, 1160), (690, 1166), (678, 1166), (668, 1160), (663, 1151)]),
+            ("ink", [(652, 1153), (641, 1149), (633, 1140), (629, 1130), (628, 1122)]),
+            ("ink", [(619, 1118), (612, 1109), (609, 1095), (613, 1077), (624, 1059), (640, 1045), (660, 1036), (680, 1032), (700, 1030.5), (720, 1033), (740, 1039), (760, 1048), (780, 1058), (800, 1066.5), (820, 1074), (840, 1083), (856, 1092), (870, 1103), (880, 1113)]),
+            ("free", [(886, 1121), (892, 1130), (930, 1140), (930, 1230), (830, 1230), (812, 1206)]),
+        ],
+        # The painted upper arm onto the plate's: from -> to (it lies there already).
+        "fit": [((0, 0), (0, 0)), ((100, 0), (100, 0)), ((0, 100), (0, 100))],
+        # The body behind: where its edges have to lie, y -> x (the belly's, and the back's).
+        "belly": [(850, 638), (890, 641), (930, 651), (970, 663), (1010, 673), (1030, 679), (1130, 703), (1170, 713), (1210, 723), (1250, 732)],
+        "back": [(860, 667), (880, 672), (900, 679), (930, 690), (957, 701), (989, 715), (1024, 731), (1040, 739), (1080, 754), (1130, 772), (1182, 788), (1210, 801), (1253, 822)],
+        "lit": (150, 90, "green"),
+    },
 }
 MOUTHS = {
     # The upper lip from left to right, and how far down the open jaw reaches.
     "rocky": {"lip": [(531, 672), (560, 690), (600, 700), (650, 700), (700, 684), (742, 655)], "bottom": 772, "jaw": [(520, 660), (745, 640), (748, 655), (722, 692), (706, 725), (690, 752), (668, 774), (625, 774), (600, 752), (560, 752)]},
+    # `ajar`: how far open it is at its least: the lower beak then lies on the closed one.
+    "tiny": {"lip": [(449, 862), (459, 842), (480, 822), (510, 805.5), (550, 797), (590, 790), (612, 780), (628, 773), (640, 775)], "bottom": 926, "jaw": [(437, 872), (452, 838), (480, 812), (540, 790), (600, 768), (650, 762), (662, 800), (646, 856), (604, 908), (540, 934), (466, 934)], "ajar": 0.62},
 }
 
 
+# Whose skin it is, not the claws' or the belly's.
+SKIN = {"green": lambda c: c[..., 1] > c[..., 0]}
 
 
 def _curve(points: list[tuple[float, float]], k: int = 8) -> list[tuple[float, float]]:
@@ -68,8 +93,12 @@ def _fill(points: list[tuple[float, float]], size: tuple[int, int]) -> np.ndarra
 
 def _soft(m: np.ndarray, grow: int, blur: float) -> np.ndarray:
     im = Image.fromarray(np.clip(m * 255, 0, 255).astype(np.uint8))
-    if grow:
-        im = im.filter(ImageFilter.MaxFilter(grow * 2 + 1) if grow > 0 else ImageFilter.MinFilter(-grow * 2 + 1))
+    # In small steps: the same square, much sooner.
+    left = abs(grow)
+    while left:
+        k = min(left, 4)
+        im = im.filter(ImageFilter.MaxFilter(k * 2 + 1) if grow > 0 else ImageFilter.MinFilter(k * 2 + 1))
+        left -= k
     return np.array(im.filter(ImageFilter.GaussianBlur(blur))).astype(np.float32) / 255
 
 
@@ -165,6 +194,113 @@ def pieces(cid: str, plate: np.ndarray, src_root: str) -> tuple[dict[str, np.nda
     return out, body, rig
 
 
+def _outline(parts: list, plate: np.ndarray) -> list[tuple[float, float]]:
+    return [q for kind, points in parts for q in (_snap(_curve(points), plate) if kind == "ink" else points)]
+
+
+def _lit(im: np.ndarray, lit: tuple[int, int]) -> np.ndarray:
+    """The lit skin of a piece: the median of what is bright and has this much colour."""
+    c = im[..., :3]
+    return np.median(c[(im[..., 3] > 250) & (c.max(axis=-1) > lit[0]) & (c.max(axis=-1) - c.min(axis=-1) > lit[1]) & SKIN[lit[2]](c)], axis=0)
+
+
+def _shade(want: np.ndarray, under: np.ndarray, m: np.ndarray) -> np.ndarray:
+    """The faintest layer that turns one picture into the other."""
+    pm = lambda p: np.dstack([p[..., :3] * p[..., 3:] / 255, p[..., 3]])
+    w, u = pm(want), pm(under)
+    a = np.where(u > w, 1 - w / np.maximum(u, 1e-3), (w - u) / np.maximum(255 - u, 1e-3)).max(axis=-1)
+    # Nothing can take away what lies outside the picture: there it is left alone.
+    a = np.clip(a, 0, 1) * (np.abs(w - u).max(axis=-1) > 3) * (w[..., 3] >= u[..., 3] - 12) * (w[..., 3] / 255)
+    rgb = (w - u * (1 - a)[..., None])[..., :3] / np.maximum(a, 1e-3)[..., None]
+    return np.dstack([np.clip(rgb, 0, 255), a * m * 255])
+
+
+def _fitted(im: np.ndarray, pairs: list) -> np.ndarray:
+    """A painted piece moved, turned and stretched a little so that its outline lies on the plate's."""
+    to = np.array([[*b, 1] for _, b in pairs], np.float64)
+    back = np.linalg.lstsq(to, np.array([a for a, _ in pairs], np.float64), rcond=None)[0]
+    left = np.abs(to @ back - np.array([a for a, _ in pairs])).max()
+    print(f"  the painted upper arm onto the plate's: at most {left:.1f} px off")
+    pil = Image.fromarray(np.clip(im, 0, 255).astype(np.uint8)).convert("RGBa")
+    (a, d), (b, e), (c, f) = back
+    return np.array(pil.transform(pil.size, Image.AFFINE, (a, b, c + 0.5 * (a + b - 1), d, e, f + 0.5 * (d + e - 1)), Image.BICUBIC).convert("RGBA")).astype(np.float32)
+
+
+def _straightened(body: np.ndarray, spec: dict) -> np.ndarray:
+    """The painted-in body with the belly's edge and the back's where the plate has them: every row stretched between them."""
+    H, W = body.shape[:2]
+    rows = np.arange(H, dtype=np.float32)
+    want = {k: np.interp(rows, [p[1] for p in _curve([(x, y) for y, x in spec[k]])], [p[0] for p in _curve([(x, y) for y, x in spec[k]])]) for k in ("belly", "back")}
+    top, x0 = spec["belly"][0][0], int(min(x for _, x in spec["belly"])) - 40
+    r, g, a = body[..., 0], body[..., 1], body[..., 3]
+    has = {"belly": np.full(H, np.nan), "back": np.full(H, np.nan)}
+    for y in range(int(top), H):
+        x1 = int(want["back"][y]) + 40
+        edge = np.nonzero(a[y, x0:x1] > 128)[0]
+        cream = np.nonzero((r[y, x0:x1] > g[y, x0:x1] * 1.1) & (r[y, x0:x1] > 150) & (a[y, x0:x1] > 200))[0]
+        if len(edge) and len(cream):
+            has["belly"][y], has["back"][y] = x0 + cream.max(), x0 + edge.max()
+    # A steady line: one odd row (a band's shade) does not move it.
+    ok = np.isfinite(has["belly"])
+    fit = {k: np.polyval(np.polyfit(rows[ok] - 1000, v[ok], 5), rows - 1000) for k, v in has.items()}
+    pm = np.dstack([body[..., :3] * body[..., 3:] / 255, body[..., 3]])
+    out = pm.copy()
+    xs = np.arange(W, dtype=np.float32)
+    for y in range(int(top), H):
+        ease = min(1.0, (y - top) / 24)
+        b, k = (fit[n][y] + (want[n][y] - fit[n][y]) * ease for n in ("belly", "back"))
+        src = np.interp(xs, [x0 - 40, b, k, k + 60, W], [x0 - 40, fit["belly"][y], fit["back"][y], fit["back"][y] + 60, W])
+        j = np.clip(np.floor(src).astype(int), 0, W - 2)
+        u = (src - j)[:, None]
+        out[y] = pm[y, j] * (1 - u) + pm[y, j + 1] * u
+    return np.dstack([out[..., :3] * 255 / np.maximum(out[..., 3:], 1e-3), out[..., 3]])
+
+
+def painted(cid: str, plate: np.ndarray, src_root: str) -> tuple[dict[str, np.ndarray], np.ndarray, dict]:
+    """As `pieces`, for a friend whose upper arm is painted on under the forearm, not carried on."""
+    spec = ARMS[cid]
+    load = lambda n: _floor_alpha(np.array(Image.open(os.path.join(src_root, "greeting", cid, f"{n}.png")).convert("RGBA"))).astype(np.float32)
+    H, W = plate.shape[:2]
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    fore = _fill(_outline(spec["fore"], plate), (W, H))
+    arm = _fill(_outline(spec["arm"], plate), (W, H)) * (1 - fore)
+    rest = _with(plate, fore)
+    whole = _fitted(load("upper"), spec["fit"])
+    whole = _match(whole, plate, 1 - _soft(arm, -6, 0.1))
+    t, _, L = _along(spec["upper"], xx, yy)
+    # What is seen of it stays the plate's; not the forearm's own outline, which the plate paints on it.
+    seen = arm * (1 - _soft(fore, 3, 1))
+    end = _with(whole, np.clip((t - 0.35 * L) / 10, 0, 1) * _soft(fore, 6, 1))
+    upper = _mix(end, plate, seen)
+    hidden = np.maximum(arm, fore)
+    behind = _match(_straightened(load("armless"), spec), plate, hidden)
+    body = _mix(plate, behind, np.maximum(_soft(arm, 10, 3), _soft(fore, 24, 8)))
+    # The arm's soft shadow on the body is a layer of its own: it goes when the arm lifts, and at rest the whole is the plate.
+    shade = _shade(plate, body, np.maximum(_soft(fore, 36, 4), _soft(arm, 18, 3)))
+    rest = _over(rest, _shade(plate, _over(upper, _over(shade, body)), _soft(fore, 8, 2)))
+    out = {"arm-shade": shade, "arm-upper": upper, "arm-rest": rest}
+    joints = lambda p: {k: v for k, v in p.items() if k not in ("scale", "elbow")}
+    rig = {"upper": spec["upper"], "hands": {"rest": spec["rest"]}}
+    ys, xs = np.nonzero(shade[..., 3] > 2)
+    rig["shade"] = [int(v) for v in (xs.min() - 1, ys.min() - 1, xs.max() + 2, min(H, ys.max() + 2))]
+    if spec.get("under"):
+        rig["under"] = True
+    for name in ("open",):
+        p = spec[name]
+        im = load(name)
+        k, (ex, ey) = p["scale"], p["elbow"]
+        pil = Image.fromarray(np.clip(im, 0, 255).astype(np.uint8)).convert("RGBa")
+        small = pil.resize((round(W * k), round(H * k)), Image.LANCZOS)
+        page = Image.new("RGBa", (W, H), (0, 0, 0, 0))
+        page.paste(small, (round(p["from"][0] - ex * k), round(p["from"][1] - ey * k)))
+        hand = np.array(page.convert("RGBA")).astype(np.float32)
+        # Evenly to the lit skin of the arm she stands with, both its pieces together (greeting.spec.ts measures the same).
+        hand[..., :3] = np.clip(hand[..., :3] + _lit(np.vstack([upper, rest]), spec["lit"]) - _lit(hand, spec["lit"]), 0, 255)
+        out[f"arm-{name}"] = hand
+        rig["hands"][name] = joints(p)
+    return out, body, rig
+
+
 def _snap(points: list[tuple[float, float]], plate: np.ndarray) -> list[tuple[float, float]]:
     """A line drawn by hand along an outline, moved to the painted outline's outer edge: across it, where the dark line ends."""
     p = np.array(points)
@@ -227,7 +363,7 @@ def mouth(cid: str, plate: np.ndarray, src_root: str) -> tuple[np.ndarray, dict]
     diff = np.abs(np.dstack([im[..., :3] * im[..., 3:] / 255, im[..., 3]]) - np.dstack([plate[..., :3] * plate[..., 3:] / 255, plate[..., 3]])).max(axis=-1)
     m = (diff > 14) & (yy > line - 6) & (yy < y1) & (xx > xs[0] - 6) & (xx < xs[-1] + 6)
     m = _soft(_soft(m.astype(np.float32), 5, 0.1), -3, 1.5) * _soft(_fill(spec["jaw"], (W, H)), 0, 3)
-    rig = {"x": [xs[0] - 8, xs[-1] + 8], "lip": [round(float(np.interp(x, xs, ys)) - 6, 1) for x in np.linspace(xs[0] - 8, xs[-1] + 8, 11)], "bottom": y1 + 6}
+    rig = {"x": [xs[0] - 8, xs[-1] + 8], "lip": [round(float(np.interp(x, xs, ys)) - 6, 1) for x in np.linspace(xs[0] - 8, xs[-1] + 8, 11)], "bottom": y1 + 6, **({"ajar": spec["ajar"]} if "ajar" in spec else {})}
     return _with(im, m), rig
 
 
@@ -250,13 +386,14 @@ def _loose(name: str, arr: np.ndarray, box: tuple[float, float, float, float], c
 
 
 def build(cid: str, src_root: str, public_root: str, review: str | None) -> None:
-    c = cut(cid, src_root, public_root)
+    laugh = os.path.join(src_root, "greeting", cid, "happy.png")
+    c = cut(cid, src_root, public_root, {"laugh": laugh} if os.path.exists(laugh) else {})
     layers, canvas, (ux0, uy0, _, _), frame = c["layers"], c["canvas"], c["crop"], c["frame"]
-    limbs, body, arm = pieces(cid, layers["plate"], src_root)
+    limbs, body, arm = (painted if "fit" in ARMS[cid] else pieces)(cid, layers["plate"], src_root)
     lips, gape = mouth(cid, body, src_root)
     # The painted corner frames others read from this sheet stay whole (puppet.py).
     items = _items({**layers, "plate": body}, 1.0, canvas, c["crop"], frame, c["load"])
-    boxes = {"arm-upper": _cell(arm["upper"]), "arm-core": _cell(arm["core"]), **{f"arm-{k}": _cell(v) for k, v in arm["hands"].items()}, "mouth": (gape["x"][0], min(gape["lip"]), gape["x"][1], gape["bottom"])}
+    boxes = {"arm-upper": _cell(arm["upper"]), **({"arm-core": _cell(arm["core"])} if "core" in arm else {}), **({"arm-shade": arm["shade"]} if "shade" in arm else {}), **{f"arm-{k}": _cell(v) for k, v in arm["hands"].items()}, "mouth": (gape["x"][0], min(gape["lip"]), gape["x"][1], gape["bottom"])}
     for name, arr in {**limbs, "mouth": lips}.items():
         items += _loose(name, arr, boxes[name], canvas, (ux0, uy0))
     page, frames = _pack(items)
@@ -267,8 +404,8 @@ def build(cid: str, src_root: str, public_root: str, review: str | None) -> None
         "frame": list(frame),
         "spine": {"x": sp["x"] - ux0, "chest": sp["chest"] - uy0, "chin": sp["chin"] - uy0},
         "eyes": c["eyes"],
-        "arm": {"upper": move(arm["upper"]), "core": move(arm["core"]), "hands": {k: move(v) for k, v in arm["hands"].items()}},
-        "mouth": {"x": [v - ux0 for v in gape["x"]], "lip": [round(v - uy0, 1) for v in gape["lip"]], "bottom": gape["bottom"] - uy0},
+        "arm": {"upper": move(arm["upper"]), **({"core": move(arm["core"])} if "core" in arm else {}), "hands": {k: move(v) for k, v in arm["hands"].items()}, **({"under": True} if arm.get("under") else {}), **({"shade": [arm["shade"][0] - ux0, arm["shade"][1] - uy0, arm["shade"][2] - ux0, arm["shade"][3] - uy0]} if "shade" in arm else {})},
+        "mouth": {"x": [v - ux0 for v in gape["x"]], "lip": [round(v - uy0, 1) for v in gape["lip"]], "bottom": gape["bottom"] - uy0, **({"ajar": gape["ajar"]} if "ajar" in gape else {})},
         "decodedBytes": page.width * page.height * 4,
     }
     out = os.path.join(public_root, "assets", "characters", cid, "arm")
@@ -277,7 +414,7 @@ def build(cid: str, src_root: str, public_root: str, review: str | None) -> None
     with open(os.path.join(out, "arm.json"), "w") as fh:
         json.dump({"textures": [texture], "meta": {"app": "tools/art/arm.py", "version": "1"}}, fh, separators=(",", ":"))
     print(f"{cid} arm: {page.width}x{page.height}, {rig['decodedBytes'] / 2**20:.2f} MiB decoded, {kb:.0f} KB")
-    whole_again = _over(limbs["arm-rest"], _over(limbs["arm-upper"], body))
+    whole_again = _over(limbs["arm-rest"], _over(limbs["arm-upper"], _over(limbs["arm-shade"], body) if "arm-shade" in limbs else body))
     err = np.abs(whole_again - layers["plate"]).max(axis=-1)
     print(f"{cid} arm at rest vs the plate: max {err.max():.0f}/255, pixels off by > 12: {(err > 12).sum()}, by > 40: {(err > 40).sum()}")
     if review:

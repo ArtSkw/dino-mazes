@@ -1,0 +1,1 @@
+{"textures":[{"image":"stage-0.webp","format":"RGBA8888","size":{"w":796,"h":808},"scale":1,"frames":[{"filename":"idle-00","rotated":false,"trimmed":true,"frame":{"x":2,"y":2,"w":792,"h":804},"spriteSourceSize":{"x":33,"y":67,"w":792,"h":804},"sourceSize":{"w":855,"h":871}}]}],"meta":{"app":"tools/art/v3.py","version":"1"}}

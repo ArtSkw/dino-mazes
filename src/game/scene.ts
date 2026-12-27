@@ -23,7 +23,7 @@ import { HOPPERS, STAR_FLARE, TURNERS } from './rigMotion';
 import { canopyShower, confettiBurst } from './confetti';
 import { Visitors } from './visitors';
 import { OpeningDirector, preloadOpening, type OpeningStep } from './opening';
-import type { Gestures } from './gestures';
+import { Gestures } from './gestures';
 import { stir } from './greetings';
 import type { WorldLife } from './worldLife';
 import { importKit, type WorldKit } from './worldKit';
@@ -154,7 +154,7 @@ export class GameScene extends Phaser.Scene {
   private skipHold: (() => void) | null = null;
   private dropLeavingCast: (() => void) | null = null;
   private castPlants: Phaser.GameObjects.Image[] = [];
-  /** The friends' gestures on the welcome screen: a pilot, on the dev server only. */
+  /** The friends' gestures on the welcome screen. */
   private gestures: Gestures | null = null;
   private hand!: Phaser.GameObjects.Image;
   /** Frames of the painted hand (up, pressing) and its height in still pixels. */
@@ -315,11 +315,7 @@ export class GameScene extends Phaser.Scene {
     this.nextFootsteps = this.time.now + 40000;
     this.unsubscribe = this.ctrl.on((e) => this.onEvent(e));
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.unsubscribe?.());
-    // ?gestures=rocky (&rate=0.5|1|2): the build drops these lines and the file.
-    if (import.meta.env.DEV) {
-      const params = new URLSearchParams(window.location.search);
-      if (params.has('gestures')) void import('./gestures').then(({ Gestures }) => (this.gestures = new Gestures(this, this.ctrl, () => this.cast, params)));
-    }
+    this.gestures = new Gestures(this, this.ctrl, () => this.cast);
     this.ctrl.ready();
   }
 
@@ -1513,7 +1509,7 @@ export class GameScene extends Phaser.Scene {
     for (const id of CAST_ORDER) {
       const a = new CharacterActor(this, id, this.reduced, this.chars);
       a.sprite.setDepth(D.companion);
-      a.onPuff = () => !this.reduced && stir(this, this.castPlants, a.sprite);
+      a.onPuff = (share) => !this.reduced && stir(this, this.castPlants, a.sprite, share);
       this.cast.push(a);
     }
     const plants = ['fern', 'banana-plant', 'monstera', 'fern', 'banana-plant', 'monstera'];
@@ -1632,7 +1628,7 @@ export class GameScene extends Phaser.Scene {
       const actor = new CharacterActor(this, id, this.reduced, this.chars, tier);
       actor.sprite.setDepth(D.companion);
       actor.onAccent = (kind, t) => this.friendSparkle(actor, kind, t);
-      actor.onPuff = () => !this.reduced && stir(this, this.companionPlants, actor.sprite);
+      actor.onPuff = (share) => !this.reduced && stir(this, this.companionPlants, actor.sprite, share);
       this.companion = actor;
       if (screen === 'intro') this.introEntrance(actor);
       else if (screen === 'play' || screen === 'reward') {

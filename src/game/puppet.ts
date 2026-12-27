@@ -22,7 +22,7 @@ import type { TrailEngine } from '../domain/trail';
 import type { CharacterId, Point } from '../domain/types';
 import { toScreen, type Layout } from '../platform/layout';
 import { PLATE, type Eyes, type Step } from './actorTiming';
-import { across, type ArmAim, ArmMotor, type ArmRig, type ArmTemper, type Hand, handOn, inPicture, layHand, layUpper, type Piece, pieceLength, type Rib } from './arm';
+import { across, type ArmAim, ArmMotor, type ArmRig, type ArmTemper, type Hand, handOn, inPicture, layHand, layUpper, type Piece, pieceLength, type Rib, shadeOf } from './arm';
 import { ASSETS } from './assets';
 import { Homing, lag, stepSpring, type Spring } from './spring';
 
@@ -114,11 +114,16 @@ export const PUPPETS: ReadonlySet<CharacterId> = new Set(Object.keys(MOVES) as C
 
 // The puppet's layers load in place of the painted idle frames, under the same key, so
 // loading and releasing stay as they are (characterTextures.ts) and nothing is held twice.
-for (const id of PUPPETS) ASSETS.characters[id].atlases.idle = `assets/characters/${id}/puppet/puppet.json`;
-// The same sheet with an arm of its own (arm.ts): a pilot, on the dev server behind a switch.
-if (import.meta.env.DEV && typeof location !== 'undefined') {
-  const params = new URLSearchParams(location.search);
-  if (params.get('gestures') === 'rocky') ASSETS.characters.rocky.atlases.idle = 'assets/characters/rocky/arm/arm.json';
+/** Friends whose sheet has an arm of its own (arm.ts). */
+const ARMED: readonly CharacterId[] = ['rocky', 'tiny'];
+for (const id of PUPPETS) ASSETS.characters[id].atlases.idle = `assets/characters/${id}/${ARMED.includes(id) ? 'arm/arm' : 'puppet/puppet'}.json`;
+// Who greets on the bending picture shows no painted wave: of those sheets only the half-open mouth is
+// needed, and on the quest card the plate the picture is drawn over (tools/art/still.py).
+for (const id of [...ARMED, 'giganto'] as const) {
+  const { atlases } = ASSETS.characters[id];
+  atlases.wave = `assets/characters/${id}/still/mouth.json`;
+  atlases.stage = `assets/characters/${id}/still/stage.json`;
+  delete atlases.stageExtra;
 }
 
 // ---------------------------------------------------------------------------
@@ -142,7 +147,7 @@ export interface Rig {
   /** A neck soft enough for a bow (`Nape`). */
   nape?: Nape;
   /** The open mouth: the upper lip (y at even steps from `x[0]` to `x[1]`), and how far down the jaw reaches. */
-  mouth?: { x: [number, number]; lip: number[]; bottom: number };
+  mouth?: { x: [number, number]; lip: number[]; bottom: number; /** The least it opens (share of its height): the jaw is then where the closed one ends. */ ajar?: number };
 }
 
 /**
@@ -280,6 +285,8 @@ export interface Act extends Look {
   stretch?: number;
   /** Eyes wide open, 0..1. */
   wide?: number;
+  /** The head tips to a side by itself (rad), whatever the neck does. */
+  tilt?: number;
   /** The head goes down about the nape (rad). */
   bow?: number;
   /** One breath of his own: 1 the lungs full, 0 empty. Absent: breathing as always. */
@@ -296,8 +303,10 @@ export interface Beat extends Step {
   arm?: ArmAim | null;
   /** The mouth from here on: 0 closed, 1 wide open. */
   mouth?: number;
-  /** He breathes out through the nose: what grows in front of him stirs. */
-  puff?: boolean;
+  /** He breathes out through the nose: what grows in front of him stirs this much (1: his greeting). */
+  puff?: number;
+  /** Her closed eyes laugh, for a friend who has such lids. */
+  laugh?: boolean;
 }
 
 /** A bow: as slow as the head is heavy (damping, Hz), and no further than this (rad). A breath of his own is this much deeper. */
@@ -492,7 +501,7 @@ export class Motor {
     if (!look) {
       this.held = null;
       this.cocked = false;
-    } else if (!m.dart || !was) {
+    } else if (!m.dart || !was || act) {
       this.held = look;
       this.cocked = !!m.cock;
     } else if (this.heldFor > m.dart[1] && Math.max(Math.abs(look.bend - was.bend) / m.reach, Math.abs(look.rise - was.rise) / m.rise) > m.dart[0]) {
@@ -508,7 +517,7 @@ export class Motor {
     this.spring(this.bend, this.aim, dt);
     this.late = lag(this.late, this.bend.x, dt, m.lagS);
     this.spring(this.stretch, dipping ? -limit.dip * this.full : this.asleep ? -limit.dip * 0.5 : eager ? limit.stretch * this.full : act?.stretch !== undefined ? clamp(act.stretch, -limit.dip * this.full, limit.stretch * this.full) : clamp(to?.rise ?? 0, -m.rise, m.rise), dt);
-    const tilt = dipping ? m.tilt : this.asleep ? m.tilt * 0.6 : this.cocked ? -Math.sign(to?.bend || 1) * (m.cock ?? 0) : 0;
+    const tilt = dipping ? m.tilt : this.asleep ? m.tilt * 0.6 : act?.tilt !== undefined ? clamp(act.tilt, -limit.head, limit.head) : this.cocked ? -Math.sign(to?.bend || 1) * (m.cock ?? 0) : 0;
     // From cocked one way to the other is far: a quick head sets off softly.
     this.lean = m.cock ? lag(this.lean, tilt, dt, 0.03) : tilt;
     this.spring(this.tilt, this.lean, dt);
@@ -606,7 +615,7 @@ const DIP_EVERY_MS = 4000;
 interface Quad {
   eye: Eye;
   /** A lid layer is folded to nothing unless it is the one on the eye. */
-  lid: Eyes | null;
+  lid: Eyes | 'laugh' | null;
   iris: boolean;
   /** Canvas px. */
   box: [number, number, number, number];
@@ -626,7 +635,8 @@ interface Strip {
 const UPPER_RIBS = 14;
 const CORE_RIBS = 3;
 const HAND_RIBS = 20;
-/** The open mouth starts at this share of its height, about where the closed jaw ends. */
+const SHADE_ROWS = 6;
+/** The open mouth starts at this share of its height, about where the closed jaw ends (a beak has its own). */
 const GAPE_MIN = 0.55;
 const GAPE_ROWS = 4;
 
@@ -646,6 +656,9 @@ export class Puppet {
   private mouthAt = -1;
   /** The lids on the eyes now; null: open. */
   lid: Eyes | null = null;
+  /** While they are closed they laugh, if she has the lids for it. */
+  laughs = false;
+  private canLaugh = false;
   private shown = false;
   private still = false;
   private watched: Watch | null = null;
@@ -789,7 +802,7 @@ export class Puppet {
 
     this.quads = [];
     const eyes = Object.entries(this.rig.eyes) as Array<[string, Eye]>;
-    const quad = (name: string, eye: Eye, lid: Eyes | null, iris: boolean): void => {
+    const quad = (name: string, eye: Eye, lid: Quad['lid'], iris: boolean): void => {
       const l = layer(name);
       const [a, b, c, d] = l.box;
       const i = vertices.length / 4;
@@ -800,6 +813,8 @@ export class Puppet {
     for (const [side, eye] of eyes) quad(`iris-${side}`, eye, null, true);
     for (const [side, eye] of eyes) quad(`rim-${side}`, eye, null, false);
     for (const lid of LIDS) for (const [side, eye] of eyes) quad(`${lid}-${side}`, eye, lid, false);
+    this.canLaugh = tex.has('laugh-l');
+    if (this.canLaugh) for (const [side, eye] of eyes) quad(`laugh-${side}`, eye, 'laugh', false);
 
     this.mouthAt = -1;
     const { mouth, arm: rig } = this.rig;
@@ -840,13 +855,32 @@ export class Puppet {
       indices = [];
       for (const [name, p] of hands) if (p.behind) strip(`arm-${name}`, p, HAND_RIBS, split(p), HAND_RIBS, on(name, true));
       indices.push(...front);
+      if (rig.shade) {
+        const [a, b, c, d] = rig.shade;
+        const l = layer('arm-shade');
+        const first = vertices.length / 4;
+        const { from, to } = rig.hands.rest;
+        const mid = { x: (from[0] + to[0]) / 2, y: (from[1] + to[1]) / 2 };
+        const at = Array.from({ length: SHADE_ROWS + 1 }, (_, i) => b + ((d - b) * i) / SHADE_ROWS).flatMap((y) => [{ x: a, y }, { x: c, y }]);
+        this.strips.push({
+          at: vertices.length,
+          n: at.length,
+          points: () => {
+            const k = shadeOf(arm.pose);
+            return k > 0 ? at.map((q) => ({ x: mid.x + (q.x - mid.x) * k, y: mid.y + (q.y - mid.y) * k })) : null;
+          },
+        });
+        for (const q of at) vertices.push(0, 0, ...l.uv(q.x, q.y));
+        for (let i = 0; i < SHADE_ROWS; i++) cell(first + i * 2, first + i * 2 + 1, first + i * 2 + 2, first + i * 2 + 3);
+      }
       strip('arm-upper', rig.upper, UPPER_RIBS, 0, UPPER_RIBS, () => layUpper(rig, rig.upper, arm.pose, UPPER_RIBS));
       for (const [name, p] of hands) {
         if (p.behind) strip(`arm-${name}`, p, HAND_RIBS, split(p), HAND_RIBS, on(name, false));
         strip(`arm-${name}`, p, HAND_RIBS, 0, p.behind ? split(p) : HAND_RIBS, always(name));
       }
       // At rest the elbow is the painted one.
-      strip('arm-core', rig.core, CORE_RIBS, 0, CORE_RIBS, () => (arm.raised ? layUpper(rig, rig.core, arm.pose, CORE_RIBS) : null));
+      const { core } = rig;
+      if (core) strip('arm-core', core, CORE_RIBS, 0, CORE_RIBS, () => (arm.raised ? layUpper(rig, core, arm.pose, CORE_RIBS) : null));
     }
 
     this.mesh.vertices = vertices;
@@ -890,9 +924,10 @@ export class Puppet {
         i += 4;
       }
     }
+    const lid = this.lid === 'idle-04' && this.laughs && this.canLaugh ? 'laugh' : this.lid;
     for (const q of this.quads) {
       const [a, b, c, d] = q.box;
-      const folded = q.lid !== null && q.lid !== this.lid;
+      const folded = q.lid !== null && q.lid !== lid;
       const e = q.eye;
       for (const [x, y] of [[a, b], [c, b], [a, d], [c, d]] as const) {
         let px = folded ? a : x;
@@ -919,7 +954,8 @@ export class Puppet {
     if (this.rig.mouth && this.mouthAt >= 0) {
       const { mouth } = this.rig;
       i = this.mouthAt;
-      const open = this.motor.mouth && GAPE_MIN + (1 - GAPE_MIN) * this.motor.mouth;
+      const least = mouth.ajar ?? GAPE_MIN;
+      const open = this.motor.mouth && least + (1 - least) * this.motor.mouth;
       for (let r = 0; r <= GAPE_ROWS; r++) mouth.lip.forEach((lip, c) => put(mouthX(mouth, c), lip + (open * (mouth.bottom - lip) * r) / GAPE_ROWS));
     }
     for (const { at, n, points } of this.strips) {
