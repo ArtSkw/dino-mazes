@@ -1,6 +1,6 @@
 # Dino Mazes — implementation status log
 
-Last updated: 27 December 2026 (round 35). Evidence below was produced on a MacBook (Apple
+Last updated: 28 December 2026 (round 36, in work). Evidence below was produced on a MacBook (Apple
 silicon, macOS 27) with Node 24.15, Playwright 1.64 (Chromium 1248 headless shell,
 WebKit 2370). Nothing here was measured on an iPad, Android tablet or with children
 yet; those rows are marked **pending**, never passed.
@@ -51,6 +51,25 @@ tests or screenshots; device checks are still pending as before.
 
 Measured visible-content boxes per character frame are now part of the asset manifest
 (`content`, `contentActive`, written by `tools/art/extract.py`); only JSON changed when re-run.
+
+## Owner review, round 36 (28 December 2026): quieter places, leaves in the jungle. Not live yet
+
+- **The line** (`ribbon.ts`) was drawn anew each frame from up to 40 000 corners, in every place; that,
+  not the water, was the slowness. It is now about a quarter of that. Frame with the GPU's work while
+  drawing, on a MacBook: jungle 5.5 ms, shallows 5.4, glade 5.4, gully 4.6.
+- **Shallows:** fewer, fainter, slower rings. **Glade:** no pool of light on the path, dimmer fireflies,
+  never more than 3 flowers open at once. **Gully:** as it was.
+- **Jungle:** single leaves over the path, on a share of the straight edges, never by the treasure or
+  the way in. The line pushes them aside and they swing back.
+- **The leaves before Giganto's walk** stood shut for 0.8 to 0.9 s, now 0.1 to 0.3 s. His pictures are
+  unpacked before they are needed, and the work begins as soon as the leaves hide the screen. Memory at
+  the worst moment stays at 87.7 MiB (limit 96).
+- **Friends' reactions** on the one bending figure: in work on a branch of their own.
+
+Checks of this part: 908 of 908 unit tests; places and walk pass in Chromium and in WebKit (53 of 53
+there); offline 5 of 5 on the release build. **Open:** "tiny greets on one picture" measures 1.015
+against a limit of 1 in Chromium 1255. The code of round 35 gives the same number, so this round did
+not cause it; the newer browser is the likely reason, not proven. The limit was not raised.
 
 ## Owner review of 2.0, round 35 (27 December 2026): a new opening, greetings, Giganto in full view
 
