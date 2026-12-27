@@ -90,11 +90,11 @@ export class GiantFigure {
     this.mesh.useOrderedIndices = true;
   }
 
-  /** Lay him out as he is at `t` ms, in the world of giantWalk.ts. */
-  draw(gait: Gait, t: number): GiantPose {
+  /** Lay him out as he is at `t` ms, in the world of giantWalk.ts; `eyes`: the time his eyes go by. */
+  draw(gait: Gait, t: number, eyes = t): GiantPose {
     const { rig, look } = this.figure;
     const pose = poseAt(rig, gait, t);
-    const eye = eyeAt(t);
+    const eye = eyeAt(eyes);
     const v = this.mesh.vertices;
     let i = 0;
     for (const { limb, points } of this.parts) {

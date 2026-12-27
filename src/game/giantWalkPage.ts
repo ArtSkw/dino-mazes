@@ -11,20 +11,14 @@
  */
 import Phaser from 'phaser';
 import { GiantFigure, type Figure } from './giantFigure';
-import { gaitFor, standAt, walkedAt, type Gait, type GiantPose } from './giantWalk';
+import { dipAt, GiantGround } from './giantGround';
+import { gaitFor, walkedAt, type Gait, type GiantPose } from './giantWalk';
 
 type Cam = 'side' | 'fixed' | 'feet';
 
 /** One tile of sand, painting px. */
 const TILE = 1024;
 const SAND_H = 620;
-/** The camera's small dip as a foot lands: down in 70 ms, back by 190, no swing. */
-const DIP = { px: 1.5, down: 70, back: 190 } as const;
-
-const ease = (u: number): number => {
-  const c = Math.min(1, Math.max(0, u));
-  return c * c * (3 - 2 * c);
-};
 
 function canvas(w: number, h: number, paint: (g: CanvasRenderingContext2D) => void): HTMLCanvasElement {
   const c = document.createElement('canvas');
@@ -66,16 +60,6 @@ function drawSand(g: CanvasRenderingContext2D): void {
   }
 }
 
-/** Soft dark ellipse: a shadow, and the hollow a foot leaves. */
-const soft = (rgb: string) => (g: CanvasRenderingContext2D): void => {
-  const s = g.createRadialGradient(64, 64, 0, 64, 64, 64);
-  s.addColorStop(0, `rgba(${rgb},1)`);
-  s.addColorStop(0.55, `rgba(${rgb},.62)`);
-  s.addColorStop(1, `rgba(${rgb},0)`);
-  g.fillStyle = s;
-  g.fillRect(0, 0, 128, 128);
-};
-
 class WalkScene extends Phaser.Scene {
   private figure!: GiantFigure;
   private giant!: Figure;
@@ -85,10 +69,8 @@ class WalkScene extends Phaser.Scene {
   private readonly bones: boolean;
   private sand!: Phaser.GameObjects.TileSprite;
   private hills!: Phaser.GameObjects.TileSprite;
-  private shade!: Phaser.GameObjects.Image[];
-  private prints!: Phaser.GameObjects.Image[];
+  private ground!: GiantGround;
   private ink!: Phaser.GameObjects.Graphics;
-  private dust!: Phaser.GameObjects.Graphics;
   /** ms; null: the clock runs. */
   held: number | null = null;
   private t = 0;
@@ -115,7 +97,6 @@ class WalkScene extends Phaser.Scene {
     };
     this.gait = gaitFor(this.giant.rig, number('tempo'), number('stride'));
     this.textures.addCanvas('walk-sand', canvas(TILE, SAND_H, drawSand));
-    this.textures.addCanvas('walk-shade', canvas(128, 128, soft('70,42,12')));
     this.textures.addCanvas('walk-hills', canvas(1024, 360, (g) => {
       for (const [y, a, c] of [[120, 70, '#bcd9b4'], [210, 48, '#a3c994']] as const) {
         g.fillStyle = c;
@@ -133,9 +114,7 @@ class WalkScene extends Phaser.Scene {
     this.sand = this.add.tileSprite(0, -50, 8192, SAND_H, 'walk-sand').setOrigin(0.5, 0);
     // The same sand goes on below the strip, for tall windows.
     this.add.rectangle(0, SAND_H - 51, 1e6, 4000, 0xd9b06a).setOrigin(0.5, 0);
-    this.prints = Array.from({ length: 24 }, () => this.add.image(0, 0, 'walk-shade'));
-    this.shade = Array.from({ length: 3 }, () => this.add.image(0, 0, 'walk-shade'));
-    this.dust = this.add.graphics();
+    this.ground = new GiantGround(this, this.giant.rig);
     this.figure = new GiantFigure(this, 'walk-figure', this.giant);
     this.ink = this.add.graphics();
     this.place();
@@ -144,17 +123,6 @@ class WalkScene extends Phaser.Scene {
   override update(_now: number, delta: number): void {
     this.t = this.held ?? this.t + Math.min(delta, 50);
     this.place();
-  }
-
-  /** The step he is in, and how long ago its foot landed, ms. */
-  private get landed(): { k: number; since: number } {
-    const k = Math.floor(this.t / this.gait.stepMs);
-    return { k, since: this.t - k * this.gait.stepMs };
-  }
-
-  /** The sand under the pad of the k-th step. */
-  private sandAt(k: number): { x: number; y: number } {
-    return { x: standAt(this.giant.rig, this.gait, k).x, y: k % 2 === 0 ? 0 : -this.giant.rig.farther };
   }
 
   private place(): void {
@@ -167,8 +135,7 @@ class WalkScene extends Phaser.Scene {
     // The whole figure within 90 % of the picture, on any shape of screen; the feet on the lower third.
     const zoom = this.view === 'feet' ? H / (0.86 * gait.hips) : Math.min((0.9 * W) / long, H / (1.5 * (rig.ground - 60))) * (this.view === 'fixed' ? 0.62 : 1);
     const walked = this.view === 'fixed' ? 0 : walkedAt(gait, t);
-    const { k: now, since } = this.landed;
-    const dip = DIP.px * (since < DIP.down ? ease(since / DIP.down) : 1 - ease((since - DIP.down) / (DIP.back - DIP.down)));
+    const dip = dipAt(t % gait.stepMs);
     cam.setZoom(zoom);
     if (this.view === 'feet') cam.centerOn(walked + 0.12 * gait.hips, -0.3 * gait.hips);
     else if (this.view === 'fixed') cam.centerOn(walkedAt(gait, 4000), -0.55 * gait.hips);
@@ -184,47 +151,8 @@ class WalkScene extends Phaser.Scene {
     this.sand.x = Math.round(x / TILE) * TILE;
     this.hills.x = Math.round((x * 0.4) / 1024) * 1024 + x * 0.6;
 
-    for (const [i, q] of this.prints.entries()) {
-      const k = now - (i >> 1);
-      const leg = rig[k % 2 === 0 ? 'near' : 'far'];
-      const pad = this.sandAt(k);
-      const depth = Math.min(1, (t - k * gait.stepMs) / 160);
-      const toe = leg.tip.x - leg.ball.x;
-      // A round hollow for the pad, a longer one for the toes.
-      q.setPosition(i % 2 ? pad.x + toe * 0.62 : pad.x - toe * 0.05, pad.y + 5)
-        .setDisplaySize(i % 2 ? toe * 1.15 : toe * 0.95, i % 2 ? 17 : 22)
-        .setAlpha(0.5 * depth);
-    }
-    for (const [i, side] of (['far', 'near'] as const).entries()) {
-      const w = pose[side];
-      const up = Math.min(1, w.lift / (0.16 * gait.hips));
-      const toe = rig[side].tip.x - rig[side].ball.x;
-      const sand = side === 'near' ? 0 : -rig.farther;
-      this.shade[i]!.setPosition((w.ball.x + w.tip.x) / 2 - 6, sand + 4).setDisplaySize(toe * (2.1 + 0.7 * up), 34 - 8 * up).setAlpha(0.62 - 0.42 * up);
-    }
-    this.shade[2]!.setPosition(pose.body.x + 60, -rig.farther / 2).setDisplaySize(3.1 * gait.hips, 86).setAlpha(0.26);
-
-    this.grains();
+    this.ground.draw(gait, t, pose);
     if (this.bones) this.skeleton(pose);
-  }
-
-  /** A little sand is pushed out from under a landing foot and is down again by 360 ms. */
-  private grains(): void {
-    const g = this.dust.clear();
-    const { k, since } = this.landed;
-    if (since > 380) return;
-    const { rig } = this.giant;
-    const leg = rig[k % 2 === 0 ? 'near' : 'far'];
-    const sand = this.sandAt(k);
-    for (let i = 0; i < 14; i++) {
-      const r = Math.abs(Math.sin((k + 3) * 12.9898 + i * 78.233) * 43758.5453) % 1;
-      const ahead = i % 3 > 0;
-      const u = since / (220 + 140 * r);
-      if (u >= 1) continue;
-      const from = ahead ? leg.tip.x - leg.ball.x : 0.6 * (leg.ankle.x - leg.ball.x);
-      const x = sand.x + from + (ahead ? 1 : -1) * (6 + 64 * r) * (1 - (1 - u) ** 2);
-      g.fillStyle(r > 0.4 ? 0xc79a57 : 0xf0d49c, 0.9 - 0.5 * u).fillCircle(x, sand.y + 3 - (6 + 22 * r) * 4 * u * (1 - u), 1.4 + 1.8 * r);
-    }
   }
 
   private skeleton(pose: GiantPose): void {

@@ -23,7 +23,7 @@ import numpy as np
 from PIL import Image, ImageFilter
 
 # The figure's width in the texture: a tablet draws him about this large.
-SIZE = 1880
+SIZE = 2184
 # Mesh cells, px: the toes fold hard at their hinge, the trunk hardly bends.
 CELL = {"near-leg": 9, "far-leg": 9, "near-arm": 14, "far-arm": 14}
 QUALITY = 88
@@ -33,7 +33,7 @@ EDGE = 3
 # The welcome screen's puppet, and where its near iris (px of its largest layers) lies in the figure, and how large.
 PUPPET = os.path.join(os.path.dirname(__file__), "../../public/assets/characters/giganto/puppet")
 IRIS = (568.5, 309.8)
-EYE = {"at": (2818.8, 277.7), "scale": 0.8892}
+EYE = {"at": (3364.8, 277.7), "scale": 0.8892}
 # The look at the child: the iris goes to the middle of the white, px of the figure.
 LOOK = (-11.0, 1.0)
 
@@ -125,10 +125,38 @@ def load(folder: str) -> tuple[dict, dict[str, Image.Image], Image.Image]:
     return joints, pieces, Image.open(os.path.join(folder, joints["figure"])).convert("RGB")
 
 
-ORDER = ("far-arm", "far-leg", "body", "iris", "rim", "lid-half", "lid-closed", "near-leg", "near-arm")
+ORDER = ("far-arm", "far-leg", "tail", "body", "iris", "rim", "lid-half", "lid-closed", "near-leg", "near-arm")
 OF = {"near-leg": "near", "far-leg": "far", "near-arm": "nearArm", "far-arm": "farArm"}
 # How far the lid is down while each is shown (giantFigure.ts).
 EXTRA = {"iris": {"iris": True}, "lid-half": {"lid": [0.35, 0.85]}, "lid-closed": {"lid": [0.85, 1]}}
+
+
+# The tail is a piece of its own only to lie better in the texture: cut here (share of the tail from its tip),
+# and both keep a few px of the other, the same paint, so the filter never finds an edge there.
+TAIL_CUT = 0.62
+LAP = 3
+
+
+def packed(sizes: dict[str, tuple[int, int]]) -> tuple[dict[str, tuple[int, int]], int, int]:
+    """Where each piece lies in the smallest sheet: rows, the tallest pieces first, at the best of all widths."""
+    best: tuple[int, dict[str, tuple[int, int]], int, int] | None = None
+    names = sorted(sizes, key=lambda n: -sizes[n][1])
+    for wide in range(max(w for w, _ in sizes.values()) + 2 * PAD, 2049, 4):
+        at: dict[str, tuple[int, int]] = {}
+        # Free strips [x, y, w, h], filled from the top left.
+        free = [[PAD, PAD, wide - PAD, 1 << 20]]
+        for n in names:
+            w, h = sizes[n][0] + PAD, sizes[n][1] + PAD
+            spot = min((f for f in free if f[2] >= w and f[3] >= h), key=lambda f: (f[1], f[0]))
+            free.remove(spot)
+            x, y, fw, fh = spot
+            at[n] = (x, y)
+            free += [[x + w, y, fw - w, h], [x, y + h, fw, fh - h]]
+        tall = max(at[n][1] + sizes[n][1] for n in names) + PAD
+        if tall <= 2048 and (best is None or wide * tall < best[0]):
+            best = (wide * tall, at, wide, tall)
+    assert best, "the pieces do not fit a 2048 px sheet"
+    return best[1], best[2], best[3]
 
 
 def _soft_top(piece: Image.Image, top: float, full: float, wide: float) -> Image.Image:
@@ -194,21 +222,21 @@ def main(folder: str, out: str) -> None:
     pieces |= eye(figure)
     pieces["body"].alpha_composite(pieces.pop("white"))
 
-    # The trunk on top, the limbs in a row beneath it.
     small = {n: p.resize((round(p.width * k), round(p.height * k)), Image.LANCZOS) for n, p in pieces.items()}
+    cut = round((j["tailTip"][0] + TAIL_CUT * (j["tailRoot"][0] - j["tailTip"][0])) * k)
+    body = small["body"]
+    small["tail"] = Image.new("RGBA", body.size)
+    small["tail"].paste(body.crop((0, 0, cut + LAP, body.height)), (0, 0))
+    small["body"] = Image.new("RGBA", body.size)
+    small["body"].paste(body.crop((cut - LAP, 0, body.width, body.height)), (cut - LAP, 0))
     boxes = {n: p.getbbox() for n, p in small.items()}
-    wide = max(boxes["body"][2] - boxes["body"][0], sum(boxes[n][2] - boxes[n][0] + PAD for n in ORDER if n != "body")) + 2 * PAD
-    tall = boxes["body"][3] - boxes["body"][1] + max(boxes[n][3] - boxes[n][1] for n in ORDER if n != "body") + 3 * PAD
+    places, wide, tall = packed({n: (boxes[n][2] - boxes[n][0], boxes[n][3] - boxes[n][1]) for n in ORDER})
     sheet = Image.new("RGBA", (wide, tall))
     listed = []
-    x = PAD
     for n in ORDER:
         x0, y0, x1, y1 = boxes[n]
-        at = (PAD, PAD) if n == "body" else (x, boxes["body"][3] - boxes["body"][1] + 2 * PAD)
-        sheet.paste(small[n].crop(boxes[n]), at)
-        if n != "body":
-            x += x1 - x0 + PAD
-        listed.append({"name": n, "of": OF.get(n, "trunk"), "box": [x0, y0, x1 - x0, y1 - y0], "at": list(at), "cell": CELL.get(n, 24), **EXTRA.get(n, {})})
+        sheet.paste(small[n].crop(boxes[n]), places[n])
+        listed.append({"name": n, "of": OF.get(n, "trunk"), "box": [x0, y0, x1 - x0, y1 - y0], "at": list(places[n]), "cell": CELL.get(n, 24), **EXTRA.get(n, {})})
 
     def at(p: list[float]) -> dict[str, float]:
         return {"x": round(p[0] * k, 1), "y": round(p[1] * k, 1)}

@@ -81,13 +81,31 @@ export function cyclic(keys: ReadonlyArray<readonly [number, number]>): (phase: 
     if (p < keys[0]![0]) p += 1;
     let i = n - 1;
     while (keys[i]![0] > p) i--;
-    const [p0, v0] = at(i);
-    const [p1, v1] = at(i + 1);
-    const h = p1 - p0;
-    const u = (p - p0) / h;
-    const w = 1 - u;
-    return v0 * w * w * (1 + 2 * u) + v1 * u * u * (3 - 2 * u) + h * u * w * (w * slope[i]! - u * slope[(i + 1) % n]!);
+    return between(at(i), at(i + 1), slope[i]!, slope[(i + 1) % n]!, p);
   };
+}
+
+/** The same through keys in order that do not repeat: still before the first and after the last. */
+export function along(keys: ReadonlyArray<readonly [number, number]>): (at: number) => number {
+  const rise = keys.slice(1).map((k, i) => (k[1] - keys[i]![1]) / (k[0] - keys[i]![0]));
+  const slope = keys.map((_, i) => {
+    const [a, b] = [rise[i - 1] ?? 0, rise[i] ?? 0];
+    return a * b <= 0 ? 0 : (2 * a * b) / (a + b);
+  });
+  return (x) => {
+    const i = keys.findLastIndex((k) => k[0] <= x);
+    if (i < 0) return keys[0]![1];
+    if (i === keys.length - 1) return keys[i]![1];
+    return between(keys[i]!, keys[i + 1]!, slope[i]!, slope[i + 1]!, x);
+  };
+}
+
+/** The cubic between two keys that leaves and arrives with these slopes. */
+function between([p0, v0]: readonly [number, number], [p1, v1]: readonly [number, number], s0: number, s1: number, p: number): number {
+  const h = p1 - p0;
+  const u = (p - p0) / h;
+  const w = 1 - u;
+  return v0 * w * w * (1 + 2 * u) + v1 * u * u * (3 - 2 * u) + h * u * w * (w * s0 - u * s1);
 }
 
 /** The share of a leg's own cycle its foot stands: over half, so for a moment both feet carry him. */
@@ -131,8 +149,12 @@ export const WALK = {
   neck: { late: 0.2, deg: 1.3 },
   /** The skull keeps nearly level: it takes back most of what the neck and the back do. */
   skull: { late: 0.26, keeps: 0.4 },
-  /** `sway`: on top of that it swings once in two steps, as the hips turn (of the hip height, at the tip). */
-  tail: { late: 0.45, much: 1.9, sway: 0.02 },
+  /**
+   * `sway`: on top of that a slow wave runs down it once in two steps, as the hips turn (of the hip
+   * height, at the tip); it takes `runs` steps from the root, and the tip is lowest `down` of a step
+   * after the near foot has landed.
+   */
+  tail: { late: 0.47, much: 1.9, sway: 0.062, runs: 0.9, down: 0.66 },
   arm: { late: [0.13, 0.2, 0.27], deg: [2, 3, 4], swing: 2.5 },
   belly: { late: 0.1, much: 0.55 },
 } as const;
@@ -350,7 +372,7 @@ export function poseAt(rig: GiantRig, gait: Gait, t: number): GiantPose {
     const at = onBody(rig, { ...b, pitch: 0 }, q);
     const s = along[i]!;
     const late = WALK.chest.late + (WALK.tail.late - WALK.chest.late) * s;
-    const sway = WALK.tail.sway * H * s * s * Math.sin((TAU / 2) * (t / gait.stepMs - 2 * late));
+    const sway = WALK.tail.sway * H * s * s * Math.cos((TAU / 2) * (t / gait.stepMs - WALK.tail.down + WALK.tail.runs * (1 - s)));
     return { x: at.x, y: at.y + heave(rig, gait, t) - (1 + (WALK.tail.much - 1) * s * s) * heave(rig, gait, t - late * gait.stepMs) + sway };
   });
   const bones = T.slice(1).map((q, i) => wrap(dirOf(target[i]!, target[i + 1]!) - dirOf(T[i]!, q)));

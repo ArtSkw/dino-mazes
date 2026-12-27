@@ -673,6 +673,18 @@ button:focus-visible,
   opacity: 0;
 }
 
+/* Giganto walks to the next place (scene.ts `roll`): the picture is all his. */
+#ui.filming .cluster,
+#ui.filming .home-btn {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* The collection he leaves behind the shut leaves takes 240 ms to fold: it would show as they part. */
+#ui.filming .overlay {
+  visibility: hidden;
+}
+
 .curtains {
   position: absolute;
   inset: 0;
