@@ -1,6 +1,6 @@
-// Dev-only: the opening animation, frame by frame (?opening=full|short|fade).
+// Dev-only: the opening animation, frame by frame (?opening=hill|hill-return|fade).
 import { chromium } from '@playwright/test';
-const [url = 'http://localhost:5173/?test&opening=full', out = '/tmp/dino-shots/opening', vwS = '1180', vhS = '820', reduce = ''] = process.argv.slice(2);
+const [url = 'http://localhost:5173/?test&opening=hill', out = '/tmp/dino-shots/opening', vwS = '1180', vhS = '820', reduce = ''] = process.argv.slice(2);
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: Number(vwS), height: Number(vhS) }, deviceScaleFactor: 1, reducedMotion: reduce ? 'reduce' : 'no-preference' });
 const errors = [];

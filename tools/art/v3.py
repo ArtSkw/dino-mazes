@@ -13,8 +13,8 @@ union box, scaled to a tier, trimmed, and packed into Phaser multiatlases:
       and released independently;
   stage tier (STAGE_SUBJECT px): idle + encouragement, only for the quest intro.
 
-Intro: curtains, light shafts, Giganto peek, friend pop-ups (bushes registered
-with Codex's translations), dust, sprout stages, title sign and vine.
+Intro: the title sign and its vine (the leaf curtains are entry.py's, the opening's
+own pictures hill.py's).
 """
 from __future__ import annotations
 
@@ -41,9 +41,6 @@ PAD = 2
 # the game sinks that band below the screen edge at rest; if a hop or a camera
 # shake ever lifts the base into view, it dissolves instead of showing a line.
 CUT_FADE = 0.03
-# The opening's Giganto peek is cut straight on its left and bottom: those edges
-# fade out over this share of the 512 cell.
-PEEK_FADE = 0.06
 # Source rows of the vine (intro-vine.png) whose stem repeats seamlessly: only
 # stem on both rows, centred at x 593 and 74 px wide on each (measured).
 VINE_STEM = (454, 864)
@@ -335,15 +332,9 @@ def _review_character(cid: str, packed: list, review_root: str) -> None:
 # ---------------------------------------------------------------------------
 # Intro assets
 
-def _cells(img: Image.Image, rects: list[list[int]]) -> list[Image.Image]:
-    return [img.crop(tuple(r)) for r in rects]
-
-
-def process_intro(src_root: str, public_root: str, measurements_path: str, cell_rects_path: str, report: dict) -> dict:
+def process_intro(src_root: str, public_root: str, measurements_path: str, report: dict) -> dict:
     out_dir = os.path.join(public_root, "assets", "intro")
-    if os.path.isdir(out_dir):
-        shutil.rmtree(out_dir)
-    os.makedirs(out_dir)
+    os.makedirs(out_dir, exist_ok=True)
     meas = {a["id"]: a for a in json.load(open(measurements_path))["assets"]}
     rel = lambda p: os.path.relpath(p, public_root).replace(os.sep, "/")
     src = lambda n: Image.open(os.path.join(src_root, f"{n}.png")).convert("RGBA")
@@ -351,108 +342,7 @@ def process_intro(src_root: str, public_root: str, measurements_path: str, cell_
 
     # The leaf curtains are layered now (tools/art/entry.py, manifest key `entry`).
 
-    im = Image.fromarray(_floor_alpha(np.array(src("intro-light-shafts")), 4))
-    path = os.path.join(out_dir, "light-shafts.webp")
-    m["lightShafts"] = {"image": rel(path), "width": im.width, "height": im.height, "bytes": _save_webp(im, path, 80)}
-
-    # Giganto peek: six 512 cells, packed trimmed on the shared 512 canvas. The
-    # painted cell is cut straight on its left and bottom (a little inside the
-    # canvas): those edges fade out over PEEK_FADE of the canvas, measured on the
-    # union of all cells so the fade never moves, and the game keeps them
-    # beyond the screen edge (opening.ts, peekRest in layout.ts).
-    peek_src = src("intro-giganto-peek")
-    peek_cells = [_floor_alpha(np.array(c)) for c in _cells(peek_src, [c["rect"] for c in meas["intro-giganto-peek"]["cells"]])]
-    union = np.max(np.stack([c[:, :, 3] for c in peek_cells]), axis=0)
-    cols = np.nonzero((union >= 40).any(axis=0))[0]
-    rows = np.nonzero((union >= 40).any(axis=1))[0]
-    cut_left, cut_bottom = int(cols.min()), int(rows.max()) + 1
-    size = peek_cells[0].shape[0]
-    band = round(size * PEEK_FADE)
-    packed = []
-    for i, arr in enumerate(peek_cells):
-        a = arr.astype(np.float32)
-        h, w = a.shape[:2]
-        ux = np.clip((np.arange(w) + 0.5 - cut_left) / band, 0, 1)
-        uy = np.clip((cut_bottom - np.arange(h) - 0.5) / band, 0, 1)
-        k = (ux * ux * (3 - 2 * ux))[None, :] * (uy * uy * (3 - 2 * uy))[:, None]
-        a[:, :, 3] *= k
-        out = np.clip(np.rint(a), 0, 255).astype(np.uint8)
-        out[out[:, :, 3] == 0, :3] = 0
-        cell = Image.fromarray(out)
-        t, sss = _trim(cell)
-        packed.append((f"peek-{i}", t, sss, cell.size))
-    info = pack_atlas(packed, out_dir, "giganto-peek", public_root, quality=88)
-    m["gigantoPeek"] = {
-        "atlas": info["json"],
-        "frames": [f"peek-{i}" for i in range(6)],
-        "frameSize": 512,
-        # The straight cut edges as fractions of the cell, and the fade band.
-        "cut": {"left": round(cut_left / size, 4), "bottom": round(cut_bottom / size, 4), "band": round(band / size, 4)},
-        "bytes": info["bytes"],
-        "decodedBytes": info["decodedBytes"],
-    }
-
-    # Friend pop-ups: register each pose's bush to the first pose (Codex's
-    # bounds-based translations), scale 0.8, one shared atlas.
-    packed = []
-    scale = 0.8
-    for cid in ("bill", "tiny", "mazu", "rocky"):
-        a = meas[f"intro-friend-popup-{cid}"]
-        sheet = src(f"intro-friend-popup-{cid}")
-        for i, c in enumerate(a["cells"]):
-            cell = Image.fromarray(_floor_alpha(np.array(sheet.crop(tuple(c["rect"])))))
-            dx, dy = c.get("suggestedTranslationToFirstBush", [0, 0])
-            moved = Image.new("RGBA", cell.size, (0, 0, 0, 0))
-            moved.paste(cell, (int(dx), int(dy)), cell)
-            size = (round(cell.width * scale), round(cell.height * scale))
-            t, sss = _trim(_premul_resize(moved, size))
-            packed.append((f"{cid}-{i}", t, sss, size))
-    info = pack_atlas(packed, out_dir, "popups", public_root, quality=88)
-    m["popups"] = {"atlas": info["json"], "cellSize": round(627 * scale), "bytes": info["bytes"], "decodedBytes": info["decodedBytes"]}
-
-    # Dust: three cells at half size.
-    dust_src = src("intro-dust-puff")
-    packed = []
-    for i, c in enumerate(meas["intro-dust-puff"]["cells"]):
-        cell = Image.fromarray(_floor_alpha(np.array(dust_src.crop(tuple(c["rect"]))), 4))
-        size = (round(cell.width * 0.5), round(cell.height * 0.5))
-        t, sss = _trim(_premul_resize(cell, size))
-        packed.append((f"dust-{i}", t, sss, size))
-    info = pack_atlas(packed, out_dir, "dust", public_root, quality=85)
-    m["dust"] = {"atlas": info["json"], "frames": ["dust-0", "dust-1", "dust-2"], "bytes": info["bytes"], "decodedBytes": info["decodedBytes"]}
-
-    # Sprout (DOM): four stages on one common canvas. Each stage is aligned on
-    # its soil mound (centre of the brown pixels, bottom of the mound), so the
-    # seedling grows in place in the loader and in the "Graj" sprout.
-    rects = json.load(open(cell_rects_path))["intro-sprout"]
-    sprout_src = src("intro-sprout")
-    stages = []
-    for r, c in zip(rects, meas["intro-sprout"]["cells"]):
-        cell = Image.fromarray(_floor_alpha(np.array(sprout_src.crop(tuple(r)))))
-        b = c["boundsAlpha40"]
-        im = cell.crop((b[0], b[1], b[2], b[3]))
-        arr = np.array(im).astype(int)
-        soil = (arr[:, :, 3] > 128) & (arr[:, :, 0] > arr[:, :, 1] + 15) & (arr[:, :, 0] > 70)
-        sx = float(np.nonzero(soil)[1].mean()) if soil.any() else im.width / 2
-        sy = int(np.nonzero(soil.any(axis=1))[0].max()) if soil.any() else im.height - 1
-        stages.append((im, sx, sy))
-    left = max(sx for _, sx, _ in stages)
-    right = max(im.width - sx for im, sx, _ in stages)
-    up = max(sy for _, _, sy in stages)
-    down = max(im.height - sy for im, _, sy in stages)
-    cw, chh = int(left + right) + 8, int(up + down) + 8
-    m["sprout"] = {"stages": [], "width": 0, "height": 0}
-    for i, (im, sx, sy) in enumerate(stages):
-        canvas = Image.new("RGBA", (cw, chh), (0, 0, 0, 0))
-        canvas.paste(im, (int(round(4 + left - sx)), int(round(4 + up - sy))), im)
-        canvas = _premul_resize(canvas, (round(cw * 0.6), round(chh * 0.6)))
-        path = os.path.join(out_dir, f"sprout-{i}.webp")
-        _save_webp(canvas, path, 88)
-        m["sprout"]["stages"].append(rel(path))
-        m["sprout"]["width"], m["sprout"]["height"] = canvas.width, canvas.height
-    m["sprout"]["soil"] = {"x": round((4 + left) / cw, 4), "y": round((4 + up) / chh, 4)}
-
-    # Title sign (DOM): crop, then record rope loops and the plank text area.
+    # The opening's own pictures come from tools/art/hill.py.
     sign = Image.fromarray(_floor_alpha(np.array(src("intro-title-sign"))))
     x0, y0, x1, y1 = meas["intro-title-sign"]["cells"][0]["boundsAlpha40"]
     x0, y0, x1, y1 = max(0, x0 - 6), max(0, y0 - 6), min(sign.width, x1 + 6), min(sign.height, y1 + 6)

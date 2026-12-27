@@ -46,6 +46,13 @@ describe('opening animation date', () => {
   });
 });
 
+describe('who said hello last', () => {
+  it('keeps one of the four small friends and drops anything else', () => {
+    expect(validateSave({ ...defaultSave(), greetedBy: 'mazu' })!.save.greetedBy).toBe('mazu');
+    for (const bad of ['giganto', 'nobody', 7, null]) expect(validateSave({ ...defaultSave(), greetedBy: bad })!.save.greetedBy).toBeUndefined();
+  });
+});
+
 describe('restart the game', () => {
   it('clears treasures, the current maze and all progress but keeps parent settings', () => {
     const played = {

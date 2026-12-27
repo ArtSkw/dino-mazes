@@ -5,7 +5,7 @@
  */
 import { GENERATOR_VERSION } from '../domain/maze';
 import { ALL_TREASURE_IDS, questById } from '../data/content';
-import type { Difficulty, Lang, Point, SaveV1, Session, Settings, TreasureId } from '../domain/types';
+import type { CharacterId, Difficulty, Lang, Point, SaveV1, Session, Settings, TreasureId } from '../domain/types';
 
 export const SAVE_KEY = 'dino-mazes:save';
 
@@ -150,6 +150,7 @@ export function validateSave(raw: unknown): { save: SaveV1; recovered: boolean }
     totalCompleted: isNat(raw.totalCompleted) ? raw.totalCompleted : 0,
     introDone: raw.introDone === true || isNat(raw.totalCompleted) && (raw.totalCompleted as number) > 0,
     ...(typeof raw.openingShownOn === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.openingShownOn) ? { openingShownOn: raw.openingShownOn } : {}),
+    ...(['bill', 'tiny', 'mazu', 'rocky'].includes(raw.greetedBy as string) ? { greetedBy: raw.greetedBy as CharacterId } : {}),
     ...(activeSession ? { activeSession } : {}),
   };
   return { save, recovered };

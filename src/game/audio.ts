@@ -14,6 +14,7 @@
  *     error buzzers, nothing continuous while drawing, no music in a maze.
  */
 import manifest from '../data/audioManifest.json';
+import { HILL_MUSIC, nextBeat, type HillMusicMode } from '../data/hillMusic';
 import type { Lang } from '../domain/types';
 
 export type Sfx = keyof typeof manifest.fx;
@@ -56,6 +57,39 @@ export function voiceFiles(lang: Lang): string[] {
   return [...(VOICE_INDEX[lang]?.values() ?? [])].map((c) => c.src);
 }
 
+/** A moment out of a clip (s): where it starts and ends, and its fades. */
+export interface Cut {
+  src: string;
+  from: number;
+  to: number;
+  head: number;
+  tail: number;
+  /** Speech dips the music and stops with the voices; a breath is an effect. */
+  speech: boolean;
+}
+
+/** A voice clip by the name of its cue (tools/audio/cues.json), whatever words it says. */
+export function voiceCue(lang: Lang, cue: string): Clip | null {
+  const file = new RegExp(`/${cue}-[0-9a-f]+\\.m4a$`);
+  for (const clip of VOICE_INDEX[lang]?.values() ?? []) if (file.test(clip.src)) return clip;
+  return null;
+}
+
+/** The hill's music while it is the one that plays. */
+interface Hill {
+  mode: HillMusicMode;
+  /** How far the picture was (s) when it was asked for. */
+  from: number;
+  /** The context's time at the file's start; null until it sounds. */
+  zero: number | null;
+  /** Steps back under the rumble. */
+  dip: GainNode | null;
+  /** The opening was cut short: the welcome screen's music takes over. */
+  cut: boolean;
+  /** The welcome screen's music, waiting for its beat. */
+  next: { node: AudioBufferSourceNode; gain: GainNode } | null;
+}
+
 const url = (src: string): string => `${import.meta.env.BASE_URL}${src}`;
 
 export class SoundBoard {
@@ -67,9 +101,12 @@ export class SoundBoard {
   private channels: Channels = { effects: true, music: true, voices: true };
   private unlocked = false;
   private hidden = false;
+  /** Its clock moves (see `wake`). */
+  private ticking = false;
+  private moving: Promise<void> | null = null;
   private buffers = new Map<string, Promise<AudioBuffer | null>>();
   private ready = new Map<string, AudioBuffer>();
-  private music: { id: MusicId; loop: boolean; node: AudioBufferSourceNode | null; gain: GainNode | null; token: number; at: number } | null = null;
+  private music: { id: MusicId; loop: boolean; node: AudioBufferSourceNode | null; gain: GainNode | null; token: number; at: number; hill?: Hill } | null = null;
   private ambience: { node: AudioBufferSourceNode | null; gain: GainNode | null; token: number } | null = null;
   private ambienceLevel = 0;
   private voice: AudioBufferSourceNode | null = null;
@@ -95,7 +132,7 @@ export class SoundBoard {
 
   /** Call from a user gesture. Safe to call repeatedly. */
   unlock(): void {
-    if (this.unlocked && this.ctx?.state === 'running') return;
+    if (this.unlocked && this.running) return;
     try {
       if (!this.ctx) {
         const Ctor: typeof AudioContext | undefined =
@@ -120,11 +157,12 @@ export class SoundBoard {
         this.musicBus.gain.value = this.channels.music ? MUSIC_LEVEL : 0;
         this.musicBus.connect(this.duck);
       }
-      if (!this.hidden) void this.ctx.resume().then(() => this.resumed());
+      if (!this.hidden) void this.wake().then(() => this.resumed());
       this.unlocked = true;
       // Effects and music are small: decode them now, so they play on time.
       for (const c of Object.values(manifest.fx)) void this.load(c.src);
-      for (const c of Object.values(manifest.music)) void this.load(c.src);
+      // (An opening asks for its own music, and only for that one.)
+      for (const [id, c] of Object.entries(manifest.music)) if (!id.startsWith('theme-')) void this.load(c.src);
     } catch {
       // Audio unavailable: continue silently (the game never depends on sound).
       this.ctx = null;
@@ -148,12 +186,36 @@ export class SoundBoard {
   setHidden(hidden: boolean): void {
     this.hidden = hidden;
     if (!this.ctx) return;
-    if (hidden) void this.ctx.suspend();
-    else if (this.unlocked) void this.ctx.resume();
+    if (hidden) {
+      this.rest();
+      this.ticking = false;
+      void this.ctx.suspend();
+    } else if (this.unlocked) void this.wake().then(() => this.resumed());
   }
 
   private get running(): boolean {
-    return !!this.ctx && this.ctx.state === 'running';
+    return this.ticking && this.ctx?.state === 'running';
+  }
+
+  /**
+   * Resumes the sound. A browser calls it running a while before its clock moves (up to seconds on a slow
+   * machine), and all that is started in between comes late by that much: it runs when the clock does.
+   * Every call resumes anew: Safari leaves one made without a tap waiting for good.
+   */
+  private async wake(): Promise<void> {
+    const ctx = this.ctx as AudioContext;
+    try {
+      await ctx.resume();
+    } catch {
+      return;
+    }
+    await (this.moving ??= this.clockMoves(ctx).finally(() => (this.moving = null)));
+  }
+
+  private async clockMoves(ctx: AudioContext): Promise<void> {
+    const from = ctx.currentTime;
+    while (ctx.state === 'running' && ctx.currentTime === from) await new Promise((r) => setTimeout(r, 10));
+    this.ticking = ctx.state === 'running' && !this.hidden;
   }
 
   /**
@@ -161,16 +223,15 @@ export class SoundBoard {
    * so a sound asked for by the very first tap waits for it instead of being lost.
    */
   private whenRunning(fn: () => void): void {
-    const ctx = this.ctx;
-    if (!ctx || this.hidden) return;
-    if (ctx.state === 'running') fn();
-    else if (this.unlocked) void ctx.resume().then(() => ctx.state === 'running' && fn(), () => undefined);
+    if (!this.ctx || this.hidden) return;
+    if (this.running) fn();
+    else if (this.unlocked) void this.wake().then(() => this.running && fn());
   }
 
-  /** A loop that was asked for before the first gesture starts once sound is allowed. */
+  /** A loop that was asked for before the first gesture starts once sound is allowed; the hill's music goes on where its picture is. */
   private resumed(): void {
     const m = this.music;
-    if (m && !m.node && (m.loop || performance.now() - m.at < 1500)) this.startMusic(m.id, m.loop, 1.5);
+    if (m && !m.node && (m.loop || m.hill || performance.now() - m.at < 1500)) this.startMusic(m.id, m.loop, 1.5);
     if (this.ambience && !this.ambience.node) {
       this.ambience = null;
       this.setAmbience(this.ambienceLevel);
@@ -215,9 +276,11 @@ export class SoundBoard {
   }
 
   /** An effect (`pan` −1 left … 1 right, `rate` higher or lower on top of the small variation). A missing or not-yet-decoded file falls back to a synthesised stand-in. */
-  play(id: Sfx, gain = 1, pan = 0, rate = 1): void {
+  play(id: Sfx, gain = 1, pan = 0, rate = 1, asked = performance.now()): void {
     if (!this.channels.effects || !this.fxBus) return;
-    if (!this.running) return this.whenRunning(() => this.play(id, gain, pan, rate));
+    // The first tap's sound may wait for the browser; what is long past is left out.
+    if (performance.now() - asked > 700) return;
+    if (!this.running) return this.whenRunning(() => this.play(id, gain, pan, rate, asked));
     const clip = manifest.fx[id];
     const buf = clip && this.ready.get(clip.src);
     if (buf) {
@@ -226,6 +289,45 @@ export class SoundBoard {
     }
     if (clip) void this.load(clip.src);
     this.synth(id);
+  }
+
+  prepareCuts(cuts: readonly Cut[]): void {
+    for (const c of cuts) void this.load(c.src);
+  }
+
+  /**
+   * Plays a moment of a clip. It belongs to a picture: one still on its way joins a little late, at
+   * the place it should have reached, and one that is later than that is left out.
+   */
+  playCut(c: Cut, gain: number, asked = performance.now()): void {
+    const ctx = this.ctx;
+    const bus = c.speech ? this.voiceBus : this.fxBus;
+    const buf = this.ready.get(c.src);
+    if (!ctx || !bus || !(c.speech ? this.channels.voices : this.channels.effects)) return;
+    const late = (performance.now() - asked) / 1000;
+    if (late > Math.min(0.35, (c.to - c.from) / 2)) return;
+    if (!buf) return void this.load(c.src).then((b) => b && this.playCut(c, gain, asked));
+    if (!this.running) return this.whenRunning(() => this.playCut(c, gain, asked));
+    const s = this.source(buf, bus, 0);
+    const t = ctx.currentTime;
+    const from = c.from + late;
+    const end = t + Math.min(c.to, buf.duration) - from;
+    s.gain.gain.setValueAtTime(0, t);
+    s.gain.gain.linearRampToValueAtTime(gain, t + c.head);
+    s.gain.gain.setValueAtTime(gain, Math.max(t + c.head, end - c.tail));
+    s.gain.gain.linearRampToValueAtTime(0, end);
+    s.node.start(t, from, end - t);
+    if (c.speech) {
+      this.stopVoice();
+      this.voice = s.node;
+      const token = this.voiceToken;
+      this.duck?.gain.setTargetAtTime(DUCKED, t, 0.08);
+      s.node.onended = () => {
+        if (token !== this.voiceToken) return;
+        this.voice = null;
+        this.duck?.gain.setTargetAtTime(1, ctx.currentTime, 0.25);
+      };
+    }
   }
 
   /** A looping effect (the sleepy friend's snore) until stopLoop. */
@@ -276,6 +378,7 @@ export class SoundBoard {
     const token = m.token;
     void this.load(manifest.music[id].src).then((buf) => {
       const ctx = this.ctx;
+      if (this.music?.hill && this.music.token === token) return this.startHill(buf);
       if (!buf || !ctx || !this.musicBus || this.music?.token !== token || this.music.node) return;
       const s = this.source(buf, this.musicBus, fadeIn > 0 ? 0 : 1);
       s.node.loop = loop;
@@ -288,9 +391,116 @@ export class SoundBoard {
     });
   }
 
+  /**
+   * The hill's own music (data/hillMusic.ts), `from` seconds after the tap. On its seam it hands over
+   * to the welcome screen's; that is set on the context's clock, so the two never slip apart.
+   */
+  playHill(mode: HillMusicMode, from: number): void {
+    this.stopMusic(0.4);
+    const id = HILL_MUSIC[mode].file;
+    this.music = { id, loop: false, node: null, gain: null, token: ++this.token, at: performance.now(), hill: { mode, from, zero: null, dip: null, cut: false, next: null } };
+    if (this.running) this.startMusic(id, false, 0);
+  }
+
+  private startHill(buf: AudioBuffer | null): void {
+    const { ctx, music: m, musicBus } = this;
+    if (!m?.hill || m.node || !ctx || !musicBus || this.hidden) return;
+    const { hill } = m;
+    if (!buf) {
+      // The welcome screen's music comes at its own time (welcomeBed).
+      this.music = null;
+      return;
+    }
+    // The picture did not wait for a slow download or a hidden page: join it where it is.
+    const from = hill.from + (performance.now() - m.at) / 1000;
+    const { seam, rise } = HILL_MUSIC[hill.mode];
+    if (hill.cut || from > seam - 0.1) return this.bed(1.5);
+    const t = ctx.currentTime;
+    hill.dip = ctx.createGain();
+    hill.dip.connect(musicBus);
+    const s = this.source(buf, hill.dip, 0);
+    s.gain.gain.setTargetAtTime(1, t, 0.03);
+    s.node.onended = () => {
+      if (this.music?.node !== s.node) return;
+      if (!hill.next) return this.bed(1.5);
+      this.music = { id: 'welcome-bed', loop: true, ...hill.next, token: m.token, at: m.at };
+      this.setAmbience(1, 2500);
+    };
+    s.node.start(t, from);
+    hill.zero = t - from;
+    this.music = { ...m, node: s.node, gain: s.gain };
+    void this.load(manifest.music['welcome-bed'].src).then(() => this.music?.node === s.node && !hill.next && this.handOver(seam, rise));
+  }
+
+  /** The welcome screen's music comes in at second `at` of the hill's; true when it is there to come. */
+  private handOver(at: number, rise: number): boolean {
+    const { ctx, music: m, musicBus } = this;
+    const bed = this.ready.get(manifest.music['welcome-bed'].src);
+    if (!bed || !ctx || !musicBus || !m?.hill || m.hill.zero === null) return false;
+    const seam = Math.max(ctx.currentTime, m.hill.zero + at);
+    m.hill.next?.node.stop();
+    const next = this.source(bed, musicBus, 0);
+    next.node.loop = true;
+    next.gain.gain.setTargetAtTime(1, seam, rise / 3);
+    next.node.start(seam);
+    m.hill.next = next;
+    return true;
+  }
+
+  /** The welcome screen's music, and the jungle at its usual level with it. */
+  private bed(fadeIn: number): void {
+    this.playMusic('welcome-bed', true, fadeIn);
+    this.setAmbience(1, 2500);
+  }
+
+  /**
+   * It is time for the welcome screen's music. The hill's own goes on to its seam; when the opening was
+   * cut short before the theme, it makes way on the next beat.
+   */
+  welcomeBed(ms: number, cut: boolean): void {
+    const m = this.music;
+    const hill = m?.hill;
+    if (!hill || hill.zero === null || !m.node || !m.gain || !this.ctx) return this.bed(ms / 1000);
+    const now = this.ctx.currentTime;
+    const at = now - hill.zero;
+    if (!cut || at >= HILL_MUSIC[hill.mode].theme) return;
+    hill.cut = true;
+    const { out, tail, rise } = HILL_MUSIC.cut;
+    const beat = nextBeat(hill.mode, at + out);
+    if (!this.handOver(beat, rise)) return this.bed(ms / 1000);
+    const seam = hill.zero + beat;
+    m.gain.gain.setTargetAtTime(0, seam - out, (out + tail) / 4);
+    m.node.stop(seam + tail + 0.2);
+  }
+
+  /** The hill's music steps back under the rumble; any other keeps its level. */
+  stepBack(): void {
+    const g = this.music?.hill?.dip?.gain;
+    if (!g || !this.ctx || !this.channels.effects) return;
+    const t = this.ctx.currentTime;
+    g.setTargetAtTime(HILL_MUSIC.rumble.to, t, 0.04);
+    g.setTargetAtTime(1, t + HILL_MUSIC.rumble.for, 0.1);
+  }
+
+  /** The page is hidden: the hill's music stops, to go on where the picture is then. */
+  private rest(): void {
+    const m = this.music;
+    if (!m?.hill || !m.node) return;
+    this.stopMusic(0);
+    this.music = { ...m, node: null, gain: null, token: ++this.token, hill: { ...m.hill, zero: null, dip: null, next: null } };
+  }
+
   stopMusic(fade = 0.6): void {
     const m = this.music;
     this.music = null;
+    const next = m?.hill?.next;
+    if (next && this.ctx) {
+      const t = this.ctx.currentTime;
+      next.gain.gain.cancelScheduledValues(t);
+      next.gain.gain.setTargetAtTime(0, t, fade / 3);
+      next.node.stop(t + fade + 0.1);
+      m?.gain?.gain.cancelScheduledValues(t);
+    }
     if (!m?.node || !m.gain || !this.ctx) return;
     m.gain.gain.setTargetAtTime(0, this.ctx.currentTime, fade / 3);
     m.node.stop(this.ctx.currentTime + fade + 0.1);
@@ -299,9 +509,9 @@ export class SoundBoard {
   /**
    * The rainforest around the game (music channel): full on the welcome
    * screen, quieter in the maze so the child still draws in the heart of the
-   * jungle (owner, round 6); 0 stops it.
+   * jungle (owner, round 6); 0 stops it. `ms`: about how long the change takes.
    */
-  setAmbience(level: number): void {
+  setAmbience(level: number, ms = 1800): void {
     const ctx = this.ctx;
     this.ambienceLevel = level;
     if (level <= 0) {
@@ -314,7 +524,7 @@ export class SoundBoard {
       return;
     }
     if (this.ambience?.node) {
-      if (ctx) this.ambience.gain?.gain.setTargetAtTime(level, ctx.currentTime, 0.6);
+      if (ctx) this.ambience.gain?.gain.setTargetAtTime(level, ctx.currentTime, ms / 3000);
       return;
     }
     if (this.ambience) return;
@@ -325,7 +535,7 @@ export class SoundBoard {
       if (!buf || !this.ctx || !this.musicBus || this.ambience?.token !== token) return;
       const s = this.source(buf, this.musicBus, 0);
       s.node.loop = true;
-      s.gain.gain.setTargetAtTime(this.ambienceLevel, this.ctx.currentTime, 0.8);
+      s.gain.gain.setTargetAtTime(this.ambienceLevel, this.ctx.currentTime, Math.min(0.8, ms / 2250));
       s.node.start();
       this.ambience = { node: s.node, gain: s.gain, token };
     });
@@ -354,6 +564,12 @@ export class SoundBoard {
       s.node.start();
     });
     return clip.s;
+  }
+
+  /** The recording of this cut while it is being heard. */
+  heard(c: Cut): AudioBuffer | null {
+    const buf = this.voice?.buffer;
+    return buf && buf === this.ready.get(c.src) ? buf : null;
   }
 
   /** Fetch and decode lines that are about to be said, so they start on time. */
@@ -403,10 +619,6 @@ export class SoundBoard {
         break;
       case 'bum-far':
         this.sweep(90, 42, t, 0.4, 'sine', 0.1);
-        break;
-      case 'toot':
-        this.sweep(392, 440, t, 0.16, 'triangle', 0.07);
-        this.sweep(523, 587, t + 0.17, 0.24, 'triangle', 0.07);
         break;
       default:
         if (id.startsWith('treasure-') || id === 'reward-fly' || id === 'badge' || id === 'chest') {

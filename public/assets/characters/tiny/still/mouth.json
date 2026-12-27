@@ -1,0 +1,1 @@
+{"textures":[{"image":"mouth-0.webp","format":"RGBA8888","size":{"w":435,"h":520},"scale":1,"frames":[{"filename":"mouth-a","rotated":false,"trimmed":true,"frame":{"x":2,"y":2,"w":431,"h":516},"spriteSourceSize":{"x":51,"y":4,"w":431,"h":516},"sourceSize":{"w":508,"h":520}}]}],"meta":{"app":"tools/art/v3.py","version":"1"}}

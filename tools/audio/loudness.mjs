@@ -15,11 +15,11 @@ export function measure(file) {
 /**
  * Gain `input` to `lufs` (a limiter keeps peaks at `peak` dBTP) and encode it:
  * `mono` folds to one channel; `codec` 'mp3' or 'aac' (.m4a) at `kbps`;
- * `trim` cuts silence at both ends; `maxSeconds` keeps only the start.
+ * `trim` cuts silence at both ends; `maxSeconds` keeps only the start. A given `gain` (dB) is used as it is.
  */
-export function normalize(input, output, { lufs, peak = -3, mono = false, codec = 'mp3', kbps = 128, trim = false, maxSeconds = 0 }) {
+export function normalize(input, output, { lufs, peak = -3, mono = false, codec = 'mp3', kbps = 128, trim = false, maxSeconds = 0, gain: given }) {
   const m = measure(input);
-  const gain = Number.isFinite(m.lufs) && m.lufs > -70 ? lufs - m.lufs : peak - m.peak;
+  const gain = given ?? (Number.isFinite(m.lufs) && m.lufs > -70 ? lufs - m.lufs : peak - m.peak);
   const limit = Math.pow(10, peak / 20).toFixed(4);
   // `trim`: cut silence at both ends (clips start on the beat and download less), with tiny fades.
   const cut = 'silenceremove=start_periods=1:start_threshold=-50dB:start_silence=0.02';

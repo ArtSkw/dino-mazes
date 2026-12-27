@@ -6,7 +6,7 @@
 // Usage: node tools/dev/review-cut.mjs [url] [outDir] [vw] [vh]
 import { chromium } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
-const [url = 'http://localhost:5173/?test&opening=full', out = '/tmp/dino-shots/cut', vwS = '1180', vhS = '820'] = process.argv.slice(2);
+const [url = 'http://localhost:5173/?test&opening=hill', out = '/tmp/dino-shots/cut', vwS = '1180', vhS = '820'] = process.argv.slice(2);
 mkdirSync(out, { recursive: true });
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: Number(vwS), height: Number(vhS) }, deviceScaleFactor: 1 });
@@ -20,7 +20,8 @@ await page.addInitScript(() => {
     if (g?.cameras?.main) {
       const cam = g.cameras.main;
       const dy = cam.shakeEffect?.isRunning ? cam.shakeEffect._offsetY ?? 0 : 0;
-      const vh = g.vh; // CSS px (the canvas may be at 2x)
+      // CSS px: the lower edge of what the camera sees (it is close to the friends during the opening).
+      const vh = cam.scrollY + cam.height / cam.zoom;
       const actors = [...(g.cast ?? []).map((a) => [a.id, a]), ...(g.companion ? [[`companion-${g.companion.id}`, g.companion]] : [])];
       for (const [name, a] of actors) {
         const s = a.sprite;
