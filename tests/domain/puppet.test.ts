@@ -1,5 +1,5 @@
 import { readFileSync, statSync } from 'node:fs';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { generateMaze, nodeNeighbors, profileFor } from '../../src/domain/maze';
 import { TrailEngine } from '../../src/domain/trail';
 import type { CharacterId } from '../../src/domain/types';
@@ -8,7 +8,8 @@ import { chartDuration, LEAD_IN } from '../../src/game/actorTiming';
 import { ASSETS } from '../../src/game/assets';
 import { CharacterTextures } from '../../src/game/characterTextures';
 import { GESTURES, type Spots } from '../../src/game/gestures';
-import { bendPoint, BLINK_GAP, lookAt, Motor, MOVES, oneBlink, press, PUPPETS, REST, sectionAt, watchTrail, type Beat, type Moves, type Pose, type Rig, type Watch } from '../../src/game/puppet';
+import { GREETINGS } from '../../src/game/greetings';
+import { bendPoint, BLINK_GAP, lookAt, Motor, MOVES, oneBlink, press, Puppet, PUPPETS, REST, sectionAt, watchTrail, type Beat, type Moves, type Pose, type Rig, type Watch } from '../../src/game/puppet';
 import type { Layout } from '../../src/platform/layout';
 import { UNUSED_AT_RUNTIME } from '../../vite.config';
 import { centerlinePath } from './helpers';
@@ -18,6 +19,8 @@ interface Sheet {
   textures: Array<{ size: { w: number; h: number }; frames: Array<{ filename: string; spriteSourceSize: { w: number; h: number }; sourceSize: { w: number; h: number } }>; rig: Rig & { decodedBytes: number } }>;
 }
 const sheetOf = (id: string): Sheet['textures'][number] => (JSON.parse(readFileSync(`public/${DIR}/${id}/puppet/puppet.json`, 'utf8')) as Sheet).textures[0]!;
+/** Friends with an arm of their own (arm.ts). */
+const ARMED = new Set(Object.keys(GREETINGS) as CharacterId[]);
 /** Every friend who has a puppet, shipped or waiting. */
 const FRIENDS = Object.keys(MOVES) as CharacterId[];
 /** The furthest a friend goes: everything at once to each side. */
@@ -254,11 +257,11 @@ describe('the blink into a painting', () => {
 });
 
 /** Just enough of a scene for a friend to live in: a clock, the names in the sheets, a sprite and a mesh without pixels. */
-function onStage(id: CharacterId, puppet: boolean) {
+function onStage(id: CharacterId, puppet: boolean, sheet = 'puppet/puppet') {
   (PUPPETS as Set<CharacterId>)[puppet ? 'add' : 'delete'](id);
   const sheets = new Map<string, object>(
     (['idle', 'wave', 'more'] as const).map((group) => {
-      const file = group === 'idle' && puppet ? 'puppet/puppet' : group;
+      const file = group === 'idle' && puppet ? sheet : group;
       const { textures } = JSON.parse(readFileSync(`public/${DIR}/${id}/${file}.json`, 'utf8')) as Sheet;
       const names = new Set(textures.flatMap((t) => t.frames.map((f) => f.filename)));
       const box = { x: 0, y: 0, cutX: 0, cutY: 0, cutWidth: 100, cutHeight: 100, realWidth: 1000 };
@@ -374,17 +377,24 @@ describe.each(Object.values(GESTURES).flat())('the child touches the screen duri
   /** The friend in the middle of her part, `frames` after it began (or just over: her body still swings). */
   const playing = (id: CharacterId, beats: Beat[], frames: number): ReturnType<typeof onStage> => {
     vi.stubGlobal('window', { innerWidth: 1180, innerHeight: 820 });
-    const s = onStage(id, true);
+    const s = onStage(id, true, ARMED.has(id) ? 'arm/arm' : undefined);
     for (let i = 0; i < 20; i++) s.frame();
     expect(s.actor.act(beats)).toBe(true);
     for (let i = 0; i < frames; i++) s.frame();
     return s;
   };
+  /** On the plate; her breath may be starting again (a tenth of a degree, a pixel). */
   const resting = (s: ReturnType<typeof onStage>): boolean => {
     const puppet = s.actor['puppet']!;
-    return puppet.active && puppet.lid === null && Math.abs(s.actor.sprite.scaleY - 0.4) < 1e-9 && Object.values(puppet.motor.pose).every((v) => Math.abs(v) < 1e-9);
+    const { arm, mouth } = puppet.motor;
+    return puppet.active && puppet.lid === null && (!arm || arm.resting) && mouth === 0 && Math.abs(s.actor.sprite.scaleY - 0.4) < 1e-9 && Object.values(puppet.motor.pose).every((v) => Math.abs(v) < 2e-3);
   };
-  afterEach(() => void vi.unstubAllGlobals());
+  // Where the mesh lies does not matter here, only how it moves.
+  beforeEach(() => void vi.spyOn(Puppet.prototype as unknown as { draw: () => void }, 'draw').mockImplementation(() => {}));
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
 
   it('on any frame: over at once, and at rest within 230 ms', () => {
     for (const [id, beats] of parts()) {
@@ -400,28 +410,37 @@ describe.each(Object.values(GESTURES).flat())('the child touches the screen duri
     }
   });
 
-  it('on any frame: a tapped friend waves once, behind one blink, and does not go on with the gesture', () => {
+  it('on any frame: a tapped friend greets once, with at most one blink before it, and does not go on with the gesture', () => {
     for (const [id, beats] of parts()) {
       for (let k = 1; k * FRAME < chartDuration(beats); k++) {
         const s = playing(id, beats, k);
+        const puppet = s.actor['puppet']!;
+        const { arm } = puppet.motor;
         let lids = s.lids();
         let shut = Number(lids);
-        let waves = 0;
-        let painted = false;
+        let greetings = 0;
+        let greeting = false;
+        let fore = arm?.pose.fore ?? 0;
         s.actor.dropAct();
         for (let i = 0; i < 90; i++) {
           // The click comes a moment after the finger.
-          if (i === (k % 9)) s.actor.react('encouragement', true);
+          if (i === k % 9) s.actor.react('encouragement', true);
           s.frame();
           expect(s.actor.acting).toBe(false);
-          const now = !s.actor['puppet']!.active;
-          if (now && !painted) waves++;
-          painted = now;
-          if (waves) continue;
+          // With an arm of her own she never leaves the bending picture, and the arm goes on from where it was.
+          const now = arm ? s.actor['current'] === 'encouragement' : !puppet.active;
+          if (arm) {
+            expect(puppet.active, `${id}, frame ${k}`).toBe(true);
+            expect(Math.abs(arm.pose.fore - fore), `${id}, frame ${k}+${i}`).toBeLessThan(0.45);
+            fore = arm.pose.fore;
+          }
+          if (now && !greeting) greetings++;
+          greeting = now;
+          if (greetings && !arm) continue;
           if (s.lids() && !lids) shut++;
           lids = s.lids();
         }
-        expect(waves, `${id}, frame ${k}`).toBe(1);
+        expect(greetings, `${id}, frame ${k}`).toBe(1);
         expect(shut, `${id}, frame ${k}`).toBeLessThanOrEqual(1);
       }
     }
@@ -434,6 +453,90 @@ describe.each(Object.values(GESTURES).flat())('the child touches the screen duri
       expect(s.actor['puppet']!.motor.act).toBeNull();
       expect(s.actor.busy).toBe(false);
     }
+  });
+});
+
+describe.each([...ARMED])('a friend with an arm of her own: %s', (id) => {
+  const FRAME = 1000 / 60;
+  const stage = (): ReturnType<typeof onStage> => {
+    vi.stubGlobal('window', { innerWidth: 1180, innerHeight: 820 });
+    const s = onStage(id, true, 'arm/arm');
+    for (let i = 0; i < 20; i++) s.frame();
+    return s;
+  };
+  const greet = (s: ReturnType<typeof onStage>): number => {
+    s.actor.react('encouragement', true);
+    let frames = 0;
+    while (s.actor.busy && frames < 600) {
+      s.frame();
+      expect(s.actor['puppet']!.active, `frame ${frames}`).toBe(true);
+      frames++;
+    }
+    return frames * FRAME;
+  };
+  afterEach(() => void vi.unstubAllGlobals());
+
+  it('greets without a painted frame, and the arm comes home', () => {
+    const s = stage();
+    const { arm } = s.actor['puppet']!.motor;
+    s.actor.react('encouragement', true);
+    let up = 0;
+    while (s.actor.busy) {
+      s.frame();
+      up += Number(arm!.raised);
+      expect(s.actor.sprite.frame.name).toBe('idle-00');
+    }
+    expect(up * FRAME).toBeGreaterThan(600);
+    for (let i = 0; i < 40; i++) s.frame();
+    expect(arm!.resting).toBe(true);
+  });
+
+  it('tapped again with the hand up, it stays up and waves on', () => {
+    const s = stage();
+    const once = greet(s);
+    s.actor.react('encouragement', true);
+    for (let i = 0; i < 40; i++) s.frame();
+    const { arm } = s.actor['puppet']!.motor;
+    expect(arm!.raised).toBe(true);
+    let low = false;
+    s.actor.react('encouragement', true);
+    for (let i = 0; i < 30; i++) {
+      s.frame();
+      low ||= !arm!.raised;
+    }
+    expect(low).toBe(false);
+    expect(greet(s)).toBeLessThan(once);
+  });
+
+  it('a cheer in the middle waits until the arm hangs again: the painting starts from the plate', () => {
+    for (let k = 5; k < 90; k += 7) {
+      const s = stage();
+      s.actor.react('encouragement', true);
+      for (let i = 0; i < k; i++) s.frame();
+      const puppet = s.actor['puppet']!;
+      s.actor.react('celebration', true);
+      for (let i = 0; i < 60 && puppet.active; i++) s.frame();
+      expect(puppet.active).toBe(false);
+      expect(puppet.motor.arm!.resting, `frame ${k}`).toBe(true);
+      expect(puppet.motor.mouth, `frame ${k}`).toBe(0);
+    }
+  });
+
+  it('reduced motion: the hand is up, still, then down', () => {
+    const s = stage();
+    s.actor.setReduced(true);
+    s.frame();
+    s.actor.react('encouragement', true);
+    const { arm } = s.actor['puppet']!.motor;
+    const pose = { ...arm!.pose };
+    expect(arm!.raised).toBe(true);
+    for (let i = 0; i < 60; i++) {
+      s.frame();
+      expect(arm!.pose).toEqual(pose);
+    }
+    for (let i = 0; i < 60; i++) s.frame();
+    expect(arm!.resting).toBe(true);
+    expect(s.actor.act([])).toBe(false);
   });
 });
 

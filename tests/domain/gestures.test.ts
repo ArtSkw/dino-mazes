@@ -109,11 +109,17 @@ describe('when a gesture comes: ten minutes on the welcome screen', () => {
     for (let now = WAIT.first; now < TEN_MINUTES; now += 1000) expect(planner.due(now)).toBe(false);
   });
 
-  it("Czupur's own repertoire keeps the same rules", () => {
+  it("Czupur's own repertoire keeps the same rules: two of the three come once a visit, the scratch may return", () => {
+    const rules = GESTURES.rocky!;
     for (const seed of SEEDS) {
-      const p = visit(GESTURES.rocky!, seed);
-      expect(p.length).toBe(GESTURES.rocky!.length);
-      expect(new Set(p.map((g) => g.id)).size).toBe(p.length);
+      const p = visit(rules, seed);
+      for (const r of rules) {
+        const of = p.filter((g) => g.id === r.id);
+        expect(of.length).toBeGreaterThan(0);
+        if (r.once) expect(of.length).toBe(1);
+        of.slice(1).forEach((g, i) => expect(g.start - of[i]!.start).toBeGreaterThanOrEqual(WAIT.again));
+      }
+      p.slice(1).forEach((g, i) => expect(g.id).not.toBe(p[i]!.id));
     }
   });
 });

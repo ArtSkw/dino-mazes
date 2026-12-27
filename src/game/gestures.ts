@@ -12,6 +12,8 @@ import type { Controller } from '../app/controller';
 import type { CharacterId, Point } from '../domain/types';
 import type { CharacterActor } from './actor';
 import { PLATE, type Rand } from './actorTiming';
+import type { ArmAim } from './arm';
+import { tilt, UP } from './greetings';
 import { PUPPET_BLINK, type Act, type Beat, type Look, type Moves } from './puppet';
 
 // ---------------------------------------------------------------------------
@@ -168,8 +170,80 @@ const ready: Gesture = {
   },
 };
 
+const DEG = Math.PI / 180;
+
+/** The hand behind the crest, above the eye. */
+const SCRATCH: ArmAim = { up: 100 * DEG, upper: 1.15, fore: -66 * DEG, lower: 1.6, hand: -6 * DEG, shape: 'scratch', behind: true };
+
+/** C2: something puzzles him. He looks up, leans into his hand and scratches behind the crest. */
+const scratch: Gesture = {
+  id: 'scratch',
+  parts: ({ moves }, hold) => {
+    const m = moves('rocky');
+    const puzzled = { bend: 0.35 * m.reach, rise: 0, eyeX: 0.75 * m.limit.eye, eyeY: -0.9 * m.limit.eye };
+    const into = { ...puzzled, bend: -m.reach, stretch: -0.09 };
+    const stroke = (i: number): Beat => ({
+      frame: PLATE,
+      ms: i === 5 ? 170 : 115,
+      arm: { ...SCRATCH, hand: (i % 2 ? -13 : 3) * DEG, lower: i % 2 ? 1.66 : 1.55 },
+      act: { ...into, bend: (i % 2 ? -0.82 : -1) * m.reach },
+      bob: 0.012,
+    });
+    return {
+      rocky: [
+        { frame: PLATE, ms: hold(320), act: puzzled },
+        { frame: PLATE, ms: 90, arm: { up: 40 * DEG, upper: 0.9, fore: 0, shape: 'scratch' }, act: { ...puzzled, bend: -0.3 * m.reach } },
+        { frame: PLATE, ms: 330, arm: SCRATCH, act: into },
+        ...[0, 1, 2, 3, 4, 5].map(stroke),
+        // Out from behind the head, then down.
+        { frame: PLATE, ms: 130, arm: { ...UP, shape: 'scratch', behind: true, fore: -84 * DEG }, act: { ...AHEAD, bend: 0.6 * m.reach } },
+        ...blink(AHEAD).map((b, i) => (i ? b : { ...b, arm: null })),
+        { frame: PLATE, ms: 420, act: null },
+      ],
+    };
+  },
+};
+
+/** C3, the fan: he waves to Giganto beside him, like a small boy to his hero. The eye turns to him, and he freezes. */
+const fan: Gesture = {
+  id: 'fan',
+  once: true,
+  parts: ({ head, moves }, hold) => {
+    const m = moves('rocky');
+    const giant = moves('giganto');
+    const at = { ...toward(m, head('rocky'), head('giganto'), 0.8), eyeY: 0 };
+    // His eye rests toward Czupur: it has to be somewhere else first, or nobody sees it arrive.
+    const elsewhere = { ...AHEAD, eyeX: -giant.limit.eye };
+    const seen = { ...AHEAD, eyeX: giant.limit.eye, eyeY: giant.limit.eye * 0.25 };
+    const wave = (i: number): Beat => ({ frame: PLATE, ms: 165, arm: tilt(i % 2 ? -11 : 10), act: { ...at, bend: at.bend * (i % 2 ? 1 : 0.75), stretch: 0.03 } });
+    const still = hold(900);
+    return {
+      rocky: [
+        { frame: PLATE, ms: 500, act: { ...at, bend: at.bend * 0.7 } },
+        { frame: PLATE, ms: 80, arm: { up: UP.up, upper: UP.upper, shape: 'open' }, mouth: 0.5 },
+        { frame: PLATE, ms: 260, arm: UP, act: at, mouth: 1 },
+        ...[0, 1, 2, 3, 4, 5].map(wave),
+        // The eye has arrived: hand down, mouth shut, straight as a candle, eyes to the front.
+        { frame: PLATE, ms: 200, arm: null, mouth: 0, act: { ...AHEAD, stretch: 0.06, wide: 1 } },
+        { frame: PLATE, ms: still + 900 },
+        // It has gone again.
+        { frame: PLATE, ms: 260, act: { ...AHEAD, stretch: -0.03 } },
+        ...blink({ ...AHEAD, stretch: 0 }),
+        { frame: PLATE, ms: 300, act: null },
+      ],
+      giganto: [
+        { frame: PLATE, ms: 1230, act: elsewhere },
+        { frame: PLATE, ms: 600 + still, act: seen },
+        ...blink(seen).map((b) => ({ ...b, ms: b.ms * giant.blink })),
+        { frame: PLATE, ms: 200 },
+        { frame: PLATE, ms: 800, act: AHEAD },
+      ],
+    };
+  },
+};
+
 export const GESTURES: Partial<Record<CharacterId, readonly Gesture[]>> = {
-  rocky: [ready],
+  rocky: [ready, scratch, fan],
 };
 
 // ---------------------------------------------------------------------------
