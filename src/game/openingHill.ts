@@ -142,8 +142,8 @@ export interface Fly {
   turn: number;
   fore: number;
   hind: number;
-  /** It stands on something (then its feet do not move against it). */
-  sits: boolean;
+  /** 1 while it stands on something (then its feet do not move against it), 0 in the air. */
+  weight: number;
   shown: boolean;
 }
 
@@ -151,8 +151,8 @@ export interface Shot {
   view: View;
   poses: Record<CharacterId, Pose>;
   lids: Partial<Record<CharacterId, Eyes>>;
-  /** Giganto's upper lid: 1 shut, 0 open. */
-  lid: number;
+  /** Giganto's upper and lower lid in the close-up: 1 shut, 0 open. */
+  lid: { upper: number; lower: number };
   /** Czupur runs in from the right (px). */
   rocky: number;
   /** How far the tip of the crest gives (rad). */
@@ -193,7 +193,8 @@ export function hillShot(mode: HillMode, s: Stage, t: number): Shot {
   /** From the nose up on his breath, over, and down onto the crest. */
   const arc = (u: number, from: Point, to: Point): Point => {
     const gap = to.x - from.x;
-    const top = Math.min(from.y, to.y) - gap * (tall ? 1.1 : 0.62);
+    // As high as the frame allows.
+    const top = Math.min(from.y, to.y) - Math.min(gap * (tall ? 1.1 : 0.62), ((gap * 2.85 * vh) / vw) * 0.3);
     const p1 = { x: from.x + gap * 0.12, y: top };
     const p2 = { x: to.x - gap * 0.02, y: top + gap * 0.12 };
     const v = 1 - u;
@@ -234,7 +235,10 @@ export function hillShot(mode: HillMode, s: Stage, t: number): Shot {
   const poses = {} as Record<CharacterId, Pose>;
 
   // Giganto: one breath in under the butterfly, one out that lifts it; the head tips after it.
-  const lid = 1 - sine(part(t, b.lidUp, b.lidOpen));
+  // The eye opens nearly all the way and stays soft: he is looking at something small on his own nose.
+  const shut = 1 - sine(part(t, b.lidUp, b.lidOpen));
+  const gentle = 1 - sine(part(t, b.leaves - 280, b.leaves - 40));
+  const lid = { upper: Math.max(shut, 0.2 * gentle), lower: Math.max(shut, 0.55 * sine(part(t, b.lidOpen, b.lidOpen + 420)) * gentle) };
   const inhale = first ? bump(t, 900, 2000, b.breath, b.breath + 1150) + 0.75 * bump(t, 4700, 5700, 6300, 7500) : bump(t, -600, 480, b.breath, b.breath + 900);
   const tip = first ? bump(t, 3100, 3880, 5000, 6600) : bump(t, 0, 520, 1000, 1900);
   const his = look('giganto', 150, { x: 605, y: 330 });
@@ -269,8 +273,8 @@ export function hillShot(mode: HillMode, s: Stage, t: number): Shot {
     poses[id].eyeY *= home;
   }
   const lids: Shot['lids'] = {};
-  if (lid > 0.66) lids.giganto = 'idle-04';
-  else if (lid > 0.12) lids.giganto = 'idle-05';
+  if (shut > 0.66) lids.giganto = 'idle-04';
+  else if (shut > 0.12) lids.giganto = 'idle-05';
 
   // --- The camera: a point it keeps in the frame, where in the frame, and how wide it sees.
   const dx = crest.x - nose.x;
@@ -278,7 +282,9 @@ export function hillShot(mode: HillMode, s: Stage, t: number): Shot {
     ? {
         at: [[b.leaves - 200, 0], [4560, 1]],
         x: [[0, 0.55], [880, 0.53], [2030, 0.68], [2950, 0.66], [3600, 0.66], [4560, 0.77], [b.crest, 0.55], [b.off, 0.55], [7190, crest.x / vw]],
-        y: [[0, 1.3], [640, 0.765], [900, 0.73], [2030, 0.57], [2950, 0.48], [3600, 0.48], [4560, 0.35], [b.crest, 0.31], [b.off, 0.31], [7190, crest.y / vh]],
+        y: tall
+          ? [[0, 1.25], [640, 0.7], [900, 0.675], [1500, 0.62], [2030, 0.53], [2950, 0.47], [3600, 0.47], [4560, 0.44], [b.crest, 0.42], [b.off, 0.42], [7190, crest.y / vh]]
+          : [[0, 1.3], [640, 0.765], [900, 0.73], [2030, 0.57], [2950, 0.48], [3600, 0.48], [4560, 0.35], [b.crest, 0.31], [b.off, 0.31], [7190, crest.y / vh]],
         wide: [[0, 440 * g], [880, 405 * g], [2030, 620 * g], [2950, 990 * g], [3600, 1010 * g], [4560, dx * 2.85], [b.crest, dx * 2.7], [b.off, dx * 2.72], [7190, vw]],
       }
     : {
@@ -291,8 +297,10 @@ export function hillShot(mode: HillMode, s: Stage, t: number): Shot {
   const focus = { x: mix(nose.x, crest.x, m), y: mix(nose.y, crest.y, m) };
   const zoom = vw / Math.exp(track(c.wide.map(([k, v]) => [k, Math.log(v)] as const), t));
   const view: View = { x: focus.x - (track(c.x, t) * vw) / zoom, y: focus.y - (track(c.y, t) * vh) / zoom, zoom };
-  // The friends are painted down to the waist: the frame never goes below the edge they stand on.
-  view.y = Math.min(view.y, vh - vh / zoom);
+  // The friends are painted down to the waist: the edge they stand on stays below the frame, or, on
+  // an upright screen, behind the big leaves at its foot.
+  const floor = tall ? mix(1, 0.8, part(zoom, 1, 2.4)) : 1;
+  view.y = Math.min(view.y, vh - (vh / zoom) * floor);
 
   // --- The butterfly.
   const size = (g * 138) / 815;
@@ -314,7 +322,7 @@ export function hillShot(mode: HillMode, s: Stage, t: number): Shot {
     const k = soft(part(u, 0.35, 1));
     const free = { x: view.x + (sx * vw) / zoom, y: view.y + (sy * vh) / zoom };
     const open = 0.25 + 1.15 * beat(5.2) * (1 - 0.5 * soft(part(u, 0.7, 1)));
-    fly = { x: mix(free.x, noseNow.x, k), y: mix(free.y, noseNow.y, k), size: size * mix(1.25, 1, soft(u)), turn: 16 * DEG * (1 - soft(part(u, 0.55, 1))), fore: open, hind: open, sits: false, shown: t > 60 };
+    fly = { x: mix(free.x, noseNow.x, k), y: mix(free.y, noseNow.y, k), size: size * mix(1.25, 1, soft(u)), turn: 16 * DEG * (1 - soft(part(u, 0.55, 1))), fore: open, hind: open, weight: part(t, b.lands - 90, b.lands), shown: t > 60 };
   } else if (t < b.leaves) {
     // The wings fold, one pair a moment after the other, and then breathe.
     const since = t - b.lands;
@@ -322,7 +330,7 @@ export function hillShot(mode: HillMode, s: Stage, t: number): Shot {
     const idle = 0.2 * sine((since % 1900) / 950) * part(since, 500, 900) * (1 - part(t, b.leaves - 260, b.leaves - 60));
     // His breath reaches it: the wings open a little before the feet let go.
     const ready = 0.55 * soft(part(t, b.leaves - 220, b.leaves));
-    fly = { ...noseNow, size: first ? size : size * FAR, turn: poses.giganto.head, fore: Math.abs(fold(0)) + idle + ready, hind: Math.abs(fold(110)) + 0.8 * idle + 0.8 * ready, sits: true, shown: true };
+    fly = { ...noseNow, size: first ? size : size * FAR, turn: poses.giganto.head, fore: Math.abs(fold(0)) + idle + ready, hind: Math.abs(fold(110)) + 0.8 * idle + 0.8 * ready, weight: 1, shown: true };
   } else if (t < b.crest) {
     const u = along(t);
     const f = flight(t);
@@ -334,41 +342,45 @@ export function hillShot(mode: HillMode, s: Stage, t: number): Shot {
     fly = {
       x: p.x + 5 * g * Math.sin(f * 17) * alive, y: p.y - 14 * g * stroke * alive,
       size: size * (first ? mix(1, FAR, soft(f)) : FAR), turn: (24 * bump(f, 0.02, 0.3, 0.62, 1) - 5 * bump(f, 0.6, 0.8, 0.86, 1)) * DEG,
-      fore: mix(0.95, stroke, folded), hind: mix(0.95, stroke * 0.92, folded), sits: false, shown: true,
+      fore: mix(0.95, stroke, folded), hind: mix(0.95, stroke * 0.92, folded), weight: Math.max(1 - part(t, b.leaves, b.leaves + 110), part(t, b.crest - 90, b.crest)), shown: true,
     };
   } else if (t < b.off) {
     const since = t - b.crest;
     const fold = (late: number): number => 0.95 * (1 - spring(Math.max(0, since - late) / 1000, 0.7, 2.4));
     const ready = 0.5 * soft(part(t, b.off - 120, b.off));
-    fly = { ...crestNow, size: size * FAR, turn: poses.rocky.head + crestGives, fore: Math.abs(fold(0)) + ready, hind: Math.abs(fold(90)) + 0.8 * ready, sits: true, shown: true };
+    fly = { ...crestNow, size: size * FAR, turn: poses.rocky.head + crestGives, fore: Math.abs(fold(0)) + ready, hind: Math.abs(fold(90)) + 0.8 * ready, weight: 1, shown: true };
   } else {
     const p = out(t, crestNow);
     const open = 0.25 + 1.15 * beat(4.6);
-    fly = { ...p, size: size * mix(FAR, first ? 2.1 : 1.3, part(t, b.off, b.end)), turn: 14 * DEG * soft(part(t, b.off, b.off + 200)), fore: open, hind: open * 0.92, sits: false, shown: first ? t < b.off + 620 : t < b.end - 60 };
+    fly = { ...p, size: size * mix(FAR, first ? 2.1 : 1.3, part(t, b.off, b.end)), turn: 14 * DEG * soft(part(t, b.off, b.off + 200)), fore: open, hind: open * 0.92, weight: 1 - part(t, b.off, b.off + 90), shown: first ? t < b.off + 620 : t < b.end - 60 };
   }
 
   // --- The leaves in front, and the big ones that pass while the jungle turns into the sand.
   const high = Math.max(vh / (1 - 2 * (ASSETS.entry.overscan / ASSETS.entry.canvas[1])), vw * 0.63);
   const across = (high * ASSETS.entry.canvas[0]) / ASSETS.entry.canvas[1];
   const pass = first ? sine(part(t, b.wipe, b.clear)) : 1;
-  const seam = first ? mix(vw + across * 0.22, -across * 1.15, pass) : -across * 1.15;
+  const seam = first ? mix(vw + across * 0.5, -across * 1.15, pass) : -across * 1.15;
   const leaves = [-1, 1].flatMap((side) =>
     LAYERS.map((name, i): LeafPose => {
       const front = i > 1;
       const sway = Math.sin(t / 900 + i * 1.7 + side) * (front ? 1 : 0.4) * part(t, 0, 700);
       const o: Keys = !first
-        ? [[0, 0.06], [480, front ? 0.42 : 0.7], [1150, 1.2]]
+        ? [[0, 0], [480, front ? 0.42 : 0.7], [1150, 1.2]]
         : front
-          ? [[0, 0], [name === 'front-top' ? 760 : 900, name === 'front-top' ? 0.2 : 0.24], [2030, 0.36], [3600, 0.4], [4560, 0.27], [b.off, 0.22]]
+          ? [[0, 0], [name === 'front-top' ? 760 : 900, name === 'front-top' ? 0.2 : 0.24], [2030, 0.36], [3600, 0.4], [4560, side < 0 ? 0.3 : 0.42], [b.crest, side < 0 ? 0.3 : 0.56], [b.off, side < 0 ? 0.28 : 0.5]]
           : [[0, 0], [140, 0.02], [900, 1.2]];
-      const pose = { x: side * track(o, t) * across, y: 0, r: side * -track(o, t) * 6 + sway * 0.5 };
+      // On an upright screen each side is wider than the screen: there it is led by where its inner edge falls.
+      const low = name === 'front-bottom';
+      const edge = across - vw * (low ? 1.12 : 0.44 - 0.3 * track(o, t));
+      const aside = tall && front && first ? edge * sine(part(t, 0, 760)) : track(o, t) * across;
+      const pose = { x: side * aside, y: 0, r: side * -track(o, t) * 6 + sway * 0.5 };
       if (name === 'front-top') pose.y = -0.05 * track(o, t) * high;
-      if (name === 'front-bottom') pose.y = 0.12 * track(o, t) * high;
+      if (low) pose.y = (tall ? track([[0, 0], [760, 0.07], [2400, 0.1], [4300, 0.185]], t) : 0.12 * track(o, t)) * high;
       if (!first || t < b.wipe) return pose;
       const gather = sine(part(t, b.wipe, b.wipe + 330));
       if (side > 0) return { x: mix(pose.x, 0, front ? 1 : gather) + (seam - vw), y: mix(pose.y, 0, gather), r: mix(pose.r, 0, gather) };
       // The left curtain leaves to the left, then follows the right one across.
-      const gone = sine(part(t, b.wipe, b.wipe + 190));
+      const gone = sine(part(t, b.wipe, b.wipe + (tall && low ? 300 : 190)));
       if (seam > vw * 0.98) return { ...pose, x: mix(pose.x, -across * 1.2, gone) };
       return { x: seam - 2, y: 0, r: 0 };
     }),
@@ -393,15 +405,35 @@ function crestPoint(s: Stand, p: Pose, give: number): Point {
 // The player
 
 const SHEET = 'intro-hill';
+const CLOSE = 'intro-hill-close';
 const CANOPY = 'intro-canopy';
+/** Over the welcome screen's backdrop, behind everybody. */
+const CANOPY_DEPTH = 0.5;
 /** The far wings are in the shade of the near ones. */
 const SHADE = 0xb98a62;
 
 /** Queue the opening's own pictures in the boot preload. */
 export function preloadHill(scene: Phaser.Scene, mode: HillMode): void {
-  const json = 'assets/intro/hill.json';
-  scene.load.multiatlas(SHEET, assetUrl(json), assetUrl(json.slice(0, json.lastIndexOf('/') + 1)));
-  if (mode === 'hill') scene.load.image(CANOPY, assetUrl(ASSETS.entry.backing.image));
+  const sheet = (key: string, name: string): void => void scene.load.multiatlas(key, assetUrl(`assets/intro/${name}.json`), assetUrl('assets/intro/'));
+  sheet(SHEET, 'hill');
+  if (mode !== 'hill') return;
+  // A small screen cannot show the finest painting: half of it is a quarter of the memory.
+  const px = window.innerWidth * Math.min(2, window.devicePixelRatio || 1);
+  sheet(CLOSE, px < 1100 ? 'hill-close-s' : 'hill-close');
+  scene.load.image(CANOPY, assetUrl(ASSETS.entry.backing.image));
+  scene.events.once(Phaser.Scenes.Events.CREATE, () => hangCanopy(scene));
+}
+
+/**
+ * The clearing behind the closed leaves is drawn by the game from the moment it can be: the page's
+ * own copy of the same picture (ui.ts) is let go before the first tap, not held twice.
+ */
+function hangCanopy(scene: Phaser.Scene): void {
+  const far = scene.add.image(0, 0, CANOPY).setName(CANOPY).setDepth(CANOPY_DEPTH);
+  const fit = (): void => void far.setPosition(window.innerWidth / 2, window.innerHeight / 2).setScale(Math.max(window.innerWidth / far.width, window.innerHeight / far.height));
+  scene.scale.on(Phaser.Scale.Events.RESIZE, fit);
+  far.once(Phaser.GameObjects.Events.DESTROY, () => scene.scale.off(Phaser.Scale.Events.RESIZE, fit));
+  fit();
 }
 
 interface FlyRig {
@@ -414,6 +446,8 @@ interface FlyRig {
 /** The painted butterfly in pieces: one body, and each wing turned about the line of its back. */
 class Butterfly {
   readonly body: Phaser.GameObjects.Container;
+  /** Its weight on what it stands on. */
+  readonly shade: Phaser.GameObjects.Image;
   private readonly wings: Array<{ hinge: Phaser.GameObjects.Container; near: boolean; pair: 'fore' | 'hind' }> = [];
 
   constructor(scene: Phaser.Scene, depth: number) {
@@ -421,6 +455,7 @@ class Butterfly {
     const [cw, ch] = rig.canvas;
     const [rx, ry] = rig.root;
     const [fx, fy] = rig.feet;
+    this.shade = scene.add.image(0, 0, 'spark').setTint(0x26330a).setDepth(depth - 0.1);
     this.body = scene.add.container(0, 0).setDepth(depth);
     const wing = (pair: 'fore' | 'hind', near: boolean): void => {
       const img = scene.add.image(0, 0, SHEET, `fly/${pair}`).setOrigin(rx / cw, ry / ch).setAngle(-rig.back);
@@ -438,12 +473,146 @@ class Butterfly {
 
   pose(f: Fly): void {
     this.body.setVisible(f.shown).setPosition(f.x, f.y).setScale(f.size).setRotation(f.turn);
+    const wide = 300 * f.size;
+    this.shade.setVisible(f.shown && f.weight > 0).setAlpha(0.5 * f.weight).setPosition(f.x, f.y + wide * 0.05).setRotation(f.turn).setDisplaySize(wide, wide * 0.22);
     for (const { hinge, near, pair } of this.wings) {
       const open = f[pair];
       // Seen a little from above: the far wing stays tall as they open, the near one comes at us.
       hinge.setScale(1, Math.cos(open) + (near ? -0.3 : 0.3) * Math.sin(open)).setVisible(near || open > 0.03);
     }
   }
+}
+
+interface CloseRig {
+  boxes: Record<string, [number, number, number, number]>;
+  iris: [number, number];
+  crease: Array<[number, number]>;
+  upper: Array<[number, number]>;
+  lower: Array<[number, number]>;
+}
+
+/** The parts of the head, in the order they are drawn: what is seen through the opening of the eye comes first. */
+const HEAD = ['white', 'iris', 'back', 'spike', 'jaw', 'brow', 'ridge'] as const;
+/** The finer painting gives way to the plate as the camera leaves with the butterfly (ms after it lets go). */
+const CLOSE_OUT = [60, 460] as const;
+
+/**
+ * Giganto's head painted finer (tools/art/hill.py), laid over his plate while the camera is close.
+ * It bends with the plate and is the same drawing, so it comes and goes unseen. Its eye opens the
+ * way an eye does: the shut lid is parted along its crease, the upper half folds up to the brow.
+ */
+class CloseUp {
+  private readonly scene: Phaser.Scene;
+  private readonly rig: Rig;
+  private readonly close: CloseRig;
+  private readonly head: Phaser.GameObjects.Mesh2D;
+  private readonly lid: Phaser.GameObjects.Mesh2D;
+  /** Where each vertex rests (px of the plate's canvas), in the order of the mesh. */
+  private readonly at: Array<{ x: number; y: number; iris: boolean }> = [];
+  private readonly lidAt: Array<{ x: number; y: number; k: number; upper: boolean }> = [];
+
+  constructor(scene: Phaser.Scene, rig: Rig, depth: number) {
+    this.scene = scene;
+    this.rig = rig;
+    const tex = scene.textures.get(CLOSE);
+    this.close = (tex.customData as { close: CloseRig }).close;
+    const source = tex.source[0] as Phaser.Textures.TextureSource;
+    /** The painted part of a piece: its rect on the canvas, and the texture under any point of it. */
+    const piece = (name: string): { rect: [number, number, number, number]; uv: (x: number, y: number) => [number, number] } => {
+      const f = tex.get(name);
+      const [x0, y0, x1, y1] = this.close.boxes[name] as [number, number, number, number];
+      const kx = f.realWidth / (x1 - x0);
+      const ky = f.realHeight / (y1 - y0);
+      return {
+        rect: [x0 + f.x / kx, y0 + f.y / ky, x0 + (f.x + f.cutWidth) / kx, y0 + (f.y + f.cutHeight) / ky],
+        uv: (x, y) => [(f.cutX + (x - x0) * kx - f.x) / source.width, 1 - (f.cutY + (y - y0) * ky - f.y) / source.height],
+      };
+    };
+    const mesh = (vertices: number[], grids: Array<[first: number, cols: number, rows: number]>): Phaser.GameObjects.Mesh2D => {
+      const indices: number[] = [];
+      for (const [first, cols, rows] of grids)
+        for (let r = 0; r + 1 < rows; r++)
+          for (let c = 0; c + 1 < cols; c++) {
+            const i = first + r * cols + c;
+            indices.push(i, i + 1, i + cols, 0, i + 1, i + cols, i + cols + 1, 0);
+          }
+      const m = scene.add.mesh2d(0, 0, CLOSE, vertices, indices).setDepth(depth);
+      m.indicesOrdered = indices;
+      m.useOrderedIndices = true;
+      return m;
+    };
+
+    const v: number[] = [];
+    const grids: Array<[number, number, number]> = [];
+    for (const name of HEAD) {
+      const { rect: [x0, y0, x1, y1], uv } = piece(name);
+      const n = name === 'white' || name === 'iris' ? 2 : 7;
+      grids.push([this.at.length, n, n]);
+      for (let r = 0; r < n; r++)
+        for (let c = 0; c < n; c++) {
+          const x = mix(x0, x1, c / (n - 1));
+          const y = mix(y0, y1, r / (n - 1));
+          this.at.push({ x, y, iris: name === 'iris' });
+          v.push(0, 0, ...uv(x, y));
+        }
+    }
+    this.head = mesh(v, grids);
+
+    const lid = piece('lid');
+    const [x0, y0, x1, y1] = lid.rect;
+    const lv: number[] = [];
+    const lids: Array<[number, number, number]> = [];
+    const cols = 31;
+    const rows = 4;
+    for (const upper of [true, false]) {
+      lids.push([this.lidAt.length, cols, rows]);
+      for (let r = 0; r < rows; r++)
+        for (let c = 0; c < cols; c++) {
+          const x = mix(x0, x1, c / (cols - 1));
+          // 0 at the lid's root, 1 at its edge.
+          const k = upper ? r / (rows - 1) : 1 - r / (rows - 1);
+          const y = mix(upper ? y0 : y1, along(this.close.crease, x), k);
+          this.lidAt.push({ x, y, k, upper });
+          lv.push(0, 0, ...lid.uv(x, y));
+        }
+    }
+    this.lid = mesh(lv, lids);
+  }
+
+  /** `box`: where the plate's canvas is on the screen. */
+  pose(box: Rect, p: Pose, upper: number, lower: number, alpha: number): void {
+    const [cw, ch] = this.rig.canvas;
+    const eye = this.rig.eyes.l.width;
+    const put = (m: Phaser.GameObjects.Mesh2D, i: number, x: number, y: number): void => {
+      const b = bendPoint(this.rig, p, x, y);
+      m.vertices[i * 4] = b.x;
+      m.vertices[i * 4 + 1] = b.y;
+    };
+    this.at.forEach((a, i) => {
+      if (!a.iris) return put(this.head, i, a.x, a.y);
+      const [cx, cy] = this.close.iris;
+      put(this.head, i, cx + (a.x - cx) * (1 + p.iris) + p.eyeX * eye, cy + (a.y - cy) * (1 + p.iris) + p.eyeY * eye);
+    });
+    this.lidAt.forEach((a, i) => {
+      const crease = along(this.close.crease, a.x);
+      const open = along(a.upper ? this.close.upper : this.close.lower, a.x);
+      put(this.lid, i, a.x, a.y + (open - crease) * (1 - (a.upper ? upper : lower)) * a.k * a.k);
+    });
+    // Almost open, the lid gives way to the open eye's own painted folds.
+    const shown = sine(part(Math.max(upper, lower), 0, 0.12));
+    for (const [m, a] of [[this.head, alpha], [this.lid, alpha * shown]] as const) m.setPosition(box.x, box.y).setScale(box.w / cw, box.h / ch).setAlpha(a).setVisible(a > 0);
+  }
+
+  destroy(): void {
+    this.head.destroy();
+    this.lid.destroy();
+    this.scene.textures.remove(CLOSE);
+  }
+}
+
+/** A line's height at `x`. */
+function along(line: ReadonlyArray<[number, number]>, x: number): number {
+  return track(line, x);
 }
 
 /** The inside of a friend's puppet the opening needs (actor.ts keeps it to itself). */
@@ -464,6 +633,7 @@ export class HillOpening {
   private objects: Phaser.GameObjects.GameObject[] = [];
   private fly: Butterfly | null = null;
   private canopy: Phaser.GameObjects.Image | null = null;
+  private close: CloseUp | null = null;
   private shot: Shot;
   private t = 0;
   private played = 0;
@@ -529,11 +699,10 @@ export class HillOpening {
     const scene = this.scene;
     for (const a of this.host.cast()) this.borrow(a);
     this.fly = new Butterfly(scene, this.host.depth.shafts);
-    this.objects.push(this.fly.body);
-    if (this.mode === 'hill' && scene.textures.exists(CANOPY)) {
-      this.canopy = scene.add.image(0, 0, CANOPY).setDepth(this.host.backdrop().depth + 0.5);
-      this.objects.push(this.canopy);
-    }
+    this.objects.push(this.fly.shade, this.fly.body);
+    if (this.mode === 'hill' && scene.textures.exists(CLOSE)) this.close = new CloseUp(scene, this.stage.cast.giganto.rig, this.host.depth.popup + 1.5);
+    this.canopy = scene.children.getByName(CANOPY) as Phaser.GameObjects.Image | null;
+    if (this.canopy) this.objects.push(this.canopy);
     scene.events.on(Phaser.Scenes.Events.UPDATE, this.before);
     // After the friends have been drawn (their listeners came first).
     scene.events.on(Phaser.Scenes.Events.POST_UPDATE, this.after);
@@ -594,7 +763,17 @@ export class HillOpening {
     if (this.finished) return;
     this.bendCrest();
     this.fly?.pose(this.shot.fly);
+    if (!this.close) return;
+    const out = this.t - BEATS.hill.leaves;
+    this.close.pose(this.stage.cast.giganto.box, this.shot.poses.giganto, this.shot.lid.upper, this.shot.lid.lower, 1 - sine(part(out, ...CLOSE_OUT)));
+    // The camera never comes back this close: the picture has done its work.
+    if (out > CLOSE_OUT[1]) this.letGo();
   };
+
+  private letGo(): void {
+    this.close?.destroy();
+    this.close = null;
+  }
 
   /** The tip of the crest gives way: the top row of Czupur's mesh, above his eyes. */
   private bendCrest(): void {
@@ -635,9 +814,10 @@ export class HillOpening {
     const rocky = this.host.cast().find((a) => a.id === 'rocky');
     const slot = this.host.castSlots()[this.host.cast().findIndex((a) => a.id === 'rocky')];
     if (rocky && slot) rocky.sprite.setX(slot.x);
+    this.letGo();
     for (const o of this.objects) o.destroy();
     this.objects = [];
-    for (const key of [SHEET, CANOPY]) if (scene.textures.exists(key)) scene.textures.remove(key);
+    for (const key of [SHEET, CANOPY, CLOSE]) if (scene.textures.exists(key)) scene.textures.remove(key);
     this.host.leaves(null);
     this.host.step('finish', 0);
     this.host.done();

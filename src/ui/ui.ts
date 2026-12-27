@@ -1083,7 +1083,9 @@ export class Ui implements UiBridge {
       if (img && !img.src) img.src = assetUrl(l.image);
     });
     const url = new URL(assetUrl(E.backing.image), document.baseURI).href;
-    this.curtains.querySelector<HTMLElement>('.curtain-backing')?.style.setProperty('background-image', `url("${url}")`);
+    const behind = this.curtains.querySelector<HTMLElement>('.curtain-backing');
+    behind?.style.setProperty('background-image', `url("${url}")`);
+    behind?.style.removeProperty('display');
     const backing = new Image();
     backing.src = url;
     this.curtainsReady = Promise.all([...imgs, backing].map((img) => img.decode().catch(() => undefined))).then(() => undefined);
@@ -1415,6 +1417,8 @@ export class Ui implements UiBridge {
     this.spinners[1]?.setActive(!this.curtains.hidden && !s.opening && !s.awaitingTap && (!s.travel || this.curtains.classList.contains('slow')));
     show(this.startBtn, (s.awaitingTap || this.startBtn.classList.contains('letting-go')) && !s.loadError);
     this.curtains.classList.toggle('waiting', s.awaitingTap);
+    // From here on the game draws the clearing itself (openingHill.ts); the page's copy is let go.
+    if (s.awaitingTap && s.openingPlan === 'hill') this.curtains.querySelector<HTMLElement>('.curtain-backing')?.style.setProperty('display', 'none');
     show(this.loadError, s.loadError);
     show(this.loadingText, !s.loadError);
     show(this.openingSkip, !!s.opening);
