@@ -19,6 +19,7 @@ import { footprint, paintBoard, type ArtImage, type BoardImages, type PaintedBoa
 import { atlasKey, CharacterTextures, cornerGroupOf, type AtlasRef } from './characterTextures';
 import { pinnedPopUp, popUp, spring } from './motion';
 import { PartRig, RIG_ATLAS_KEY, RigFollowers } from './rig';
+import { corners, thin } from './ribbon';
 import { HOPPERS, STAR_FLARE, TURNERS } from './rigMotion';
 import { canopyShower, confettiBurst } from './confetti';
 import { Visitors } from './visitors';
@@ -27,7 +28,7 @@ import { CLOSE, HillOpening, preloadHill, type LeafPose } from './openingHill';
 import { Gestures } from './gestures';
 import { leavesBeside, stir } from './greetings';
 import type { WorldLife } from './worldLife';
-import { importKit, loadImage, type WorldKit } from './worldKit';
+import { addPicture, importKit, loadImage, type WorldKit } from './worldKit';
 import type { PassageArt, PassageScene } from './giantPassage';
 import { WORLDS, type ArtRole, type World } from './worlds';
 
@@ -82,6 +83,9 @@ interface TrailerArt {
 }
 const TRAILER = (): TrailerArt => (ASSETS as unknown as { trailer?: TrailerArt }).trailer ?? {};
 const HD_BACKDROP = (): { image: string } | undefined => (ASSETS.backgrounds as unknown as { jungleHd?: { image: string } }).jungleHd;
+
+/** The closing leaves hide the whole screen this far into their way (measured: two thirds); what is behind them may change from here on. */
+const COVERED = 0.76;
 
 /** The jungle's pictures are on the GPU from boot, under the keys its rigs and the welcome cast know. */
 const JUNGLE_KEYS: Partial<Record<ArtRole, string>> = {
@@ -239,10 +243,10 @@ export class GameScene extends Phaser.Scene {
   }
 
   create(): void {
-    this.textures.addCanvas('spark', sparkTexture());
-    this.textures.addCanvas('star', starTexture());
-    this.textures.addCanvas('ring', ringTexture());
-    this.textures.addCanvas('hand', handTexture());
+    addPicture(this.textures, 'spark', sparkTexture());
+    addPicture(this.textures, 'star', starTexture());
+    addPicture(this.textures, 'ring', ringTexture());
+    addPicture(this.textures, 'hand', handTexture());
     if (this.textures.exists('ground')) {
       this.ground = this.textures.get('ground').getSourceImage() as ArtImage;
       this.textures.remove('ground');
@@ -276,8 +280,8 @@ export class GameScene extends Phaser.Scene {
 
     this.cameras.main.setOrigin(0, 0);
     this.handleResize(true);
-    this.textures.addCanvas('paw', pawTexture(footprint));
-    this.textures.addCanvas('grain', grainTexture());
+    addPicture(this.textures, 'paw', pawTexture(footprint));
+    addPicture(this.textures, 'grain', grainTexture());
     this.sand = this.add.particles(0, 0, 'grain', {
       speed: { min: 14, max: 46 },
       angle: { min: 200, max: 340 },
@@ -611,7 +615,7 @@ export class GameScene extends Phaser.Scene {
       this.ctrl.sfx('curtains', t.giant ? 1 : 0.6);
       const slow = later(1500, () => this.ui.travelCurtains('wait', 0));
       // A film that is late is left out. Behind the shut leaves painting the board may take a frame or three.
-      const [art, passage] = await Promise.all([pictures, film && Promise.race([film, wait(shut + 120)]), wait(shut + 30)]);
+      const [art, passage] = await Promise.all([pictures, film && Promise.race([film, wait(shut + 120)]), wait(this.reduced ? shut + 30 : shut * COVERED)]);
       window.clearTimeout(slow);
       // From here on only the film itself holds its pictures, and one that is not played none.
       this.kit?.releasePassages();
@@ -623,7 +627,7 @@ export class GameScene extends Phaser.Scene {
         console.error(err);
       }
       const there = this.world.id === t.to;
-      if (passage && there && this.kit && this.roll(this.kit, passage, gap)) return;
+      if (passage && there && this.kit && this.roll(this.kit, passage, gap, closing + shut + 40)) return;
       // Whoever comes on stage waits until the view is open.
       const paintedAt = performance.now();
       this.stageFreeAt = this.time.now + open + part;
@@ -651,9 +655,10 @@ export class GameScene extends Phaser.Scene {
    * covers the picture and opens on the place itself, which is empty for a moment: `holdStage`. A tap
    * brings that at once, a turned screen the place. The GPU holds one of them at a time: Giganto's
    * own sheets go before his film comes, and the next friend's wait until its pictures are gone.
+   * The leaves have come to rest at `shutAt` (performance.now): never parted before.
    * False: it could not be put up, and the short door is as good as ever.
    */
-  private roll(kit: WorldKit, art: PassageArt, gap: number): boolean {
+  private roll(kit: WorldKit, art: PassageArt, gap: number, shutAt: number): boolean {
     const still = this.reduced;
     const part = still ? 200 : 620;
     // The corner buttons are away while he walks: nothing is asked of the child.
@@ -713,7 +718,7 @@ export class GameScene extends Phaser.Scene {
       if (this.film !== film) return;
       film.start();
       this.skipHold = () => film.skip();
-    }, 60));
+    }, Math.max(34, shutAt - performance.now())));
     return true;
   }
 
@@ -763,7 +768,7 @@ export class GameScene extends Phaser.Scene {
     this.world = world;
     this.worldArt = world.id === 'jungle' ? null : art;
     // Before the new ones: the same world with more of its pictures keeps their names.
-    const gone = old.id === 'jungle' ? [...Object.values(JUNGLE_KEYS), 'bg-jungle-hd'] : this.textures.getTextureKeys().filter((k) => k.startsWith(`w-${old.id}-`));
+    const gone = old.id === 'jungle' ? [...this.textures.getTextureKeys().filter((k) => Object.values(JUNGLE_KEYS).some((j) => k.startsWith(`${j}-`))), ...Object.values(JUNGLE_KEYS), 'bg-jungle-hd'] : this.textures.getTextureKeys().filter((k) => k.startsWith(`w-${old.id}-`));
     for (const key of gone) if (this.textures.exists(key)) this.textures.remove(key);
     const drawn: ArtRole[] = ['backdrop', 'fern', 'monstera', 'banana'];
     // Only what the scene draws itself goes to the GPU (the jungle's board pictures are read back from there).
@@ -771,9 +776,8 @@ export class GameScene extends Phaser.Scene {
       const key = this.artKey(role);
       const img = art[role];
       if (this.textures.exists(key)) continue;
-      if (img instanceof HTMLCanvasElement) this.textures.addCanvas(key, img);
-      else if (img) this.textures.addImage(key, img as HTMLImageElement);
-      else if (drawn.includes(role)) this.textures.addCanvas(key, role === 'backdrop' ? flatTexture(world.palette.path) : kit.tuftTexture(world));
+      if (img) addPicture(this.textures, key, img);
+      else if (drawn.includes(role)) addPicture(this.textures, key, role === 'backdrop' ? flatTexture(world.palette.path) : kit.tuftTexture(world));
     }
     this.bg.setTexture(this.artKey('backdrop'));
     this.bg.setScale(Math.max(this.vw / this.bg.width, this.vh / this.bg.height));
@@ -783,7 +787,12 @@ export class GameScene extends Phaser.Scene {
     this.ambient.setWorld(world, this.flierKey(kit, world));
     this.rigs.release();
     this.followAmbient();
-    this.life = world.id === 'jungle' ? null : new kit.WorldLife({
+    this.life = this.liven(kit, world, art);
+  }
+
+  /** What lives in this world, and answers the child's line. */
+  private liven(kit: WorldKit, world: World, art: BoardImages): WorldLife {
+    return new kit.WorldLife({
       scene: this,
       vw: () => this.vw,
       vh: () => this.vh,
@@ -794,7 +803,7 @@ export class GameScene extends Phaser.Scene {
       },
       texture: (role, px) => {
         const key = `${this.artKey(role)}-${kit.stampPx(px)}`;
-        if (!this.textures.exists(key)) this.textures.addCanvas(key, kit.stampPicture(world, art[role], kit.stampPx(px)));
+        if (!this.textures.exists(key)) addPicture(this.textures, key, kit.stampPicture(world, art[role], kit.stampPx(px)));
         return key;
       },
       depth: { wall: D.board + 1, glow: D.trail + 2, air: D.ambient },
@@ -805,7 +814,7 @@ export class GameScene extends Phaser.Scene {
   private flierKey(kit: WorldKit, world: World): string {
     if (!world.life.butterflies.moth) return 'fol-butterfly';
     const key = `w-${world.id}-moth`;
-    if (!this.textures.exists(key)) this.textures.addCanvas(key, kit.mothPicture(this.textures.get('fol-butterfly').getSourceImage() as ArtImage));
+    if (!this.textures.exists(key)) addPicture(this.textures, key, kit.mothPicture(this.textures.get('fol-butterfly').getSourceImage() as ArtImage));
     return key;
   }
 
@@ -856,7 +865,7 @@ export class GameScene extends Phaser.Scene {
     if (!maze || !layout) return;
     const painted = paintBoard(maze, this.world.board, this.boardImages(), layout.transform.pitch, this.dpr);
     const key = `board-${++this.boardSerial}`;
-    this.textures.addCanvas(key, painted.canvas);
+    addPicture(this.textures, key, painted.canvas);
     const prevKey = this.boardKey;
     const alpha = this.board ? this.board.alpha : 0;
     this.board?.destroy();
@@ -865,7 +874,14 @@ export class GameScene extends Phaser.Scene {
     this.boardKey = key;
     this.board.setData('painted', painted);
     this.placeBoard();
-    this.life?.addBoard(this.board, painted, maze);
+    if (this.life) return this.life.addBoard(this.board, painted, maze);
+    // The first maze of a visit: the code of what lives here comes while the quest is read.
+    const { board, world } = this;
+    void this.loadKit().then((kit) => {
+      if (!kit || this.life || this.world !== world || this.board !== board) return;
+      this.life = this.liven(kit, world, this.boardImages());
+      this.life.addBoard(board, painted, maze);
+    });
   }
 
   /** The pictures the board is painted from. */
@@ -1839,7 +1855,7 @@ export class GameScene extends Phaser.Scene {
       out.push(toScreen(layout.transform, p));
       last = p;
     }
-    return out;
+    return thin(out);
   }
 
   private strokeTrail(g: Phaser.GameObjects.Graphics, pts: Point[], width: number, color: number, alpha = 1, joints = true): void {
@@ -1857,23 +1873,12 @@ export class GameScene extends Phaser.Scene {
     for (let i = 1; i < pts.length; i++) g.lineTo((pts[i] as Point).x, (pts[i] as Point).y);
     g.strokePath();
     if (!joints) return;
-    // Round caps at both ends; round joins only where the stroke actually bends
-    // (straight runs need none), which keeps per-frame tessellation small.
-    const first = pts[0] as Point;
-    const last = pts[pts.length - 1] as Point;
-    g.fillCircle(first.x, first.y, r);
-    g.fillCircle(last.x, last.y, r);
-    for (let i = 1; i < pts.length - 1; i++) {
-      const a = pts[i - 1] as Point;
-      const b = pts[i] as Point;
-      const c = pts[i + 1] as Point;
-      const ux = b.x - a.x;
-      const uy = b.y - a.y;
-      const vx = c.x - b.x;
-      const vy = c.y - b.y;
-      const cross = Math.abs(ux * vy - uy * vx);
-      const lens = Math.hypot(ux, uy) * Math.hypot(vx, vy);
-      if (lens > 0 && cross / lens > 0.12) g.fillCircle(b.x, b.y, r);
+    // Round at both ends and on the outside of every bend.
+    for (const p of [pts[0] as Point, pts[pts.length - 1] as Point]) g.fillCircle(p.x, p.y, r);
+    const round = corners(pts, r);
+    for (let i = 0; i < round.length; i += 3) {
+      const [a, b, c] = [round[i] as Point, round[i + 1] as Point, round[i + 2] as Point];
+      g.fillTriangle(a.x, a.y, b.x, b.y, c.x, c.y);
     }
   }
 

@@ -15,13 +15,13 @@ import { beatsFor, cameraFor, eyeTime, FIGURE, framing, groundAt, groundDepth, H
 import { chance, GiantStep } from './giantStep';
 import { along, gaitFor, type Gait, type GiantPose } from './giantWalk';
 import { clamp, GiantWash } from './giantWash';
-import { inTime, loadImage } from './worldKit';
+import { addPicture, inTime, loadImage, unpacked } from './worldKit';
 import type { WorldId } from './worlds';
 
 export interface PassageArt {
   route: Route;
   skin: GiantSkin;
-  images: Record<string, HTMLImageElement>;
+  images: Record<string, HTMLImageElement | ImageBitmap>;
 }
 
 export interface PassageCues {
@@ -63,7 +63,7 @@ export function loadPassage(from: WorldId, to: WorldId): Promise<PassageArt | nu
   const route = routeFor(from, to);
   if (!route) return Promise.resolve(null);
   if (kept?.route !== route) {
-    const images = Promise.all(Object.entries(route.images).map(async ([name, path]) => [name, await loadImage(assetUrl(path))] as const));
+    const images = Promise.all(Object.entries(route.images).map(async ([name, path]) => [name, await loadImage(assetUrl(path)).then((img) => img && unpacked(img, true))] as const));
     const way: Way = {
       route,
       art: Promise.all([loadSkin(), images]).then(([skin, all]) => {
@@ -165,7 +165,7 @@ export class PassageScene extends Phaser.Scene {
     // Before the first of them: whatever fails from here on, none stays on the GPU.
     this.events.once('destroy', () => this.forget([...Object.keys(images), ...Object.keys(DRAWN)]));
     for (const [name, img] of Object.entries(images)) this.keep(name, img);
-    for (const [name, draw] of Object.entries(DRAWN)) this.textures.addCanvas(KEY + name, draw());
+    for (const [name, draw] of Object.entries(DRAWN)) addPicture(this.textures, KEY + name, draw());
     this.gait = gaitFor(rig);
     this.beats = beatsFor(this.gait);
 
@@ -199,8 +199,8 @@ export class PassageScene extends Phaser.Scene {
     this.draw();
   }
 
-  private keep(name: string, img: HTMLImageElement): void {
-    if (!this.textures.exists(KEY + name)) this.textures.addImage(KEY + name, img);
+  private keep(name: string, img: TexImageSource): void {
+    if (!this.textures.exists(KEY + name)) addPicture(this.textures, KEY + name, img);
   }
 
   private forget(names: string[]): void {

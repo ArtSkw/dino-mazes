@@ -1,7 +1,7 @@
 /**
  * What lives in a world (worlds.ts) and what answers the child's line.
  *
- *   on the board   live stamps (lily pads, buds, loose stones), fish shadows
+ *   on the board   live stamps (lily pads, buds, loose stones), sprigs over the path, fish shadows
  *                  that keep to the water, rings that run into it, lizards on
  *                  the rim. They belong to one painted board: they grow, dim and
  *                  leave with it.
@@ -16,10 +16,11 @@ import { CORRIDOR_RADIUS, FRAME_MARGIN, nodePos } from '../domain/maze';
 import { distToSegment } from '../domain/geometry';
 import type { Maze, Point } from '../domain/types';
 import type { Layout, Rect } from '../platform/layout';
-import { CLEARING_RADIUS, LIZARD, wallRoom, type LiveStamp, type PaintedBoard, type RimRun } from './boardPainter';
+import { CLEARING_RADIUS, LIZARD, sprigSpots, wallRoom, type LiveStamp, type PaintedBoard, type RimRun, type SprigSpot } from './boardPainter';
 import { RIG_ATLAS_KEY } from './rigData';
 import { BUD_SIZE, SPRITES, type SpriteKey } from './worldSprites';
 import type { ArtRole, Interaction, World } from './worlds';
+import { addPicture } from './worldKit';
 
 export interface LifeHost {
   scene: Phaser.Scene;
@@ -99,12 +100,13 @@ interface Counts {
 class WallLayer {
   readonly box: Phaser.GameObjects.Container;
   private readonly host: LifeHost;
-  private readonly touch: Interaction | null;
+  private readonly touch: Interaction;
   private readonly board: Phaser.GameObjects.Image;
   private readonly painted: PaintedBoard;
   private readonly stamps: Live[] = [];
   private readonly fish: Fish[] = [];
   private readonly lizards: Lizard[] = [];
+  private readonly sprigs: Sprig[] = [];
   /** Pale grains a rocking stone sheds. */
   private readonly dust: Phaser.GameObjects.Particles.ParticleEmitter | null;
   private readonly rings: Array<{ at: Point; t0: number }> = [];
@@ -128,18 +130,22 @@ class WallLayer {
       this.lattice = new WallLattice(maze);
       for (let i = 0; i < world.life.fish; i++) this.addFish(i / world.life.fish);
     }
-    if (world.touch?.kind === 'ripples') {
+    if (world.touch.kind === 'ripples') {
       this.isWater = waterMask(maze);
       this.water = s.add.graphics();
       this.box.add(this.water);
     }
     this.dust =
-      world.touch?.kind === 'wobble'
+      world.touch.kind === 'wobble'
         ? s.add
             .particles(0, 0, 'grain', { angle: 0, speed: { min: 40, max: 74 }, lifespan: { min: 440, max: 620 }, scale: { start: 0.62, end: 0.4 }, alpha: { start: 1, end: 0, ease: 'Cubic.easeIn' }, gravityY: 210, tint: [0xffe8c2, 0xffd9a0], emitting: false })
             .setDepth(host.depth.glow)
         : null;
     for (const stamp of painted.live) this.addStamp(stamp);
+    // One kind after another, and of a kind one picture after another: each change of picture is a draw call.
+    const parts = [this.stamps.map((l) => l.img).sort((a, b) => (a.texture.key < b.texture.key ? -1 : 1)), ...(['glow', 'bud', 'flower'] as const).map((k) => this.stamps.map((l) => l[k]))];
+    this.box.add(parts.flat().filter((o): o is Phaser.GameObjects.Image => !!o));
+    if (world.life.sprigs && world.touch.kind === 'brush') for (const at of sprigSpots(maze, world.life.sprigs)) this.sprigs.push(new Sprig(s, this.box, at, world.touch));
     for (const run of painted.runs) this.lizards.push(new Lizard(s, this.box, run));
     this.sync();
   }
@@ -161,7 +167,7 @@ class WallLayer {
         l.flower?.setTint(tint);
         l.bud?.setTint(tint);
       }
-      for (const l of this.lizards) l.tint(tint);
+      for (const l of [...this.lizards, ...this.sprigs]) l.tint(tint);
     }
     return true;
   }
@@ -173,13 +179,14 @@ class WallLayer {
     this.water?.setVisible(!still);
     if (still) {
       for (const l of this.stamps) this.poseStamp(l, 0);
-      for (const l of this.lizards) l.rest();
+      for (const l of [...this.lizards, ...this.sprigs]) l.rest();
       return;
     }
     const drawing = !!tip && now - tip.movedAt < DRAWING_MS;
     for (const l of this.stamps) this.updateStamp(l, now, dt, drawing ? tip.at : null);
     for (const f of this.fish) this.swim(f, now, dt, drawing ? tip.at : null);
     for (const l of this.lizards) l.update(now, dt, drawing ? tip.at : null);
+    for (const l of this.sprigs) l.update(dt, drawing ? tip.at : null);
     if (this.water) this.updateRings(now, drawing ? tip.at : null);
   }
 
@@ -188,7 +195,7 @@ class WallLayer {
   private addStamp(stamp: LiveStamp): void {
     const s = this.host.scene;
     // A loose stone rocks on its base, a floating leaf turns about its middle.
-    const originY = this.touch?.kind === 'wobble' ? 0.88 : 0.5;
+    const originY = this.touch.kind === 'wobble' ? 0.88 : 0.5;
     const make = (role: ArtRole): Phaser.GameObjects.Image => {
       const img = s.add.image(stamp.x, stamp.y, this.host.texture(role, stamp.size * this.painted.scale));
       const scale = stamp.size / img.width;
@@ -199,13 +206,12 @@ class WallLayer {
     let glow: Phaser.GameObjects.Image | null = null;
     let bud: Phaser.GameObjects.Image | null = null;
     if (stamp.opens) {
-      // Deep amber: on the dark grass it glows, and what it adds to the pale path stays cream.
-      glow = s.add.image(stamp.x, stamp.y, 'spark').setBlendMode(Phaser.BlendModes.ADD).setTint(0xff9438).setAlpha(0).setDisplaySize(stamp.size * 2.7, stamp.size * 2.7);
+      // Deep amber, and no wider than the grass: the path stays the brightest thing here.
+      glow = s.add.image(stamp.x, stamp.y, 'spark').setBlendMode(Phaser.BlendModes.ADD).setTint(0xff9438).setAlpha(0).setDisplaySize(stamp.size * 1.7, stamp.size * 1.7);
       flower = make(stamp.opens).setAlpha(0);
       bud = s.add.image(stamp.x, stamp.y, creature(s, 'life-bud'));
       bud.setScale((stamp.size * BUD_SIZE) / bud.width).setRotation(stamp.turn * 2);
     }
-    this.box.add([img, glow, bud, flower].filter((o): o is Phaser.GameObjects.Image => !!o));
     this.stamps.push({ stamp, img, flower, bud, glow, scale: img.scaleX, phase: rand(0, TAU), near: false, hitAt: -Infinity, lean: 1, until: 0, open: 0, speed: 0 });
   }
 
@@ -217,35 +223,35 @@ class WallLayer {
     const t = now / 1000;
     const d = tip ? Math.hypot(tip.x - l.stamp.x, tip.y - l.stamp.y) : Infinity;
     const touch = this.touch;
-    if (touch?.kind === 'lantern') {
-      if (d < touch.reach) l.until = now + touch.holdMs;
-      // Opens on a springy bloom (ζ 0.55, 2.2 Hz), closes slowly with no bounce.
+    if (touch.kind === 'lantern') {
+      if (d < touch.reach && (now < l.until || this.stamps.filter((o) => o.open > 0.3 || now < o.until).length < AT_ONCE)) l.until = now + touch.holdMs;
+      // Opens softly (ζ 0.85, 1.4 Hz), closes slowly with no bounce.
       const want = now < l.until ? 1 : 0;
-      const [k, c] = want ? [190, 15] : [30, 11];
+      const [k, c] = want ? [77, 15] : [22, 9.4];
       l.speed += (k * (want - l.open) - c * l.speed) * dt;
       l.open = Math.max(0, l.open + l.speed * dt);
       const shown = Math.min(1, l.open * 3);
-      l.flower?.setAlpha(shown).setScale(l.scale * (0.35 + 0.65 * l.open));
+      l.flower?.setAlpha(shown).setScale(l.scale * (0.35 + 0.5 * l.open));
       l.img.setAlpha(1 - Math.max(0, shown - 0.5) * 2);
       // The bud swells, then the flower is out of it.
       l.bud?.setAlpha(1 - Math.min(1, l.open * 4)).setScale(((l.stamp.size * BUD_SIZE) / l.bud.width) * (1 + 0.5 * l.open));
-      l.glow?.setAlpha(Math.min(1, l.open) * (0.56 + 0.08 * Math.sin(t * 2.4 + l.phase)));
+      l.glow?.setAlpha(Math.min(1, l.open) * (0.24 + 0.03 * Math.sin(t * 2.4 + l.phase)));
       return;
     }
-    const reach = touch?.kind === 'wobble' ? touch.reach : 0.9;
+    const reach = touch.kind === 'wobble' ? touch.reach : 0.9;
     const near = d < reach;
     if (near && tip && !l.near && now - l.hitAt > 900) {
       l.hitAt = now;
       l.lean = tip.x < l.stamp.x ? 1 : -1;
       // Grains hop outwards from its feet, two on the side it leans to.
-      for (const [k, angle] of [[-1, 205], [1, 335], [l.lean, 270 + l.lean * 38]] as const) {
+      if (touch.kind === 'wobble') for (const [k, angle] of [[-1, 205], [1, 335], [l.lean, 270 + l.lean * 38]] as const) {
         this.dust?.setEmitterAngle(angle + rand(-12, 12));
         this.dust?.explode(1, this.box.x + (l.stamp.x + l.stamp.size * 0.46 * k) * this.pitch, this.box.y + (l.stamp.y + l.stamp.size * 0.3) * this.pitch);
       }
     }
     l.near = near;
     const since = (now - l.hitAt) / 1000;
-    if (touch?.kind === 'wobble') {
+    if (touch.kind === 'wobble') {
       // Two swings, the second half as wide, and it stands still again.
       const k = since / ROCK_S;
       this.poseStamp(l, k < 1 ? l.lean * touch.degrees * 1.2 * Math.pow(1 - k, 1.3) * Math.sin(TAU * 2 * k) : 0);
@@ -253,7 +259,7 @@ class WallLayer {
     }
     // Afloat: a slow turn, and a dip when the line's ring reaches it.
     const dip = since < 1.6 ? Math.exp(-since / 0.4) * Math.sin(TAU * 1.9 * since) : 0;
-    this.poseStamp(l, 1.6 * Math.sin(t / 1.7 + l.phase) + 4 * dip, 1 - 0.07 * dip);
+    this.poseStamp(l, 1.6 * Math.sin(t / 1.7 + l.phase) + 2.6 * dip, 1 - 0.045 * dip);
   }
 
   // --- fish
@@ -284,7 +290,7 @@ class WallLayer {
     const L = this.lattice;
     if (!L) return;
     // The line draws them along: each takes the water beside it that is the shortest swim, and stays while the line does.
-    const beside = tip && Math.hypot(tip.x - f.at.x, tip.y - f.at.y) < 6 ? L.around(tip) : [];
+    const beside = tip && Math.hypot(tip.x - f.at.x, tip.y - f.at.y) < 3 ? L.around(tip) : [];
     if (beside.length && !beside.includes(f.way[f.way.length - 1] ?? f.from)) {
       // Half way along a channel it first swims to its end: straight to the new point would be across the sand.
       const ahead = f.way[0];
@@ -299,7 +305,7 @@ class WallLayer {
       if (next >= 0) f.way = [next];
       if (Math.random() < 0.3) f.restUntil = now + rand(600, 2200);
     }
-    const want = f.way.length ? (drawn ? 2.1 : now < f.restUntil ? 0.1 : 0.42) : 0;
+    const want = f.way.length ? (drawn ? 1.2 : now < f.restUntil ? 0.1 : 0.42) : 0;
     f.speed += (want - f.speed) * ease(dt, want > f.speed ? 0.18 : 0.6);
     const goal = L.nodes[f.way[0] ?? f.from] as Point;
     const dx = goal.x - f.at.x;
@@ -341,7 +347,7 @@ class WallLayer {
   private updateRings(now: number, tip: Point | null): void {
     const g = this.water;
     const touch = this.touch;
-    if (!g || touch?.kind !== 'ripples' || !this.isWater) return;
+    if (!g || touch.kind !== 'ripples' || !this.isWater) return;
     if (tip && now - this.lastRing >= touch.everyMs && (!this.lastRingAt || Math.hypot(tip.x - this.lastRingAt.x, tip.y - this.lastRingAt.y) > 0.12)) {
       this.lastRing = now;
       this.lastRingAt = { ...tip };
@@ -352,7 +358,7 @@ class WallLayer {
     for (const [j, r] of this.rings.entries()) {
       const k = (now - r.t0) / RING_MS;
       const radius = ringRadius(now - r.t0);
-      g.lineStyle(3 / this.pitch, 0xe4fff8, 0.6 * (1 - k * k * k));
+      g.lineStyle(2.2 / this.pitch, 0xe4fff8, 0.36 * (1 - k * k));
       // Only where there is water, and behind every younger ring: crossed arcs in a narrow channel read as scratches.
       const n = Math.round(24 + radius * 28);
       let open = false;
@@ -384,11 +390,13 @@ class WallLayer {
 }
 
 /** One rock of a loose stone, from the first lean to stillness (seconds). */
+/** Never more flowers open than this: the line leads the eye, not they. */
+const AT_ONCE = 3;
 const ROCK_S = 0.65;
 const FISH_LENGTH = 0.31;
-const RING_MS = 600;
+const RING_MS = 900;
 /** How far a ring runs past the path (cells): into the water beside the line, not across the next path. */
-const RING_REACH = 0.62;
+const RING_REACH = 0.5;
 /** Radius of a ring this old (cells): quick at first, then it settles. */
 const ringRadius = (age: number): number => CORRIDOR_RADIUS + RING_REACH * (1 - (1 - Math.min(1, age / RING_MS)) ** 2);
 
@@ -490,8 +498,60 @@ class WallLattice {
 
 /** A creature's texture, drawn the first time it is needed. */
 function creature(scene: Phaser.Scene, key: SpriteKey): string {
-  if (!scene.textures.exists(key)) scene.textures.addCanvas(key, SPRITES[key]());
+  if (!scene.textures.exists(key)) addPicture(scene.textures, key, SPRITES[key]());
   return key;
+}
+
+/** A leaf's length (cells). */
+const LEAF = 0.27;
+
+/** One to three leaves on one foot. The passing line pushes them aside; let go, they swing back past their place and settle. */
+class Sprig {
+  private readonly spot: SprigSpot;
+  private readonly touch: { reach: number; degrees: number };
+  private readonly leaves: Array<{ img: Phaser.GameObjects.Image; angle: number; off: number; speed: number; hz: number }> = [];
+  private side = 1;
+  private near = false;
+
+  constructor(scene: Phaser.Scene, box: Phaser.GameObjects.Container, spot: SprigSpot, touch: { reach: number; degrees: number }) {
+    this.spot = spot;
+    this.touch = touch;
+    const fan = spot.leaves === 1 ? [0] : spot.leaves === 2 ? [0.42, -0.36] : [0.72, -0.7, 0];
+    fan.forEach((turn, i) => {
+      const img = scene.add.image(spot.x, spot.y, creature(scene, 'life-leaf')).setOrigin(0.04, 0.5);
+      const size = LEAF * (i === fan.length - 1 ? 1 : 0.8);
+      img.setScale(size / img.width);
+      box.add(img);
+      this.leaves.push({ img, angle: spot.angle + turn, off: 0, speed: 0, hz: 2.1 + 0.35 * i });
+    });
+    this.rest();
+  }
+
+  tint(color: number): void {
+    for (const l of this.leaves) l.img.setTint(color);
+  }
+
+  rest(): void {
+    for (const l of this.leaves) l.img.setRotation(l.angle);
+  }
+
+  update(dt: number, tip: Point | null): void {
+    const { spot, touch } = this;
+    // The middle of the leaf is what the line meets.
+    const mid = { x: spot.x + Math.cos(spot.angle) * LEAF * 0.6, y: spot.y + Math.sin(spot.angle) * LEAF * 0.6 };
+    const d = tip ? Math.hypot(tip.x - mid.x, tip.y - mid.y) : Infinity;
+    const near = d < touch.reach;
+    // It gives way to the side the line does not come from, and stays there while the line passes.
+    if (near && !this.near && tip) this.side = Math.cos(spot.angle) * (tip.y - spot.y) - Math.sin(spot.angle) * (tip.x - spot.x) > 0 ? -1 : 1;
+    this.near = near;
+    const push = near ? this.side * Phaser.Math.DegToRad(touch.degrees) * Math.min(1, 1.5 * (1 - d / touch.reach)) : 0;
+    for (const l of this.leaves) {
+      const w = TAU * (near ? 3.4 : l.hz);
+      l.speed += (w * w * (push - l.off) - 2 * (near ? 0.8 : 0.2) * w * l.speed) * dt;
+      l.off += l.speed * dt;
+      l.img.setRotation(l.angle + l.off);
+    }
+  }
 }
 
 /** The line this close (cells) sends it home. */
@@ -630,7 +690,6 @@ export class WorldLife {
   private tip: Tip | null = null;
   private last = 0;
   private layoutRef: Layout | null = null;
-  private lantern: Phaser.GameObjects.Image | null = null;
 
   constructor(host: LifeHost, world: World) {
     this.host = host;
@@ -642,9 +701,6 @@ export class WorldLife {
     add(L.dragonflies, (i) => new Dragonfly(host, i));
     add(L.fireflies, (i) => new Firefly(host, i));
     add(L.fluff, (i) => new Fluff(host, i, L.fluff ?? 1));
-    if (world.touch?.kind === 'lantern') {
-      this.lantern = host.scene.add.image(0, 0, 'spark').setBlendMode(Phaser.BlendModes.ADD).setTint(0xff9030).setAlpha(0).setDepth(host.depth.wall + 0.5);
-    }
   }
 
   addBoard(board: Phaser.GameObjects.Image, painted: PaintedBoard, maze: Maze): void {
@@ -677,20 +733,6 @@ export class WorldLife {
     }
     const at = this.tip && layout ? { x: layout.transform.ox + this.tip.at.x * layout.transform.pitch, y: layout.transform.oy + this.tip.at.y * layout.transform.pitch } : null;
     for (const r of this.roamers) r.update(now, dt, this.tip, at);
-    this.updateLantern(now, dt, at, layout);
-  }
-
-  /** A warm pool of light on the grass around the drawing tip. */
-  private updateLantern(now: number, dt: number, at: Point | null, layout: Layout | null): void {
-    const l = this.lantern;
-    if (!l) return;
-    const drawing = !!this.tip && now - this.tip.movedAt < DRAWING_MS;
-    const want = !at || this.host.reduced() ? 0 : drawing ? 0.42 : 0.24;
-    l.setAlpha(l.alpha + (want - l.alpha) * ease(dt, 0.25)).setVisible(l.alpha > 0.01);
-    if (at && layout) {
-      const size = layout.transform.pitch * 3.4;
-      l.setPosition(at.x, at.y).setDisplaySize(size, size);
-    }
   }
 
   /** For tests. */
@@ -703,7 +745,6 @@ export class WorldLife {
   destroy(): void {
     for (const l of this.layers) l.destroy();
     for (const r of this.roamers) r.destroy();
-    this.lantern?.destroy();
     this.layers = [];
     this.roamers = [];
   }
@@ -811,7 +852,8 @@ class Dragonfly implements Roamer {
   }
 }
 
-/** Drifts and pulses; the nearest half follow the child's line in a loose string. */
+/** Drifts and pulses; a few follow the child's line in a loose string. */
+const FOLLOWERS = 3;
 class Firefly implements Roamer {
   /** Where the tip has been (screen px), newest last, shared by all of them. */
   private static wake: Point[] = [];
@@ -861,7 +903,7 @@ class Firefly implements Roamer {
       if (wake.length > 60) wake.shift();
     }
     const t = now / 1000;
-    const following = this.i < 7 && !!tip && now - tip.movedAt < 2600 && wake.length > 2;
+    const following = this.i < FOLLOWERS && !!tip && now - tip.movedAt < 2600 && wake.length > 2;
     const spot = following ? (wake[Math.max(0, wake.length - 1 - (this.i + 1) * 4)] as Point) : this.home;
     const sway = following ? 11 : 26;
     const x = spot.x + Math.sin(t * this.rate + this.phase) * sway + Math.sin(t * this.rate * 2.3 + this.phase * 2) * sway * 0.35;
@@ -871,7 +913,7 @@ class Firefly implements Roamer {
     // A slow glow of its own, never quite dark while it follows.
     const pulse = 0.5 + 0.5 * Math.sin(t * this.rate * 2.6 + this.phase * 3);
     this.flare *= Math.exp(-dt / 1.6);
-    const want = Math.max(this.flare, following ? 0.72 + 0.28 * pulse : 0.18 + 0.82 * pulse * pulse);
+    const want = Math.max(this.flare, following ? 0.4 + 0.25 * pulse : 0.18 + 0.82 * pulse * pulse);
     this.img.setAlpha(this.img.alpha + (want - this.img.alpha) * ease(dt, 0.2));
     const size = Phaser.Math.Clamp(Math.min(this.host.vw(), this.host.vh()) * 0.05, 26, 44) * (0.8 + (this.i % 4) * 0.1) * (1 + 1.1 * this.flare);
     this.img.setDisplaySize(size, size);

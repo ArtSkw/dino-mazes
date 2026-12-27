@@ -2,10 +2,11 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import manifest from '../../src/data/assetManifest.json';
+import { distToSegment } from '../../src/domain/geometry';
 import { gridCandidates, generateMaze, nodePos, phoneGridCandidates, profileFor } from '../../src/domain/maze';
 import { createRng } from '../../src/domain/rng';
 import type { Maze } from '../../src/domain/types';
-import { fitAccents, rimRuns, wallRoom, type BoardImages } from '../../src/game/boardPainter';
+import { fitAccents, rimRuns, sprigSpots, wallRoom, type BoardImages } from '../../src/game/boardPainter';
 import { parseWorldPolicy, WORLD_ORDER, worldFor, WORLDS, type WorldId } from '../../src/game/worlds';
 import { UNUSED_AT_RUNTIME } from '../../vite.config';
 import { LUMINANCE_FILE, lookHash, type Luminance } from '../boardLook';
@@ -85,6 +86,21 @@ describe('what stands and lives on the wall', () => {
       }
     });
   }
+
+  it('jungle: the sprigs hang over the path from a straight edge, clear of its middle, the treasure and the way in', () => {
+    for (const maze of mazes.filter((_, i) => i % 5 === 0)) {
+      const sprigs = sprigSpots(maze, WORLDS.jungle.life.sprigs!);
+      expect(sprigs).toEqual(sprigSpots(maze, WORLDS.jungle.life.sprigs!));
+      expect(sprigs.length).toBeGreaterThan(4);
+      expect(sprigs.length).toBeLessThan(70);
+      const wrong = sprigs.filter((s) => {
+        const tip = { x: s.x + Math.cos(s.angle) * 0.27, y: s.y + Math.sin(s.angle) * 0.27 };
+        const middle = Math.min(...maze.corridors.map((c) => distToSegment(tip, nodePos(maze, c.from), nodePos(maze, c.to))));
+        return wallRoom(maze, s) < 0 || wallRoom(maze, tip) > 0 || middle < 0.1 || Math.hypot(s.x - maze.goal.center.x, s.y - maze.goal.center.y) < 1;
+      });
+      expect(wrong).toEqual([]);
+    }
+  });
 
   it('shallows: at most 0.8 of the channel, and about 40 % fewer than the first version (70 on a 9x9 board)', () => {
     const boards = mazes.filter((m) => m.width === 9 && m.height === 9);

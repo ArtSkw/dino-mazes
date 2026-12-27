@@ -9,8 +9,11 @@
  */
 import { assetUrl } from './assets';
 import type { ArtImage, BoardImages } from './boardPainter';
-import { loadImage } from './worldKit';
+import { loadImage, unpacked } from './worldKit';
 import { WORLDS, type ArtRole, type Grade, type World, type WorldId } from './worlds';
+
+/** What the scene draws itself. (The jungle's stay images: its board is painted from its textures' own pictures.) */
+const DRAWN: ReadonlySet<ArtRole> = new Set(['backdrop', 'fern', 'monstera', 'banana']);
 
 const ready = new Map<WorldId, Promise<BoardImages>>();
 
@@ -19,7 +22,7 @@ export function loadWorldArt(id: WorldId): Promise<BoardImages> {
   let p = ready.get(id);
   if (!p) {
     const files = Object.entries(WORLDS[id].files) as Array<[ArtRole, string]>;
-    p = Promise.all(files.map(async ([role, path]) => [role, await loadImage(assetUrl(path)).then((img) => inItsHour(WORLDS[id], role, img)).catch(() => null)] as const)).then((all) => {
+    p = Promise.all(files.map(async ([role, path]) => [role, await loadImage(assetUrl(path)).then((img) => inItsHour(WORLDS[id], role, img)).then((img) => (img instanceof HTMLImageElement && id !== 'jungle' ? unpacked(img, DRAWN.has(role)) : img)).catch(() => null)] as const)).then((all) => {
       // Try the missing ones again next time.
       if (all.some(([, img]) => !img)) ready.delete(id);
       return Object.fromEntries(all) as BoardImages;

@@ -127,13 +127,17 @@ export interface WorldLifeSpec {
   fish?: number;
   fireflies?: number;
   fluff?: number;
+  /** Share of the path's straight sides where a sprig of the hedge hangs over it. */
+  sprigs?: number;
 }
 
 /** The one thing that answers the child's line. */
 export type Interaction =
   /** Rings run from the fingertip into the water. */
   | { kind: 'ripples'; everyMs: number }
-  /** The line is a lantern: buds in reach open and glow. */
+  /** Leaves that hang over the path are brushed aside and spring back. */
+  | { kind: 'brush'; reach: number; degrees: number }
+  /** The line is a lantern: buds in reach open, and shut again behind it. */
   | { kind: 'lantern'; reach: number; holdMs: number }
   /** Loose stones in reach rock, two swings and still, and shed a few grains. */
   | { kind: 'wobble'; reach: number; degrees: number };
@@ -148,7 +152,7 @@ export interface World {
   /** Grains under the drawing tip. */
   dust: number[];
   life: WorldLifeSpec;
-  touch: Interaction | null;
+  touch: Interaction;
 }
 
 const TURN: Range = [0, Math.PI * 2];
@@ -217,8 +221,8 @@ export const WORLDS: Record<WorldId, World> = {
       prints: 'rgba(150, 105, 50, 0.38)',
     },
     dust: [0xb88a4a, 0xa77a3c, 0xc99a55],
-    life: { butterflies: { count: 3 }, sunSpots: true, fallingLeaves: true, visitors: true },
-    touch: null,
+    life: { butterflies: { count: 3 }, sunSpots: true, fallingLeaves: true, visitors: true, sprigs: 0.3 },
+    touch: { kind: 'brush', reach: 0.5, degrees: 46 },
   },
 
   shallows: {
@@ -260,7 +264,7 @@ export const WORLDS: Record<WorldId, World> = {
     },
     dust: [0xd9b478, 0xc79f60, 0xe8cc94],
     life: { butterflies: { count: 0 }, sunSpots: true, fallingLeaves: false, visitors: false, dragonflies: 2, fish: 3 },
-    touch: { kind: 'ripples', everyMs: 140 },
+    touch: { kind: 'ripples', everyMs: 420 },
   },
 
   glade: {
@@ -318,8 +322,8 @@ export const WORLDS: Record<WorldId, World> = {
       ],
     },
     dust: [0xc9a27a, 0xb58d68, 0xdcb890],
-    life: { butterflies: { count: 1, moth: true }, sunSpots: false, fallingLeaves: false, visitors: false, fireflies: 12 },
-    touch: { kind: 'lantern', reach: 1.5, holdMs: 4000 },
+    life: { butterflies: { count: 1, moth: true }, sunSpots: false, fallingLeaves: false, visitors: false, fireflies: 9 },
+    touch: { kind: 'lantern', reach: 0.8, holdMs: 500 },
   },
 
   gully: {
