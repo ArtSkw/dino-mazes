@@ -228,7 +228,12 @@ describe('GPU memory per screen (PRD §9: ≤ 96 MiB)', () => {
     const game =
       Object.values(manifest.foliage).reduce((a, v) => a + img(v), 0) +
       rigs.atlases[RIG_ATLAS_KEY]!.decodedBytes +
-      ids.reduce((a, id) => a + sheets(`assets/characters/${id}/puppet/puppet.json`), 0);
+      // The bending pictures, with an arm for those who have one. A second page holds painted frames for
+      // the collection: it stays off the GPU (puppet.ts).
+      ids.reduce((a, id) => {
+        const { size } = atlas(`assets/characters/${id}/${id === 'giganto' ? 'puppet/puppet' : 'arm/arm'}.json`).textures[0]!;
+        return a + size.w * size.h * 4;
+      }, 0);
     // The clearing behind the leaves is drawn by the game here, not by the page. While the close-up
     // is there the welcome screen's sand is not (openingHill.ts putSandAway).
     const first = ['hill', 'hill-close'].reduce((a, n) => a + sheets(`assets/intro/${n}.json`), 1536 * 1024 * 4);

@@ -265,7 +265,7 @@ function onStage(id: CharacterId, puppet: boolean, sheet = 'puppet/puppet') {
       const { textures } = JSON.parse(readFileSync(`public/${DIR}/${id}/${file}.json`, 'utf8')) as Sheet;
       const names = new Set(textures.flatMap((t) => t.frames.map((f) => f.filename)));
       const box = { x: 0, y: 0, cutX: 0, cutY: 0, cutWidth: 100, cutHeight: 100, realWidth: 1000 };
-      return [`char-${id}-${group}`, { has: (n: string) => names.has(n), get: () => box, customData: { rig: textures[0]!.rig }, source: [{ width: 2048, height: 2048 }] }] as const;
+      return [`char-${id}-${group}`, { has: (n: string) => names.has(n), get: () => box, customData: { rig: textures[0]!.rig }, source: textures.map(() => ({ width: 2048, height: 2048, glTexture: {} as object | null })) }] as const;
     }),
   );
   const thing = (own: object): object => {
@@ -278,7 +278,7 @@ function onStage(id: CharacterId, puppet: boolean, sheet = 'puppet/puppet') {
   let tick = (): void => {};
   const scene = {
     time: { now: 1000 },
-    renderer: { gl: 1 },
+    renderer: { gl: 1, deleteTexture: () => {} },
     textures: { exists: (k: string) => sheets.has(k), get: (k: string) => sheets.get(k) },
     tweens: { isTweening: () => false },
     cameras: { main: { id: 1, zoom: 1, ignore: () => {} } },
@@ -288,6 +288,10 @@ function onStage(id: CharacterId, puppet: boolean, sheet = 'puppet/puppet') {
   const actor = new CharacterActor(scene, id, false, new CharacterTextures(scene));
   return {
     actor,
+    /** Which pages of the idle sheet are on the GPU. */
+    pages: (): boolean[] => (sheets.get(`char-${id}-idle`) as { source: Array<{ glTexture: object | null }> }).source.map((p) => p.glTexture !== null),
+    /** A sheet that has not come. */
+    lose: (group: string): void => void sheets.delete(`char-${id}-${group}`),
     now: (): number => scene.time.now,
     frame: (line: Watch | null = null): void => {
       scene.time.now += 1000 / 60;
@@ -475,6 +479,17 @@ describe.each([...ARMED])('a friend with an arm of her own: %s', (id) => {
     return frames * FRAME;
   };
   afterEach(() => void vi.unstubAllGlobals());
+
+  it('keeps the painted frames of her sheet off the GPU, and never falls back on them when a painting is not here', () => {
+    const s = stage();
+    expect(s.pages()).toEqual([true, false]);
+    s.actor['show']('celebration-31');
+    expect(s.actor['puppet']!.active).toBe(false);
+    s.actor['show']('idle-00');
+    s.lose('more');
+    s.actor['show']('celebration-31');
+    expect(s.actor['puppet']!.active).toBe(true);
+  });
 
   it('greets without a painted frame, and the arm comes home', () => {
     const s = stage();
@@ -700,7 +715,7 @@ describe('puppet files', () => {
 
   it.each(FRIENDS)('%s: the game loads one set of idle pictures, and the offline download holds exactly that one', (id) => {
     const puppet = [`${DIR}/${id}/puppet/puppet.json`, `${DIR}/${id}/puppet/puppet-0.webp`];
-    const arm = [`${DIR}/${id}/arm/arm.json`, `${DIR}/${id}/arm/arm-0.webp`];
+    const arm = [`${DIR}/${id}/arm/arm.json`, `${DIR}/${id}/arm/arm-0.webp`, `${DIR}/${id}/arm/corner-0.webp`];
     const idle = [painted[id]!.atlases.idle, `${DIR}/${id}/idle-0.webp`];
     const on = PUPPETS.has(id);
     const armed = ARMED.has(id);
@@ -752,8 +767,11 @@ describe('puppet files', () => {
 
   it.each(FRIENDS)('%s: still holds the painted corner frames the collection copies from the idle atlas', (id) => {
     const corner = painted[id]!;
+    const pages = (JSON.parse(readFileSync(`public/${ASSETS.characters[id].atlases.idle}`, 'utf8')) as Sheet).textures;
+    // Beside an arm they are a page of their own, which the mesh never needs.
+    if (ARMED.has(id)) expect(pages.map((p) => p.frames.some((x) => x.filename.startsWith('idle-') && !/-[lr](@2)?$/.test(x.filename)))).toEqual([false, true]);
     for (const name of ['idle-00', 'idle-04']) {
-      const f = sheetOf(id).frames.find((x) => x.filename === name);
+      const f = pages.flatMap((p) => p.frames).find((x) => x.filename === name);
       expect(f?.sourceSize, name).toEqual({ w: corner.frameWidth, h: corner.frameHeight });
       // Painted, not an empty stand-in.
       expect(f!.spriteSourceSize.h, name).toBeGreaterThan(corner.frameHeight * 0.9);

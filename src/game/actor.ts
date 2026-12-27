@@ -828,7 +828,8 @@ export class CharacterActor {
     if (this.destroyed || !this.sprite.active) return;
     this.eyes = null;
     if (this.puppet) {
-      if (frame === PLATE) this.puppet.show(eyes ?? null);
+      // A painting that is not here yet: she lives on as she is.
+      if (frame === PLATE || !this.hasFrame(frame)) this.puppet.show(eyes ?? null);
       else this.puppet.hide();
       this.setFrame(frame);
       return;

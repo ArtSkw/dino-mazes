@@ -682,7 +682,14 @@ export class Puppet {
     this.scene = scene;
     this.sprite = sprite;
     this.key = key;
-    const { rig } = scene.textures.get(key).customData as { rig: Rig };
+    const sheet = scene.textures.get(key);
+    // Painted frames on a page of their own are for the collection's picture book: with the mesh on
+    // screen nothing draws them, so they stay off the GPU.
+    for (const page of sheet.source.slice(1)) {
+      if (page.glTexture) (scene.renderer as Phaser.Renderer.WebGL.WebGLRenderer).deleteTexture(page.glTexture);
+      page.glTexture = null;
+    }
+    const { rig } = sheet.customData as { rig: Rig };
     this.rig = nape ? { ...rig, nape } : rig;
     this.motor = new Motor(id, Math.random() * 60, this.rig.arm ? arm : undefined);
     this.mesh = scene.add.mesh2d(0, 0, key, [], []).setVisible(false);

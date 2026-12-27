@@ -10,7 +10,7 @@ whole is the plate.
   python3 tools/art/arm.py <art/source> [review folder] [rocky|tiny|mazu|bill]
 
 Reads character-<id>-v3 and greeting/<id>; writes public/assets/characters/<id>/arm/arm.json (the puppet's
-multiatlas, puppet.py, with `rig.arm` and `rig.mouth`) and arm-0.webp. Coordinates below: px on the 1254 px source.
+multiatlas, puppet.py, with `rig.arm` and `rig.mouth`), arm-0.webp and corner-0.webp. Coordinates below: px on the 1254 px source.
 """
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ import sys
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
-from puppet import QUALITY, RIGS, _items, _over, _pack, cut
+from puppet import CORNER, QUALITY, RIGS, _items, _over, _pack, cut
 from v3 import _floor_alpha, _premul_resize, _save_webp
 
 # `upper`, `rest`: the joints on the plate; `seam`: where the upper arm meets the body; `over`: the forearm's upper edge
@@ -449,13 +449,19 @@ def _cell(piece: dict) -> tuple[float, float, float, float]:
     return min(p[0] for p in pts), min(p[1] for p in pts), max(p[0] for p in pts), max(p[1] for p in pts)
 
 
-def _loose(name: str, arr: np.ndarray, box: tuple[float, float, float, float], canvas: tuple[int, int], origin: tuple[int, int]) -> list:
+def _loose(name: str, arr: np.ndarray, box: tuple[float, float, float, float], canvas: tuple[int, int], origin: tuple[int, int], full: float) -> list:
     """A piece in the sheet, full and half size, with all of its box, so its strip never reads a neighbour."""
     x0, y0 = (int(np.floor((box[i] - origin[i]) / 2)) * 2 - 2 for i in (0, 1))
     x1, y1 = (int(np.ceil((box[i + 2] - origin[i]) / 2)) * 2 + 2 for i in (0, 1))
-    im = Image.fromarray(np.clip(np.rint(arr), 0, 255).astype(np.uint8)).crop((x0 + origin[0], y0 + origin[1], x1 + origin[0], y1 + origin[1]))
+    whole = Image.fromarray(np.clip(np.rint(arr), 0, 255).astype(np.uint8)).crop((*origin, origin[0] + canvas[0], origin[1] + canvas[1]))
+    im = whole.crop((x0, y0, x1, y1))
     w, h = x1 - x0, y1 - y0
-    return [(name, im, (x0, y0, w, h), canvas), (f"{name}@2", _premul_resize(im, (w // 2, h // 2)), (x0 // 2, y0 // 2, w // 2, h // 2), (round(canvas[0] / 2), round(canvas[1] / 2)))]
+    half = (f"{name}@2", _premul_resize(im, (w // 2, h // 2)), (x0 // 2, y0 // 2, w // 2, h // 2), (round(canvas[0] / 2), round(canvas[1] / 2)))
+    if full == 1:
+        return [(name, im, (x0, y0, w, h), canvas), half]
+    size = (round(canvas[0] * full), round(canvas[1] * full))
+    a, b, c, d = int(np.floor(x0 * full)), int(np.floor(y0 * full)), int(np.ceil(x1 * full)), int(np.ceil(y1 * full))
+    return [(name, _premul_resize(whole, size).crop((a, b, c, d)), (a, b, c - a, d - b), size), half]
 
 
 def build(cid: str, src_root: str, public_root: str, review: str | None) -> None:
@@ -464,12 +470,17 @@ def build(cid: str, src_root: str, public_root: str, review: str | None) -> None
     layers, canvas, (ux0, uy0, _, _), frame = c["layers"], c["canvas"], c["crop"], c["frame"]
     limbs, body, arm = (painted if "fit" in ARMS[cid] else pieces)(cid, layers["plate"], src_root)
     lips, gape = mouth(cid, body, src_root)
-    # The painted corner frames others read from this sheet stay whole (puppet.py).
-    items = _items({**layers, "plate": body}, 1.0, canvas, c["crop"], frame, c["load"])
+    # The full-size layers are as large as on the plain puppet (puppet.py): four of these sheets, Giganto's and the
+    # opening's close-up are on the GPU together.
+    plain = json.load(open(os.path.join(public_root, "assets", "characters", cid, "puppet", "puppet.json")))["textures"][0]["frames"]
+    full = next(f["sourceSize"]["w"] for f in plain if f["filename"] == "plate") / canvas[0]
+    items = _items({**layers, "plate": body}, full, canvas, c["crop"], frame, c["load"])
     boxes = {"arm-upper": _cell(arm["upper"]), **({"arm-core": _cell(arm["core"])} if "core" in arm else {}), **({"arm-shade": arm["shade"]} if "shade" in arm else {}), **{f"arm-{k}": _cell(v) for k, v in arm["hands"].items()}, "mouth": (gape["x"][0], min(gape["lip"]), gape["x"][1], gape["bottom"])}
     for name, arr in {**limbs, "mouth": lips}.items():
-        items += _loose(name, arr, boxes[name], canvas, (ux0, uy0))
-    page, frames = _pack(items)
+        items += _loose(name, arr, boxes[name], canvas, (ux0, uy0), full)
+    # The painted corner frames others read are never drawn beside the mesh: a page of their own stays off the GPU (puppet.ts).
+    page, frames = _pack([i for i in items if i[0] not in CORNER])
+    painted_page, painted_frames = _pack([i for i in items if i[0] in CORNER])
     move = lambda p: {k: ([round(v[0] - ux0, 1), round(v[1] - uy0, 1)] if k in ("from", "to") else list(v) if isinstance(v, tuple) else v) for k, v in p.items()}
     sp = RIGS[cid]["spine"]
     rig = {
@@ -482,11 +493,12 @@ def build(cid: str, src_root: str, public_root: str, review: str | None) -> None
         "decodedBytes": page.width * page.height * 4,
     }
     out = os.path.join(public_root, "assets", "characters", cid, "arm")
-    kb = _save_webp(page, os.path.join(out, "arm-0.webp"), QUALITY, 90) / 1024
-    texture = {"image": "arm-0.webp", "format": "RGBA8888", "size": {"w": page.width, "h": page.height}, "scale": 1, "frames": frames, "rig": rig}
+    kb = sum(_save_webp(p, os.path.join(out, f"{n}-0.webp"), QUALITY, 90) for n, p in (("arm", page), ("corner", painted_page))) / 1024
+    sheet = lambda name, p, frames: {"image": f"{name}-0.webp", "format": "RGBA8888", "size": {"w": p.width, "h": p.height}, "scale": 1, "frames": frames}
+    textures = [{**sheet("arm", page, frames), "rig": rig}, sheet("corner", painted_page, painted_frames)]
     with open(os.path.join(out, "arm.json"), "w") as fh:
-        json.dump({"textures": [texture], "meta": {"app": "tools/art/arm.py", "version": "1"}}, fh, separators=(",", ":"))
-    print(f"{cid} arm: {page.width}x{page.height}, {rig['decodedBytes'] / 2**20:.2f} MiB decoded, {kb:.0f} KB")
+        json.dump({"textures": textures, "meta": {"app": "tools/art/arm.py", "version": "1"}}, fh, separators=(",", ":"))
+    print(f"{cid} arm: {page.width}x{page.height}, {rig['decodedBytes'] / 2**20:.2f} MiB decoded, full layers at {full:.2f}, {kb:.0f} KB")
     under = [limbs["arm-upper"], body, limbs["arm-shade"]] if arm.get("under") else [body, *([limbs["arm-shade"]] if "arm-shade" in limbs else []), limbs["arm-upper"]]
     whole_again = np.zeros_like(body)
     for layer in [*under, limbs["arm-rest"]]:
