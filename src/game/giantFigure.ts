@@ -37,36 +37,82 @@ export interface Figure {
 type Vertex = { on: OnLimb } | { p: Point; weights: number[]; sag: number; piece: FigurePiece };
 
 interface Part {
+  piece: FigurePiece;
   limb: Limb | null;
+  /** Cells of its mesh. */
+  cols: number;
+  rows: number;
+  /** Row by row. */
   points: Vertex[];
+}
+
+/** A corner of a mesh cell in the painting. */
+const corner = ({ piece: { box: [x, y, w, h] }, cols, rows }: Part, r: number, c: number): Point => ({ x: x + (w * c) / cols, y: y + (h * r) / rows });
+
+/**
+ * What moves every vertex of the figure. Ten thousand places are slow to find and never change, so
+ * they are found once for all his films, a few ms at a time while the child still draws (giantPassage.ts).
+ */
+export class GiantSkin {
+  readonly figure: Figure;
+  readonly joints: Joint[];
+  readonly parts: Part[];
+  /** All of it is found. */
+  ready = false;
+  private readonly search: Iterator<void>;
+
+  constructor(figure: Figure) {
+    const spread = { ...SPREAD, ...figure.spread };
+    this.figure = figure;
+    this.joints = trunkJoints(figure.rig, spread);
+    this.parts = figure.pieces.map((piece) => ({
+      piece,
+      limb: piece.of === 'trunk' ? null : new Limb(figure.rig, piece.of, spread),
+      cols: Math.max(1, Math.round(piece.box[2] / piece.cell)),
+      rows: Math.max(1, Math.round(piece.box[3] / piece.cell)),
+      points: [],
+    }));
+    this.search = this.find();
+  }
+
+  /** On with it for about so many ms; without a number, to the end. */
+  work(ms = Infinity): void {
+    const until = performance.now() + ms;
+    while (!this.ready && performance.now() < until) this.ready = !!this.search.next().done;
+  }
+
+  private *find(): Generator<void, void> {
+    for (const part of this.parts) {
+      const { piece, limb, cols, rows, points } = part;
+      for (let r = 0; r <= rows; r++) {
+        for (let c = 0; c <= cols; c++) {
+          const p = corner(part, r, c);
+          points.push(limb ? { on: limb.find(p) } : { p, weights: weightsAt(this.joints, p), sag: sagAt(this.figure.rig, p), piece });
+          yield;
+        }
+      }
+    }
+  }
 }
 
 export class GiantFigure {
   readonly mesh: Phaser.GameObjects.Mesh2D;
-  private readonly figure: Figure;
-  private readonly joints: Joint[];
-  private readonly parts: Part[] = [];
+  private readonly skin: GiantSkin;
 
-  constructor(scene: Phaser.Scene, key: string, figure: Figure) {
-    this.figure = figure;
+  constructor(scene: Phaser.Scene, key: string, skin: GiantSkin) {
+    this.skin = skin;
+    skin.work();
+    const { scale } = skin.figure;
     const source = scene.textures.get(key).source[0] as Phaser.Textures.TextureSource;
-    const spread = { ...SPREAD, ...figure.spread };
-    const joints = (this.joints = trunkJoints(figure.rig, spread));
     const vertices: number[] = [];
     const indices: number[] = [];
-    for (const piece of figure.pieces) {
-      const [x0, y0, w, h] = piece.box;
-      const cols = Math.max(1, Math.round(w / piece.cell));
-      const rows = Math.max(1, Math.round(h / piece.cell));
+    for (const part of skin.parts) {
+      const { piece, cols, rows, points } = part;
       const first = vertices.length / 4;
-      const limb = piece.of === 'trunk' ? null : new Limb(figure.rig, piece.of, spread);
-      const points: Vertex[] = [];
-      this.parts.push({ limb, points });
       for (let r = 0; r <= rows; r++) {
         for (let c = 0; c <= cols; c++) {
-          const p = { x: x0 + (w * c) / cols, y: y0 + (h * r) / rows };
-          points.push(limb ? { on: limb.find(p) } : { p, weights: weightsAt(joints, p), sag: sagAt(figure.rig, p), piece });
-          vertices.push(0, 0, (piece.at[0] + (p.x - x0) * figure.scale) / source.width, 1 - (piece.at[1] + (p.y - y0) * figure.scale) / source.height);
+          const p = corner(part, r, c);
+          vertices.push(0, 0, (piece.at[0] + (p.x - piece.box[0]) * scale) / source.width, 1 - (piece.at[1] + (p.y - piece.box[1]) * scale) / source.height);
         }
       }
       const cells: Array<{ a: number; along: number }> = [];
@@ -92,12 +138,12 @@ export class GiantFigure {
 
   /** Lay him out as he is at `t` ms, in the world of giantWalk.ts; `eyes`: the time his eyes go by. */
   draw(gait: Gait, t: number, eyes = t): GiantPose {
-    const { rig, look } = this.figure;
+    const { joints, parts, figure: { rig, look } } = this.skin;
     const pose = poseAt(rig, gait, t);
     const eye = eyeAt(eyes);
     const v = this.mesh.vertices;
     let i = 0;
-    for (const { limb, points } of this.parts) {
+    for (const { limb, points } of parts) {
       const line = limb?.posed(pose);
       for (const q of points) {
         let at: Point;
@@ -108,7 +154,7 @@ export class GiantFigure {
           if (iris) p = { x: p.x + eye.look * look.x, y: p.y + eye.look * look.y };
           // A lid that is not on the eye is folded to a point.
           else if (lid && (eye.lid < lid[0] || eye.lid > lid[1])) p = { x: box[0], y: box[1] };
-          at = onTrunk(rig, this.joints, q.weights, pose, p);
+          at = onTrunk(rig, joints, q.weights, pose, p);
           at.y += q.sag * pose.sag;
         }
         v[i] = at.x;

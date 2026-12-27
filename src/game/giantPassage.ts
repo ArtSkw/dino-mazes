@@ -9,17 +9,18 @@
 import Phaser from 'phaser';
 import { assetUrl } from './assets';
 import { GiantCover } from './giantCover';
-import { GiantFigure, type Figure } from './giantFigure';
+import { GiantFigure, GiantSkin, type Figure } from './giantFigure';
 import { dipAt, GiantGround } from './giantGround';
 import { beatsFor, cameraFor, eyeTime, FIGURE, framing, groundAt, groundDepth, HORIZON, lowestSeen, padAt, plantAt, routeFor, standing, STEPS, STILL, stripOf, walkOrigin, walkTime, type Beats, type Ground, type Layer, type Plant, type Route, type Shot } from './giantRoute';
 import { chance, GiantStep } from './giantStep';
 import { along, gaitFor, type Gait, type GiantPose } from './giantWalk';
 import { clamp, GiantWash } from './giantWash';
+import { inTime, loadImage } from './worldKit';
 import type { WorldId } from './worlds';
 
 export interface PassageArt {
   route: Route;
-  figure: Figure;
+  skin: GiantSkin;
   images: Record<string, HTMLImageElement>;
 }
 
@@ -31,34 +32,52 @@ export interface PassageCues {
   end(): void;
 }
 
-/** Decoded, so the first frame of the film never waits for it; null when it cannot be had. */
-async function picture(src: string): Promise<HTMLImageElement | null> {
-  const img = new Image();
-  img.src = src;
-  return img.decode().then(() => img, () => null);
+/** What moves his skin is the same in every film: found once, from the first of his mazes on, and kept. */
+let skinned: Promise<GiantSkin | null> | null = null;
+/** ms of one slice of the search, and between two: a finger that draws meanwhile never feels it. */
+const SLICE = { ms: 4, every: 30 } as const;
+
+function loadSkin(): Promise<GiantSkin | null> {
+  skinned ??= inTime(fetch(assetUrl(FIGURE)).then(async (r) => (r.ok ? new GiantSkin((await r.json()) as Figure) : null))).then((skin) => {
+    const slice = (): void => {
+      skin?.work(SLICE.ms);
+      if (skin && !skin.ready) window.setTimeout(slice, SLICE.every);
+    };
+    slice();
+    if (!skin) skinned = null;
+    return skin;
+  });
+  return skinned;
 }
 
-const kept = new Map<Route, Promise<PassageArt | null>>();
+interface Way {
+  route: Route;
+  art: Promise<PassageArt | null>;
+}
+
+/** The one way whose pictures are kept: asking for another lets go of these. */
+let kept: Way | null = null;
 
 /** The film between two places with all its pictures; null when there is none, or they are not to be had now (asked again, they are fetched again). */
 export function loadPassage(from: WorldId, to: WorldId): Promise<PassageArt | null> {
   const route = routeFor(from, to);
   if (!route) return Promise.resolve(null);
-  let p = kept.get(route);
-  if (!p) {
-    const figure = fetch(assetUrl(FIGURE)).then((r) => (r.ok ? (r.json() as Promise<Figure>) : null), () => null);
-    const images = Promise.all(Object.entries(route.images).map(async ([name, path]) => [name, await picture(assetUrl(path))] as const));
-    p = Promise.all([figure, images]).then(([fig, all]) => {
-      if (fig && all.every(([, img]) => img)) return { route, figure: fig, images: Object.fromEntries(all) as PassageArt['images'] };
-      kept.delete(route);
-      return null;
-    });
-    kept.set(route, p);
+  if (kept?.route !== route) {
+    const images = Promise.all(Object.entries(route.images).map(async ([name, path]) => [name, await loadImage(assetUrl(path))] as const));
+    const way: Way = {
+      route,
+      art: Promise.all([loadSkin(), images]).then(([skin, all]) => {
+        if (skin && all.every(([, img]) => img)) return { route, skin, images: Object.fromEntries(all) as PassageArt['images'] };
+        if (kept === way) kept = null;
+        return null;
+      }),
+    };
+    kept = way;
   }
-  return p;
+  return kept.art;
 }
 
-export const releasePassages = (): void => kept.clear();
+export const releasePassages = (): void => void (kept = null);
 
 const KEY = 'passage-';
 const mix = (a: number, b: number, u: number): number => {
@@ -141,8 +160,10 @@ export class PassageScene extends Phaser.Scene {
   }
 
   create(): void {
-    const { route, figure, images } = this.art;
-    const { rig } = figure;
+    const { route, skin, images } = this.art;
+    const { rig } = skin.figure;
+    // Before the first of them: whatever fails from here on, none stays on the GPU.
+    this.events.once('destroy', () => this.forget([...Object.keys(images), ...Object.keys(DRAWN)]));
     for (const [name, img] of Object.entries(images)) this.keep(name, img);
     for (const [name, draw] of Object.entries(DRAWN)) this.textures.addCanvas(KEY + name, draw());
     this.gait = gaitFor(rig);
@@ -166,7 +187,7 @@ export class PassageScene extends Phaser.Scene {
     this.beams = route.beams.map((b) => lit('beams').setOrigin(0).setFlipX(!!b.flip));
     this.under = new GiantGround(this, rig, (x) => x + from > route.prints[0] && x + from < route.prints[1], from);
     const rings = Array.from({ length: route.into === 'water' ? 4 : 0 }, () => this.add.image(0, 0, KEY + 'ring'));
-    this.figure = new GiantFigure(this, KEY + 'giant', figure);
+    this.figure = new GiantFigure(this, KEY + 'giant', skin);
     this.figure.mesh.setX(this.figure.mesh.x + from);
     this.lastStep = new GiantStep(this, key, route.into, rings);
     route.layers.filter((l) => l.front).forEach(picture);
@@ -176,7 +197,6 @@ export class PassageScene extends Phaser.Scene {
     this.wash = 'pieces' in route.lands ? new GiantCover(this, key, route.lands, width, height, this.hour) : new GiantWash(this, key('water'), key('foam'), route.lands);
     this.aim();
     this.draw();
-    this.events.once('destroy', () => this.forget([...Object.keys(images), ...Object.keys(DRAWN)]));
   }
 
   private keep(name: string, img: HTMLImageElement): void {
@@ -208,7 +228,7 @@ export class PassageScene extends Phaser.Scene {
 
   private aim(): void {
     const { width, height } = this.scale.gameSize;
-    const { rig } = this.art.figure;
+    const { rig } = this.art.skin.figure;
     const aspect = width / height;
     const { wide, floor } = framing(rig, aspect);
     // As far down as this screen ever sees, and the dip of a step.
@@ -251,7 +271,7 @@ export class PassageScene extends Phaser.Scene {
 
   /** The ground as the eye has it (`groundDepth`): each row of its mesh slides at its own speed. */
   private groundMesh(of: Ground): { of: Ground; rows: number[]; mesh: Phaser.GameObjects.Mesh2D } {
-    const [back, front] = stripOf(this.art.figure.rig);
+    const [back, front] = stripOf(this.art.skin.figure.rig);
     const near = of.y + of.h - front;
     const rows = [of.y, back, ...Array.from({ length: 9 }, (_, i) => front + (near * i) / 8)];
     const v = rows.flatMap((r) => [0, 1].flatMap((c) => [0, r, c, 1 - (r - of.y) / of.h]));
@@ -263,8 +283,8 @@ export class PassageScene extends Phaser.Scene {
   }
 
   private draw(): void {
-    const { route, figure } = this.art;
-    const { rig } = figure;
+    const { route, skin } = this.art;
+    const { rig } = skin.figure;
     const { gait, beats } = this;
     const at = this.still ? STILL.at : this.at;
     const cam = this.cameras.main;
@@ -317,7 +337,7 @@ export class PassageScene extends Phaser.Scene {
 
   /** Dusk and sunbeams under the trees, and the open sky after them. */
   private light(at: number, x: number, y: number, w: number, h: number): void {
-    const { route, figure } = this.art;
+    const { route, skin } = this.art;
     const { light, glints } = route;
     (this.figure.mesh as unknown as { tint: number }).tint = colourAt(light, at);
     const under = this.shaded(at);
@@ -327,7 +347,7 @@ export class PassageScene extends Phaser.Scene {
     }
     for (const [n, q] of this.glints.entries()) {
       const gy = route.ground[0]!.y * (0.12 + 0.82 * chance(n + 3));
-      const d = groundDepth(route, figure.rig, gy);
+      const d = groundDepth(route, skin.figure.rig, gy);
       const s = Math.max(0, Math.sin(at / (260 + 240 * chance(n + 40)) + 7 * chance(n + 80))) ** 8;
       q.setPosition(glints![0] + (glints![1] - glints![0]) * chance(n) + (x - route.seen) * (1 - d), gy).setDisplaySize(90 * d + 26, (90 * d + 26) * 0.42).setAlpha(0.9 * s);
     }

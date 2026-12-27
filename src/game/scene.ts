@@ -27,7 +27,7 @@ import { CLOSE, HillOpening, preloadHill, type LeafPose } from './openingHill';
 import { Gestures } from './gestures';
 import { leavesBeside, stir } from './greetings';
 import type { WorldLife } from './worldLife';
-import { importKit, type WorldKit } from './worldKit';
+import { importKit, loadImage, type WorldKit } from './worldKit';
 import type { PassageArt, PassageScene } from './giantPassage';
 import { WORLDS, type ArtRole, type World } from './worlds';
 
@@ -613,6 +613,8 @@ export class GameScene extends Phaser.Scene {
       // A film that is late is left out. Behind the shut leaves painting the board may take a frame or three.
       const [art, passage] = await Promise.all([pictures, film && Promise.race([film, wait(shut + 120)]), wait(shut + 30)]);
       window.clearTimeout(slow);
+      // From here on only the film itself holds its pictures, and one that is not played none.
+      this.kit?.releasePassages();
       const open = Math.max(openAfter - (performance.now() - closing), 120);
       // Without the code (offline before it was cached) the maze is played here: a child never waits for ever.
       try {
@@ -647,11 +649,13 @@ export class GameScene extends Phaser.Scene {
    * Behind the shut leaves the new place is ready. In front of it goes the film of him walking there
    * (giantPassage.ts), and the leaves part on that. What he steps into (water, grass, dust, leaves)
    * covers the picture and opens on the place itself, which is empty for a moment: `holdStage`. A tap
-   * brings that at once, a turned screen the place. The next friend's sheets wait for it: only then
-   * have his own pictures left the GPU. False: it could not be put up, and nothing has changed.
+   * brings that at once, a turned screen the place. The GPU holds one of them at a time: Giganto's
+   * own sheets go before his film comes, and the next friend's wait until its pictures are gone.
+   * False: it could not be put up, and the short door is as good as ever.
    */
   private roll(kit: WorldKit, art: PassageArt, gap: number): boolean {
-    const part = this.reduced ? 200 : 620;
+    const still = this.reduced;
+    const part = still ? 200 : 620;
     // The corner buttons are away while he walks: nothing is asked of the child.
     const filming = (on: boolean): void => void document.getElementById('ui')?.classList.toggle('filming', on);
     let landed = (): void => {};
@@ -667,26 +671,30 @@ export class GameScene extends Phaser.Scene {
         filming(false);
         this.scene.setVisible(true);
         this.stageFreeAt = this.castGoneAt = this.time.now + ms;
-        landed();
+        if (!still) landed();
         if (quest) this.holdStage(ms, 300, gap);
         else this.ctrl.endTravel();
       },
       end: () => {
         this.film = null;
         this.scene.remove('passage');
-        kit.releasePassages();
       },
-    }, this.reduced, this.bg.tintTopLeft);
+    }, still, this.bg.tintTopLeft);
+    // `clearStage` has taken everybody off the stage: no sheet is in use.
+    this.chars.releaseExcept([]);
     try {
       this.scene.add('passage', film, true);
     } catch (err) {
       console.error(err);
       this.scene.remove('passage');
-      kit.releasePassages();
       return false;
     }
     this.film = film;
-    this.filmOver = new Promise((resolve) => (landed = resolve));
+    this.filmOver = new Promise((resolve) => {
+      landed = resolve;
+      // The still fades with all its pictures, and they go with it: a frame after `end`.
+      film.events.once('destroy', () => resolve());
+    });
     filming(true);
     try {
       this.ctrl.arrive(true);
@@ -1307,6 +1315,8 @@ export class GameScene extends Phaser.Scene {
       this.marker.setVisible(false);
       this.markerGlow.setVisible(false);
       this.ring.setVisible(false);
+      // A way fetched during Giganto's maze is not walked from here.
+      this.kit?.releasePassages();
       if (screen === 'welcome') this.time.delayedCall(1500, () => this.fetchAhead());
       return;
     }
@@ -2349,7 +2359,8 @@ export class GameScene extends Phaser.Scene {
    * host's mini (when the "friend runs" trial is on) and the HD jungle.
    */
   private loadStageChest(): void {
-    if (this.load.isLoading()) return;
+    // Asked for on the reward screen before: nothing of it is needed under the film, and the next maze asks again.
+    if (this.film || this.load.isLoading()) return;
     const want = (key: string, url: string | undefined): void => {
       if (url && !this.textures.exists(key)) this.load.image(key, assetUrl(url));
     };
@@ -2362,20 +2373,12 @@ export class GameScene extends Phaser.Scene {
     if (id && this.ctrl.state.friendRuns) want(`mini-${id}`, TRAILER().minis?.[id]?.image);
     this.fetchAhead();
     const hd = this.world.id === 'jungle' ? HD_BACKDROP() : undefined;
-    const hdWanted = !!hd && !this.textures.exists('bg-jungle-hd');
-    want('bg-jungle-hd', hd?.image);
-    if (!this.load.list.size) return;
-    if (hdWanted && !this.hdListening) {
-      this.hdListening = true;
-      this.load.once('filecomplete-image-bg-jungle-hd', () => {
-        this.hdListening = false;
-        this.swapBackdrop();
-      });
-    }
-    this.load.start();
+    if (hd && !this.textures.exists('bg-jungle-hd')) void this.sharpen(assetUrl(hd.image));
+    if (this.load.list.size) this.load.start();
   }
 
-  private hdListening = false;
+  /** The sharp backdrop is on its way. */
+  private sharper = false;
   /** The soft backdrop while it blends into the sharp one. */
   private sharpening: Phaser.GameObjects.Image | null = null;
 
@@ -2383,22 +2386,27 @@ export class GameScene extends Phaser.Scene {
   private fetchAhead(): void {
     const next = this.ctrl.worldAhead();
     if (!next) return;
-    const { session } = this.ctrl.state;
     void this.loadKit().then((kit) => {
       void kit?.loadWorldArt(next);
-      if (session?.special) void kit?.loadPassage(this.world.id, next);
+      // Giganto walks only on from his own maze, never from the welcome screen ("Graj").
+      const { screen, session } = this.ctrl.state;
+      if (session?.special && screen !== 'welcome') void kit?.loadPassage(this.world.id, next);
     });
     void this.ui.prepareCurtains();
   }
 
-  /** The sharp backdrop replaces the soft one with a 600 ms blend (a static picture getting sharper). */
-  private swapBackdrop(): void {
-    if (!this.textures.exists('bg-jungle-hd') || this.bg.texture.key === 'bg-jungle-hd') return;
-    // The child has walked on to another world meanwhile.
-    if (this.world.id !== 'jungle') {
-      this.textures.remove('bg-jungle-hd');
-      return;
-    }
+  /**
+   * The sharp backdrop replaces the soft one with a 600 ms blend (a static picture getting sharper).
+   * It comes apart from the loader, which would put it on the GPU wherever the child is by then:
+   * in another world, or under the film to it, there is no room for the largest picture of all.
+   */
+  private async sharpen(src: string): Promise<void> {
+    if (this.sharper) return;
+    this.sharper = true;
+    const img = await loadImage(src);
+    this.sharper = false;
+    if (!img || this.world.id !== 'jungle' || this.textures.exists('bg-jungle-hd')) return;
+    this.textures.addImage('bg-jungle-hd', img);
     const old = this.add.image(this.bg.x, this.bg.y, this.bg.texture.key).setOrigin(0.5).setDepth(D.bg + 0.5).setScale(this.bg.scaleX);
     this.bg.setTexture('bg-jungle-hd');
     const s = Math.max(this.vw / this.bg.width, this.vh / this.bg.height);

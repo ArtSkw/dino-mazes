@@ -10,7 +10,7 @@
  * draws it now and returns the canvas; the first call stops the clock.
  */
 import Phaser from 'phaser';
-import { GiantFigure, type Figure } from './giantFigure';
+import { GiantFigure, GiantSkin, type Figure } from './giantFigure';
 import { dipAt, GiantGround } from './giantGround';
 import { gaitFor, walkedAt, type Gait, type GiantPose } from './giantWalk';
 
@@ -115,7 +115,7 @@ class WalkScene extends Phaser.Scene {
     // The same sand goes on below the strip, for tall windows.
     this.add.rectangle(0, SAND_H - 51, 1e6, 4000, 0xd9b06a).setOrigin(0.5, 0);
     this.ground = new GiantGround(this, this.giant.rig);
-    this.figure = new GiantFigure(this, 'walk-figure', this.giant);
+    this.figure = new GiantFigure(this, 'walk-figure', new GiantSkin(this.giant));
     this.ink = this.add.graphics();
     this.place();
   }

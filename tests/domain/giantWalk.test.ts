@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Point } from '../../src/domain/types';
-import type { Figure } from '../../src/game/giantFigure';
+import { GiantSkin, type Figure } from '../../src/game/giantFigure';
 import { cyclic, eyeAt, gaitFor, kneeBetween, Limb, onTrunk, poseAt, squeezed, stretch, trunkJoints, WALK, walkedAt, weightsAt, type Gait, type GiantRig, type LegRig } from '../../src/game/giantWalk';
 
 /** The figure the game draws, as tools/art/giant.py cut it. */
@@ -218,6 +218,78 @@ describe('the bend across a joint', () => {
       for (const q of quads) worst = Math.min(worst, area(q.map((o) => limb.place(line, o))));
     }
     expect(worst).toBeGreaterThan(0);
+  });
+});
+
+describe('the skin of the figure', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  type Line = { at: Point; dir: Point };
+  /** The place of a point on a limb by asking the whole line every time: slow, and the measure of the quick way. */
+  function plain(limb: Limb, p: Point): { i: number; u: number } {
+    const { on, rest, spans } = limb as unknown as { on(line: unknown, i: number, u: number): Line; rest: unknown; spans: number[] };
+    const far = (i: number, u: number): number => {
+      const q = on.call(limb, rest, i, u).at;
+      return Math.hypot(p.x - q.x, p.y - q.y);
+    };
+    let best = { i: 0, u: 0, d: Infinity };
+    for (let i = 0; i < spans.length; i++) {
+      for (let n = 0; n <= 40; n++) {
+        const d = far(i, n / 40);
+        if (d < best.d) best = { i, u: n / 40, d };
+      }
+    }
+    let [low, high] = [Math.max(0, best.u - 1 / 40), Math.min(1, best.u + 1 / 40)];
+    for (let n = 0; n < 30; n++) {
+      const [a, b] = [low + (high - low) / 3, high - (high - low) / 3];
+      if (far(best.i, a) < far(best.i, b)) high = b;
+      else low = a;
+    }
+    return { i: best.i, u: (low + high) / 2 };
+  }
+
+  it('every vertex lies where the slow search puts it, to the last digit', () => {
+    const skin = new GiantSkin(FIGURE);
+    skin.work();
+    expect(skin.ready).toBe(true);
+    let places = 0;
+    for (const { piece, limb, cols, rows, points } of skin.parts) {
+      expect(points, piece.name).toHaveLength((cols + 1) * (rows + 1));
+      const [x, y, w, h] = piece.box;
+      points.forEach((q, n) => {
+        if (!limb || !('on' in q)) return;
+        const p = { x: x + (w * (n % (cols + 1))) / cols, y: y + (h * Math.floor(n / (cols + 1))) / rows };
+        const { i, u } = plain(limb, p);
+        // Not `toBe`, ten thousand times over: that alone takes seconds.
+        if (q.on.i !== i || q.on.u !== u) throw new Error(`${piece.name} ${n}: ${q.on.i} ${q.on.u}, not ${i} ${u}`);
+        places++;
+      });
+    }
+    expect(places).toBeGreaterThan(9000);
+  });
+
+  it('is the same whether found in one go, in slices, or half ahead and the rest at once', () => {
+    const [whole, sliced, late] = [new GiantSkin(FIGURE), new GiantSkin(FIGURE), new GiantSkin(FIGURE)];
+    whole.work();
+    // A clock that says a millisecond has gone by every time it is asked: a slice of 4 ms is a handful of places.
+    let now = 0;
+    const clock = vi.spyOn(performance, 'now').mockImplementation(() => now++);
+    const found = (skin: GiantSkin): number => skin.parts.reduce((n, { points }) => n + points.length, 0);
+    let slices = 0;
+    while (!sliced.ready) {
+      const before = found(sliced);
+      sliced.work(4);
+      expect(found(sliced) - before).toBeLessThanOrEqual(4);
+      if (++slices === 700) late.work(3000);
+    }
+    expect(slices).toBeGreaterThan(2000);
+    expect(late.ready).toBe(false);
+    expect(found(late)).toBeGreaterThan(1000);
+    clock.mockRestore();
+    late.work();
+    const digits = (skin: GiantSkin): string => JSON.stringify(skin.parts.map(({ points }) => points));
+    expect(digits(sliced)).toBe(digits(whole));
+    expect(digits(late)).toBe(digits(whole));
   });
 });
 

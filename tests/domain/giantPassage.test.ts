@@ -6,10 +6,11 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { Figure } from '../../src/game/giantFigure';
-import { beatsFor, cameraFor, groundAt, groundDepth, lowestSeen, padAt, ROUTES, routeFor, standing, STEPS, STILL, walkOrigin, walkTime } from '../../src/game/giantRoute';
+import { beatsFor, cameraFor, FIGURE, groundAt, groundDepth, lowestSeen, padAt, ROUTES, routeFor, standing, STEPS, STILL, walkOrigin, walkTime } from '../../src/game/giantRoute';
 import { along, gaitFor, onTrunk, poseAt, trunkJoints, weightsAt } from '../../src/game/giantWalk';
 import { parting, rimAt } from '../../src/game/giantWash';
 import { WORLD_ORDER, WORLDS } from '../../src/game/worlds';
+import { UNUSED_AT_RUNTIME } from '../../vite.config';
 
 const PUBLIC = resolve(__dirname, '../../public');
 const { rig } = JSON.parse(readFileSync(resolve(PUBLIC, 'assets/passage/giganto.json'), 'utf8')) as Figure;
@@ -113,6 +114,15 @@ describe('the routes', () => {
       expect(routeFor(from, to), `${from} to ${to}`).toBeTruthy();
       expect(routeFor(to, from)).toBeNull();
     });
+  });
+
+  it('every file of theirs is there and kept for offline play', () => {
+    const files = new Set([FIGURE, ...ROUTES.flatMap((r) => Object.values(r.images))]);
+    expect(files.size).toBeGreaterThan(30);
+    for (const file of files) {
+      expect(existsSync(resolve(PUBLIC, file)), file).toBe(true);
+      expect(UNUSED_AT_RUNTIME.some((re) => re.test(file)), file).toBe(false);
+    }
   });
 
   for (const route of ROUTES) {
