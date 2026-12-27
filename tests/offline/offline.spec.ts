@@ -4,15 +4,14 @@ test('after the first visit the game relaunches and plays offline', async ({ pag
   await page.goto('./?test');
   await page.waitForFunction(() => (window as never as { __dino?: { ctrl: { state: { screen: string } } } }).__dino?.ctrl.state.screen === 'welcome', null, { timeout: 30_000 });
   // Wait until the service worker controls the page and the versioned cache is complete.
-  await page.waitForFunction(async () => {
+  // (Polled from here: a promise handed to `waitForFunction` counts as true at once.)
+  await expect.poll(() => page.evaluate(async () => {
     const reg = await navigator.serviceWorker.getRegistration();
-    if (!reg?.active) return false;
+    if (!reg?.active) return 0;
     const keys = await caches.keys();
     const name = keys.find((k) => k.startsWith('dino-mazes-'));
-    if (!name) return false;
-    const cache = await caches.open(name);
-    return (await cache.keys()).length >= 35;
-  }, null, { timeout: 60_000, polling: 500 });
+    return name ? (await (await caches.open(name)).keys()).length : 0;
+  }), { timeout: 60_000, intervals: [500] }).toBeGreaterThanOrEqual(35);
   // Give the page a saved session, then go offline and relaunch.
   await page.getByRole('button', { name: 'Graj' }).click({ force: true });
   await page.getByRole('button', { name: 'Szukajmy!' }).click({ force: true });
@@ -81,7 +80,7 @@ test("the chosen language's voices are kept for offline play, the other language
   await page.goto('./?test');
   await page.waitForFunction(() => (window as never as { __dino?: { ctrl: { state: { screen: string } } } }).__dino?.ctrl.state.screen === 'welcome', null, { timeout: 30_000 });
   // The service worker controls the page (a reload makes it the controller), then the page keeps the Polish voices.
-  await page.waitForFunction(async () => !!(await navigator.serviceWorker.getRegistration())?.active, null, { timeout: 60_000 });
+  await expect.poll(() => page.evaluate(async () => !!(await navigator.serviceWorker.getRegistration())?.active), { timeout: 60_000, intervals: [500] }).toBe(true);
   await page.reload();
   await page.waitForFunction(() => (window as never as { __dino?: { ctrl: { state: { screen: string } } } }).__dino?.ctrl.state.screen === 'welcome', null, { timeout: 30_000 });
   const counts = async (): Promise<{ pl: number; en: number }> =>
@@ -112,7 +111,7 @@ test("a version that takes over cannot take the way to the other worlds with it"
   const asked: string[] = [];
   context.on('request', (r) => asked.push(new URL(r.url()).pathname));
   await page.goto('./?test');
-  await page.waitForFunction(async () => (window as never as Dino).__dino?.ctrl.state.screen === 'welcome' && !!(await navigator.serviceWorker.getRegistration()), null, { timeout: 30_000 });
+  await expect.poll(() => page.evaluate(async () => (window as never as Dino).__dino?.ctrl.state.screen === 'welcome' && !!(await navigator.serviceWorker.getRegistration())), { timeout: 30_000 }).toBe(true);
   const code = asked.findIndex((p) => /worldLife-.*\.js$/.test(p));
   expect(code).toBeGreaterThan(-1);
   const worker = asked.findIndex((p) => p.endsWith('/sw.js'));

@@ -1127,57 +1127,6 @@ export class Ui implements UiBridge {
     }, ms + 60);
   }
 
-  /**
-   * One of Giganto's steps behind the shut curtains: the leaves answer it. The
-   * front ones on his side swing most, the far ones and the other side less and
-   * a moment later, like a knock running through a hedge.
-   */
-  travelFootstep(k: number, side: 'left' | 'right'): void {
-    const swing: ReadonlyArray<readonly [number, number]> = [[0, 0], [0.11, 1], [0.31, -0.6], [0.52, 0.34], [0.73, -0.16], [0.88, 0.06], [1, 0]];
-    for (const curtain of this.curtains.querySelectorAll<HTMLElement>('.curtain')) {
-      const left = curtain.classList.contains('left');
-      const near = left === (side === 'left');
-      const out = left ? -1 : 1;
-      for (const [name, amp, delay] of [['front-bottom', 1, 0], ['front-top', 0.85, 25], ['mid', 0.5, 50], ['back', 0.22, 75]] as const) {
-        const layer = curtain.querySelector<HTMLElement>(`.layer-${name}`);
-        const a = amp * k * (near ? 1 : 0.45);
-        layer?.animate(
-          swing.map(([offset, v]) => ({ offset, translate: `${(out * 22 * a * v).toFixed(1)}px ${(15 * a * v).toFixed(1)}px`, rotate: `${(out * 1.5 * a * v).toFixed(2)}deg`, easing: 'ease-in-out' })),
-          { duration: 700, delay: delay + (near ? 0 : 90), composite: 'add' },
-        );
-      }
-    }
-  }
-
-  /** His shadow walks past, left to right: clear in the light between the leaves, faint across them. It is gone at `end`. */
-  travelShadow(outline: HTMLCanvasElement | null, start: number, end: number): void {
-    if (!outline) return;
-    for (const place of ['behind', 'across'] as const) {
-      const s = document.createElement('canvas');
-      s.className = `travel-shadow ${place}`;
-      s.width = outline.width;
-      s.height = outline.height;
-      s.getContext('2d')?.drawImage(outline, 0, 0);
-      if (place === 'behind') this.curtains.querySelector('.curtain-backing')?.after(s);
-      else this.curtains.append(s);
-      const shade = place === 'behind' ? 0.92 : getComputedStyle(s).getPropertyValue('--shade') || 0.3;
-      // Two strides (0.24 and 0.62 are the two steps heard, scene.ts `travel`): he sinks a little as the foot comes down.
-      s.animate(
-        [
-          { offset: 0, opacity: 0, translate: 'calc(14vw - 50%) 2%', easing: 'ease-in-out' },
-          { offset: 0.1, opacity: shade },
-          { offset: 0.16, translate: 'calc(25vw - 50%) -1%', easing: 'ease-in' },
-          { offset: 0.24, translate: 'calc(31vw - 50%) 4%', easing: 'ease-in-out' },
-          { offset: 0.5, translate: 'calc(49vw - 50%) -1%', easing: 'ease-in' },
-          { offset: 0.62, translate: 'calc(56vw - 50%) 4%', easing: 'ease-in-out' },
-          { offset: 0.88, opacity: shade },
-          { offset: 1, opacity: 0, translate: 'calc(90vw - 50%) -1%' },
-        ],
-        { duration: end - start, delay: start, fill: 'both' },
-      ).onfinish = () => s.remove();
-    }
-  }
-
   /** On a desktop the curtain layers follow the mouse a little, each at its own depth. */
   private parallax = (e: PointerEvent): void => {
     if (!this.ctrl.state.awaitingTap || e.pointerType !== 'mouse') return;
