@@ -17,7 +17,7 @@ import { TrailEngine, computeHint, type Dir, type Hint } from '../domain/trail';
 import type { CharacterId, Difficulty, Lang, Localized, Maze, Point, SaveV1, Session, Settings, TreasureId } from '../domain/types';
 import { friendFrame } from '../game/assets';
 import { hasFx, type MusicId, type SoundBoard, type Sfx, type Speaker } from '../game/audio';
-import { GREETERS, greetingCuts, rumbleCut, type Greeter } from '../game/openingVoices';
+import { GREETERS, greetingCuts, rumbleCut, RUSTLE, type Greeter } from '../game/openingVoices';
 import { worldFor, type WorldId, type WorldPolicy } from '../game/worlds';
 import { computeLayout, fitGrid, isPhone, type Layout } from '../platform/layout';
 import { restartedSave, type LoadStatus, type SaveStore } from '../storage/save';
@@ -274,12 +274,17 @@ export class Controller {
     else if (cut) this.sound.playCut(cut, gain);
   }
 
+  /** The leaves part. */
+  rustle(gain: number): void {
+    this.sound.playCut(RUSTLE, gain);
+  }
+
   /** One of the four small friends says hello as the opening lands: a word, now and then a laugh. */
-  openingHello(who: Greeter): boolean {
+  openingHello(who: Greeter): void {
     this.store.commit({ ...this.store.get(), greetedBy: who });
     const cuts = greetingCuts(who, this.lang);
     const cut = cuts[cuts.length > 1 && Math.random() < 0.35 ? 1 : 0];
-    return !!cut && this.sound.playCut(cut, 1);
+    if (cut) this.sound.playCut(cut, 1);
   }
 
   private announce(text: string): void {

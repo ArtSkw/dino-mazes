@@ -56,8 +56,8 @@ export function voiceFiles(lang: Lang): string[] {
   return [...(VOICE_INDEX[lang]?.values() ?? [])].map((c) => c.src);
 }
 
-/** A moment out of a voice clip (s): where it starts and ends, its fades, how much of the highs stays (Hz). */
-export interface VoiceCut {
+/** A moment out of a clip (s): where it starts and ends, its fades, how much of the highs stays (Hz). */
+export interface Cut {
   src: string;
   from: number;
   to: number;
@@ -249,16 +249,23 @@ export class SoundBoard {
     this.synth(id);
   }
 
-  prepareCuts(cuts: readonly VoiceCut[]): void {
+  prepareCuts(cuts: readonly Cut[]): void {
     for (const c of cuts) void this.load(c.src);
   }
 
-  /** Plays a moment of a voice clip; one that is not ready in time is left out (it belongs to a picture). */
-  playCut(c: VoiceCut, gain: number): boolean {
+  /**
+   * Plays a moment of a clip. It belongs to a picture: one still on its way joins a little late, at
+   * the place it should have reached, and one that is later than that is left out.
+   */
+  playCut(c: Cut, gain: number, asked = performance.now()): void {
     const ctx = this.ctx;
     const bus = c.speech ? this.voiceBus : this.fxBus;
     const buf = this.ready.get(c.src);
-    if (!ctx || !bus || !buf || !this.running || !(c.speech ? this.channels.voices : this.channels.effects)) return false;
+    if (!ctx || !bus || !(c.speech ? this.channels.voices : this.channels.effects)) return;
+    const late = (performance.now() - asked) / 1000;
+    if (late > Math.min(0.35, (c.to - c.from) / 2)) return;
+    if (!buf) return void this.load(c.src).then((b) => b && this.playCut(c, gain, asked));
+    if (!this.running) return this.whenRunning(() => this.playCut(c, gain, asked));
     let into: AudioNode = bus;
     if (c.lowpass) {
       const soft = ctx.createBiquadFilter();
@@ -269,12 +276,13 @@ export class SoundBoard {
     }
     const s = this.source(buf, into, 0);
     const t = ctx.currentTime;
-    const end = t + Math.min(c.to, buf.duration) - c.from;
+    const from = c.from + late;
+    const end = t + Math.min(c.to, buf.duration) - from;
     s.gain.gain.setValueAtTime(0, t);
     s.gain.gain.linearRampToValueAtTime(gain, t + c.head);
     s.gain.gain.setValueAtTime(gain, Math.max(t + c.head, end - c.tail));
     s.gain.gain.linearRampToValueAtTime(0, end);
-    s.node.start(t, c.from, end - t);
+    s.node.start(t, from, end - t);
     if (c.speech) {
       this.stopVoice();
       this.voice = s.node;
@@ -286,7 +294,6 @@ export class SoundBoard {
         this.duck?.gain.setTargetAtTime(1, ctx.currentTime, 0.25);
       };
     }
-    return true;
   }
 
   /** A looping effect (the sleepy friend's snore) until stopLoop. */

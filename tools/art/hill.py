@@ -343,7 +343,7 @@ def main() -> None:
     x0, y0 = BOX[:2]
     turn = float(np.degrees(np.arctan2(BACK[1] - ROOT[1], BACK[0] - ROOT[0])))
     rig = {"canvas": [BOX[2] - x0, BOX[3] - y0], "root": [ROOT[0] - x0, ROOT[1] - y0], "back": round(turn, 2), "feet": [FEET[0] - x0, FEET[1] - y0]}
-    write(out, "hill", {f"fly/{n}": im for n, im in butterfly(source).items()}, 920, 88, {"fly": rig})
+    write(out, "hill", {f"fly/{n}": im for n, im in butterfly(source).items()}, 920, 82, {"fly": rig})
     pieces, half, places = closeup(source)
     write(out, "hill-close", pieces, 1900, 86, {"close": places})
     write(out, "hill-close-s", half, 950, 86, {"close": places})

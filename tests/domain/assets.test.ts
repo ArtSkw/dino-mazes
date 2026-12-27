@@ -3,7 +3,7 @@
  * in the atlas it is looked up in, atlases respect the 2048 px edge, and the
  * per-screen GPU memory estimate stays within PRD §9 (96 MiB).
  */
-import { readFileSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import manifest from '../../src/data/assetManifest.json';
@@ -172,6 +172,22 @@ describe('offline and size (9 December 2026)', () => {
   });
 });
 
+describe('the hill opening', () => {
+  it('its atlases hold the pieces it is put together from, within the 2048 px edge', () => {
+    const head = ['back', 'brow', 'iris', 'jaw', 'lid', 'ridge', 'spike', 'white'];
+    for (const [name, pieces] of [['hill', ['fly/body', 'fly/fore', 'fly/hind']], ['hill-close', head], ['hill-close-s', head]] as const) {
+      const a = atlas(`assets/intro/${name}.json`);
+      expect([...names(a)].sort(), name).toEqual(pieces);
+      for (const t of a.textures) expect(Math.max(t.size.w, t.size.h), name).toBeLessThanOrEqual(2048);
+    }
+  });
+
+  it('downloads at most 0.4 MB of pictures of its own', () => {
+    const size = (n: string): number => statSync(resolve(ROOT, 'public/assets/intro', n)).size;
+    expect(size('hill-0.webp') + size('hill-close-0.webp') + size('hill.json') + size('hill-close.json')).toBeLessThanOrEqual(0.4e6);
+  });
+});
+
 describe('GPU memory per screen (PRD §9: ≤ 96 MiB)', () => {
   const img = (v: { width: number; height: number }): number => v.width * v.height * 4;
   const largest = (sizes: number[], n: number): number => sizes.sort((a, b) => b - a).slice(0, n).reduce((a, v) => a + v, 0);
@@ -196,6 +212,14 @@ describe('GPU memory per screen (PRD §9: ≤ 96 MiB)', () => {
     const cast = ids.reduce((a, id) => a + sum(id, ['idle']), 0);
     const intro = manifest.intro;
     const opening = intro.gigantoPeek.decodedBytes + intro.popups.decodedBytes + intro.dust.decodedBytes + img(intro.lightShafts);
+    expect((baseline + cast + opening) / MiB).toBeLessThanOrEqual(96);
+  });
+
+  it('welcome with the hill opening playing', () => {
+    const cast = ids.reduce((a, id) => a + sum(id, ['idle']), 0);
+    // The clearing behind the leaves is drawn by the game here, not by the page.
+    const backing = 1536 * 1024 * 4;
+    const opening = ['hill', 'hill-close'].reduce((a, n) => a + atlas(`assets/intro/${n}.json`).textures.reduce((b, t) => b + t.size.w * t.size.h * 4, 0), backing);
     expect((baseline + cast + opening) / MiB).toBeLessThanOrEqual(96);
   });
 

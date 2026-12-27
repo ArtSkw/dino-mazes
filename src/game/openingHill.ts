@@ -41,10 +41,12 @@ export interface HillHost extends OpeningHost {
   ambience(level: number, ms: number): void;
   /** The welcome screen's music fades in. */
   bed(ms: number): void;
+  /** The leaves are pushed aside. */
+  rustle(gain: number): void;
   /** Giganto breathes out. */
   rumble(gain: number): void;
-  /** One of the four small friends says hello; who it was (null: voices are off). */
-  hello(): CharacterId | null;
+  /** One of the four small friends says hello (in silence when voices are off); who it is. */
+  hello(): CharacterId;
 }
 
 // ---------------------------------------------------------------------------
@@ -257,14 +259,14 @@ export function hillShot(mode: HillMode, s: Stage, t: number): Shot {
   poses.rocky = {
     ...REST,
     low: swing * DEG + lean, high: swung * DEG + lean, head: (0.5 * swung - 1.5 * bump(t, b.leaves + 600, b.crest - 200, b.off + 60, b.off + 700)) * DEG + lean,
-    stretch: 0.022 * bump(t, b.leaves + 700, b.crest - 120, b.off + 80, b.off + 420) - 0.03 * bump(t, b.off + 200, b.off + 420, b.off + 480, b.off + 900),
+    stretch: 0.022 * bump(t, b.leaves + 700, b.crest - 120, b.off + 80, b.off + 420) - 0.03 * bump(t, b.off + 200, b.off + 420, b.off + 480, b.off + (first ? 900 : 740)),
     ...eyes('rocky', mine), iris: 0.08 * bump(t, b.crest - 60, b.crest + 120, b.off, b.off + 300) * still,
   };
 
   // Miłka: her eyes go first, the heavy head with its frill floats after them.
   const hers = look('tiny', 60, { x: 420, y: 560 });
   const float = look('tiny', 320, { x: 420, y: 560 });
-  const turn = bump(t, b.leaves + 500, b.crest - 250, b.off + 500, b.off + 1300) * 5 * DEG;
+  const turn = bump(t, b.leaves + 500, b.crest - 250, b.off + (first ? 500 : 180), b.off + (first ? 1300 : 740)) * 5 * DEG;
   poses.tiny = { ...REST, low: turn * float.x, high: turn * float.x, head: turn * float.x * 0.55, stretch: 0.02 * bump(t, b.crest - 500, b.crest, b.off, b.off + 700), ...eyes('tiny', hers) };
   poses.mazu = { ...REST, ...eyes('mazu', look('mazu', 80, { x: 500, y: 300 })) };
   poses.bill = { ...REST, ...eyes('bill', look('bill', 140, { x: 350, y: 270 })) };
@@ -299,7 +301,7 @@ export function hillShot(mode: HillMode, s: Stage, t: number): Shot {
   const view: View = { x: focus.x - (track(c.x, t) * vw) / zoom, y: focus.y - (track(c.y, t) * vh) / zoom, zoom };
   // The friends are painted down to the waist: the edge they stand on stays below the frame, or, on
   // an upright screen, behind the big leaves at its foot.
-  const floor = tall ? mix(1, 0.8, part(zoom, 1, 2.4)) : 1;
+  const floor = tall && first ? mix(1, 0.8, part(zoom, 1, 2.4)) : 1;
   view.y = Math.min(view.y, vh - (vh / zoom) * floor);
 
   // --- The butterfly.
@@ -365,9 +367,9 @@ export function hillShot(mode: HillMode, s: Stage, t: number): Shot {
       const front = i > 1;
       const sway = Math.sin(t / 900 + i * 1.7 + side) * (front ? 1 : 0.4) * part(t, 0, 700);
       const o: Keys = !first
-        ? [[0, 0], [480, front ? 0.42 : 0.7], [1150, 1.2]]
+        ? [[0, 0], [480, front ? (tall ? 0.7 : 0.42) : 0.7], [tall ? 900 : 1150, 1.2]]
         : front
-          ? [[0, 0], [name === 'front-top' ? 760 : 900, name === 'front-top' ? 0.2 : 0.24], [2030, 0.36], [3600, 0.4], [4560, side < 0 ? 0.3 : 0.42], [b.crest, side < 0 ? 0.3 : 0.56], [b.off, side < 0 ? 0.28 : 0.5]]
+          ? [[0, 0], [name === 'front-top' ? 760 : 900, name === 'front-top' ? 0.2 : 0.24], [2030, side < 0 ? 0.44 : 0.36], [3600, side < 0 ? 0.46 : 0.4], [4560, side < 0 ? 0.4 : 0.42], [b.crest, side < 0 ? 0.38 : 0.56], [b.off, side < 0 ? 0.36 : 0.5]]
           : [[0, 0], [140, 0.02], [900, 1.2]];
       // On an upright screen each side is wider than the screen: there it is led by where its inner edge falls.
       const low = name === 'front-bottom';
@@ -393,6 +395,15 @@ export function hillShot(mode: HillMode, s: Stage, t: number): Shot {
     canopy: first && pass < 1 ? { x: track([[0, 0], [900, 0.01], [2030, 0.035], [3600, 0.05], [4560, -0.02], [b.off, -0.05], [b.clear, -0.09]], t), y: track([[0, 0], [900, -0.07], [2030, -0.045], [3600, -0.03], [4560, 0.01], [b.clear, 0.02]], t), scale: track([[0, 1], [900, 1.22], [2030, 1.17], [3600, 1.12], [4560, 1.1], [b.clear, 1.2]], t) } : null,
     breeze: first ? 4 * bump(t, 3550, 3760, 3900, 4700) : 2.5 * bump(t, b.leaves - 60, b.leaves + 120, b.leaves + 200, b.leaves + 700),
   };
+}
+
+/** The friend who says hello lifts its head to the child and tips it; over before the screen is live. */
+function greet(p: Pose, since: number): void {
+  const up = bump(since, 0, 130, 150, 330);
+  const tip = bump(since, 40, 190, 200, 330);
+  p.stretch += 0.045 * up;
+  p.head += 5 * DEG * tip;
+  p.high += 2 * DEG * tip;
 }
 
 /** The butterfly's place on the crest, whose upper part gives by `give`. */
@@ -637,6 +648,7 @@ export class HillOpening {
   private shot: Shot;
   private t = 0;
   private played = 0;
+  private greeter: CharacterId | null = null;
   private finished = false;
   private readonly cues: Array<{ at: number; run: () => void }>;
 
@@ -657,7 +669,7 @@ export class HillOpening {
     const cues = first
       ? [
           { at: 0, run: () => h.ambience(0.85, 600) },
-          { at: 127, run: () => h.sfx('curtains', 0.4) },
+          { at: 127, run: () => h.rustle(0.4) },
           // The discovery is left bare.
           { at: 1580, run: () => h.ambience(0.18, 360) },
           { at: 2640, run: () => h.ambience(0.65, 430) },
@@ -676,7 +688,7 @@ export class HillOpening {
       ...cues,
       { at: b.sign, run: () => h.step('sign', b.signMs) },
       { at: b.leaf, run: () => h.step('leaf', b.leafMs) },
-      { at: b.hello, run: () => void h.hello() },
+      { at: b.hello, run: () => (this.greeter = h.hello()) },
       { at: b.end, run: () => this.finish() },
     ].sort((x, y) => x.at - y.at);
   }
@@ -725,6 +737,7 @@ export class HillOpening {
     if (this.finished) return;
     this.t = this.scene.time.now - this.t0;
     this.shot = hillShot(this.mode, this.stage, this.t);
+    if (this.greeter) greet(this.shot.poses[this.greeter], this.t - BEATS[this.mode].hello);
     this.lay();
     while (!this.finished && this.played < this.cues.length && (this.cues[this.played] as { at: number }).at <= this.t) (this.cues[this.played++] as { run: () => void }).run();
   };
@@ -736,8 +749,12 @@ export class HillOpening {
     const cam = this.scene.cameras.main;
     const dpr = cam.width / vw;
     cam.setZoom(dpr * view.zoom).setScroll(view.x, view.y);
-    /** Puts a picture at a place of the screen, whatever the camera does. */
-    const pin = (o: Phaser.GameObjects.Image, x: number, y: number, scale: number): void => void o.setPosition(view.x + x / view.zoom, view.y + y / view.zoom).setScale(scale / view.zoom);
+    /** Puts a backdrop at a place of the screen, whatever the camera does; it always covers all of it. */
+    const pin = (o: Phaser.GameObjects.Image, x: number, y: number, scale: number): void => {
+      const w = (o.width * scale) / 2;
+      const h = (o.height * scale) / 2;
+      o.setPosition(view.x + clamp(x, vw - w, w) / view.zoom, view.y + clamp(y, vh - h, h) / view.zoom).setScale(scale / view.zoom);
+    };
     const bg = this.host.backdrop();
     // Far away: it moves and grows less than the friends.
     const near = view.zoom ** 0.4;

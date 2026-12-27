@@ -45,8 +45,15 @@ const dt = 1000 / +fps;
 const steps = Math.max(1, Math.round(dt / (1000 / 60)));
 const shots = process.env.TIMES?.split(',').map(Number);
 let n = 0;
+let clock = 0;
 for (let t = 0, i = 0; t <= +to; i++, t = i * dt) {
-  if (i) for (let k = 0; k < steps; k++) { await page.clock.runFor(dt / steps); await page.evaluate(() => window.__hold()); }
+  // Whole milliseconds only, and none lost: the clock would round every step up.
+  if (i) for (let k = 1; k <= steps; k++) {
+    const next = Math.round((i - 1 + k / steps) * dt);
+    await page.clock.runFor(next - clock);
+    clock = next;
+    await page.evaluate(() => window.__hold());
+  }
   else await page.evaluate(() => window.__hold());
   if (t < +from || (shots && !shots.some((s) => Math.abs(s - t) < dt / 2))) continue;
   await page.screenshot({ path: `${out}/${String(n++).padStart(4, '0')}-${String(Math.round(t)).padStart(5, '0')}.jpg`, type: 'jpeg', quality: 92 });
