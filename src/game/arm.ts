@@ -29,6 +29,8 @@ export interface Piece {
   knuckles?: number;
   /** From here on it can go behind the head (px from the elbow). */
   behind?: number;
+  /** How short it looks at `SWAP`, where the resting forearm it takes over from is itself a short one. */
+  short?: number;
 }
 
 /** `arm` in the `rig` block of arm.json. */
@@ -77,7 +79,7 @@ const SHORT = { rest: 0.88, other: 0.58 } as const;
 /** Which forearm is on: a function of the pose alone, so it is right on the way up, down and when dropped. */
 export const handOn = (pose: ArmPose, shape: Hand): Hand => (Math.abs(pose.fore) < SWAP ? 'rest' : shape);
 /** A forearm turning toward the child looks shorter, with its hand; past that it unfolds. */
-const foreshortened = (fore: number, name: Hand): number => 1 - (1 - SHORT[name === 'rest' ? 'rest' : 'other']) * (1 - smooth(Math.abs(Math.abs(fore) - SWAP) / SWAP));
+const foreshortened = (fore: number, name: Hand, short: number = SHORT[name === 'rest' ? 'rest' : 'other']): number => 1 - (1 - short) * (1 - smooth(Math.abs(Math.abs(fore) - SWAP) / SWAP));
 
 /** The shadow of the resting arm: all of it at rest; it shrinks away under the hand as that lifts (share of its size). */
 export const shadeOf = (pose: ArmPose): number => 1 - smooth((Math.abs(pose.fore) + Math.abs(pose.up)) / 0.22);
@@ -150,7 +152,7 @@ export function layHand(rig: ArmRig, name: Hand, pose: ArmPose, n: number): Rib[
   const fingers = (t: number): number => (p.knuckles === undefined ? 0 : pose.fingers * Math.max(0, (t - p.knuckles) / (L - p.knuckles)));
   const base = angle(rig.hands.rest) + pose.fore;
   const dir = (t: number): number => base + pose.hand * smooth((t - wrist + 28) / 56) + fingers(t);
-  const short = foreshortened(pose.fore, name);
+  const short = foreshortened(pose.fore, name, p.short);
   return lay(p, n, elbow(rig, pose), dir, (t) => (t < 0 ? 1 : t < wrist ? pose.lower * short : short));
 }
 

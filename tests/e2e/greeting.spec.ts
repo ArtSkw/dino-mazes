@@ -24,6 +24,7 @@ const ARMED: Armed[] = [
   { id: 'rocky', skin: [0, 20], top: 38, own: ['arm-upper', 'arm-rest'], painted: ['arm-open', 'arm-scratch'], box: [0.03, 0.44, 0.31, 0.38] },
   { id: 'tiny', skin: [62, 90], top: 62, own: ['arm-upper', 'arm-rest'], painted: ['arm-open'], box: [0.55, 0.6, 0.3, 0.38], belly: [36, 48] },
   { id: 'mazu', skin: [20, 37], top: 50, own: ['arm-upper', 'arm-rest'], painted: ['arm-open'], box: [0.72, 0.4, 0.28, 0.4], belly: [38, 48], pale: [150, 40] },
+  { id: 'bill', skin: [180, 215], lit: [60, 20], top: 80, own: ['arm-upper', 'arm-rest'], painted: ['arm-open'], box: [0.62, 0.5, 0.3, 0.4], belly: [44, 52], pale: [150, 40] },
   { id: 'giganto', skin: [60, 95], top: 150, own: [], painted: [], box: [0.01, 0.56, 0.25, 0.3], belly: [32, 46], bows: true },
 ];
 

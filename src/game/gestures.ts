@@ -17,7 +17,7 @@ import type { CharacterId, Point } from '../domain/types';
 import type { CharacterActor } from './actor';
 import { PLATE, type Rand } from './actorTiming';
 import type { ArmAim } from './arm';
-import { tilt, UP } from './greetings';
+import { BILL_SLIP, BILL_TIPS, tilt, UP } from './greetings';
 import { PUPPET_BLINK, type Act, type Beat, type Look, type Moves } from './puppet';
 
 // ---------------------------------------------------------------------------
@@ -454,6 +454,31 @@ const hide: Gesture = {
   },
 };
 
+/** D2: half a wave. He would like to; the fingertips look out over the leaves, he sees that you see them, and they are gone. */
+const half: Gesture = {
+  id: 'half',
+  once: true,
+  parts: ({ moves }, hold) => {
+    const { limit } = moves('bill');
+    const shy = { ...AHEAD, bend: 6 * DEG, stretch: -0.08, eyeX: limit.eye, eyeY: limit.eye };
+    const peek = { ...AHEAD, bend: 1 * DEG, stretch: -0.02 };
+    return {
+      bill: [
+        step(PUPPET_BLINK.half * 2, { eyes: 'idle-03', act: shy }),
+        step(320, { eyes: 'idle-05', arm: BILL_SLIP }),
+        step(hold(420), { eyes: 'idle-05', arm: BILL_TIPS }),
+        // The eyes come up to the child, and the fingers move, once.
+        step(240, { act: peek, arm: { ...BILL_TIPS, lower: 0.42, fingers: 18 * DEG } }),
+        step(200, { act: { ...peek, wide: 1 }, arm: { ...BILL_TIPS, lower: 0.42, fingers: -10 * DEG } }),
+        step(hold(320), { arm: { ...BILL_TIPS, lower: 0.42 } }),
+        step(330, { arm: null, act: { ...AHEAD, bend: 3 * DEG, stretch: -0.12 } }),
+        ...blink({ ...AHEAD, stretch: -0.02 }, 2.4),
+        step(700, { act: null }),
+      ],
+    };
+  },
+};
+
 // Giganto: hardly there (docs/TRAILER_POLISH.md decisions 9 and 12).
 
 /** G2: one breath, deeper than the others, and the leaves before him bow to it. */
@@ -474,7 +499,7 @@ export const GESTURES: Record<CharacterId, readonly Gesture[]> = {
   rocky: [ready, scratch, fan],
   tiny: [hum, giggle],
   mazu: [inspect, notes, above],
-  bill: [sniff, hide],
+  bill: [sniff, hide, half],
   giganto: [breath],
 };
 /** Everybody's, for the planner. */

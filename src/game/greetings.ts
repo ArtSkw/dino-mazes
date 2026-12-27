@@ -17,6 +17,8 @@ export const ARM_TEMPERS: Partial<Record<CharacterId, ArmTemper>> = {
   tiny: { up: [0.86, 1.7], fore: [0.78, 1.8], hand: [0.62, 2.1], trail: [0.55, 1.1], trailS: [0.09, 0.1] },
   // Rudzia: there at once, then still; nothing dangles.
   mazu: { up: [0.8, 3.1], fore: [0.74, 3.2], hand: [0.72, 4.2], trail: [0.3, 0.45], trailS: [0.035, 0.04] },
+  // Dudek: slowly, as if nobody were to notice.
+  bill: { up: [0.92, 2], fore: [0.88, 1.9], hand: [0.72, 2.3], trail: [0.4, 0.8], trailS: [0.07, 0.08] },
 };
 
 /** Czupur's hand up beside his neck. */
@@ -83,6 +85,39 @@ export function mazuGreeting(up: boolean): Beat[] {
     step(430, { arm: MAZU_UP, mouth: 0.85 }),
     step(120, { arm: { ...MAZU_UP, fore: 100 * DEG }, act: at(0), mouth: 0.3 }),
     step(300, { arm: null, act: null, mouth: 0 }),
+  ];
+}
+
+// ---------------------------------------------------------------------------
+// Dudek: shy. He ducks and shuts his eyes, and meanwhile the hand slips away behind the leaves beside him;
+// first its fingertips look out, then he does. The fingers say hello for him; the head stays level all the while.
+
+export const BILL_UP: ArmAim = { up: -38 * DEG, upper: 1.08, fore: 62 * DEG, lower: 0.62, shape: 'open', behind: false };
+/** On its way there, low and out to the side: where he sits a leaf hides it. */
+export const BILL_SLIP: ArmAim = { ...BILL_UP, fore: 16 * DEG, lower: 0.1 };
+/** No more than the fingertips. */
+export const BILL_TIPS: ArmAim = { ...BILL_UP, lower: 0.3 };
+const wiggle = (deg: number): ArmAim => ({ ...BILL_UP, hand: deg * 0.5 * DEG, fingers: deg * DEG });
+
+export function billGreeting(up: boolean): Beat[] {
+  const shy = at(6.5, { eyeX: 0.04, eyeY: 0.04, stretch: -0.1 });
+  return [
+    ...(up
+      ? []
+      : [
+          step(140, { act: at(0, { wide: 1, stretch: 0.02 }) }),
+          step(PUPPET_BLINK.half * 2, { eyes: 'idle-03', act: shy }),
+          step(300, { eyes: 'idle-04', act: shy, arm: BILL_SLIP, mouth: 0.25 }),
+          step(380, { eyes: 'idle-05', act: at(3, { stretch: -0.06 }), arm: BILL_TIPS, mouth: 0.4 }),
+          step(340, { act: at(-4, { stretch: 0.02 }), arm: BILL_UP, mouth: 0.8 }),
+        ]),
+    ...[16, -12, 16, -12].map((deg, i) => step(170, { arm: wiggle(deg), act: at(i % 2 ? -4.6 : -3.4, { stretch: 0.02 }), mouth: 1 })),
+    step(200, { arm: BILL_UP, mouth: 0.8 }),
+    // Enough. Down with it, and a slow blink (not when his hand was up already: he has just had one).
+    step(PUPPET_BLINK.half * 2, { eyes: up ? undefined : 'idle-03', arm: null, act: at(1, { stretch: -0.05 }), mouth: 0.3 }),
+    step(PUPPET_BLINK.closed * 2, { eyes: up ? undefined : 'idle-04', mouth: 0 }),
+    step(PUPPET_BLINK.opening * 2, { eyes: up ? undefined : 'idle-05' }),
+    step(420, { act: null }),
   ];
 }
 
@@ -160,6 +195,6 @@ export interface Still {
   mouth?: number;
   bow?: number;
 }
-export const STILL_GREETING: Partial<Record<CharacterId, Still>> = { rocky: { arm: UP, mouth: 1 }, tiny: { arm: TINY_UP, mouth: 1 }, mazu: { arm: MAZU_UP, mouth: 1 }, giganto: { bow: 6 * DEG } };
-export const GREETINGS: Partial<Record<CharacterId, (up: boolean) => Beat[]>> = { rocky: rockyGreeting, tiny: tinyGreeting, mazu: mazuGreeting, giganto: bowGreeting };
+export const STILL_GREETING: Partial<Record<CharacterId, Still>> = { rocky: { arm: UP, mouth: 1 }, tiny: { arm: TINY_UP, mouth: 1 }, mazu: { arm: MAZU_UP, mouth: 1 }, bill: { arm: BILL_UP, mouth: 1 }, giganto: { bow: 6 * DEG } };
+export const GREETINGS: Partial<Record<CharacterId, (up: boolean) => Beat[]>> = { rocky: rockyGreeting, tiny: tinyGreeting, mazu: mazuGreeting, bill: billGreeting, giganto: bowGreeting };
 export const NAPES: Partial<Record<CharacterId, Nape>> = { giganto: NAPE };

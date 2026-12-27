@@ -93,7 +93,7 @@ import {
   type Eyes,
   type Step,
 } from './actorTiming';
-import { BLINK_GAP, oneBlink, press, PUPPET_BLINK, PUPPETS, Puppet, type Beat, type Moves, type Watch } from './puppet';
+import { BLINK_GAP, oneBlink, oneBlinkFirst, press, PUPPET_BLINK, PUPPETS, Puppet, type Beat, type Moves, type Watch } from './puppet';
 import { ARM_TEMPERS, GREETINGS, NAPES, STILL_GREETING } from './greetings';
 import { atlasKey, cornerGroupOf, hasAtlas, hasPaintedFrame, stageGroupOf, type CharacterTextures } from './characterTextures';
 
@@ -511,7 +511,7 @@ export class CharacterActor {
   private chart(kind: Reaction, fromPlate: boolean): Beat[] {
     const has = (f: string): boolean => this.hasFrame(f);
     const greeting = kind === 'encouragement' && this.puppet?.greets && GREETINGS[this.id];
-    if (greeting) return greeting(!!this.puppet?.motor.arm?.raised);
+    if (greeting) return oneBlinkFirst(greeting(!!this.puppet?.motor.arm?.raised), this.puppet?.lid ?? null, this.scene.time.now - this.lidsAt);
     if (this.tier === 'stage') return kind === 'encouragement' ? this.waveOrGreet(has, 'stage', fromPlate) : [];
     switch (kind) {
       case 'encouragement':

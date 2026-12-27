@@ -21,7 +21,7 @@ import { nodeNeighbors, nodePos } from '../domain/maze';
 import type { TrailEngine } from '../domain/trail';
 import type { CharacterId, Point } from '../domain/types';
 import { toScreen, type Layout } from '../platform/layout';
-import { PLATE, type Eyes, type Step } from './actorTiming';
+import { PLATE, type Eyes, type Step, stepStart } from './actorTiming';
 import { across, type ArmAim, ArmMotor, type ArmRig, type ArmTemper, type Hand, handOn, inPicture, layHand, layUpper, type Piece, pieceLength, type Rib, shadeOf } from './arm';
 import { ASSETS } from './assets';
 import { Homing, lag, stepSpring, type Spring } from './spring';
@@ -117,7 +117,7 @@ export const PUPPETS: ReadonlySet<CharacterId> = new Set(Object.keys(MOVES) as C
 // The puppet's layers load in place of the painted idle frames, under the same key, so
 // loading and releasing stay as they are (characterTextures.ts) and nothing is held twice.
 /** Friends whose sheet has an arm of its own (arm.ts). */
-const ARMED: readonly CharacterId[] = ['rocky', 'tiny', 'mazu'];
+const ARMED: readonly CharacterId[] = ['rocky', 'tiny', 'mazu', 'bill'];
 for (const id of PUPPETS) ASSETS.characters[id].atlases.idle = `assets/characters/${id}/${ARMED.includes(id) ? 'arm/arm' : 'puppet/puppet'}.json`;
 // Who greets on the bending picture shows no painted wave: of those sheets only the half-open mouth is
 // needed, and on the quest card the plate the picture is drawn over (tools/art/still.py).
@@ -346,6 +346,16 @@ export function oneBlink(lead: readonly Step[], lid: Eyes | null, since: number)
   const shut = lid === 'idle-03' || lid === 'idle-04';
   if (!shut && since >= BLINK_GAP) return [...lead];
   return lead.map((s) => ({ frame: PLATE, ms: s.ms, eyes: shut ? 'idle-04' : undefined }));
+}
+
+/** The same for a greeting on the bending picture that soon shuts the eyes: lids that are down stay down until then; soon after a blink the eyes stay open. */
+export function oneBlinkFirst(beats: Beat[], lid: Eyes | null, since: number): Beat[] {
+  const from = beats.findIndex((s) => s.eyes);
+  const before = stepStart(beats, from);
+  if (from < 0 || before + (lid ? 0 : since) >= BLINK_GAP) return beats;
+  if (lid) return beats.map((s, i) => (i < from ? { ...s, eyes: lid } : s));
+  const to = beats.findIndex((s, i) => i > from && !s.eyes);
+  return beats.map((s, i) => (i < to ? { ...s, eyes: undefined } : s));
 }
 
 const KEYS = Object.keys(REST) as Array<keyof Pose>;
