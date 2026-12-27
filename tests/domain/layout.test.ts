@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { FRIEND_CORNER, FRIEND_KEEP, FRIEND_SIZE, MIN_CONTROL_PX, MIN_CORRIDOR_PX, MIN_PHONE_CORRIDOR_PX, PHONE_CORRIDOR_SHARE, bannerRect, castSlots, clusterSpec, collectionFrame, popupSpots, computeLayout, fitGrid, introCharacterRect, introLayout, isPhone, plantClearOfFace, peekRest, portraitTopBar, toLogical, toScreen, type Layout, type Rect } from '../../src/platform/layout';
+import { FRIEND_CORNER, FRIEND_KEEP, FRIEND_SIZE, MIN_CONTROL_PX, MIN_CORRIDOR_PX, MIN_PHONE_CORRIDOR_PX, PHONE_CORRIDOR_SHARE, bannerRect, castSlots, clusterSpec, collectionFrame, computeLayout, fitGrid, introCharacterRect, introLayout, isPhone, plantClearOfFace, portraitTopBar, toLogical, toScreen, type Layout, type Rect } from '../../src/platform/layout';
 import type { Difficulty } from '../../src/domain/types';
 import { CORRIDOR_RADIUS, ENTRANCE_REACH, FRAME_MARGIN, LEVELS, entranceAxes } from '../../src/domain/maze';
-import { ASSETS, FACING, baseHidden, faceRect, friendFrame } from '../../src/game/assets';
+import { FACING, baseHidden, faceRect, friendFrame } from '../../src/game/assets';
 import { PHONE_LEVEL, capDifficulty } from '../../src/domain/progress';
 import type { GridSpec, Side } from '../../src/domain/types';
 
@@ -254,50 +254,6 @@ describe('layout', () => {
         expect(L.character.x).toBeLessThan(L.board.x);
         expect(L.reset.x).toBeGreaterThan(L.board.x + L.board.w);
       }
-    }
-  });
-});
-
-describe("the opening's leafy hideouts (owner request, 16 Oct 2026)", () => {
-  it('are centred on the screen, inside it, apart, and bigger on phones than before', () => {
-    for (const [w, h] of [[393, 852], [852, 393], [375, 667], [667, 375], [1180, 820], [768, 1024], [1366, 768]] as Array<[number, number]>) {
-      const spots = popupSpots(w, h);
-      expect(spots).toHaveLength(4);
-      const mid = spots.reduce((a, p) => a + p.x, 0) / spots.length;
-      expect(Math.abs(mid - w / 2), `${w}x${h}`).toBeLessThan(1);
-      for (const p of spots) {
-        expect(p.x - p.size / 2).toBeGreaterThanOrEqual(0);
-        expect(p.x + p.size / 2).toBeLessThanOrEqual(w);
-        expect(p.y - p.size).toBeGreaterThanOrEqual(0);
-        expect(p.y).toBeLessThanOrEqual(h);
-        // The old size was min(30 % of the height, 20 % of the width, 250).
-        expect(p.size, `${w}x${h}`).toBeGreaterThanOrEqual(Math.min(h * 0.3, w * 0.2, 250) - 0.5);
-      }
-      for (let i = 0; i < 4; i++) for (let j = i + 1; j < 4; j++) {
-        const a = spots[i]!, b = spots[j]!;
-        expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThanOrEqual(a.size * 0.95);
-      }
-    }
-    // Phones: about twice the old size in portrait.
-    expect(popupSpots(393, 852)[0]!.size).toBeGreaterThan(150);
-  });
-});
-
-describe("the opening's Giganto peek", () => {
-  it('keeps its straight left and bottom cuts beyond the screen edges, sniffing bob included', () => {
-    const cut = ASSETS.intro.gigantoPeek.cut!;
-    expect(cut.left).toBeGreaterThan(0);
-    expect(cut.bottom).toBeLessThan(1);
-    for (const vh of [375, 600, 768, 820, 1024]) {
-      const size = Math.min(vh * 0.46, 380);
-      const lift = size * 0.02;
-      const rest = peekRest(vh, size, cut, lift);
-      // The left cut sits left of the screen, with most of its fade.
-      expect(rest.x + cut.left * size).toBeLessThanOrEqual(-0.6 * cut.band * size);
-      // The bottom cut stays below the screen even at the top of the bob.
-      expect(rest.y - lift - (1 - cut.bottom) * size).toBeGreaterThanOrEqual(vh + 0.6 * cut.band * size);
-      // Giganto himself is still well in view (no more than a tenth of the cell hidden on the left).
-      expect(-rest.x).toBeLessThan(size * 0.1);
     }
   });
 });

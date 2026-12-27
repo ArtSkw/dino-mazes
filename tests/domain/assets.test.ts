@@ -3,7 +3,7 @@
  * in the atlas it is looked up in, atlases respect the 2048 px edge, and the
  * per-screen GPU memory estimate stays within PRD §9 (96 MiB).
  */
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import manifest from '../../src/data/assetManifest.json';
@@ -96,12 +96,11 @@ describe('character atlases (V3)', () => {
     }
   });
 
-  it('intro atlases hold the frames the opening plays', () => {
-    const intro = manifest.intro;
-    expect([...names(atlas(intro.gigantoPeek.atlas))].sort()).toEqual(intro.gigantoPeek.frames.slice().sort());
-    expect(names(atlas(intro.popups.atlas)).size).toBe(16);
-    for (const f of ['bill', 'tiny', 'mazu', 'rocky'].flatMap((id) => [0, 1, 2, 3].map((i) => `${id}-${i}`))) expect(names(atlas(intro.popups.atlas)).has(f), f).toBe(true);
-    expect([...names(atlas(intro.dust.atlas))].sort()).toEqual(intro.dust.frames.slice().sort());
+  it('the intro folder holds what the opening draws, and nothing of an opening that is gone', () => {
+    // The frames in the atlases: "the hill opening" below.
+    const drawn = [manifest.intro.titleSign.image, manifest.intro.vine.image, manifest.intro.vine.stem.image].map((p) => p.replace('assets/intro/', ''));
+    for (const name of ['hill', 'hill-close', 'hill-close-s']) drawn.push(`${name}.json`, ...atlas(`assets/intro/${name}.json`).textures.map((t) => t.image));
+    expect(readdirSync(resolve(ROOT, 'public/assets/intro')).filter((f) => !f.startsWith('.')).sort()).toEqual(drawn.sort());
   });
 });
 
@@ -172,6 +171,22 @@ describe('offline and size (9 December 2026)', () => {
   });
 });
 
+describe('the hill opening', () => {
+  it('its atlases hold the pieces it is put together from, within the 2048 px edge', () => {
+    const head = ['back', 'brow', 'iris', 'jaw', 'lid', 'ridge', 'spike', 'white'];
+    for (const [name, pieces] of [['hill', ['fly/body', 'fly/fore', 'fly/hind']], ['hill-close', head], ['hill-close-s', head]] as const) {
+      const a = atlas(`assets/intro/${name}.json`);
+      expect([...names(a)].sort(), name).toEqual(pieces);
+      for (const t of a.textures) expect(Math.max(t.size.w, t.size.h), name).toBeLessThanOrEqual(2048);
+    }
+  });
+
+  it('downloads at most 0.4 MB of pictures of its own', () => {
+    const size = (n: string): number => statSync(resolve(ROOT, 'public/assets/intro', n)).size;
+    expect(size('hill-0.webp') + size('hill-close-0.webp') + size('hill.json') + size('hill-close.json')).toBeLessThanOrEqual(0.4e6);
+  });
+});
+
 describe('GPU memory per screen (PRD §9: ≤ 96 MiB)', () => {
   const img = (v: { width: number; height: number }): number => v.width * v.height * 4;
   const largest = (sizes: number[], n: number): number => sizes.sort((a, b) => b - a).slice(0, n).reduce((a, v) => a + v, 0);
@@ -192,11 +207,36 @@ describe('GPU memory per screen (PRD §9: ≤ 96 MiB)', () => {
   const ids = Object.keys(chars);
   const sum = (id: string, groups: Array<'idle' | 'wave' | 'more' | 'stage' | 'stageExtra'>): number => groups.reduce((a, g) => a + (chars[id]?.decodedBytes[g] ?? 0), 0);
 
-  it('welcome with the full opening playing', () => {
+  it('welcome with the opening playing, treasures of a maze still there', () => {
     const cast = ids.reduce((a, id) => a + sum(id, ['idle']), 0);
-    const intro = manifest.intro;
-    const opening = intro.gigantoPeek.decodedBytes + intro.popups.decodedBytes + intro.dust.decodedBytes + img(intro.lightShafts);
+    const size = (n: string): number => atlas(`assets/intro/${n}.json`).textures.reduce((a, t) => a + t.size.w * t.size.h * 4, 0);
+    // The jungle before the leaves is there in place of the sand (openingHill.ts putSandAway).
+    const opening = size('hill') + size('hill-close') + 1536 * 1024 * 4 - img(manifest.backgrounds.jungle);
     expect((baseline + cast + opening) / MiB).toBeLessThanOrEqual(96);
+  });
+
+  /** Decoded size of a WebP with an alpha channel (its VP8X header). */
+  const webp = (path: string): number => {
+    const b = readFileSync(resolve(ROOT, 'public', path));
+    expect(b.toString('latin1', 12, 16), path).toBe('VP8X');
+    return (b.readUIntLE(24, 3) + 1) * (b.readUIntLE(27, 3) + 1) * 4;
+  };
+  const sheets = (path: string): number => atlas(path).textures.reduce((a, t) => a + t.size.w * t.size.h * 4, 0);
+
+  it("the hill opening's worst moment, the page's own pictures included", () => {
+    // It only plays as the game starts: no treasure has been loaded yet.
+    const game =
+      Object.values(manifest.foliage).reduce((a, v) => a + img(v), 0) +
+      rigs.atlases[RIG_ATLAS_KEY]!.decodedBytes +
+      ids.reduce((a, id) => a + sheets(`assets/characters/${id}/puppet/puppet.json`), 0);
+    // The clearing behind the leaves is drawn by the game here, not by the page. While the close-up
+    // is there the welcome screen's sand is not (openingHill.ts putSandAway).
+    const first = ['hill', 'hill-close'].reduce((a, n) => a + sheets(`assets/intro/${n}.json`), 1536 * 1024 * 4);
+    const back = sheets('assets/intro/hill.json') + img(manifest.backgrounds.jungle);
+    const { entry, chest } = manifest;
+    const page = [...entry.left, ...entry.right].map((l) => l.image).concat('assets/intro/title-sign.webp', 'assets/intro/vine.webp', 'assets/intro/vine-stem.webp', chest.base, chest.lid, chest.open).reduce((a, p) => a + webp(p), 0);
+    expect((game + first + page) / MiB, 'the first opening').toBeLessThanOrEqual(96);
+    expect((game + back + page) / MiB, 'the return').toBeLessThanOrEqual(96);
   });
 
   it('quest intro (stage pose + corner idle for the reveal), worst friend', () => {

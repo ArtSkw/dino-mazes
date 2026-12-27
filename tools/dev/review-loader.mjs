@@ -2,7 +2,7 @@
 import { chromium } from '@playwright/test';
 const [url = 'http://localhost:5173/?test', out = '/tmp/dino-shots/loader'] = process.argv.slice(2);
 const browser = await chromium.launch();
-for (const [name, q] of [['plain', ''], ['curtains', '&opening=full']]) {
+for (const [name, q] of [['plain', ''], ['curtains', '&opening=hill']]) {
   const page = await browser.newPage({ viewport: { width: 1180, height: 820 }, deviceScaleFactor: 2 });
   await page.route('**/assets/characters/**', async (route) => { await new Promise((r) => setTimeout(r, 6000)); await route.continue(); });
   await page.goto(url + q);

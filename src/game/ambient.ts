@@ -58,6 +58,8 @@ export class AmbientWorld {
   private gust = { t0: -100, amp: 0 };
   private nextGust = 0;
   private nextLeaf = 0;
+  /** How far the sun spots have faded in, 0..1. */
+  private light = 0;
   private nextTwinkle = 0;
   private extraShiver = { t0: -100, amp: 0 };
   /** What this world has of the jungle's life (worlds.ts); the rest is off. */
@@ -154,8 +156,9 @@ export class AmbientWorld {
     }
 
     // Sun spots drift slowly; they brighten a little as a gust shakes the canopy.
-    // The opening has its own light shafts; the spots fade in once it is over.
+    // The opening is lit by its own picture; the spots fade in once it is over.
     const showLight = !reduced && this.world.life.sunSpots && m.screen !== 'loading' && !m.opening;
+    this.light = showLight ? Math.min(1, this.light + this.host.scene.game.loop.delta / 1200) : 0;
     const gustGlow = Math.max(0, this.wind(vw * 0.5, t) - 1) * 0.04;
     for (const sp of this.spots) {
       sp.img.setVisible(showLight);
@@ -163,11 +166,11 @@ export class AmbientWorld {
       const size = Math.min(vw, vh) * sp.size * (1 + 0.08 * Math.sin(t / 7 + sp.px));
       sp.img.setDisplaySize(size, size * 0.8);
       sp.img.setPosition(vw * sp.fx + Math.sin(t / 23 + sp.px) * vw * 0.025, vh * sp.fy + Math.cos(t / 19 + sp.py) * vh * 0.02);
-      sp.img.setAlpha(0.16 + 0.06 * Math.sin(t / 5 + sp.py) + gustGlow);
+      sp.img.setAlpha((0.16 + 0.06 * Math.sin(t / 5 + sp.py) + gustGlow) * this.light);
     }
 
-    // A leaf tumbles down now and then.
-    if (!reduced && this.world.life.fallingLeaves && time > this.nextLeaf && !m.opening) {
+    // A leaf tumbles down now and then (not behind closed curtains, to come out in the middle of the opening).
+    if (!reduced && this.world.life.fallingLeaves && time > this.nextLeaf && m.screen !== 'loading' && !m.opening) {
       this.nextLeaf = time + rand(14000, 26000);
       this.dropLeaf();
     }
@@ -241,8 +244,8 @@ export class AmbientWorld {
       return;
     }
     if (f.state === 'hidden' || !f.img.visible) {
-      const start = this.spot(false);
-      f.img.setPosition(start.x, start.y).setVisible(true).setAngle(0);
+      // It flies in from the edge, never out of thin air.
+      f.img.setPosition(Math.random() < 0.5 ? -40 : this.host.vw() + 40, this.spot(false).y).setVisible(true).setAngle(0);
     }
     f.state = 'fly';
     const target = this.spot(Math.random() < 0.45);

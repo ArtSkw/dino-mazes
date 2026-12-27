@@ -620,37 +620,12 @@ button:focus-visible,
   place-items: center;
 }
 
-/* The seedling grows inside the button's footprint (never over the sign),
-   its soil mound on the button's centre. */
-.sprout {
-  position: absolute;
-  left: 50%;
-  bottom: 0;
-  height: calc(100% + 10px);
-  width: auto;
-  aspect-ratio: var(--sprout-ar, 376 / 311);
-  translate: calc(-1 * var(--soil-x, 50%)) 0;
-  pointer-events: none;
-  user-select: none;
-}
-
 .welcome-card .btn-play {
   font-size: clamp(1.7rem, 3.6vw, 2.3rem);
   min-width: 240px;
   min-height: 84px;
   padding-left: calc(1.1em - 2px);
   animation: rise 420ms var(--ease-out) 200ms both, breathe 2.6s ease-in-out 900ms infinite;
-}
-
-.welcome-card .btn-play.sprouted {
-  animation: sprout-in 320ms var(--ease-out) both, breathe 2.6s ease-in-out 600ms infinite;
-}
-
-@keyframes sprout-in {
-  from {
-    opacity: 0;
-    scale: 0.7;
-  }
 }
 
 /* ---------- Opening animation ---------- */
@@ -861,6 +836,60 @@ button:focus-visible,
     transform: translate(var(--dx), calc(var(--dy) + 60px)) rotate(var(--rot)) scale(1);
     opacity: 0;
   }
+}
+
+/* The hill's opening: the leaf gives 3 % under the finger and lets go; the picture is already moving. */
+.tap-start.letting-go .start-pill {
+  animation: start-let-go 340ms ease-in-out forwards;
+}
+
+@keyframes start-let-go {
+  32% {
+    transform: scale(0.97);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(0.6) rotate(-10deg) translateY(30px);
+    opacity: 0;
+  }
+}
+
+/* The layers led frame by frame by the opening; what is behind them is the game's own picture. */
+.curtains.led .layer {
+  transition: none;
+  will-change: transform;
+}
+
+.curtains.led .curtain-spinner {
+  display: none;
+}
+
+.curtains .mote {
+  transition-property: opacity;
+  transition-duration: 300ms;
+}
+
+/* The clearing behind them gives way to the game's own picture. */
+.curtains.playing .curtain-backing,
+.curtains.playing .mote {
+  opacity: 0;
+  transition-duration: 220ms;
+}
+
+/* Both sides crossing the screen in one sweep: big leaves over the line where they meet. */
+.curtain-joint {
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: 100%;
+  will-change: transform;
+}
+
+.curtain-joint img {
+  position: absolute;
+  width: max(48vh, 30vw);
+  max-width: none;
+  translate: -50% -25%;
 }
 
 /* While waiting, the jungle breathes: every layer sways in its own rhythm, the

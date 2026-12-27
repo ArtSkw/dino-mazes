@@ -4,7 +4,7 @@
  */
 import manifestJson from '../data/assetManifest.json';
 import type { CharacterId, TreasureId } from '../domain/types';
-import { FRIEND_SIZE, type CellCut, type FriendFrame } from '../platform/layout';
+import { FRIEND_SIZE, type FriendFrame } from '../platform/layout';
 import type { RigAsset } from './rigData';
 
 export type Reaction = 'idle' | 'drawing' | 'encouragement' | 'celebration' | 'talk';
@@ -90,12 +90,6 @@ export interface EntryAssets {
 }
 
 export interface IntroAssets {
-  lightShafts: ItemAsset;
-  /** `cut`: the cell's straight left and bottom edges and their fade (tools/art/v3.py). */
-  gigantoPeek: AtlasAsset & { frames: string[]; frameSize: number; cut?: CellCut };
-  popups: AtlasAsset & { cellSize: number };
-  dust: AtlasAsset & { frames: string[] };
-  sprout: { stages: string[]; width: number; height: number; soil: { x: number; y: number } };
   titleSign: ItemAsset & { loops: Array<{ x: number; y: number }>; plank: { top: number; bottom: number } };
   /** The vine's looped end; `stem` repeats above it as tall as the vine must reach. */
   vine: ItemAsset & { bottomX: number; stem: ItemAsset };
