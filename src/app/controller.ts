@@ -804,6 +804,8 @@ export class Controller {
   openOverlay(o: Exclude<Overlay, null>): void {
     if (this.state.travel) return;
     if (this.engine?.connected) this.pointerUp();
+    // The parents' panel says whether saving works: find out now.
+    if (o === 'settings') this.store.flush();
     this.set({ overlay: o });
   }
 
