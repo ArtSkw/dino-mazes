@@ -3,6 +3,8 @@ The scenery of a film between two places (src/game/giantRoute.ts), from the pain
 
   python3 tools/art/passage.py <folder with the PNGs> public/assets/passage/<route>
 
+(The two skies that the ways into and out of the evening share go into public/assets/passage itself.)
+
 Nothing is repainted: each piece is brought to the size it is seen at, a closer piece of ground gets
 a soft rim so that it melts into the ground under it, and the paint's own colour runs on unseen past
 every edge, so that neither the compression nor the filter draws a pale line round a leaf.
@@ -30,11 +32,22 @@ PIECES = {
     "water": (1024, 72),
     "foam": (1024, 70),
     "lotus": (768, 74),
+    # The ways after the first: a wider bank at the same scale, hills behind it, and what covers his last step.
+    "hills": (1368, 60),
+    "day": (1536, 76),
+    "evening": (1536, 76),
+    "sheet": (512, 60),
+    **{f"{of}-{i}": (512, 56) for of in ("grass", "leaf", "puff") for i in (1, 2, 3)},
 }
+WIDER = {"bank": (2816, 44), "crown": (1216, 46), "shore": (1280, 50), "ground": (2048, 58)}
 # A soft shadow on the sand in front of its foot: so many px are added below for it.
 SHADE = {"bank": 40}
+# What the painter calls it, where that is another name.
+CALLED = {"shore": "near"}
 # Pieces laid side by side: over this share of its size each runs into its other end.
-TILE = {"water": 0.2}
+TILE = {"water": 0.2, "sheet": 0.12}
+# Grass has no foot of its own: over this share of its height it melts into what it stands in.
+FOOT = {"grass-1": 0.12, "grass-2": 0.12, "grass-3": 0.12}
 # The rim of the closer ground, as shares of its size: it fades in over this much.
 RIM = {"shore": (0.12, 0.16)}
 
@@ -62,15 +75,18 @@ def shaded(a: np.ndarray, room: int) -> np.ndarray:
 def main(folder: str, out: str) -> None:
     os.makedirs(out, exist_ok=True)
     gpu = size = 0
-    for name, (width, quality) in PIECES.items():
+    pieces = {**PIECES, **WIDER} if os.path.exists(os.path.join(folder, "hills.png")) else PIECES
+    for name, (width, quality) in pieces.items():
         src = os.path.join(folder, f"{name}.png")
+        if not os.path.exists(src) and name in CALLED:
+            src = os.path.join(folder, f"{CALLED[name]}.png")
         if not os.path.exists(src):
             print(f"{name}: not there, skipped")
             continue
         im = Image.open(src)
         cut = im.mode == "RGBA" and im.getextrema()[3][0] < 255
         im = im.convert("RGBA")
-        if cut and name not in ("bank", "crown", "foam"):
+        if cut and name not in ("bank", "crown", "foam", "hills"):
             im = im.crop(im.getchannel("A").point(lambda v: 255 if v > 8 else 0).getbbox())
         # Premultiplied by Pillow itself: clear px never colour the edge.
         im = im.resize((width, round(width * im.height / im.width)), Image.LANCZOS)
@@ -89,6 +105,10 @@ def main(folder: str, out: str) -> None:
                 head = a[:k] * m + a[n - k :][::-1] * (1 - m)
                 a = np.concatenate([head, a[k:]])
                 a = np.moveaxis(a, 0, axis)
+        if name in FOOT:
+            h = a.shape[0]
+            up = np.clip((h - np.arange(h) - 0.5) / (h * FOOT[name]), 0, 1)
+            a[..., 3] *= (up * up * (3 - 2 * up))[:, None]
         if name in RIM:
             rx, ry = RIM[name]
             h, w = a.shape[:2]
@@ -101,7 +121,7 @@ def main(folder: str, out: str) -> None:
         if cut:
             a[..., :3] = _outwards(a[..., :3], a[..., 3] >= 16, 12)
         path = os.path.join(out, f"{name}.webp")
-        Image.fromarray(a.round().clip(0, 255).astype(np.uint8)).convert("RGBA" if cut else "RGB").save(path, quality=quality, alpha_quality=90, method=6, exact=cut)
+        Image.fromarray(a.round().clip(0, 255).astype(np.uint8)).convert("RGBA" if cut else "RGB").save(path, quality=quality, alpha_quality=40 if name in WIDER else 70 if name in FOOT else 90, method=6, exact=cut)
         gpu += im.width * im.height * 4
         size += os.path.getsize(path)
         print(f"{name}: {im.width}x{im.height}, {os.path.getsize(path) / 1024:.0f} KB")

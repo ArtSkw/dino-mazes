@@ -6,6 +6,8 @@
  * Lengths are px of his painting, as in giantWalk.ts: x right, y down, y 0 the ground under his near
  * foot. `x 0` is where the hips are at the first contact.
  */
+import type { Cover } from './giantCover';
+import type { Into } from './giantStep';
 import { along, standAt, type Gait, type GiantRig } from './giantWalk';
 import type { Shoreline, Tide } from './giantWash';
 import type { WorldId } from './worlds';
@@ -25,6 +27,12 @@ export interface Layer {
   /** Only a tall screen sees that high. */
   high?: true;
   flip?: true;
+  /** It stands before him, its foot on the lower edge: a landing foot makes it rock. */
+  front?: true;
+  /** The hour laid over its picture, 0xrrggbb. */
+  tint?: number;
+  /** Between these ms it comes over what lies behind it: the same sky in another light. */
+  comes?: readonly [number, number];
 }
 
 /**
@@ -45,6 +53,7 @@ export interface Plant {
   /** It leans in the wind about its foot, by so many degrees. */
   sways: number;
   flip?: true;
+  tint?: number;
 }
 
 /** Where such a plant stands: left edge, top edge and width, as a layer's. `shape`: its picture's height / width. */
@@ -52,6 +61,33 @@ export function plantAt(plant: Plant, shot: Shot, aspect: number, shape: number)
   const h = shot.w / aspect;
   const w = plant.size * Math.sqrt(shot.w * h);
   return { x: plant.across * shot.w + shot.x * plant.depth - w / 2, y: shot.y + h / 2 - Math.min(plant.shows * h, w * shape), w };
+}
+
+/** So much of a plant may lie behind a later one, of the narrower one's width. */
+const CROWDED = 0.35;
+
+/**
+ * The plants that stand on a screen of this shape. Each is placed by its own moment, so on some
+ * screens two would grow out of one spot: there the earlier one is left out. Those of one moment are
+ * a group and stay together.
+ */
+export function standing(plants: readonly Plant[], shot: (p: number) => Shot, aspect: number, until: number): readonly Plant[] {
+  const place = new Map(plants.map((p) => [p, plantAt(p, shot(p.at), aspect, 1)]));
+  /** What the screen sees of it then, left and right. */
+  const seen = (plant: Plant, s: Shot): [number, number] => {
+    const { x, w } = place.get(plant)!;
+    const left = x + s.x * (1 - plant.depth);
+    return [Math.max(left, s.x - s.w / 2), Math.min(left + w, s.x + s.w / 2)];
+  };
+  const meets = (a: Plant, b: Plant): boolean => {
+    const least = CROWDED * Math.min(place.get(a)!.w, place.get(b)!.w);
+    for (let t = 0; t < until; t += 40) {
+      const [[al, ar], [bl, br]] = [seen(a, shot(t)), seen(b, shot(t))];
+      if (Math.min(ar, br) - Math.max(al, bl) > least) return true;
+    }
+    return false;
+  };
+  return plants.filter((p) => !plants.some((q) => q.at > p.at && meets(p, q)));
 }
 
 /** A piece of the ground's painting: its corner and size, seen with the camera at `seen`. */
@@ -75,16 +111,24 @@ export interface Route {
   ground: readonly Ground[];
   /** The camera's x their painting was made from. */
   seen: number;
-  /** The colour the sky goes on in above its picture. */
-  sky: number;
+  /** The colour the sky goes on in above its picture: [ms, 0xrrggbb]. */
+  sky: ReadonlyArray<readonly [number, number]>;
   /** The light on him: [ms, 0xrrggbb]. */
   light: ReadonlyArray<readonly [number, number]>;
-  /** Sunbeams that fall behind him: left edge, top edge and width, as a layer's. The last of them is gone by `clears` ms, and so is the green dusk under the trees. */
-  beams: ReadonlyArray<{ depth: number; x: number; y: number; w: number; much: number }>;
-  clears: number;
-  /** Beyond this x he steps into water. */
-  shore: number;
-  lands: Shoreline;
+  /** How much of the shade he walks in, 0 to 1: keys [ms, share]. */
+  under: ReadonlyArray<readonly [number, number]>;
+  /** The colour of that shade, darkest at the rim of the picture. */
+  shade: number;
+  /** Sunbeams that fall behind him there: left edge, top edge and width, as a layer's. */
+  beams: ReadonlyArray<{ depth: number; x: number; y: number; w: number; much: number; flip?: true }>;
+  /** Between these x light plays on water. */
+  glints?: readonly [number, number];
+  /** Between these x the ground keeps his prints. */
+  prints: readonly [number, number];
+  /** What his last step goes into. */
+  into: Into;
+  /** What covers the picture then and opens on the live place: the water, back to its painted shore, or pieces. */
+  lands: Shoreline | Cover;
 }
 
 /** How much of the camera's way the ground moves at the height `y`: little at the horizon, more towards us, and all of it, as one rigid strip, between his two feet. */
@@ -241,7 +285,7 @@ const JUNGLE_SHALLOWS: Route = {
     shore: `${PASSAGE}shore.webp`,
     splash: `${PASSAGE}splash.webp`,
     foam: `${PASSAGE}foam.webp`,
-    beams: 'assets/intro/light-shafts.webp',
+    beams: 'assets/passage/beams.webp',
     water: `${PASSAGE}water.webp`,
     fern: 'assets/foliage/fern.webp',
     monstera: 'assets/foliage/monstera.webp',
@@ -276,21 +320,165 @@ const JUNGLE_SHALLOWS: Route = {
     { name: 'shore', x: 1316, y: -364, w: 1358, h: 802 },
   ],
   seen: 1000,
-  sky: 0x29b5f8,
+  sky: [[0, 0x29b5f8]],
   light: [[0, 0xeef0c6], [1400, 0xf5f4d8], [3000, 0xfbfaf0], [4200, 0xffffff]],
+  under: [[1260, 1], [4200, 0]],
+  shade: 0x06241a,
   beams: [
     { depth: 0.95, x: -1250, y: -1500, w: 2300, much: 0.34 },
     { depth: 1.1, x: -350, y: -1560, w: 1900, much: 0.26 },
   ],
-  clears: 4200,
-  shore: 1690,
+  glints: [1830, 4130],
+  prints: [-Infinity, 1690],
+  into: 'water',
   // (Its way down to the lower edge, 0.37 between the reeds, is left under water: a pool with such a tail is a speech bubble.)
   lands: { shape: 1.5, shore: [0.413, 0.421, 0.407, 0.407, 0.389, 0.404, 0.372, 0.355, 0.316, 0.262, 0.273, 0.245, 0.253, 0.268, 0.272, 0.276, 0.280, 0.281, 0.280, 0.266, 0.255, 0.257, 0.274, 0.257, 0.327, 0.367, 0.374, 0.408, 0.431, 0.433, 0.456, 0.420, 0.415, 0.428, 0.439, 0.441, 0.425, 0.440, 0.422, 0.388, 0.368, 0.339, 0.329, 0.298, 0.286, 0.261, 0.250, 0.249, 0.249, 0.242, 0.249, 0.264, 0.281, 0.308, 0.316, 0.329, 0.363, 0.378, 0.400, 0.418, 0.453, 0.427, 0.445, 0.425] },
 };
 
-/** Drawn into the GPU at this share of their size: light has no edges. */
-export const SOFT: Readonly<Record<string, number>> = { beams: 0.5 };
+const HERE = {
+  /** The far sky and the row of hills, the bank he walks along, and what is above it on tall screens. */
+  far: { name: 'far', depth: HORIZON, x: -1480, y: -1932, w: 3160, h: 1580 },
+  hills: { name: 'hills', depth: 0.45, x: -1420, y: -1000, w: 3420, h: 660 },
+  bank: { name: 'bank', depth: 0.9, x: -1280, y: -1615, w: 3840, h: 1639 },
+  crown: { name: 'crown', depth: 0.9, x: -900, y: -3535, w: 3040, h: 2400, high: true },
+} as const satisfies Record<string, Layer>;
+const GROUND: readonly Ground[] = [
+  { name: 'ground', x: -1400, y: -364, w: 4682, h: 1070 },
+  { name: 'shore', x: 1316, y: -364, w: 1358, h: 802 },
+];
+const shared = { giant: 'assets/passage/giganto.webp', beams: 'assets/passage/beams.webp' };
+const own = (way: string, names: readonly string[]): Record<string, string> => Object.fromEntries(names.map((n) => [n, `assets/passage/${way}/${n}.webp`]));
+const SCENERY = ['hills', 'bank', 'crown', 'ground', 'shore', 'sheet'] as const;
+/** One sky in two lights: the evening comes, and goes, while he walks. */
+const SKIES = { day: 'assets/passage/day.webp', evening: 'assets/passage/evening.webp' };
+/** The glade's evening on its plants. */
+const EVENING = 0xe6dcf4;
 
-/** The routes that have their film; the others keep the short way behind the leaves. */
-export const ROUTES: readonly Route[] = [JUNGLE_SHALLOWS];
+/** The reeds end in tall grass, and the day in the glade's evening. */
+const SHALLOWS_GLADE: Route = {
+  from: 'shallows',
+  to: 'glade',
+  images: {
+    ...shared,
+    ...SKIES,
+    ...own('shallows-glade', [...SCENERY, 'grass-1', 'grass-2', 'grass-3']),
+    reeds: 'assets/worlds/shallows/plant-fern.webp',
+    leaf: 'assets/worlds/shallows/plant-monstera.webp',
+    wheat: 'assets/worlds/glade/plant-fern.webp',
+    toadstool: 'assets/worlds/glade/plant-monstera.webp',
+    bells: 'assets/worlds/glade/plant-banana.webp',
+  },
+  layers: [
+    { ...HERE.far, name: 'day' },
+    { ...HERE.far, name: 'evening', comes: [700, 3900] },
+    HERE.hills,
+    HERE.bank,
+    HERE.crown,
+    { name: 'grass-1', depth: 1, x: 1440, y: -150, w: 330, h: 230, front: true, tint: EVENING },
+    { name: 'grass-2', depth: 1, x: 2010, y: -220, w: 380, h: 300, front: true, flip: true, tint: EVENING },
+    { name: 'grass-1', depth: 1, x: 1640, y: -78, w: 280, h: 168, front: true, flip: true, tint: EVENING },
+    { name: 'grass-1', depth: 1, x: 1810, y: -44, w: 250, h: 150, front: true, tint: EVENING },
+    { name: 'grass-3', depth: 1, x: 1950, y: -110, w: 290, h: 214, front: true, tint: EVENING },
+  ],
+  plants: [
+    { name: 'reeds', depth: 1.5, at: 1400, across: -0.46, size: 0.44, shows: 0.34, sways: 1.8 },
+    { name: 'leaf', depth: 1.5, at: 1400, across: 0.42, size: 0.34, shows: 0.2, sways: 1.4 },
+    { name: 'wheat', depth: 1.6, at: 4000, across: -0.42, size: 0.4, shows: 0.24, sways: 2.4, flip: true, tint: EVENING },
+    { name: 'toadstool', depth: 1.35, at: 5400, across: -0.44, size: 0.42, shows: 0.28, sways: 0.6, tint: EVENING },
+    { name: 'bells', depth: 1.3, at: 5400, across: 0.46, size: 0.5, shows: 0.5, sways: 1.8, tint: EVENING },
+  ],
+  ground: GROUND,
+  seen: 1000,
+  sky: [[700, 0x36b0ed], [3900, 0x6187df]],
+  light: [[0, 0xffffff], [1400, 0xffffff], [3600, 0xfff0e2], [5000, 0xffe2d4]],
+  under: [[1600, 0], [4600, 1]],
+  shade: 0x46245a,
+  beams: [{ depth: 0.95, x: 700, y: -1500, w: 2300, much: 0.3, flip: true }],
+  glints: [-2600, -500],
+  prints: [-420, 1250],
+  into: 'grass',
+  lands: { sheet: 'sheet', pieces: ['grass-1', 'grass-2', 'grass-1', 'grass-3', 'grass-1'], size: 0.4, turns: 'up', tint: EVENING },
+};
+
+/** The grass ends between red rocks, and the evening in a bright day. */
+const GLADE_GULLY: Route = {
+  from: 'glade',
+  to: 'gully',
+  images: {
+    ...shared,
+    ...SKIES,
+    ...own('glade-gully', [...SCENERY, 'puff-1', 'puff-2', 'puff-3']),
+    wheat: 'assets/worlds/glade/plant-fern.webp',
+    toadstool: 'assets/worlds/glade/plant-monstera.webp',
+    agave: 'assets/worlds/gully/plant-fern.webp',
+    cactus: 'assets/worlds/gully/plant-monstera.webp',
+    aloe: 'assets/worlds/gully/plant-banana.webp',
+  },
+  layers: [{ ...HERE.far, name: 'evening' }, { ...HERE.far, name: 'day', comes: [900, 4000] }, HERE.hills, HERE.bank, HERE.crown],
+  plants: [
+    { name: 'wheat', depth: 1.5, at: 1400, across: -0.46, size: 0.44, shows: 0.32, sways: 2, tint: EVENING },
+    { name: 'toadstool', depth: 1.5, at: 1400, across: 0.44, size: 0.34, shows: 0.2, sways: 0.6, tint: EVENING },
+    { name: 'agave', depth: 1.6, at: 4000, across: -0.42, size: 0.4, shows: 0.2, sways: 1.2, flip: true },
+    { name: 'cactus', depth: 1.35, at: 5400, across: -0.44, size: 0.4, shows: 0.26, sways: 0.5 },
+    { name: 'aloe', depth: 1.3, at: 5400, across: 0.47, size: 0.46, shows: 0.5, sways: 1.6 },
+  ],
+  ground: GROUND,
+  seen: 1000,
+  sky: [[900, 0x6187df], [4000, 0x36b0ed]],
+  light: [[0, 0xffe6da], [1400, 0xffecdf], [3600, 0xfffaf0], [5000, 0xffffff]],
+  under: [[900, 1], [3900, 0]],
+  shade: 0x46245a,
+  beams: [{ depth: 0.95, x: -1250, y: -1500, w: 2300, much: 0.24 }],
+  prints: [560, Infinity],
+  into: 'stones',
+  lands: { sheet: 'sheet', pieces: ['puff-2', 'puff-3'], size: 0.62, turns: 'roll', settles: { shape: 1.5, shore: [0.396, 0.393, 0.414, 0.421, 0.395, 0.387, 0.371, 0.328, 0.297, 0.286, 0.286, 0.267, 0.258, 0.259, 0.340, 0.335, 0.332, 0.335, 0.340, 0.258, 0.258, 0.272, 0.286, 0.314, 0.316, 0.336, 0.359, 0.379, 0.413, 0.435, 0.419, 0.419, 0.428, 0.441, 0.435, 0.405, 0.411, 0.428, 0.430, 0.406, 0.383, 0.362, 0.319, 0.306, 0.294, 0.270, 0.259, 0.250, 0.250, 0.258, 0.263, 0.280, 0.284, 0.288, 0.303, 0.340, 0.374, 0.392, 0.422, 0.421, 0.428, 0.444, 0.406, 0.432] } },
+};
+
+/** The red rocks end under the jungle's trees. */
+const GULLY_JUNGLE: Route = {
+  from: 'gully',
+  to: 'jungle',
+  images: {
+    ...shared,
+    ...own('gully-jungle', ['far', ...SCENERY, 'leaf-1', 'leaf-2', 'leaf-3']),
+    agave: 'assets/worlds/gully/plant-fern.webp',
+    cactus: 'assets/worlds/gully/plant-monstera.webp',
+    fern: 'assets/foliage/fern.webp',
+    monstera: 'assets/foliage/monstera.webp',
+    banana: 'assets/foliage/banana-plant.webp',
+  },
+  layers: [
+    HERE.far,
+    HERE.hills,
+    HERE.bank,
+    HERE.crown,
+    { name: 'fern', depth: 1, x: 1550, y: -190, w: 230, h: 244, front: true },
+    { name: 'fern', depth: 1, x: 2050, y: -250, w: 280, h: 297, front: true, flip: true },
+    { name: 'fern', depth: 1, x: 1720, y: -120, w: 170, h: 180, front: true, flip: true },
+    { name: 'fern', depth: 1, x: 1960, y: -140, w: 190, h: 201, front: true },
+  ],
+  plants: [
+    { name: 'agave', depth: 1.5, at: 1400, across: -0.46, size: 0.44, shows: 0.28, sways: 1.2 },
+    { name: 'cactus', depth: 1.5, at: 1400, across: 0.44, size: 0.32, shows: 0.18, sways: 0.5 },
+    { name: 'fern', depth: 1.6, at: 4000, across: -0.42, size: 0.36, shows: 0.2, sways: 2.2, flip: true },
+    { name: 'monstera', depth: 1.35, at: 5400, across: -0.44, size: 0.44, shows: 0.28, sways: 1.4 },
+    { name: 'banana', depth: 1.3, at: 5400, across: 0.47, size: 0.5, shows: 0.46, sways: 1.6 },
+  ],
+  ground: GROUND,
+  seen: 1000,
+  sky: [[0, 0x42aaec]],
+  light: [[0, 0xffffff], [2400, 0xfffaf0], [3900, 0xf5f4d8], [5200, 0xeef0c6]],
+  under: [[2200, 0], [4700, 1]],
+  shade: 0x06241a,
+  beams: [
+    { depth: 0.95, x: 560, y: -1500, w: 2300, much: 0.34, flip: true },
+    { depth: 1.1, x: 1200, y: -1560, w: 1900, much: 0.26, flip: true },
+  ],
+  prints: [-Infinity, 1500],
+  into: 'ferns',
+  lands: { sheet: 'sheet', pieces: ['leaf-1', 'leaf-2', 'leaf-3', 'leaf-1', 'leaf-2'], size: 0.46, turns: 'in' },
+};
+
+/** All the ways there are. */
+export const ROUTES: readonly Route[] = [JUNGLE_SHALLOWS, SHALLOWS_GLADE, GLADE_GULLY, GULLY_JUNGLE];
 export const routeFor = (from: WorldId, to: WorldId): Route | null => ROUTES.find((r) => r.from === from && r.to === to) ?? null;

@@ -6,10 +6,10 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { Figure } from '../../src/game/giantFigure';
-import { beatsFor, cameraFor, groundAt, groundDepth, lowestSeen, padAt, ROUTES, routeFor, STEPS, STILL, walkOrigin, walkTime } from '../../src/game/giantRoute';
+import { beatsFor, cameraFor, groundAt, groundDepth, lowestSeen, padAt, ROUTES, routeFor, standing, STEPS, STILL, walkOrigin, walkTime } from '../../src/game/giantRoute';
 import { along, gaitFor, onTrunk, poseAt, trunkJoints, weightsAt } from '../../src/game/giantWalk';
-import { rimAt } from '../../src/game/giantWash';
-import { WORLDS } from '../../src/game/worlds';
+import { parting, rimAt } from '../../src/game/giantWash';
+import { WORLD_ORDER, WORLDS } from '../../src/game/worlds';
 
 const PUBLIC = resolve(__dirname, '../../public');
 const { rig } = JSON.parse(readFileSync(resolve(PUBLIC, 'assets/passage/giganto.json'), 'utf8')) as Figure;
@@ -89,10 +89,30 @@ describe('the camera', () => {
   }
 });
 
+describe('the grass that is parted', () => {
+  for (const [name, aspect] of SCREENS) {
+    it(`${name}: it stands until it is parted, no row bares the feet behind it, and all of it goes`, () => {
+      const [H, W] = [800, 800 * aspect];
+      const size = 0.4 * Math.sqrt(W * H);
+      const row = size / 1.9;
+      expect(parting(0, 0, W, H, size)).toBeLessThanOrEqual(0);
+      for (let u = 0; u <= 1; u += 0.05) {
+        // The next row reaches further in by half a tuft and more.
+        for (let h = 0; h < H; h += row) expect(parting(h, u, W, H, size) - parting(h + row, u, W, H, size)).toBeGreaterThan(size / 2);
+      }
+      expect(parting(H + 0.4 * size, 1, W, H, size)).toBeGreaterThan(W / 2 + 0.6 * size);
+    });
+  }
+});
+
 describe('the routes', () => {
-  it('a place without its film has none, and the jungle leads to the lagoon', () => {
-    expect(routeFor('jungle', 'shallows')).toBe(ROUTES[0]);
-    expect(routeFor('shallows', 'jungle')).toBeNull();
+  it('every place has its film to the next one, all the way round, and none back', () => {
+    expect(ROUTES).toHaveLength(WORLD_ORDER.length);
+    WORLD_ORDER.forEach((from, i) => {
+      const to = WORLD_ORDER[(i + 1) % WORLD_ORDER.length]!;
+      expect(routeFor(from, to), `${from} to ${to}`).toBeTruthy();
+      expect(routeFor(to, from)).toBeNull();
+    });
   });
 
   for (const route of ROUTES) {
@@ -106,6 +126,18 @@ describe('the routes', () => {
         expect(fresh).toBeLessThan(1.5 * 2 ** 20);
         for (const l of [...route.layers, ...route.plants, ...route.ground]) expect(route.images[l.name], l.name).toBeTruthy();
       });
+
+      for (const [name, aspect] of SCREENS) {
+        it(`${name}: no close plant grows out of another, and one is in sight at every step he takes`, () => {
+          const shot = cameraFor(rig, gait, aspect);
+          const stand = standing(route.plants, shot, aspect, beats.swell);
+          expect(standing(stand, shot, aspect, beats.swell)).toEqual(stand);
+          // The last picture keeps all of its own.
+          const last = Math.max(...route.plants.map((p) => p.at));
+          expect(stand.filter((p) => p.at === last)).toEqual(route.plants.filter((p) => p.at === last));
+          expect(stand.length).toBeGreaterThanOrEqual(4);
+        });
+      }
 
       it('lies in at least four depths', () => {
         expect(new Set([...route.layers, ...route.plants].map((l) => l.depth)).size + 1).toBeGreaterThanOrEqual(4);
@@ -151,18 +183,28 @@ describe('the routes', () => {
         });
       }
 
-      it('he takes the last step into the water and the one before it on the sand', () => {
-        expect(padAt(rig, gait, STEPS - 1).x).toBeGreaterThan(route.shore);
-        expect(padAt(rig, gait, STEPS - 2).x).toBeLessThan(route.shore - 0.5 * rig.head);
+      it('he takes the last step into the next place and the one before it on the way there', () => {
+        const [last, before] = [padAt(rig, gait, STEPS - 1).x, padAt(rig, gait, STEPS - 2).x];
+        // Water, grass and ferns close over his foot; sand keeps its print.
+        if (route.into === 'stones') expect(last).toBeLessThan(route.prints[1]);
+        else expect(last).toBeGreaterThan(route.prints[1]);
+        if (route.into === 'water') expect(before).toBeLessThan(route.prints[1] - 0.5 * rig.head);
       });
 
-      it('the water runs back to the shore painted in the live place', () => {
-        expect(route.lands.shape).toBeCloseTo(1.5, 2);
-        expect(WORLDS[route.to].files.backdrop).toBeTruthy();
-        const n = route.lands.shore.length;
-        for (let i = 0; i < n; i++) expect(rimAt(route.lands, i / n, 1)).toBeCloseTo(route.lands.shore[i]!, 6);
-        // It opens from a point, as a round pool.
-        for (let i = 0; i < n; i++) expect(rimAt(route.lands, i / n, 0)).toBe(0);
+      const { lands } = route;
+      const line = 'pieces' in lands ? lands.settles : lands;
+      if (line) {
+        it('what covers him comes to rest at the line painted in the live place', () => {
+          expect(line.shape).toBeCloseTo(1.5, 2);
+          expect(WORLDS[route.to].files.backdrop).toBeTruthy();
+          const n = line.shore.length;
+          for (let i = 0; i < n; i++) expect(rimAt(line, i / n, 1)).toBeCloseTo(line.shore[i]!, 6);
+          // The water opens from a point, as a round pool.
+          for (let i = 0; i < n; i++) expect(rimAt(line, i / n, 0)).toBe(0);
+        });
+      }
+      it('it has every picture of what covers him', () => {
+        for (const name of 'pieces' in lands ? [lands.sheet, ...lands.pieces] : ['water', 'foam', 'splash']) expect(route.images[name], name).toBeTruthy();
       });
     });
   }

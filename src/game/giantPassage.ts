@@ -8,11 +8,13 @@
  */
 import Phaser from 'phaser';
 import { assetUrl } from './assets';
+import { GiantCover } from './giantCover';
 import { GiantFigure, type Figure } from './giantFigure';
 import { dipAt, GiantGround } from './giantGround';
-import { beatsFor, cameraFor, eyeTime, FIGURE, framing, groundAt, groundDepth, HORIZON, lowestSeen, padAt, routeFor, SOFT, plantAt, STEPS, STILL, stripOf, walkOrigin, walkTime, type Beats, type Ground, type Layer, type Plant, type Route, type Shot } from './giantRoute';
-import { gaitFor, type Gait, type GiantPose } from './giantWalk';
-import { GiantWash } from './giantWash';
+import { beatsFor, cameraFor, eyeTime, FIGURE, framing, groundAt, groundDepth, HORIZON, lowestSeen, padAt, plantAt, routeFor, standing, STEPS, STILL, stripOf, walkOrigin, walkTime, type Beats, type Ground, type Layer, type Plant, type Route, type Shot } from './giantRoute';
+import { chance, GiantStep } from './giantStep';
+import { along, gaitFor, type Gait, type GiantPose } from './giantWalk';
+import { clamp, GiantWash } from './giantWash';
 import type { WorldId } from './worlds';
 
 export interface PassageArt {
@@ -59,15 +61,17 @@ export function loadPassage(from: WorldId, to: WorldId): Promise<PassageArt | nu
 export const releasePassages = (): void => kept.clear();
 
 const KEY = 'passage-';
-const clamp = (u: number): number => Math.min(1, Math.max(0, u));
-const smooth = (u: number): number => clamp(u) ** 2 * (3 - 2 * clamp(u));
 const mix = (a: number, b: number, u: number): number => {
   let out = 0;
   for (const s of [16, 8, 0]) out |= Math.round(((a >> s) & 255) + (((b >> s) & 255) - ((a >> s) & 255)) * u) << s;
   return out;
 };
-/** The same numbers in every film. */
-const chance = (i: number): number => Math.abs(Math.sin(i * 12.9898) * 43758.5453) % 1;
+/** The colour of these keys, [ms, 0xrrggbb], at one moment. */
+const colourAt = (keys: ReadonlyArray<readonly [number, number]>, at: number): number => {
+  const i = keys.findLastIndex(([ms]) => at >= ms);
+  const [a, b] = [keys[Math.max(0, i)]!, keys[Math.min(keys.length - 1, i + 1)]!];
+  return mix(a[1], b[1], b[0] > a[0] ? clamp((at - a[0]) / (b[0] - a[0])) : 1);
+};
 
 function painted(w: number, h: number, paint: (g: CanvasRenderingContext2D) => void): HTMLCanvasElement {
   const c = document.createElement('canvas');
@@ -89,7 +93,7 @@ function glow(stops: Array<[number, string]>): HTMLCanvasElement {
 
 /** Light and rings: too soft to need a picture of their own. */
 const DRAWN: Readonly<Record<string, () => HTMLCanvasElement>> = {
-  dusk: () => glow([[0, 'rgba(10,46,30,0)'], [0.4, 'rgba(10,46,30,.06)'], [1, 'rgba(6,34,24,1)']]),
+  dusk: () => glow([[0, 'rgba(255,255,255,0)'], [0.4, 'rgba(255,255,255,.06)'], [1, 'rgba(255,255,255,1)']]),
   glint: () => glow([[0, 'rgba(255,255,255,1)'], [0.18, 'rgba(255,255,240,.75)'], [0.5, 'rgba(255,250,220,.14)'], [1, 'rgba(255,250,220,0)']]),
   ring: () => glow([[0, 'rgba(255,255,255,0)'], [0.72, 'rgba(255,255,255,0)'], [0.8, 'rgba(24,120,130,.35)'], [0.87, 'rgba(255,255,255,.95)'], [0.93, 'rgba(190,245,245,.5)'], [1, 'rgba(255,255,255,0)']]),
 };
@@ -98,6 +102,7 @@ export class PassageScene extends Phaser.Scene {
   private readonly art: PassageArt;
   private readonly cues: PassageCues;
   private readonly still: boolean;
+  private readonly hour: number;
   private figure!: GiantFigure;
   private under!: GiantGround;
   private grounds: Array<{ of: Ground; rows: number[]; mesh: Phaser.GameObjects.Mesh2D }> = [];
@@ -106,14 +111,14 @@ export class PassageScene extends Phaser.Scene {
   private plants: Array<{ of: Plant; place: { x: number; y: number; w: number }; image: Phaser.GameObjects.Image }> = [];
   private beams: Phaser.GameObjects.Image[] = [];
   private glints: Phaser.GameObjects.Image[] = [];
-  private rings: Phaser.GameObjects.Image[] = [];
-  private crown!: Phaser.GameObjects.Image;
-  private drops!: Phaser.GameObjects.Graphics;
+  private lastStep!: GiantStep;
   private dusk!: Phaser.GameObjects.Image;
-  private wash!: GiantWash;
+  /** What covers it all at the end. */
+  private wash!: GiantWash | GiantCover;
   private gait!: Gait;
   private beats!: Beats;
   private shot!: (p: number) => Shot;
+  private shaded!: (p: number) => number;
   /** The lowest height this screen sees. */
   private lowest = 0;
   /** All that goes when the water covers it. */
@@ -126,12 +131,13 @@ export class PassageScene extends Phaser.Scene {
   held: number | null = 0;
   pose!: GiantPose;
 
-  /** `still`: one picture of him, for a child whose device asks for little motion. */
-  constructor(art: PassageArt, cues: PassageCues, still = false) {
+  /** `still`: one picture of him, for a child whose device asks for little motion; `hour`: the light the live place is in, 0xrrggbb. */
+  constructor(art: PassageArt, cues: PassageCues, still = false, hour = 0xffffff) {
     super({ key: 'passage' });
     this.art = art;
     this.cues = cues;
     this.still = still;
+    this.hour = hour;
   }
 
   create(): void {
@@ -142,37 +148,39 @@ export class PassageScene extends Phaser.Scene {
     this.gait = gaitFor(rig);
     this.beats = beatsFor(this.gait);
 
+    this.shaded = along(route.under);
+    const { width, height } = this.scale.gameSize;
+    this.shot = cameraFor(rig, this.gait, width / height);
+    const key = (name: string): string => KEY + name;
+
     const picture = (of: Layer): void => {
-      this.pictures.push({ of, image: this.add.image(0, 0, KEY + of.name).setOrigin(0, 1).setFlipX(!!of.flip) });
+      this.pictures.push({ of, image: this.add.image(0, 0, KEY + of.name).setOrigin(of.front ? 0.5 : 0, 1).setFlipX(!!of.flip).setTint(of.tint ?? 0xffffff) });
     };
     const lit = (key: string): Phaser.GameObjects.Image => this.add.image(0, 0, KEY + key).setBlendMode(Phaser.BlendModes.ADD);
     route.layers.filter((l) => l.depth <= HORIZON).forEach(picture);
     this.grounds = route.ground.map((of) => this.groundMesh(of));
-    this.glints = Array.from({ length: 18 }, () => lit('glint'));
-    route.layers.filter((l) => l.depth > HORIZON).forEach(picture);
+    this.glints = Array.from({ length: route.glints ? 18 : 0 }, () => lit('glint'));
+    route.layers.filter((l) => l.depth > HORIZON && !l.front).forEach(picture);
     // His world begins some steps before this one's x 0.
     const from = -walkOrigin(this.gait);
-    this.beams = route.beams.map(() => lit('beams').setOrigin(0));
-    this.under = new GiantGround(this, rig, (x) => x + from < route.shore, from);
-    this.rings = Array.from({ length: 4 }, () => this.add.image(0, 0, KEY + 'ring'));
+    this.beams = route.beams.map((b) => lit('beams').setOrigin(0).setFlipX(!!b.flip));
+    this.under = new GiantGround(this, rig, (x) => x + from > route.prints[0] && x + from < route.prints[1], from);
+    const rings = Array.from({ length: route.into === 'water' ? 4 : 0 }, () => this.add.image(0, 0, KEY + 'ring'));
     this.figure = new GiantFigure(this, KEY + 'giant', figure);
     this.figure.mesh.setX(this.figure.mesh.x + from);
-    this.crown = this.add.image(0, 0, KEY + 'splash').setOrigin(0.5, 0.86);
-    this.drops = this.add.graphics();
-    this.plants = route.plants.map((of) => ({ of, place: { x: 0, y: 0, w: 0 }, image: this.add.image(0, 0, KEY + of.name).setOrigin(0.5, 1).setFlipX(!!of.flip) }));
-    this.dusk = this.add.image(0, 0, KEY + 'dusk');
+    this.lastStep = new GiantStep(this, key, route.into, rings);
+    route.layers.filter((l) => l.front).forEach(picture);
+    this.plants = standing(route.plants, this.shot, width / height, this.beats.swell).map((of) => ({ of, place: { x: 0, y: 0, w: 0 }, image: this.add.image(0, 0, KEY + of.name).setOrigin(0.5, 1).setFlipX(!!of.flip).setTint(of.tint ?? 0xffffff) }));
+    this.dusk = this.add.image(0, 0, KEY + 'dusk').setTint(route.shade);
     this.film = [...this.children.list] as typeof this.film;
-    this.wash = new GiantWash(this, KEY + 'water', KEY + 'foam', route.lands);
+    this.wash = 'pieces' in route.lands ? new GiantCover(this, key, route.lands, width, height, this.hour) : new GiantWash(this, key('water'), key('foam'), route.lands);
     this.aim();
     this.draw();
     this.events.once('destroy', () => this.forget([...Object.keys(images), ...Object.keys(DRAWN)]));
   }
 
   private keep(name: string, img: HTMLImageElement): void {
-    const k = SOFT[name];
-    if (this.textures.exists(KEY + name)) return;
-    if (k) this.textures.addCanvas(KEY + name, painted(img.width * k, img.height * k, (g) => g.drawImage(img, 0, 0, img.width * k, img.height * k)));
-    else this.textures.addImage(KEY + name, img);
+    if (!this.textures.exists(KEY + name)) this.textures.addImage(KEY + name, img);
   }
 
   private forget(names: string[]): void {
@@ -203,7 +211,6 @@ export class PassageScene extends Phaser.Scene {
     const { rig } = this.art.figure;
     const aspect = width / height;
     const { wide, floor } = framing(rig, aspect);
-    this.shot = cameraFor(rig, this.gait, aspect);
     // As far down as this screen ever sees, and the dip of a step.
     this.lowest = lowestSeen(this.shot, this.beats.end, aspect) + 40;
     for (const { of, image } of this.pictures) {
@@ -230,10 +237,12 @@ export class PassageScene extends Phaser.Scene {
     if (!this.landed && this.at >= covered) {
       this.landed = true;
       if (!this.still) {
-        // Nothing but water is drawn from here: his pictures make room for the friend's.
+        // Nothing but the cover is drawn from here: his pictures make room for the friend's.
         for (const o of this.film) o.destroy();
         this.film = [];
-        this.forget([...Object.keys(this.art.images).filter((name) => name !== 'water' && name !== 'foam'), ...Object.keys(DRAWN)]);
+        const { lands } = this.art.route;
+        const stay = 'pieces' in lands ? [lands.sheet, ...lands.pieces] : ['water', 'foam'];
+        this.forget([...Object.keys(this.art.images).filter((name) => !stay.includes(name)), ...Object.keys(DRAWN)]);
       }
       this.cues.landing(end - covered);
     }
@@ -268,7 +277,7 @@ export class PassageScene extends Phaser.Scene {
     cam.centerOn(x, y - (last === undefined ? 0 : dipAt(at - last)) * (w / this.scale.displaySize.width));
     // All is water: what the ring opens on is the live place under this scene.
     const over = !this.still && at >= beats.covered;
-    cam.setBackgroundColor(over ? 'rgba(0,0,0,0)' : route.sky);
+    cam.setBackgroundColor(over ? 'rgba(0,0,0,0)' : colourAt(route.sky, at));
     for (const o of this.film) o.setVisible(!over);
     if (!this.still) this.wash.draw(at, beats, x - w / 2, y - h / 2, w / W, W, H);
     if (over) return;
@@ -276,7 +285,18 @@ export class PassageScene extends Phaser.Scene {
     const t = walkTime(gait, at);
     this.pose = this.figure.draw(gait, t, eyeTime(gait, at));
     this.under.draw(gait, t, this.pose);
-    for (const { of, image } of this.pictures) image.setPosition(of.x + x * (1 - of.depth), of.y + of.h);
+    const since = last === undefined ? -1 : at - last;
+    const pad = padAt(rig, gait, Math.max(0, beats.contacts.findLastIndex((c) => at >= c))).x + 96;
+    for (const { of, image } of this.pictures) {
+      image.setPosition(of.x + (of.front ? of.w / 2 : 0) + x * (1 - of.depth), of.y + of.h);
+      if (of.comes) image.setAlpha(clamp((at - of.comes[0]) / (of.comes[1] - of.comes[0])));
+      if (!of.front) continue;
+      // Pressed down and out as the foot lands beside it, and it swings back.
+      const mid = of.x + of.w / 2;
+      const near = since < 0 ? 0 : Math.exp(-(((mid - pad) / 330) ** 2));
+      const swing = 17 * near * Math.sin(Math.min(since / 80, Math.PI / 2)) * Math.exp(-since / 420) * Math.cos(since / 150);
+      image.setAngle((mid > pad ? swing : -swing) + 1.4 * Math.sin(at / 520 + mid));
+    }
     for (const { of, place, image } of this.plants) {
       image.setPosition(place.x + place.w / 2 + x * (1 - of.depth), Math.max(place.y + image.displayHeight, y + h / 2)).setAngle(of.sways * Math.sin(at / 900 + of.across * 9));
     }
@@ -291,18 +311,16 @@ export class PassageScene extends Phaser.Scene {
       }
     }
     this.light(at, x, y, w, h);
-    const wet = beats.contacts[STEPS - 1];
-    this.splash(wet === undefined ? -1 : at - wet, padAt(rig, gait, STEPS - 1));
+    const into = beats.contacts[STEPS - 1];
+    this.lastStep.draw(into === undefined ? -1 : at - into, padAt(rig, gait, STEPS - 1));
   }
 
   /** Dusk and sunbeams under the trees, and the open sky after them. */
   private light(at: number, x: number, y: number, w: number, h: number): void {
     const { route, figure } = this.art;
-    const { light, clears } = route;
-    const i = light.findLastIndex(([ms]) => at >= ms);
-    const [a, b] = [light[Math.max(0, i)]!, light[Math.min(light.length - 1, i + 1)]!];
-    (this.figure.mesh as unknown as { tint: number }).tint = mix(a[1], b[1], b[0] > a[0] ? (at - a[0]) / (b[0] - a[0]) : 1);
-    const under = 1 - smooth((at - 0.3 * clears) / (0.7 * clears));
+    const { light, glints } = route;
+    (this.figure.mesh as unknown as { tint: number }).tint = colourAt(light, at);
+    const under = this.shaded(at);
     this.dusk.setPosition(x, y).setDisplaySize(1.5 * w, 1.5 * h).setAlpha(0.34 * under);
     for (const [n, o] of route.beams.entries()) {
       this.beams[n]!.setPosition(o.x + x * (1 - o.depth), o.y).setAlpha(o.much * under * (0.86 + 0.14 * Math.sin(at / 700 + 2 * n)));
@@ -311,37 +329,7 @@ export class PassageScene extends Phaser.Scene {
       const gy = route.ground[0]!.y * (0.12 + 0.82 * chance(n + 3));
       const d = groundDepth(route, figure.rig, gy);
       const s = Math.max(0, Math.sin(at / (260 + 240 * chance(n + 40)) + 7 * chance(n + 80))) ** 8;
-      q.setPosition(route.shore + 140 + 2300 * chance(n) + (x - route.seen) * (1 - d), gy).setDisplaySize(90 * d + 26, (90 * d + 26) * 0.42).setAlpha(0.9 * s);
-    }
-  }
-
-  /** An inch of water under tons of him: it is pressed out in a low crown, a few drops fly, rings run away. */
-  private splash(since: number, pad: { x: number; y: number }): void {
-    const g = this.drops.clear();
-    const on = since >= 0;
-    this.crown.setVisible(on);
-    for (const r of this.rings) r.setVisible(on);
-    if (!on) return;
-    const mid = pad.x + 96;
-    // Up in 130 ms, then it sinks back and only a lip of foam stays round the claws.
-    const up = since < 130 ? Math.sin((since / 130) * (Math.PI / 2)) : 0.34 + 0.66 * (1 - smooth((since - 130) / 420));
-    const out = 1 - (1 - clamp(since / 520)) ** 3;
-    this.crown.setPosition(mid, pad.y + 16).setDisplaySize(330 + 130 * out, 190 * up).setAlpha(0.96 - 0.4 * smooth((since - 260) / 600));
-    for (const [n, r] of this.rings.entries()) {
-      const u = (since - n * 170) / 1150;
-      const wide = 260 + 1500 * (1 - (1 - clamp(u)) ** 1.8);
-      const a = u <= 0 || u >= 1 ? 0 : 0.75 * (1 - u) ** 1.4;
-      // They run out into the lagoon and die on the sand (the corners: far left, far right, near left, near right).
-      r.setPosition(mid, pad.y + 10).setDisplaySize(wide, wide * 0.17).setAlpha(0.3 * a, a, 0, 0.8 * a);
-    }
-    for (let i = 0; i < 11; i++) {
-      const [a, b] = [chance(i + 11), chance(i + 31)];
-      const s = since / 1000 - 0.03 * b;
-      const y = pad.y - 10 - (330 + 330 * b) * s + 1500 * s * s;
-      if (s <= 0 || y > pad.y + 14) continue;
-      const x = mid - 150 + 300 * a + (a - 0.5) * 560 * s;
-      const r = 3.2 + 5 * chance(i + 51);
-      g.fillStyle(0x8fe0e6, 0.75).fillCircle(x, y, r).fillStyle(0xffffff, 0.95).fillCircle(x - 0.3 * r, y - 0.32 * r, 0.42 * r);
+      q.setPosition(glints![0] + (glints![1] - glints![0]) * chance(n) + (x - route.seen) * (1 - d), gy).setDisplaySize(90 * d + 26, (90 * d + 26) * 0.42).setAlpha(0.9 * s);
     }
   }
 }

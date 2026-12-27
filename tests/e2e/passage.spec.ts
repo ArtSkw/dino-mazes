@@ -1,6 +1,6 @@
 /**
  * Giganto's walk to the next place (giantPassage.ts) in the real game: his maze is solved, the child
- * goes on, he walks from the jungle to the lagoon. Every check reads the film's own clock, so a slow
+ * goes on, he walks to the next place, all the way round the four of them. Every check reads the film's own clock, so a slow
  * machine changes nothing.
  */
 import { expect, test, type Page } from '@playwright/test';
@@ -18,6 +18,13 @@ const settled = (page: Page, screen: string): Promise<unknown> =>
     return state?.screen === s && !state.travel;
   }, screen, { timeout: 40_000 });
 
+/** By the keyboard: the button still slides in, and a forced click can land on a friend beside it. */
+async function press(page: Page, name: RegExp): Promise<void> {
+  const button = page.getByRole('button', { name });
+  await expect(button).toBeVisible();
+  await button.press('Enter');
+}
+
 /** To the solved end of Giganto's maze number `done` + 1, his treasure put away. */
 async function solved(page: Page, done = 0): Promise<void> {
   await page.addInitScript((gigantoCompleted) => {
@@ -31,10 +38,10 @@ async function solved(page: Page, done = 0): Promise<void> {
   }, done);
   await page.goto('?test&world=auto');
   await settled(page, 'welcome');
-  await page.getByRole('button', { name: /^Graj/ }).click({ force: true });
+  await press(page, /^Graj/);
   await settled(page, 'intro');
   expect(await page.evaluate(() => (window as unknown as { __dino: Dino }).__dino.ctrl.state.session?.special)).toBe(true);
-  await page.getByRole('button', { name: 'Szukajmy' }).click({ force: true });
+  await press(page, /^Szukajmy/);
   await settled(page, 'play');
   const [start, ...rest] = await page.evaluate(() => {
     const { maze, layout } = (window as unknown as { __dino: Dino }).__dino.ctrl.state;
@@ -104,8 +111,12 @@ async function goOn(page: Page): Promise<void> {
 const seen = (page: Page): Promise<Seen> => page.evaluate(() => (window as unknown as { __seen: Seen }).__seen);
 const filmAt = (page: Page, ms: number): Promise<unknown> => page.waitForFunction((t) => ((window as unknown as { __dino: Dino }).__dino.game.scene.getScene('passage')?.at ?? 0) > t, ms, { timeout: 40_000 });
 
-/** The lagoon, whole and live, with nothing of the film left. */
-async function landed(page: Page): Promise<void> {
+/** The ways there are, by how many of his mazes are done: where each leads, and what his last step sounds like. */
+const WAYS = [['shallows', 'step-water'], ['glade', 'step-grass'], ['gully', 'step-stones'], ['jungle', 'bum']] as const;
+const isStep = ({ name }: { name: string }): boolean => /^(bum|step-)/.test(name);
+
+/** The next place, whole and live, with nothing of the film left. */
+async function landed(page: Page, world: string = 'shallows'): Promise<void> {
   await settled(page, 'intro');
   await expect(page.locator('.intro')).toBeVisible();
   await expect(page.locator('.curtains')).toBeHidden();
@@ -114,26 +125,26 @@ async function landed(page: Page): Promise<void> {
     const { ctrl, game } = (window as unknown as { __dino: Dino }).__dino;
     const live = game.scene.getScene('game')!;
     return { world: ctrl.state.world, film: !!game.scene.getScene('passage'), left: live.textures.getTextureKeys().filter((k) => k.startsWith('passage-')), live: live.scene.isVisible() };
-  })).toEqual({ world: 'shallows', film: false, left: [], live: true });
+  })).toEqual({ world, film: false, left: [], live: true });
 }
 
-test.describe('Giganto walks to the lagoon', () => {
+test.describe('Giganto walks to the next place', () => {
   test.describe.configure({ timeout: 120_000 });
 
-  test('he is seen walking, each step sounds as its foot lands, and the lagoon is there', async ({ page }) => {
+  for (const [done, [world, last]] of WAYS.entries()) test(`to the ${world}: he is seen walking, each step sounds as its foot lands, and the place is there`, async ({ page }) => {
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
-    await solved(page);
+    await solved(page, done);
     await goOn(page);
     await filmAt(page, 200);
     const contacts = await page.evaluate(() => (window as unknown as { __dino: Dino }).__dino.game.scene.getScene('passage')!.beats.contacts);
-    await landed(page);
+    await landed(page, world);
     const s = await seen(page);
     expect(s).toMatchObject({ films: 1, whole: true, buttons: 0, friendEarly: false, board: false, shadow: false });
-    console.info(`pictures on the GPU: ${s.mib.toFixed(1)} MiB (${s.list.join(', ')})`);
+    console.info(`to the ${world}, pictures on the GPU: ${s.mib.toFixed(1)} MiB (${s.list.join(', ')})`);
     expect(s.mib, s.list.join(', ')).toBeLessThanOrEqual(96);
-    const steps = s.sounds.filter(({ name }) => name.startsWith('bum'));
-    expect(steps.map(({ name }) => name)).toEqual(['bum', 'bum-far', 'bum', 'bum-far', 'bum']);
+    const steps = s.sounds.filter(isStep);
+    expect(steps.map(({ name }) => name)).toEqual(['bum', 'bum-far', 'bum', 'bum-far', last]);
     steps.forEach(({ at }, i) => {
       expect(at - contacts[i]!, `step ${i}`).toBeGreaterThanOrEqual(0);
       // One frame at the longest the clock allows.
@@ -144,20 +155,20 @@ test.describe('Giganto walks to the lagoon', () => {
     await settled(page, 'play');
   });
 
-  for (const at of [250, 2400, 5500]) {
-    test(`a tap ${at} ms into it brings the water and the lagoon, and no more steps`, async ({ page }) => {
-      await solved(page);
+  for (const [at, done] of [[250, 0], [2400, 0], [5500, 0], [2400, 1], [2400, 2], [2400, 3]] as const) {
+    test(`a tap ${at} ms into the way to the ${WAYS[done][0]} brings the end of it and the place, and no more steps`, async ({ page }) => {
+      await solved(page, done);
       await goOn(page);
       await filmAt(page, at);
       const { from, steps } = await page.evaluate(() => {
         const film = (window as unknown as { __dino: Dino }).__dino.game.scene.getScene('passage')!;
         document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
-        return { from: film.at, steps: (window as unknown as { __seen: Seen }).__seen.sounds.filter((s) => s.name.startsWith('bum')).length };
+        return { from: film.at, steps: (window as unknown as { __seen: Seen }).__seen.sounds.filter((s) => /^(bum|step-)/.test(s.name)).length };
       });
       const end = await page.evaluate(() => (window as unknown as { __dino: Dino }).__dino.game.scene.getScene('passage')!.beats.end);
       expect(end - from).toBeLessThan(1300);
-      await landed(page);
-      expect((await seen(page)).sounds.filter((s) => s.name.startsWith('bum'))).toHaveLength(steps);
+      await landed(page, WAYS[done][0]);
+      expect((await seen(page)).sounds.filter(isStep)).toHaveLength(steps);
     });
   }
 
@@ -219,9 +230,9 @@ test.describe('Giganto walks to the lagoon', () => {
     await landed(page);
   });
 
-  test('little motion: one still picture of him, no steps', async ({ page }) => {
+  for (const [done, [world]] of WAYS.entries()) test(`little motion, to the ${world}: one still picture of him, no steps`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await solved(page);
+    await solved(page, done);
     await goOn(page);
     await filmAt(page, 300);
     const [a, b] = await page.evaluate(async () => {
@@ -232,8 +243,13 @@ test.describe('Giganto walks to the lagoon', () => {
       return [first, JSON.stringify(film.pose)];
     });
     expect(a).toBe(b);
-    await landed(page);
-    expect((await seen(page)).sounds.some((s) => s.name.startsWith('bum'))).toBe(false);
+    // Nothing of what covers the last step of the film lies in it.
+    expect(await page.evaluate(() => {
+      const { wash } = (window as unknown as { __dino: Dino }).__dino.game.scene.getScene('passage') as unknown as { wash: { parts: Array<{ type: string; visible: boolean }> } };
+      return wash.parts.filter((p) => p.type === 'Image' && p.visible).length;
+    })).toBe(0);
+    await landed(page, world);
+    expect((await seen(page)).sounds.some(isStep)).toBe(false);
   });
 
   test('his pictures never come: the leaves open on the lagoon, without a shadow', async ({ page }) => {
@@ -244,10 +260,13 @@ test.describe('Giganto walks to the lagoon', () => {
     expect(await seen(page)).toMatchObject({ films: 0, shadow: false });
   });
 
-  test('a way without its film yet keeps the shadow behind the leaves', async ({ page }) => {
-    await solved(page, 1);
-    await goOn(page);
-    await settled(page, 'intro');
-    expect(await seen(page)).toMatchObject({ films: 0, shadow: true });
+  for (const [done, [world]] of WAYS.entries()) test(`only the coming way's pictures are fetched: to the ${world}`, async ({ page }) => {
+    const ways = new Set<string>();
+    page.on('request', (r) => {
+      const way = /assets\/passage\/([a-z]+-[a-z]+)\//.exec(r.url())?.[1];
+      if (way) ways.add(way);
+    });
+    await solved(page, done);
+    expect([...ways]).toEqual([`${WAYS[(done + 3) % 4]![0]}-${world}`]);
   });
 });

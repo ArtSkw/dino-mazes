@@ -51,11 +51,9 @@ export interface UiBridge {
   openingStep(step: OpeningStep, ms: number): void;
   /** The opening leads the leaf curtain itself (null: it is gone); `held`: how much of its sway from before the tap is left. */
   openingLeaves(poses: readonly LeafPose[] | null, held?: number, joint?: number): void;
-  /** The leaf curtains between two worlds: their pictures, their moves, Giganto's footsteps behind them. */
+  /** The leaf curtains between two worlds: their pictures, their moves. */
   prepareCurtains(): Promise<void>;
   travelCurtains(step: 'close' | 'wait' | 'open', ms: number): void;
-  travelFootstep(k: number, side: 'left' | 'right'): void;
-  travelShadow(outline: HTMLCanvasElement | null, start: number, end: number): void;
 }
 
 const D = {
@@ -74,8 +72,8 @@ const D = {
   fly: 60,
 } as const;
 
-/** Giganto's outline comes in this long before his first step lands. */
-const STEP_LEAD = 260;
+/** His last step sounds like the ground it meets, a little fuller than the ones before (they play at -28 to -26 LUFS, this one at about -25). */
+const LAST_STEP = { water: ['step-water', 0.45], grass: ['step-grass', 0.66], stones: ['step-stones', 0.57], ferns: ['bum', 0.73] } as const;
 
 /** Trailer art (docs/TRAILER_POLISH.md §4b), present once exported into the manifest. */
 interface TrailerArt {
@@ -591,21 +589,17 @@ export class GameScene extends Phaser.Scene {
   /**
    * To another world behind the leaf curtains (.plan DIRECTION, Progression).
    * Giganto is the doorman: after his maze the curtains shut and part on him
-   * walking there (`roll`), or, on a route without its film yet, he passes
-   * behind them (two far footsteps, his shadow) and they part on the new place,
-   * where the next friend rises from its bush once the view is open. Between
-   * the welcome screen and a world it is the same door, quicker and without him.
+   * walking there (`roll`). Between the welcome screen and a world, or when his
+   * pictures are late, it is the same door without him: they part on the new
+   * place, where the next friend rises from its bush once the view is open.
    */
   private travel(): void {
     const t = this.ctrl.state.travel;
     if (!t) return;
     const pictures = this.loadKit().then((kit) => kit?.loadWorldArt(t.to));
     const from = this.world.id;
-    // A film that is late is left out: the quick door, never his shadow.
-    const filmed = t.giant && !!this.kit?.routeFor(from, t.to);
-    const film = filmed && this.kit ? this.kit.loadPassage(from, t.to) : null;
-    const giant = t.giant && !filmed && !this.reduced;
-    const [shut, openAfter, part, hold, gap] = this.reduced ? [200, 260, 300, 500, 200] : giant ? [560, 1240, 740, 800, 400] : [450, 620, 700, 500, 400];
+    const film = t.giant && this.kit ? this.kit.loadPassage(from, t.to) : null;
+    const [shut, openAfter, part, hold, gap] = this.reduced ? [200, 260, 300, 500, 200] : [450, 620, 700, 500, 400];
     // On the real clock, like the curtains (CSS): the scene's own falls behind in the frame that paints the board.
     const later = (ms: number, fn: () => void): number => window.setTimeout(fn, ms);
     const wait = (ms: number): Promise<void> => new Promise((resolve) => later(ms, resolve));
@@ -613,21 +607,9 @@ export class GameScene extends Phaser.Scene {
       const closing = performance.now();
       this.ui.travelCurtains('close', shut);
       this.ctrl.sfx('curtains', t.giant ? 1 : 0.6);
-      if (giant) {
-        // His first step lands on the left as the leaves meet, the second on the right.
-        this.ui.travelShadow(this.gigantoOutline(), shut - STEP_LEAD, openAfter + 160);
-        later(shut, () => {
-          this.ctrl.sfx('bum-far');
-          this.ui.travelFootstep(1, 'left');
-        });
-        later(shut + 420, () => {
-          this.ctrl.sfx('bum-far', 0.7);
-          this.ui.travelFootstep(0.8, 'right');
-        });
-      }
       const slow = later(1500, () => this.ui.travelCurtains('wait', 0));
-      // Between the two footsteps: painting the board may take a frame or three.
-      const [art, passage] = await Promise.all([pictures, film && Promise.race([film, wait(shut + 120)]), wait(shut + (giant ? 220 : 30))]);
+      // A film that is late is left out. Behind the shut leaves painting the board may take a frame or three.
+      const [art, passage] = await Promise.all([pictures, film && Promise.race([film, wait(shut + 120)]), wait(shut + 30)]);
       window.clearTimeout(slow);
       const open = Math.max(openAfter - (performance.now() - closing), 120);
       // Without the code (offline before it was cached) the maze is played here: a child never waits for ever.
@@ -661,11 +643,10 @@ export class GameScene extends Phaser.Scene {
 
   /**
    * Behind the shut leaves the new place is ready. In front of it goes the film of him walking there
-   * (giantPassage.ts), and the leaves part on that. The water he steps into covers the picture and
-   * runs back to the shore of the place itself, which is empty for a moment: `holdStage`. A tap
-   * brings the water at once, a turned screen the place. The next friend's sheets wait for the
-   * water: only then have his own pictures left the GPU. False: it could not be put up, and nothing
-   * has changed.
+   * (giantPassage.ts), and the leaves part on that. What he steps into (water, grass, dust, leaves)
+   * covers the picture and opens on the place itself, which is empty for a moment: `holdStage`. A tap
+   * brings that at once, a turned screen the place. The next friend's sheets wait for it: only then
+   * have his own pictures left the GPU. False: it could not be put up, and nothing has changed.
    */
   private roll(kit: WorldKit, art: PassageArt, gap: number): boolean {
     const part = this.reduced ? 200 : 620;
@@ -674,8 +655,11 @@ export class GameScene extends Phaser.Scene {
     let landed = (): void => {};
     let quest = false;
     const film = new kit.PassageScene(art, {
-      // His near foot on the left of the sound, his far one behind it.
-      step: (k) => this.ctrl.sfx(k % 2 ? 'bum-far' : 'bum', k % 2 ? 0.8 : [0.5, 0.62, 0.5][k / 2]),
+      // His far foot sounds from behind the near one.
+      step: (k) => {
+        const [sound, gain] = k === kit.STEPS - 1 ? LAST_STEP[art.route.into] : k % 2 ? (['bum-far', 0.8] as const) : (['bum', k ? 0.62 : 0.5] as const);
+        this.ctrl.sfx(sound, gain);
+      },
       landing: (ms) => {
         this.skipHold = null;
         filming(false);
@@ -690,7 +674,7 @@ export class GameScene extends Phaser.Scene {
         this.scene.remove('passage');
         kit.releasePassages();
       },
-    }, this.reduced);
+    }, this.reduced, this.bg.tintTopLeft);
     try {
       this.scene.add('passage', film, true);
     } catch (err) {
@@ -747,25 +731,6 @@ export class GameScene extends Phaser.Scene {
       timers.forEach((t) => window.clearTimeout(t));
       window.setTimeout(card, Math.max(0, clearAt - performance.now()));
     };
-  }
-
-  /** Giganto's outline for his shadow: the host's own picture in one dark green, small, so it falls soft. */
-  private gigantoOutline(): HTMLCanvasElement | null {
-    const key = atlasKey('giganto', 'idle');
-    if (!this.textures.exists(key)) return null;
-    const f = this.textures.getFrame(key, this.textures.get(key).getFrameNames()[0]);
-    const k = 220 / f.realHeight;
-    const c = document.createElement('canvas');
-    c.width = Math.round(f.realWidth * k);
-    c.height = 220;
-    const g = c.getContext('2d');
-    if (!g) return null;
-    g.drawImage(f.source.image as CanvasImageSource, f.cutX, f.cutY, f.cutWidth, f.cutHeight, f.x * k, f.y * k, f.cutWidth * k, f.cutHeight * k);
-    // Not quite flat: his comb, jaw and brow just show, as against the light.
-    g.globalCompositeOperation = 'source-atop';
-    g.fillStyle = 'rgba(16, 44, 24, 0.9)';
-    g.fillRect(0, 0, c.width, c.height);
-    return c;
   }
 
   private async loadKit(): Promise<WorldKit | null> {
