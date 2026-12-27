@@ -74,3 +74,29 @@ describe('"Easier maze" on Giganto\'s quest', () => {
     expect(ctrl.canUseEasierMaze()).toBe(false);
   });
 });
+
+describe('art that did not load at the start', () => {
+  const starts = [
+    ['with the opening off', 'off', false],
+    ['with reduced motion', 'fade', false],
+    ['in a browser that lets sound start', 'hill', true],
+    ['when it would wait for a tap', 'hill', false],
+  ] as const;
+
+  it.each(starts)('%s: the game stays on the loading screen, where the message is', (_, opening, autoplay) => {
+    const { ctrl } = setup({ autoplay });
+    ctrl.planOpening(opening);
+    ctrl.failLoading();
+    ctrl.ready();
+    // A key or a tap on the way does not get past it either.
+    ctrl.start();
+    expect(ctrl.state).toMatchObject({ screen: 'loading', loadError: true, awaitingTap: false });
+  });
+
+  it('with everything there the game goes on', () => {
+    const { ctrl } = setup();
+    ctrl.planOpening('off');
+    ctrl.ready();
+    expect(ctrl.state.screen).toBe('welcome');
+  });
+});

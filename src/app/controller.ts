@@ -321,6 +321,8 @@ export class Controller {
   }
 
   ready(): void {
+    // Art is missing: the loading screen stays, with its message and "try again" (ui.ts).
+    if (this.state.loadError) return;
     // An opening with sound waits behind the closed curtains for the first tap.
     const plan = this.state.openingPlan;
     // Browsers that say sound may start on its own (Firefox's autoplay policy) skip the wait.
