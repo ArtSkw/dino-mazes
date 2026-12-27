@@ -222,6 +222,9 @@ Owner review of the build, 5–6 December 2026:
     one painting cut into pieces, with the child keeping pace beside him. His build follows the owner's
     references: a deep heavy trunk, long legs, strong arms, a thigh that grows out of the flank. The tail
     is long, 2.7 times his head (3.1 made him hard to place on small screens), and he takes 1.3 s for a step (owner, from pictures and films).
+    The first film, jungle to lagoon, is approved (owner, 27 December 2026): the other three routes
+    follow it, each with its own scenery and its own landing in place of the wash of water, and his
+    last step sounds like the ground it meets (water, grass, stones; at most 300 credits).
 
 Everything else in section 4a (code only) is approved to build. New art in 4b other than A1/A3/A6
 follows the same rule: pilot, then owner review.

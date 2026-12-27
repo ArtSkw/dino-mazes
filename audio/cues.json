@@ -679,6 +679,42 @@
       "gain": 0,
       "work": "[0:a]asplit=2[a][b];[a]aeval=tanh(val(ch)*4)/1.4:c=same[low];[b]aeval=tanh(val(ch)*8+0.3):c=same,highpass=f=150,highpass=f=150,lowpass=f=700,volume=1.6[over];[low][over]amix=inputs=2:normalize=0",
       "workNote": "The take lies below 150 Hz: tanh(x*4)/1.4 is the sound the owner heard in the mix, the second branch adds the overtones a tablet's speaker can play."
+    },
+    {
+      "id": "step-water",
+      "label": "Krok Giganto w wodę",
+      "event": "Giganto's last step into the lagoon",
+      "prompt": "One slow heavy footstep of a very large friendly animal into shallow water: a deep soft thump, a round splash, then a few drops falling back. Slow, soft and heavy, close and dry, friendly, for small children. No roar, voice, music or background.",
+      "seconds": 1.2,
+      "influence": 0.5,
+      "takes": 2,
+      "plain": true,
+      "note": "Owner, 27 December 2026: footsteps that fit the places he walks into; at most 300 credits together (2 takes of 1.2 s each, 288).",
+      "pick": 1
+    },
+    {
+      "id": "step-grass",
+      "label": "Krok Giganto w trawę",
+      "event": "Giganto's last step into the meadow",
+      "prompt": "One slow heavy footstep of a very large friendly animal into tall soft grass: a deep muffled thump, then dry grass rustling and settling. Slow, soft and heavy, close and dry, friendly, for small children. No roar, voice, music or background.",
+      "seconds": 1.2,
+      "influence": 0.5,
+      "takes": 2,
+      "plain": true,
+      "note": "Owner, 27 December 2026: footsteps that fit the places he walks into; at most 300 credits together (2 takes of 1.2 s each, 288).",
+      "pick": 1
+    },
+    {
+      "id": "step-stones",
+      "label": "Krok Giganto na kamyki",
+      "event": "Giganto's last step into the gully",
+      "prompt": "One slow heavy footstep of a very large friendly animal on a sandstone path: a deep soft thump, a crunch of sand, then a few small pebbles trickling down. Slow, soft and heavy, close and dry, friendly, for small children. No roar, voice, music or background.",
+      "seconds": 1.2,
+      "influence": 0.5,
+      "takes": 2,
+      "plain": true,
+      "note": "Owner, 27 December 2026: footsteps that fit the places he walks into; at most 300 credits together (2 takes of 1.2 s each, 288).",
+      "pick": 1
     }
   ],
   "music": [
