@@ -465,7 +465,9 @@ test.describe('Giganto walks to the next place', () => {
       w.__skin = art?.skin;
       return { ready: !!art?.skin?.ready, same };
     }, [from, to]);
-    expect(await skin('jungle', 'shallows')).toEqual({ ready: true, same: false });
+    expect((await skin('jungle', 'shallows')).same).toBe(false);
+    // The maze above is solved in no time, so the slices may still be at work: they get there by themselves, before any film.
+    await expect.poll(() => skin('jungle', 'shallows'), { timeout: 15_000 }).toEqual({ ready: true, same: true });
     await goOn(page);
     await landed(page);
     expect(await skin('shallows', 'glade')).toEqual({ ready: true, same: true });

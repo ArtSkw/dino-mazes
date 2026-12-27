@@ -80,7 +80,13 @@ decisions 20 to 22. **Not on `main` yet: it waits for the owner's yes.**
   first second, up to 130 MiB, and the memory test began too late to see it) and smaller ones,
   all fixed. His figure is now prepared in slices of 4 ms during his maze.
 
-Not checked: a real iPad or phone, and loudness by ear on a device.
+Checks: 902 unit tests; e2e 155 passed in Chromium and 151 in WebKit (three run in Chromium only). One
+more WebKit test asked too early whether the figure was prepared; it now waits, passes five times
+of five, and still fails when the preparation is taken out. Offline 5 of 5 on the release build. The first screen is 4.90 MB (2.0: 5.26), the
+whole build 35 MB (28).
+
+Not checked: a real iPad or phone, and loudness by ear on a device. On an old tablet putting up a
+film may still hold the shut leaves for a second or two.
 
 ## Version 2.0, round 34 (26 December 2026): the maze travels, the friends bend
 
