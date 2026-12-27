@@ -1,6 +1,6 @@
 # Dino Mazes — implementation status log
 
-Last updated: 13 October 2026 (owner review round 2). Evidence below was produced on a MacBook (Apple
+Last updated: 27 December 2026 (round 35). Evidence below was produced on a MacBook (Apple
 silicon, macOS 27) with Node 24.15, Playwright 1.64 (Chromium 1248 headless shell,
 WebKit 2370). Nothing here was measured on an iPad, Android tablet or with children
 yet; those rows are marked **pending**, never passed.
@@ -51,6 +51,43 @@ tests or screenshots; device checks are still pending as before.
 
 Measured visible-content boxes per character frame are now part of the asset manifest
 (`content`, `contentActive`, written by `tools/art/extract.py`); only JSON changed when re-run.
+
+## Owner review of 2.0, round 35 (27 December 2026): a new opening, greetings, Giganto in full view
+
+The owner played 2.0 and asked for a better opening, natural tap greetings without squeaks, and for
+Giganto to be seen walking to the next place. Direction in [TRAILER_POLISH.md](TRAILER_POLISH.md)
+decisions 20 to 22. **Not on `main` yet: it waits for the owner's yes.**
+
+- **Opening "The hill blinks"** (`openingHill.ts`): 8 s on the day's first launch, 2.5 s later that
+  day, a calm fade with reduced motion, with one piece of music made for it (`hillMusic.ts`).
+- **Greetings and gestures** (`greetings.ts`, `gestures.ts`, `arm.ts`): each of the five is one bending
+  picture with the arm as its own piece. The four small friends say a short hello or laugh, and the
+  mouth follows the recording; Giganto lowers his head and rumbles. While the child does nothing,
+  they look around, scratch, sniff or giggle, each in their own manner.
+- **Giganto's walk** (`giantPassage.ts`, `giantRoute.ts`, `giantWalk.ts`): four ways, each with its own
+  scenery and landing (water, grass, dust, leaves) and the sound of its ground. The old shadow
+  behind the leaves is gone. Only the coming way is loaded, during Giganto's maze: 1.0 to 1.5 MB
+  each, 4.25 MB for all four.
+- **Sideways phones:** the sign stands beside the buttons and "Graj" covers nobody.
+- **Offline voices:** the page used to keep none of them on the first visit; now it keeps them all.
+- **Memory** (textures, counted, limit 96 MiB): the opening's close-up 95.5; the four ways 85.1, 87.7,
+  86.8 and 84.9, from the reward screen until the next friend stands there, whatever loads early or late.
+- **Independent review** of the opening and the greetings: one must-fix (a friend kept the hand up when
+  "Szukajmy!" was pressed during the hello) and smaller ones, all fixed. While checking them, two
+  faults of the opening on upright screens were found and fixed (a straight edge of the big
+  leaves; friends ending above the foot of the screen).
+- **Independent review** of the walk: one must-fix (Giganto's own sheets stayed beside the film for its
+  first second, up to 130 MiB, and the memory test began too late to see it) and smaller ones,
+  all fixed. His figure is now prepared in slices of 4 ms during his maze.
+
+Not checked: a real iPad or phone, and loudness by ear on a device.
+
+## Version 2.0, round 34 (26 December 2026): the maze travels, the friends bend
+
+**Live on `main` 27 December 2026** (pull request 4). After each of Giganto's mazes the place changes:
+jungle, shallows, glade, gully. All five friends are one bending painting each. Decisions 17 to 19 in
+[TRAILER_POLISH.md](TRAILER_POLISH.md). Its opening and its passage behind the leaves were replaced in
+round 35.
 
 ## Trailer polish, round 33 (9 December 2026): a middle row of treasures
 
