@@ -567,6 +567,33 @@ export function plantClearOfFace(
   return { dx: left ? -maxShift : maxShift, dy: clearTop - top };
 }
 
+/** The tail of a speech bubble hangs this far below it (px). */
+const BUBBLE_TAIL = 12;
+
+/**
+ * Where a friend's speech bubble of `size` goes: over its head, as near as it can. It never covers the
+ * eyes of the one who speaks and keeps off the buttons (`keep`); it rather steps aside than covers the
+ * rest of the head or what is good to see (`spare`: the others' eyes, the sign).
+ */
+export function bubbleSpot(vw: number, vh: number, size: { w: number; h: number }, head: Rect, eyes: Rect, keep: readonly Rect[], spare: readonly Rect[] = []): { x: number; y: number } {
+  const { w, h } = size;
+  const over = { x: head.x + head.w / 2 - w / 2, y: head.y - h - 18 };
+  const beside = (r: Rect, gap: number): number[] => [r.x - gap - w, r.x + r.w + gap];
+  const inX = (x: number): number => Math.max(12, Math.min(vw - w - 12, x));
+  const inY = (y: number): number => Math.max(8, Math.min(vh - h - 8, y));
+  const xs = [over.x, ...[...keep, ...spare].flatMap((r) => beside(r, 8)), ...beside(eyes, 14)].map(inX);
+  const ys = [over.y, eyes.y - BUBBLE_TAIL - h, ...keep.flatMap((r) => [r.y + r.h + 8, r.y - BUBBLE_TAIL - 4 - h])].map(inY);
+  const cost = (x: number, y: number): number => {
+    const box = { x, y, w, h: h + BUBBLE_TAIL - 1 };
+    const count = (rects: readonly Rect[]): number => rects.filter((r) => overlapsRect(box, r)).length;
+    const covered = overlapsRect(box, head) ? y + h - head.y : 0;
+    return 1e6 * count([eyes]) + 1e5 * count(keep) + 200 * count(spare) + 1.5 * covered + Math.hypot(x - over.x, y - over.y);
+  };
+  let best = { x: 0, y: 0, cost: Infinity };
+  for (const x of xs) for (const y of ys) if (cost(x, y) < best.cost) best = { x, y, cost: cost(x, y) };
+  return { x: Math.round(best.x), y: Math.round(best.y) };
+}
+
 export function introCharacterRect(vw: number, vh: number, friend?: Pick<FriendFrame, 'aspect' | 'content'>): Rect {
   return introLayout(vw, vh, friend).character;
 }

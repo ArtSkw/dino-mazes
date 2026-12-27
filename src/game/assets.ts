@@ -186,6 +186,18 @@ export function faceRect(id: CharacterId, box: { x: number; y: number; w: number
   return { x: box.x + f.x * box.w, y: box.y + f.y * box.h, w: f.w * box.w, h: f.h * box.h };
 }
 
+/**
+ * Where each friend's eyes are in her frame (fractions), with all the way her head goes as she greets
+ * (tests/domain/eyes.test.ts measures it). No speech bubble of hers may cover them (layout.ts bubbleSpot).
+ */
+export const EYES: Record<CharacterId, { x: number; y: number; w: number; h: number }> = {
+  tiny: { x: 0.18, y: 0.31, w: 0.43, h: 0.21 },
+  bill: { x: 0.27, y: 0.1, w: 0.49, h: 0.16 },
+  mazu: { x: 0.235, y: 0.005, w: 0.635, h: 0.285 },
+  rocky: { x: 0.28, y: 0.22, w: 0.49, h: 0.19 },
+  giganto: { x: 0.475, y: 0.23, w: 0.16, h: 0.13 },
+};
+
 /** Welcome cast height relative to the base: Giganto a bit taller than the friends. */
 export const CAST_SCALE: Record<CharacterId, number> = { giganto: 1.08, bill: 0.88, tiny: 0.88, mazu: 0.88, rocky: 0.88 };
 
