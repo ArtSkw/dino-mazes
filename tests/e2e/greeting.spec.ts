@@ -13,8 +13,17 @@ const BODY = 0.001;
 /** CIEDE2000 between the median skin of a painted hand and of the plate's own arm. 1 is about what an eye can tell side by side. */
 const SKIN = 1;
 
-/** Friends whose arm piece exists, the switch that turns it on, and their skin: a pixel's hue (degrees). */
-const ARMED = [{ id: 'rocky', query: '&gestures=rocky', skin: [0, 20] }] as const;
+/**
+ * Friends whose arm piece exists: the switch that turns it on, their skin (a pixel's hue, degrees), the frame of the
+ * greeting that is its top, the plate's own pieces of the arm, the painted ones, and where the arm is on today's
+ * painted frame (shares of the canvas). `belly`: skin that was painted in behind the arm, compared with the skin round it.
+ */
+interface Armed { id: string; query: string; skin: [number, number]; top: number; own: string[]; painted: string[]; box: [number, number, number, number]; belly?: [number, number] }
+const ARMED: Armed[] = [
+  { id: 'rocky', query: '&gestures=rocky', skin: [0, 20], top: 38, own: ['arm-upper', 'arm-rest'], painted: ['arm-open', 'arm-scratch'], box: [0.03, 0.44, 0.31, 0.38] },
+  // His whole arm is the plate's; behind it the belly was painted in. (The bow, ?greet=b, has no piece at all.)
+  { id: 'giganto', query: '&greet=a', skin: [60, 95], top: 120, own: ['limb'], painted: [], box: [0.01, 0.56, 0.25, 0.3], belly: [32, 46] },
+];
 
 type Which = 'rest' | 'top' | 'painted' | 'gone';
 interface Sprite {
@@ -30,8 +39,9 @@ interface Actor {
   react(kind: string, now: boolean): void; toIdle(): void; show(frame: string): void;
   puppet: {
     mouthAt: number;
+    strips: Array<{ at: number }>;
     mesh: { x: number; y: number; scaleX: number; scaleY: number; indices: number[]; vertices: number[]; setVisible(on: boolean): void };
-    motor: { pose: Record<string, number>; step: () => unknown; arm: { raised: boolean; pose: object; shape: string }; hold(arm: object | null, mouth: number): void };
+    motor: { pose: Record<string, number>; step: () => unknown; arm: { high: boolean; pose: object; shape: string }; hold(arm: object | null, mouth: number): void };
   };
 }
 interface Scene {
@@ -53,10 +63,13 @@ interface Measured {
   moved: number;
   skin: Record<string, number>;
   paintedSkin: number;
+  belly: number | null;
+  /** The same belly on today's painted frame, against the plate's. */
+  paintedBelly: number | null;
 }
 
-async function measure(page: Page, id: string, skin: readonly [number, number]): Promise<Measured> {
-  const clip = await page.evaluate(async (id) => {
+async function measure(page: Page, armed: Armed): Promise<Measured> {
+  const clip = await page.evaluate(async ({ id, top: at }) => {
     const w = window as unknown as Stage;
     const scene = w.__dino!.game.scene.getScene('game');
     // The painted wave, to compare with: a friend with an arm does not load it, and the screen would tidy it away.
@@ -72,9 +85,10 @@ async function measure(page: Page, id: string, skin: readonly [number, number]):
     for (let i = 0; i < 600 && !a.ready; i++) w.__step(1000 / 60);
     // The top of the real greeting: its arm and its mouth, on a body at rest.
     a.react('encouragement', true);
-    for (let i = 0; i < 38; i++) w.__step(1000 / 60);
-    if (!motor.arm.raised) throw new Error('the hand is not up');
-    const top = { ...motor.arm.pose, shape: motor.arm.shape };
+    for (let i = 0; i < at; i++) w.__step(1000 / 60);
+    if (!motor.arm.high) throw new Error('the hand is not up');
+    // (A shoulder that heaves moves the plate itself; what is compared here is its colour, so it stays down.)
+    const top = { ...motor.arm.pose, shape: motor.arm.shape, ...(at > 100 ? { up: 0 } : {}) };
     a.toIdle();
     motor.step = () => motor.pose;
     for (const k of Object.keys(motor.pose)) motor.pose[k] = 0;
@@ -95,7 +109,7 @@ async function measure(page: Page, id: string, skin: readonly [number, number]):
       w.__step(0);
       // Where arm and mouth are: the mesh's own cells after the plate and the eyes.
       const m = a.puppet.mesh;
-      const from = a.puppet.mouthAt / 4;
+      const from = Math.min(a.puppet.mouthAt < 0 ? Infinity : a.puppet.mouthAt, ...a.puppet.strips.map((x) => x.at)) / 4;
       const cells: number[][] = [];
       if (which === 'rest' || which === 'top')
         for (let i = 0; i + 7 < m.indices.length; i += 8) {
@@ -106,8 +120,11 @@ async function measure(page: Page, id: string, skin: readonly [number, number]):
       return cells;
     };
     const top0 = s.y - s.displayHeight;
-    return { x: Math.floor(s.x - s.originX * s.displayWidth), y: Math.floor(top0), width: Math.ceil(s.displayWidth), height: Math.floor(Math.min(window.innerHeight, s.y) - top0) };
-  }, id);
+    // Only what is on the screen: Giganto stands partly outside it, and a picture cannot start there.
+    const left = Math.max(0, Math.floor(s.x - s.originX * s.displayWidth));
+    const right = Math.min(window.innerWidth, Math.ceil(s.x + (1 - s.originX) * s.displayWidth));
+    return { x: left, y: Math.floor(top0), width: right - left, height: Math.floor(Math.min(window.innerHeight, s.y) - top0) };
+  }, armed);
 
   const shot = async (which: Which): Promise<{ png: string; cells: number[][] }> => {
     const cells = await page.evaluate((k) => (window as unknown as Stage).__pose(k), which);
@@ -121,7 +138,7 @@ async function measure(page: Page, id: string, skin: readonly [number, number]):
   const gone = await shot('gone');
 
   return page.evaluate(
-    async ({ rest, top, painted, gone, clip, id, skin, CHANGED }) => {
+    async ({ rest, top, painted, gone, clip, armed: { id, skin, own: mine, painted: names, box: wave, belly: cream }, CHANGED }) => {
       const w = window as unknown as Stage;
       const px = async (png: string): Promise<ImageData> => {
         const im = await createImageBitmap(await (await fetch(`data:image/png;base64,${png}`)).blob());
@@ -159,6 +176,15 @@ async function measure(page: Page, id: string, skin: readonly [number, number]):
 
       // Skin, from the sheets themselves.
       const scene = w.__dino!.game.scene.getScene('game');
+      /** A lit pixel of skin: its hue between these two (degrees). */
+      const within = (d: Uint8ClampedArray, i: number, [from, to]: readonly [number, number]): boolean => {
+        const [r, gg, bb] = [d[i]!, d[i + 1]!, d[i + 2]!];
+        const hi = Math.max(r, gg, bb);
+        const lo = Math.min(r, gg, bb);
+        if (hi < 150 || hi - lo < 90) return false;
+        const hue = (60 * (hi === r ? (gg - bb) / (hi - lo) : hi === gg ? 2 + (bb - r) / (hi - lo) : 4 + (r - gg) / (hi - lo)) + 360) % 360;
+        return hue >= from && hue <= to;
+      };
       const pixels = (key: string, name: string, box?: [number, number, number, number]): number[][] => {
         const f = scene.textures.get(key).get(name);
         if (f.name !== name) throw new Error(`no frame ${name} in ${key}: ${scene.textures.getTextureKeys().filter((k: string) => k.includes(id))}`);
@@ -167,14 +193,7 @@ async function measure(page: Page, id: string, skin: readonly [number, number]):
         const [x, y, bw, bh] = box ? [box[0] * f.realWidth - f.x, box[1] * f.realHeight - f.y, box[2] * f.realWidth, box[3] * f.realHeight] : [0, 0, f.cutWidth, f.cutHeight];
         const d = g.getImageData(Math.max(0, x), Math.max(0, y), bw, bh).data;
         const all: number[][] = [];
-        for (let i = 0; i < d.length; i += 4) {
-          const [r, gg, bb] = [d[i]!, d[i + 1]!, d[i + 2]!];
-          const hi = Math.max(r, gg, bb);
-          const lo = Math.min(r, gg, bb);
-          if (d[i + 3]! < 250 || hi < 150 || hi - lo < 90) continue;
-          const hue = (60 * (hi === r ? (gg - bb) / (hi - lo) : hi === gg ? 2 + (bb - r) / (hi - lo) : 4 + (r - gg) / (hi - lo)) + 360) % 360;
-          if (hue >= skin[0] && hue <= skin[1]) all.push([r, gg, bb]);
-        }
+        for (let i = 0; i < d.length; i += 4) if (d[i + 3]! >= 250 && within(d, i, skin)) all.push([d[i]!, d[i + 1]!, d[i + 2]!]);
         if (all.length < 500) throw new Error(`${name}: only ${all.length} pixels of skin`);
         return all;
       };
@@ -208,8 +227,40 @@ async function measure(page: Page, id: string, skin: readonly [number, number]):
       const key = `char-${id}-idle`;
       // The plate's own arm: the two pieces cut from it. Together, because its light is uneven (the upper arm lies in
       // shade, the resting hand in light: 5 apart on one picture). The other hands were painted: they are measured.
-      const own = median([...pixels(key, 'arm-upper'), ...pixels(key, 'arm-rest')]);
-      const names = scene.textures.get(key).getFrameNames().filter((n: string) => /^arm-(?!upper|rest|core)[^@]*$/.test(n)) as string[];
+      const own = median(mine.flatMap((n) => pixels(key, n)));
+      // The belly that shows when the arm is up, and the belly right beside it.
+      let behind: number | null = null;
+      let today: number | null = null;
+      if (cream) {
+        const mask = (cells: number[][], width: number): Uint8ClampedArray => {
+          const g = new OffscreenCanvas(a!.width, a!.height).getContext('2d')!;
+          g.lineWidth = width;
+          g.lineJoin = 'round';
+          for (const q of cells) {
+            g.beginPath();
+            for (let i = 0; i < 8; i += 2) g.lineTo((q[i]! - clip.x) * k, (q[i + 1]! - clip.y) * k);
+            g.closePath();
+            g.fill();
+            g.stroke();
+          }
+          return g.getImageData(0, 0, a!.width, a!.height).data;
+        };
+        const [was, near, now] = [mask(rest.cells, 1), mask(rest.cells, 50), mask(top.cells, 6)];
+        const shown: number[][] = [];
+        const beside: number[][] = [];
+        for (let i = 0; i < b!.data.length; i += 4) {
+          if (now[i + 3] || !near[i + 3] || !within(b!.data, i, cream)) continue;
+          (was[i + 3] ? shown : beside).push([b!.data[i]!, b!.data[i + 1]!, b!.data[i + 2]!]);
+        }
+        if (shown.length < 500 || beside.length < 500) throw new Error(`belly: ${shown.length} pixels behind the arm, ${beside.length} beside it`);
+        behind = deltaE(median(beside), median(shown));
+        const lit = (p: ImageData): number[][] => {
+          const all: number[][] = [];
+          for (let i = 0; i < p.data.length; i += 4) if (!arm[i + 3] && differs(a!, none!, i) && within(a!.data, i, cream) && within(p.data, i, cream)) all.push([p.data[i]!, p.data[i + 1]!, p.data[i + 2]!]);
+          return all;
+        };
+        today = deltaE(median(lit(a!)), median(lit(c!)));
+      }
       const body = off(a!, b!);
       return {
         body: body.n,
@@ -217,15 +268,17 @@ async function measure(page: Page, id: string, skin: readonly [number, number]):
         moved,
         painted: off(a!, c!).n,
         skin: Object.fromEntries(names.map((n) => [n, deltaE(own, median(pixels(key, n)))])),
-        // The raised arm of the painted wave: the lower left of her frame, left of the neck.
-        paintedSkin: deltaE(own, median(pixels(`char-${id}-wave`, 'encouragement-20', [0.03, 0.44, 0.31, 0.38]))),
+        paintedSkin: deltaE(own, median(pixels(`char-${id}-wave`, 'encouragement-20', wave))),
+        belly: behind,
+        paintedBelly: today,
       };
     },
-    { rest, top, painted, gone, clip, id, skin, CHANGED },
+    { rest, top, painted, gone, clip, armed, CHANGED },
   );
 }
 
-for (const { id, query, skin } of ARMED) {
+for (const armed of ARMED) {
+  const { id, query } = armed;
   test(`${id} greets on one picture: nothing but the arm and the mouth changes, and the arm is her own colour`, async ({ page }) => {
     await page.addInitScript(() => {
       localStorage.setItem('dino-mazes:save', JSON.stringify({ schemaVersion: 1, settings: { lang: 'pl', muted: true, difficulty: 'easy', motion: 'system' }, langChosen: true, collection: {}, recentQuestIds: [], recentLayoutHashes: [], questBag: [], completedOrdinaryMazes: 5, ordinaryCompletionsSinceGiganto: 1, gigantoUnlocked: true, gigantoCompleted: 0, totalCompleted: 5, introDone: true }));
@@ -236,16 +289,17 @@ for (const { id, query, skin } of ARMED) {
       return dino?.ctrl.state.screen === 'welcome' && dino.game.scene.getScene('game').cast?.length === 5;
     }, null, { timeout: 30_000 });
     await page.waitForTimeout(500);
-    const m = await measure(page, id, skin);
+    const m = await measure(page, armed);
     test.info().annotations.push({ type: 'measured', description: JSON.stringify(m) });
     console.info(id, JSON.stringify(m));
     expect(m.bodyPixels).toBeGreaterThan(50_000);
     expect(m.moved).toBeGreaterThan(10_000);
     expect(m.body).toBeLessThan(BODY);
-    expect(Object.keys(m.skin).length).toBeGreaterThan(0);
     for (const [name, d] of Object.entries(m.skin)) expect(d, name).toBeLessThan(SKIN);
+    if (armed.belly) expect(m.belly).toBeLessThan(SKIN);
     // The gate is worth something: the painted wave does not pass it.
     expect(m.painted).toBeGreaterThan(BODY * 20);
-    expect(m.paintedSkin).toBeGreaterThan(SKIN);
+    // Czupur's painted arm is off; Giganto's arm is not, the rest of him is.
+    expect(Math.max(m.paintedSkin, m.paintedBelly ?? 0)).toBeGreaterThan(SKIN);
   });
 }

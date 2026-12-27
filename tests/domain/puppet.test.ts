@@ -8,7 +8,7 @@ import { chartDuration, LEAD_IN } from '../../src/game/actorTiming';
 import { ASSETS } from '../../src/game/assets';
 import { CharacterTextures } from '../../src/game/characterTextures';
 import { GESTURES, type Spots } from '../../src/game/gestures';
-import { GREETINGS } from '../../src/game/greetings';
+import { GREETINGS, NAPES, STILL_GREETING, useGreet } from '../../src/game/greetings';
 import { bendPoint, BLINK_GAP, lookAt, Motor, MOVES, oneBlink, press, Puppet, PUPPETS, REST, sectionAt, watchTrail, type Beat, type Moves, type Pose, type Rig, type Watch } from '../../src/game/puppet';
 import type { Layout } from '../../src/platform/layout';
 import { UNUSED_AT_RUNTIME } from '../../vite.config';
@@ -25,8 +25,8 @@ const ARMED = new Set(Object.keys(GREETINGS) as CharacterId[]);
 const FRIENDS = Object.keys(MOVES) as CharacterId[];
 /** The furthest a friend goes: everything at once to each side. */
 const furthest = ({ limit }: Moves): Pose[] => [
-  { low: limit.bend / 2, high: limit.bend / 2, head: limit.head, stretch: limit.stretch, breath: limit.breath, eyeX: limit.eye, eyeY: limit.eye, iris: limit.iris },
-  { low: -limit.bend / 2, high: -limit.bend / 2, head: -limit.head, stretch: -limit.dip, breath: 0, eyeX: -limit.eye, eyeY: -limit.eye, iris: 0 },
+  { low: limit.bend / 2, high: limit.bend / 2, head: limit.head, stretch: limit.stretch, breath: limit.breath, eyeX: limit.eye, eyeY: limit.eye, iris: limit.iris, bow: 9 * (Math.PI / 180) },
+  { low: -limit.bend / 2, high: -limit.bend / 2, head: -limit.head, stretch: -limit.dip, breath: 0, eyeX: -limit.eye, eyeY: -limit.eye, iris: 0, bow: 0 },
 ];
 const dist = (a: { x: number; y: number }, b: { x: number; y: number }): number => Math.hypot(a.x - b.x, a.y - b.y);
 /** The child everywhere at once: looks, dips, glances and eagerness thrown at him at random (seeded). */
@@ -537,6 +537,115 @@ describe.each([...ARMED])('a friend with an arm of her own: %s', (id) => {
     for (let i = 0; i < 60; i++) s.frame();
     expect(arm!.resting).toBe(true);
     expect(s.actor.act([])).toBe(false);
+  });
+});
+
+describe.each(['a', 'b'] as const)('giganto greets on one picture, version %s', (version) => {
+  const stage = (): ReturnType<typeof onStage> => {
+    vi.stubGlobal('window', { innerWidth: 1180, innerHeight: 820 });
+    const s = onStage('giganto', true, version === 'a' ? 'arm/arm' : undefined);
+    for (let i = 0; i < 20; i++) s.frame();
+    return s;
+  };
+  const pose = (s: ReturnType<typeof onStage>): { bow: number; hand: number } => {
+    const { motor } = s.actor['puppet']!;
+    return { bow: motor.pose.bow, hand: motor.arm?.pose.hand ?? 0 };
+  };
+  beforeEach(() => {
+    useGreet(version);
+    vi.spyOn(Puppet.prototype as unknown as { draw: () => void }, 'draw').mockImplementation(() => {});
+  });
+  afterEach(() => {
+    delete GREETINGS.giganto;
+    delete NAPES.giganto;
+    delete STILL_GREETING.giganto;
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it('never shows a painted frame, does it once, slowly, and comes home', () => {
+    const s = stage();
+    let puffs = 0;
+    s.actor.onPuff = () => puffs++;
+    s.actor.react('encouragement', true);
+    let far = { bow: 0, hand: 0 };
+    let was = pose(s);
+    let frames = 0;
+    while (s.actor.busy && frames < 600) {
+      s.frame();
+      frames++;
+      expect(s.actor.sprite.frame.name).toBe('idle-00');
+      const now = pose(s);
+      // A giant: nothing on him turns faster than this in one frame.
+      expect(Math.abs(now.bow - was.bow)).toBeLessThan(0.006);
+      expect(Math.abs(now.hand - was.hand)).toBeLessThan(0.07);
+      far = { bow: Math.max(far.bow, now.bow), hand: Math.min(far.hand, now.hand) };
+      was = now;
+    }
+    expect(frames / 60).toBeGreaterThan(2.5);
+    expect(frames / 60).toBeLessThan(5);
+    if (version === 'a') expect(far.hand).toBeLessThan(-1.6);
+    else expect(far.bow).toBeGreaterThan(0.13);
+    expect(puffs).toBe(version === 'b' ? 1 : 0);
+    for (let i = 0; i < 60; i++) s.frame();
+    expect(Math.abs(pose(s).bow)).toBeLessThan(1e-3);
+    expect(s.actor['puppet']!.motor.arm?.resting ?? true).toBe(true);
+  });
+
+  it('on any frame another tap goes on from where he is, and a painting waits for the plate', () => {
+    for (let k = 4; k < 240; k += 9) {
+      const s = stage();
+      s.actor.react('encouragement', true);
+      for (let i = 0; i < k; i++) s.frame();
+      let was = pose(s);
+      s.actor.react('encouragement', true);
+      for (let i = 0; i < 30; i++) {
+        s.frame();
+        const now = pose(s);
+        expect(Math.abs(now.bow - was.bow) + Math.abs(now.hand - was.hand), `frame ${k}+${i}`).toBeLessThan(0.08);
+        was = now;
+      }
+      const puppet = s.actor['puppet']!;
+      s.actor.react('celebration', true);
+      for (let i = 0; i < 60 && puppet.active; i++) s.frame();
+      expect(puppet.active, `frame ${k}`).toBe(false);
+      expect(Math.abs(puppet.motor.pose.bow), `frame ${k}`).toBeLessThan(1e-6);
+      expect(puppet.motor.arm?.resting ?? true, `frame ${k}`).toBe(true);
+    }
+  });
+
+  it('reduced motion: one still pose, held, then the plate', () => {
+    const s = stage();
+    s.actor.setReduced(true);
+    s.frame();
+    s.actor.react('encouragement', true);
+    s.frame();
+    const still = pose(s);
+    expect(still.bow).toBeGreaterThan(0);
+    for (let i = 0; i < 30; i++) {
+      s.frame();
+      expect(pose(s)).toEqual(still);
+    }
+    for (let i = 0; i < 60; i++) s.frame();
+    expect(pose(s)).toEqual({ bow: 0, hand: 0 });
+  });
+
+  it('bowed, the head is one rigid piece and the picture never folds', () => {
+    const { rig } = sheetOf('giganto');
+    const soft: Rig = { ...rig, nape: NAPES.giganto! };
+    const at = (x: number, y: number, bow: number): { x: number; y: number } => bendPoint(soft, { ...REST, bow }, x, y);
+    // Eye, brow, nose, chin: as far from each other as they were painted.
+    const head = [[600, 330], [760, 380], [1080, 450], [900, 800], [450, 420]] as const;
+    for (const a of head) for (const b of head) expect(Math.abs(dist(at(a[0], a[1], 0.15), at(b[0], b[1], 0.15)) - Math.hypot(a[0] - b[0], a[1] - b[1]))).toBeLessThan(1.5);
+    // The chest and the arms stay.
+    for (const [x, y] of [[300, 1000], [480, 950], [800, 1000]] as const) expect(dist(at(x, y, 0.15), at(x, y, 0))).toBeLessThan(0.5);
+    for (let x = 60; x < 700; x += 20)
+      for (let y = 300; y < 1100; y += 20) {
+        const [o, r, d] = [at(x, y, 0.15), at(x + 4, y, 0.15), at(x, y + 4, 0.15)];
+        const area = ((r.x - o.x) * (d.y - o.y) - (r.y - o.y) * (d.x - o.x)) / 16;
+        expect(area, `${x},${y}`).toBeGreaterThan(0.35);
+        expect(area, `${x},${y}`).toBeLessThan(2);
+      }
   });
 });
 

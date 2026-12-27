@@ -94,7 +94,7 @@ import {
   type Step,
 } from './actorTiming';
 import { BLINK_GAP, oneBlink, press, PUPPET_BLINK, PUPPETS, Puppet, type Beat, type Moves, type Watch } from './puppet';
-import { ARM_TEMPERS, GREETINGS, STILL_GREETING } from './greetings';
+import { ARM_TEMPERS, GREETINGS, NAPES, STILL_GREETING } from './greetings';
 import { atlasKey, cornerGroupOf, hasAtlas, hasPaintedFrame, stageGroupOf, type CharacterTextures } from './characterTextures';
 
 export type { Reaction };
@@ -179,6 +179,8 @@ export class CharacterActor {
    * ('pump'), with the temperament (the scene adds the sparkles).
    */
   onAccent: ((kind: 'land' | 'pump' | 'stomp', temper: Temperament) => void) | null = null;
+  /** He breathes out over what grows in front of him (Beat.puff). */
+  onPuff: (() => void) | null = null;
   private stretchAt = -Infinity;
   private stretchAmount = 0;
   private dipAt = -Infinity;
@@ -202,7 +204,7 @@ export class CharacterActor {
     this.sprite = scene.add.sprite(0, 0, this.keyFor(PLATE), PLATE);
     this.sprite.setOrigin(ASSETS.characters[id].pivot.x, 1);
     // A mesh needs WebGL; without it she stands on her painted plate and blinks.
-    this.puppet = PUPPETS.has(id) && textures.has(id, 'idle') && 'gl' in scene.renderer ? new Puppet(scene, id, this.sprite, atlasKey(id, 'idle'), ARM_TEMPERS[id]) : null;
+    this.puppet = PUPPETS.has(id) && textures.has(id, 'idle') && 'gl' in scene.renderer ? new Puppet(scene, id, this.sprite, atlasKey(id, 'idle'), ARM_TEMPERS[id], NAPES[id]) : null;
     this.puppet?.show(null);
     const now = scene.time.now;
     this.lastTick = now;
@@ -415,7 +417,7 @@ export class CharacterActor {
 
   /** What plays moves the bending picture itself: a gesture, or a greeting with an arm of her own. */
   private get live(): boolean {
-    return this.acting || (this.playing?.clip === 'encouragement' && !!this.puppet?.armed);
+    return this.acting || (this.playing?.clip === 'encouragement' && !!this.puppet?.greets);
   }
 
   /** No looking around until then (scene time, ms): someone is making a gesture. */
@@ -508,8 +510,8 @@ export class CharacterActor {
   /** The chart for a reaction, with this friend's painted breakdowns where she has them loaded. */
   private chart(kind: Reaction, fromPlate: boolean): Beat[] {
     const has = (f: string): boolean => this.hasFrame(f);
-    const greeting = kind === 'encouragement' && this.puppet?.armed && GREETINGS[this.id];
-    if (greeting) return greeting(!!this.puppet?.motor.arm?.raised);
+    const greeting = kind === 'encouragement' && this.puppet?.greets && GREETINGS[this.id];
+    if (greeting) return greeting(!!this.puppet?.motor.arm?.high);
     if (this.tier === 'stage') return kind === 'encouragement' ? this.waveOrGreet(has, 'stage', fromPlate) : [];
     switch (kind) {
       case 'encouragement':
@@ -559,7 +561,7 @@ export class CharacterActor {
     }
     const steps = this.chart(kind, fromIdle);
     // On the bending picture nothing is cut: no blink to hide it, no wait for the plate.
-    const live = kind === 'encouragement' && !!this.puppet?.armed;
+    const live = kind === 'encouragement' && !!this.puppet?.greets;
     if (steps.length === 0 || !steps.every((s) => this.hasFrame(s.frame))) {
       this.toIdle();
       return;
@@ -740,6 +742,7 @@ export class CharacterActor {
       if (s.act !== undefined) motor.act = s.act;
       if (s.arm !== undefined) motor.arm?.take(s.arm);
       if (s.mouth !== undefined) motor.gape = s.mouth;
+      if (s.puff) this.onPuff?.();
     }
     if (s.bob) this.bob = { at: p.start + stepStart(p.steps, i), ms: s.ms, depth: s.bob, left: Infinity };
     if (s.stretch && !this.reduced) {
@@ -796,9 +799,9 @@ export class CharacterActor {
 
   /** Reduced motion: one pose for the reaction; with an arm of her own she only puts her hand up. */
   private showStill(kind: Reaction): void {
-    const armed = kind === 'encouragement' && this.puppet?.armed ? STILL_GREETING[this.id] : undefined;
-    this.show(armed ? PLATE : this.staticFrame(kind));
-    this.puppet?.motor.hold(armed ?? null, armed ? 1 : 0);
+    const still = kind === 'encouragement' && this.puppet?.greets ? STILL_GREETING[this.id] : undefined;
+    this.show(still ? PLATE : this.staticFrame(kind));
+    this.puppet?.motor.hold(still?.arm ?? null, still?.mouth ?? 0, still?.bow);
   }
 
   private staticFrame(kind: Reaction): string {

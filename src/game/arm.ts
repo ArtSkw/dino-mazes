@@ -39,6 +39,22 @@ export interface ArmRig {
   hands: Partial<Record<Hand, Piece>> & { rest: Piece };
 }
 
+/**
+ * A forearm with its paw cut from the plate, for a friend whose upper arm is one mass with the body: it follows its
+ * painted bend, by cross-sections from the elbow to the claws. The shoulder does not turn, it heaves: a soft oval of
+ * the plate rises, and the elbow with it.
+ */
+export interface LimbRig {
+  elbow: [number, number];
+  /** A point outside the upper edge, one outside the lower. */
+  ribs: Array<[number, number, number, number]>;
+  /** Between these two the wrist bends, and the claws. */
+  wrist: [number, number];
+  knuckles: [number, number];
+  /** Its reach to the sides, up and down: nothing moves at the picture's lower edge. */
+  heave: { at: [number, number]; r: [number, number, number] };
+}
+
 /** All zero (lengths: 1) is the plate. Angles in radians, + clockwise on screen. */
 export interface ArmPose {
   up: number;
@@ -156,6 +172,39 @@ export function inPicture(p: Piece, u: number, side: number): Point {
   return { x: p.from[0] + Math.cos(a) * t - Math.sin(a) * side, y: p.from[1] + Math.sin(a) * t + Math.cos(a) * side };
 }
 
+/** How far the shoulder rises at `up` = 1 (canvas px). */
+const HEAVE = 30;
+/** A point of the plate, with the shoulder raised. */
+export function heaved({ heave: { at, r } }: LimbRig, up: number, x: number, y: number): Point {
+  // Flat in the middle: the elbow rises as one, with the forearm that turns on it.
+  const lift = up * HEAVE * smooth(1.7 * (1 - Math.hypot((x - at[0]) / r[0], (y - at[1]) / (y < at[1] ? r[1] : r[2]))));
+  return { x: x - lift * 0.15, y: y - lift };
+}
+
+/** The two ends of each cross-section of a posed limb; at rest, where they were painted. */
+export function layLimb(rig: LimbRig, pose: ArmPose): Point[] {
+  const share = (i: number, [from, to]: [number, number]): number => Math.min(1, Math.max(0, (i - from) / (to - from)));
+  const turn = (i: number): number => pose.fore + pose.hand * smooth(share(i, rig.wrist)) + pose.fingers * share(i, rig.knuckles);
+  const turned = (a: number, x: number, y: number): Point => ({ x: x * Math.cos(a) - y * Math.sin(a), y: x * Math.sin(a) + y * Math.cos(a) });
+  const [ex, ey] = rig.elbow;
+  const root = heaved(rig, pose.up, ex, ey);
+  const out: Point[] = [];
+  let was = { x: ex, y: ey };
+  let at = root;
+  rig.ribs.forEach(([ux, uy, dx, dy], i) => {
+    const mid = { x: (ux + dx) / 2, y: (uy + dy) / 2 };
+    const a = turn(i);
+    const step = turned(i ? (turn(i - 1) + a) / 2 : a, mid.x - was.x, mid.y - was.y);
+    at = { x: at.x + step.x, y: at.y + step.y };
+    was = mid;
+    for (const [x, y] of [[ux, uy], [dx, dy]] as const) {
+      const side = turned(a, x - mid.x, y - mid.y);
+      out.push({ x: at.x + side.x, y: at.y + side.y });
+    }
+  });
+  return out;
+}
+
 // ---------------------------------------------------------------------------
 // Motion
 
@@ -199,6 +248,11 @@ export class ArmMotor {
   /** The other hand is on: the arm is up. */
   get raised(): boolean {
     return handOn(this.pose, this.shape) !== 'rest';
+  }
+
+  /** The greeting hand is there already: asked again, it goes on from here. */
+  get high(): boolean {
+    return this.raised || this.pose.hand < -0.9;
   }
 
   take(aim: ArmAim | null): void {
