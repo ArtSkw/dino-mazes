@@ -290,10 +290,10 @@ export function hillShot(mode: HillMode, s: Stage, t: number): Shot {
         wide: [[0, 440 * g], [880, 405 * g], [2030, 620 * g], [2950, 990 * g], [3600, 1010 * g], [4560, dx * 2.85], [b.crest, dx * 2.7], [b.off, dx * 2.72], [7190, vw]],
       }
     : {
-        at: [[300, 0], [1100, 1]],
-        x: [[0, 0.45], [480, 0.46], [1580, crest.x / vw]],
+        at: [[420, 0], [1580, 1]],
+        x: [[0, 0.46], [480, 0.46], [1580, crest.x / vw]],
         y: [[0, 0.4], [480, 0.4], [1580, crest.y / vh]],
-        wide: [[0, dx * 2.7], [480, dx * 2.8], [1580, vw]],
+        wide: [[0, dx * 2.3], [480, dx * 2.4], [990, dx * 2.8], [1580, vw]],
       };
   const m = track(c.at, t);
   const focus = { x: mix(nose.x, crest.x, m), y: mix(nose.y, crest.y, m) };
