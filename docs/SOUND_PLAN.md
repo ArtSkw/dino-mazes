@@ -76,8 +76,8 @@ About 10,700 credits used of 58,341.
 - **Effects:** about 45 sounds in one warm "cartoon jungle" palette (wood, marimba, kalimba,
   leaves, soft thumps, bubbly pops), 2–3 variants for frequent ones, plus a signature sting for
   each of the fifteen treasures that matches its painted motion.
-- **Music:** one short intro theme for the opening (in step with the 7.5 s animation), a calm
-  loopable welcome bed, and a 2 s version for the short opening. Never during a maze.
+- **Music:** one theme for the opening and its return, cut to their pictures, and a calm loopable
+  welcome bed that takes over from it. Never during a maze.
 - **Voices: full voicing**, the owner's "super awesome" option, because the players are 4–6 and
   mostly cannot read (PRD §2: the game must never require reading). Every friend line, every quest
   card (read by a narrator) and the treasure announcements, in Polish and English, with one
@@ -174,14 +174,12 @@ not scary". Today's synthesised name is in brackets.
 | Reward | new treasure badge (`sparkle`) | glittery twinkle | 1 |
 | Treasures | one signature sting each, on find and when tapped in the collection: coconut hollow "donk" and roll; nut cork pop; flower soft bloom whoosh with a chime; stone glassy "ting"; shell small ocean swirl; berries jelly wobble "boing"; feather airy swish; strawberry juicy squish-boing; amber warm humming glow; giga flower magical harp bloom; crystal crystalline chime cascade | 11 |
 | Friends | tap a friend / speech bubble (`wave`) | soft leafy pop (the voice line follows) | 2 |
-| Friends | Czupur's crest (`toot`) | cheerful parasaurolophus horn "tuu-tuu" | 2 |
 | Friends | a friend hops | small springy "boing" | 2 |
 | Friends | the sleepy friend | gentle snore loop (very quiet), a yawn when it wakes | 2 |
 | Opening | curtains part | big leafy rustle | 1 |
 | Opening | Giganto's footsteps (`bum`) | deep friendly ground thump with a little rumble, no roar | 3 |
-| Opening | friends pop out of bushes (`pop`) | bush rustle into a bubbly pop | 3 |
-| Opening | the title sign drops on its vines | wooden clunk and a creak of vines | 1 |
-| Opening | "Graj" sprouts | quick green growth "fwip" with a pluck | 1 |
+| Opening | Giganto breathes out (`giganto-rumble`) | very low, warm, drawn-out rumble | 3 |
+| Reward | the chest flies in (`pop`) | bush rustle into a bubbly pop | 3 |
 | World | distant Giganto (`bumFar`) | muffled far thump and birds taking off | 2 |
 | World | butterflies / falling leaves / twinkles | silent (they stay quiet details) | – |
 | World | welcome ambience | very quiet jungle bed: birds, insects, light breeze; loopable, welcome screen only | 1 |
@@ -190,14 +188,17 @@ No sounds for walls, wrong branches or dead ends (PRD). Nothing plays continuous
 
 ## 5. Music
 
-- **Opening theme**, about 8 s for the full opening (`music_v2_5`, a composition plan whose chunks
-  follow the animation: leafy curtains, two quiet beats left for Giganto's footsteps, a playful
-  burst when the friends pop up, a little flourish as the sign lands and "Graj" sprouts).
-  Instruments: marimba, kalimba, pizzicato strings, wooden percussion, a soft tuba "dino" bass,
-  ukulele. Instrumental, cheerful, curious, never epic or scary.
 - **Welcome bed**, 30–40 s, the same theme calmer and sparser, made to loop (crossfaded in
   mastering), quiet under the friends' voices; it fades out when "Graj" is pressed.
-- **Short opening**, a 2 s sting from the same theme.
+- **The opening's music**, cue `theme-hill`, take 2, 18 s, G major, 90 beats a minute like the welcome
+  bed, a beat at 0: a hush, the wonder at 2.67 s, the cheerful theme at 8.0 s. `master.mjs` cuts it to
+  the pictures (`cuts` in `audio/cues.json`) into two plain files whose second 0 is the tap:
+  `theme-hill` (the turn as the eye opens, a rest from 5.2 s while the butterfly sits still, the theme
+  at 5.91 s with the sweep of the leaves) and `theme-hill-return` (the theme at 1.25 s). The welcome
+  bed takes over on a bar, at 13.91 s and 6.58 s. Those times and the dips are data:
+  `src/data/hillMusic.ts`. -22 LUFS, the jungle low under it.
+- The old openings' music and sounds (`theme-opening`, `theme-short`, `toot`, `sign`, `sprout`) are
+  retired: they stay in the cue list for the record and are not built.
 - Optional later: a 3 s "all twelve classic treasures found" jingle.
 
 ## 6. The friends' voices

@@ -22,9 +22,13 @@ import { PartRig, RIG_ATLAS_KEY, RigFollowers } from './rig';
 import { HOPPERS, STAR_FLARE, TURNERS } from './rigMotion';
 import { canopyShower, confettiBurst } from './confetti';
 import { Visitors } from './visitors';
-import { OpeningDirector, preloadOpening, type OpeningStep } from './opening';
+import { FadeOpening, type OpeningHost, type OpeningStep } from './opening';
+import { CLOSE, HillOpening, preloadHill, type LeafPose } from './openingHill';
+import { Gestures } from './gestures';
+import { leavesBeside, stir } from './greetings';
 import type { WorldLife } from './worldLife';
-import { importKit, type WorldKit } from './worldKit';
+import { importKit, loadImage, type WorldKit } from './worldKit';
+import type { PassageArt, PassageScene } from './giantPassage';
 import { WORLDS, type ArtRole, type World } from './worlds';
 
 export interface UiBridge {
@@ -43,13 +47,13 @@ export interface UiBridge {
   hintLanded(): void;
   /** Screen rect of the corner companion's frame (null while it is not on the board). */
   setCompanionRect(rect: Rect | null): void;
-  /** Drive the DOM parts of the opening (curtains, title sign, sprouting button). */
+  /** Drive the DOM parts of the opening (curtains, title sign, the "Graj" leaf). */
   openingStep(step: OpeningStep, ms: number): void;
-  /** The leaf curtains between two worlds: their pictures, their moves, Giganto's footsteps behind them. */
+  /** The opening leads the leaf curtain itself (null: it is gone); `held`: how much of its sway from before the tap is left. */
+  openingLeaves(poses: readonly LeafPose[] | null, held?: number, joint?: number): void;
+  /** The leaf curtains between two worlds: their pictures, their moves. */
   prepareCurtains(): Promise<void>;
   travelCurtains(step: 'close' | 'wait' | 'open', ms: number): void;
-  travelFootstep(k: number, side: 'left' | 'right'): void;
-  travelShadow(outline: HTMLCanvasElement | null, start: number, end: number): void;
 }
 
 const D = {
@@ -68,8 +72,8 @@ const D = {
   fly: 60,
 } as const;
 
-/** Giganto's outline comes in this long before his first step lands. */
-const STEP_LEAD = 260;
+/** His last step sounds like the ground it meets, a little fuller than the ones before (they play at -28 to -26 LUFS, this one at about -25). */
+const LAST_STEP = { water: ['step-water', 0.45], grass: ['step-grass', 0.66], stones: ['step-stones', 0.57], ferns: ['bum', 0.73] } as const;
 
 /** Trailer art (docs/TRAILER_POLISH.md §4b), present once exported into the manifest. */
 interface TrailerArt {
@@ -150,8 +154,13 @@ export class GameScene extends Phaser.Scene {
   private stageEmpty = false;
   /** Cuts that moment short. */
   private skipHold: (() => void) | null = null;
+  /** Giganto walking to the next place, while he is on screen, and the moment his pictures are gone. */
+  private film: PassageScene | null = null;
+  private filmOver: Promise<void> | null = null;
   private dropLeavingCast: (() => void) | null = null;
   private castPlants: Phaser.GameObjects.Image[] = [];
+  /** The friends' gestures on the welcome screen. */
+  private gestures: Gestures | null = null;
   private hand!: Phaser.GameObjects.Image;
   /** Frames of the painted hand (up, pressing) and its height in still pixels. */
   private handFrames: { up: string; press: string; height: number } | null = null;
@@ -183,7 +192,7 @@ export class GameScene extends Phaser.Scene {
   private friendAwayForCollection = false;
   private unsubscribe: (() => void) | null = null;
   private chars!: CharacterTextures;
-  private opening: OpeningDirector | null = null;
+  private opening: FadeOpening | HillOpening | null = null;
   /** Bumped per maze so a slow atlas load never installs a stale companion. */
   private companionSerial = 0;
   private castSerial = 0;
@@ -203,8 +212,10 @@ export class GameScene extends Phaser.Scene {
   preload(): void {
     this.load.on('loaderror', (file: Phaser.Loader.File) => {
       // A treasure's art that fails mid-game never stops the game: without its still the clearing is
-      // empty (the maze still plays and rewards), without its parts the still stands there.
-      if (!isTreasureArt(file.multiFile?.key ?? file.key)) this.ctrl.failLoading();
+      // empty (the maze still plays and rewards), without its parts the still stands there. Nor does
+      // the opening's close-up of the eye: the hill itself is there without it.
+      const key = file.multiFile?.key ?? file.key;
+      if (!isTreasureArt(key) && key !== CLOSE) this.ctrl.failLoading();
     });
     this.load.on('complete', () => {
       // Whatever is still awaited has failed (the download or the picture itself): its waiting
@@ -223,7 +234,8 @@ export class GameScene extends Phaser.Scene {
     // (other atlases load on demand; see characterTextures.ts).
     this.chars = new CharacterTextures(this);
     this.chars.preload(CAST_ORDER.map((id) => [id, 'idle'] as const));
-    preloadOpening(this, this.ctrl.state.openingPlan);
+    const plan = this.ctrl.state.openingPlan;
+    if (plan === 'hill' || plan === 'hill-return') preloadHill(this, plan, () => this.bg);
   }
 
   create(): void {
@@ -311,6 +323,7 @@ export class GameScene extends Phaser.Scene {
     this.nextFootsteps = this.time.now + 40000;
     this.unsubscribe = this.ctrl.on((e) => this.onEvent(e));
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.unsubscribe?.());
+    this.gestures = new Gestures(this, this.ctrl, () => this.cast);
     this.ctrl.ready();
   }
 
@@ -451,6 +464,7 @@ export class GameScene extends Phaser.Scene {
     this.bg.setPosition(w / 2, h / 2).setScale(s);
     if (initial) return;
     this.opening?.skip();
+    this.film?.finish();
     // A resize cancels flights cleanly; rewards are already saved.
     if (this.celebration && !this.celebration.done) this.finishCelebration(true, true);
     this.repaintTimer?.remove();
@@ -576,41 +590,32 @@ export class GameScene extends Phaser.Scene {
 
   /**
    * To another world behind the leaf curtains (.plan DIRECTION, Progression).
-   * Giganto is the doorman: after his maze the curtains shut, he passes behind
-   * them (two far footsteps, his shadow) and they part on the new place, where
-   * the next friend rises from its bush once the view is open. Between the
-   * welcome screen and a world it is the same door, quicker and without him.
+   * Giganto is the doorman: after his maze the curtains shut and part on him
+   * walking there (`roll`). Between the welcome screen and a world, or when his
+   * pictures are late, it is the same door without him: they part on the new
+   * place, where the next friend rises from its bush once the view is open.
    */
   private travel(): void {
     const t = this.ctrl.state.travel;
     if (!t) return;
     const pictures = this.loadKit().then((kit) => kit?.loadWorldArt(t.to));
-    const giant = t.giant && !this.reduced;
-    const [shut, openAfter, part, hold, gap] = this.reduced ? [200, 260, 300, 500, 200] : giant ? [560, 1240, 740, 800, 400] : [450, 620, 700, 500, 400];
+    const from = this.world.id;
+    const film = t.giant && this.kit ? this.kit.loadPassage(from, t.to) : null;
+    const [shut, openAfter, part, hold, gap] = this.reduced ? [200, 260, 300, 500, 200] : [450, 620, 700, 500, 400];
     // On the real clock, like the curtains (CSS): the scene's own falls behind in the frame that paints the board.
     const later = (ms: number, fn: () => void): number => window.setTimeout(fn, ms);
     const wait = (ms: number): Promise<void> => new Promise((resolve) => later(ms, resolve));
     void Promise.race([this.ui.prepareCurtains(), wait(400)]).then(async () => {
-      const from = performance.now();
+      const closing = performance.now();
       this.ui.travelCurtains('close', shut);
-      this.ctrl.sfx('curtains', giant ? 1 : 0.6);
-      if (giant) {
-        // His first step lands on the left as the leaves meet, the second on the right.
-        this.ui.travelShadow(this.gigantoOutline(), shut - STEP_LEAD, openAfter + 160);
-        later(shut, () => {
-          this.ctrl.sfx('bum-far');
-          this.ui.travelFootstep(1, 'left');
-        });
-        later(shut + 420, () => {
-          this.ctrl.sfx('bum-far', 0.7);
-          this.ui.travelFootstep(0.8, 'right');
-        });
-      }
+      this.ctrl.sfx('curtains', t.giant ? 1 : 0.6);
       const slow = later(1500, () => this.ui.travelCurtains('wait', 0));
-      // Between the two footsteps: painting the board may take a frame or three.
-      const [art] = await Promise.all([pictures, wait(shut + (giant ? 220 : 30))]);
+      // A film that is late is left out. Behind the shut leaves painting the board may take a frame or three.
+      const [art, passage] = await Promise.all([pictures, film && Promise.race([film, wait(shut + 120)]), wait(shut + 30)]);
       window.clearTimeout(slow);
-      const open = Math.max(openAfter - (performance.now() - from), 120);
+      // From here on only the film itself holds its pictures, and one that is not played none.
+      this.kit?.releasePassages();
+      const open = Math.max(openAfter - (performance.now() - closing), 120);
       // Without the code (offline before it was cached) the maze is played here: a child never waits for ever.
       try {
         if (this.kit && art) this.enterWorld(this.kit, WORLDS[t.to], art);
@@ -618,6 +623,7 @@ export class GameScene extends Phaser.Scene {
         console.error(err);
       }
       const there = this.world.id === t.to;
+      if (passage && there && this.kit && this.roll(this.kit, passage, gap)) return;
       // Whoever comes on stage waits until the view is open.
       const paintedAt = performance.now();
       this.stageFreeAt = this.time.now + open + part;
@@ -637,6 +643,78 @@ export class GameScene extends Phaser.Scene {
       this.ctrl.arrive(this.world.id === t.to);
       this.ctrl.endTravel();
     });
+  }
+
+  /**
+   * Behind the shut leaves the new place is ready. In front of it goes the film of him walking there
+   * (giantPassage.ts), and the leaves part on that. What he steps into (water, grass, dust, leaves)
+   * covers the picture and opens on the place itself, which is empty for a moment: `holdStage`. A tap
+   * brings that at once, a turned screen the place. The GPU holds one of them at a time: Giganto's
+   * own sheets go before his film comes, and the next friend's wait until its pictures are gone.
+   * False: it could not be put up, and the short door is as good as ever.
+   */
+  private roll(kit: WorldKit, art: PassageArt, gap: number): boolean {
+    const still = this.reduced;
+    const part = still ? 200 : 620;
+    // The corner buttons are away while he walks: nothing is asked of the child.
+    const filming = (on: boolean): void => void document.getElementById('ui')?.classList.toggle('filming', on);
+    let landed = (): void => {};
+    let quest = false;
+    const film = new kit.PassageScene(art, {
+      // His far foot sounds from behind the near one.
+      step: (k) => {
+        const [sound, gain] = k === kit.STEPS - 1 ? LAST_STEP[art.route.into] : k % 2 ? (['bum-far', 0.8] as const) : (['bum', k ? 0.62 : 0.5] as const);
+        this.ctrl.sfx(sound, gain);
+      },
+      landing: (ms) => {
+        this.skipHold = null;
+        filming(false);
+        this.scene.setVisible(true);
+        this.stageFreeAt = this.castGoneAt = this.time.now + ms;
+        if (!still) landed();
+        if (quest) this.holdStage(ms, 300, gap);
+        else this.ctrl.endTravel();
+      },
+      end: () => {
+        this.film = null;
+        this.scene.remove('passage');
+      },
+    }, still, this.bg.tintTopLeft);
+    // `clearStage` has taken everybody off the stage: no sheet is in use.
+    this.chars.releaseExcept([]);
+    try {
+      this.scene.add('passage', film, true);
+    } catch (err) {
+      console.error(err);
+      this.scene.remove('passage');
+      return false;
+    }
+    this.film = film;
+    this.filmOver = new Promise((resolve) => {
+      landed = resolve;
+      // The still fades with all its pictures, and they go with it: a frame after `end`.
+      film.events.once('destroy', () => resolve());
+    });
+    filming(true);
+    try {
+      this.ctrl.arrive(true);
+    } catch (err) {
+      // No maze: no film either, or the next friend would wait for its end for ever. `travel` does the rest.
+      film.finish();
+      throw err;
+    }
+    quest = this.ctrl.state.screen === 'intro';
+    this.stageEmpty = quest;
+    this.scene.setVisible(false);
+    // One frame of it lies under the leaves before they move.
+    this.game.events.once(Phaser.Core.Events.POST_RENDER, () => window.setTimeout(() => {
+      this.ui.travelCurtains('open', part);
+      // (A screen turned in between has ended it.)
+      if (this.film !== film) return;
+      film.start();
+      this.skipHold = () => film.skip();
+    }, 60));
+    return true;
   }
 
   /**
@@ -663,25 +741,6 @@ export class GameScene extends Phaser.Scene {
       timers.forEach((t) => window.clearTimeout(t));
       window.setTimeout(card, Math.max(0, clearAt - performance.now()));
     };
-  }
-
-  /** Giganto's outline for his shadow: the host's own picture in one dark green, small, so it falls soft. */
-  private gigantoOutline(): HTMLCanvasElement | null {
-    const key = atlasKey('giganto', 'idle');
-    if (!this.textures.exists(key)) return null;
-    const f = this.textures.getFrame(key, this.textures.get(key).getFrameNames()[0]);
-    const k = 220 / f.realHeight;
-    const c = document.createElement('canvas');
-    c.width = Math.round(f.realWidth * k);
-    c.height = 220;
-    const g = c.getContext('2d');
-    if (!g) return null;
-    g.drawImage(f.source.image as CanvasImageSource, f.cutX, f.cutY, f.cutWidth, f.cutHeight, f.x * k, f.y * k, f.cutWidth * k, f.cutHeight * k);
-    // Not quite flat: his comb, jaw and brow just show, as against the light.
-    g.globalCompositeOperation = 'source-atop';
-    g.fillStyle = 'rgba(16, 44, 24, 0.9)';
-    g.fillRect(0, 0, c.width, c.height);
-    return c;
   }
 
   private async loadKit(): Promise<WorldKit | null> {
@@ -1256,6 +1315,8 @@ export class GameScene extends Phaser.Scene {
       this.marker.setVisible(false);
       this.markerGlow.setVisible(false);
       this.ring.setVisible(false);
+      // A way fetched during Giganto's maze is not walked from here.
+      this.kit?.releasePassages();
       if (screen === 'welcome') this.time.delayedCall(1500, () => this.fetchAhead());
       return;
     }
@@ -1504,6 +1565,8 @@ export class GameScene extends Phaser.Scene {
     for (const id of CAST_ORDER) {
       const a = new CharacterActor(this, id, this.reduced, this.chars);
       a.sprite.setDepth(D.companion);
+      a.onPuff = (share) => !this.reduced && stir(this, this.castPlants, a.sprite, share);
+      a.leaves = () => leavesBeside(a.sprite, this.castPlants);
       this.cast.push(a);
     }
     const plants = ['fern', 'banana-plant', 'monstera', 'fern', 'banana-plant', 'monstera'];
@@ -1570,25 +1633,38 @@ export class GameScene extends Phaser.Scene {
   private startOpening(): void {
     const mode = this.ctrl.state.opening;
     if (!mode || this.opening) return;
-    this.opening = new OpeningDirector(
-      {
-        scene: this,
-        vw: () => this.vw,
-        vh: () => this.vh,
-        cast: () => this.cast,
-        castSlots: () => this.castSlots(),
-        step: (step, ms) => this.ui.openingStep(step, ms),
-        plants: () => this.castPlants,
-        sfx: (name, gain, rate) => this.ctrl.sfx(name, gain, 0, rate),
-        sparkle: (x, y, n) => this.sparkle.explode(n, x, y),
-        depth: { shadow: D.ambient + 1, peek: D.companion - 2, popup: D.companion - 1, dust: D.foreground + 1, shafts: D.foreground + 2 },
-        done: () => {
-          this.opening = null;
-          this.ctrl.finishOpening();
-        },
+    const host: OpeningHost = {
+      scene: this,
+      vw: () => this.vw,
+      vh: () => this.vh,
+      cast: () => this.cast,
+      castSlots: () => this.castSlots(),
+      step: (step, ms) => this.ui.openingStep(step, ms),
+      plants: () => this.castPlants,
+      depth: { popup: D.companion - 1, shafts: D.foreground + 2 },
+      done: () => {
+        this.opening = null;
+        this.ctrl.finishOpening();
       },
-      mode,
-    );
+    };
+    if (mode === 'hill' || mode === 'hill-return') {
+      const greeter = this.ctrl.prepareOpening();
+      this.opening = new HillOpening(
+        {
+          ...host,
+          backdrop: () => this.bg,
+          leaves: (poses, held, joint) => this.ui.openingLeaves(poses, held, joint),
+          ambience: (level, ms) => this.ctrl.audio.setAmbience(level, ms),
+          // A frame carries the time it began at; its code runs a little later, and sound keeps the real time.
+          music: (t) => this.ctrl.hillMusic(mode, t + performance.now() - this.time.now),
+          bed: (ms, cut) => this.ctrl.welcomeBed(ms, cut),
+          rustle: (gain) => this.ctrl.rustle(gain),
+          rumble: (gain) => this.ctrl.rumble(gain),
+          hello: () => this.ctrl.openingHello(greeter),
+        },
+        mode,
+      );
+    } else this.opening = new FadeOpening(host);
     this.opening.start();
   }
 
@@ -1615,13 +1691,14 @@ export class GameScene extends Phaser.Scene {
   private loadCompanion(id: CharacterId): void {
     const serial = ++this.companionSerial;
     const refs = this.wantedAtlases().filter(([cid, g]) => cid === id && (g === 'stage' || g === 'idle'));
-    void this.chars.ensure(refs.length ? refs : [[id, 'idle']]).then(() => {
+    void (this.filmOver ?? Promise.resolve()).then(() => this.chars.ensure(refs.length ? refs : [[id, 'idle']])).then(() => {
       if (serial !== this.companionSerial || this.companion) return;
       const screen = this.ctrl.state.screen;
       const tier = screen === 'intro' && this.chars.has(id, 'stage') ? 'stage' : 'corner';
       const actor = new CharacterActor(this, id, this.reduced, this.chars, tier);
       actor.sprite.setDepth(D.companion);
       actor.onAccent = (kind, t) => this.friendSparkle(actor, kind, t);
+      actor.onPuff = (share) => !this.reduced && stir(this, this.companionPlants, actor.sprite, share);
       this.companion = actor;
       if (screen === 'intro') this.introEntrance(actor);
       else if (screen === 'play' || screen === 'reward') {
@@ -2282,7 +2359,8 @@ export class GameScene extends Phaser.Scene {
    * host's mini (when the "friend runs" trial is on) and the HD jungle.
    */
   private loadStageChest(): void {
-    if (this.load.isLoading()) return;
+    // Asked for on the reward screen before: nothing of it is needed under the film, and the next maze asks again.
+    if (this.film || this.load.isLoading()) return;
     const want = (key: string, url: string | undefined): void => {
       if (url && !this.textures.exists(key)) this.load.image(key, assetUrl(url));
     };
@@ -2295,20 +2373,12 @@ export class GameScene extends Phaser.Scene {
     if (id && this.ctrl.state.friendRuns) want(`mini-${id}`, TRAILER().minis?.[id]?.image);
     this.fetchAhead();
     const hd = this.world.id === 'jungle' ? HD_BACKDROP() : undefined;
-    const hdWanted = !!hd && !this.textures.exists('bg-jungle-hd');
-    want('bg-jungle-hd', hd?.image);
-    if (!this.load.list.size) return;
-    if (hdWanted && !this.hdListening) {
-      this.hdListening = true;
-      this.load.once('filecomplete-image-bg-jungle-hd', () => {
-        this.hdListening = false;
-        this.swapBackdrop();
-      });
-    }
-    this.load.start();
+    if (hd && !this.textures.exists('bg-jungle-hd')) void this.sharpen(assetUrl(hd.image));
+    if (this.load.list.size) this.load.start();
   }
 
-  private hdListening = false;
+  /** The sharp backdrop is on its way. */
+  private sharper = false;
   /** The soft backdrop while it blends into the sharp one. */
   private sharpening: Phaser.GameObjects.Image | null = null;
 
@@ -2316,18 +2386,27 @@ export class GameScene extends Phaser.Scene {
   private fetchAhead(): void {
     const next = this.ctrl.worldAhead();
     if (!next) return;
-    void this.loadKit().then((kit) => kit?.loadWorldArt(next));
+    void this.loadKit().then((kit) => {
+      void kit?.loadWorldArt(next);
+      // Giganto walks only on from his own maze, never from the welcome screen ("Graj").
+      const { screen, session } = this.ctrl.state;
+      if (session?.special && screen !== 'welcome') void kit?.loadPassage(this.world.id, next);
+    });
     void this.ui.prepareCurtains();
   }
 
-  /** The sharp backdrop replaces the soft one with a 600 ms blend (a static picture getting sharper). */
-  private swapBackdrop(): void {
-    if (!this.textures.exists('bg-jungle-hd') || this.bg.texture.key === 'bg-jungle-hd') return;
-    // The child has walked on to another world meanwhile.
-    if (this.world.id !== 'jungle') {
-      this.textures.remove('bg-jungle-hd');
-      return;
-    }
+  /**
+   * The sharp backdrop replaces the soft one with a 600 ms blend (a static picture getting sharper).
+   * It comes apart from the loader, which would put it on the GPU wherever the child is by then:
+   * in another world, or under the film to it, there is no room for the largest picture of all.
+   */
+  private async sharpen(src: string): Promise<void> {
+    if (this.sharper) return;
+    this.sharper = true;
+    const img = await loadImage(src);
+    this.sharper = false;
+    if (!img || this.world.id !== 'jungle' || this.textures.exists('bg-jungle-hd')) return;
+    this.textures.addImage('bg-jungle-hd', img);
     const old = this.add.image(this.bg.x, this.bg.y, this.bg.texture.key).setOrigin(0.5).setDepth(D.bg + 0.5).setScale(this.bg.scaleX);
     this.bg.setTexture('bg-jungle-hd');
     const s = Math.max(this.vw / this.bg.width, this.vh / this.bg.height);
@@ -3273,7 +3352,7 @@ export class GameScene extends Phaser.Scene {
   /** Now and then on the welcome screen, Giganto stomps somewhere nearby. */
   private distantFootsteps(time: number): void {
     const st = this.ctrl.state;
-    const idle = st.screen === 'welcome' && !st.opening && !st.overlay && !this.reduced;
+    const idle = st.screen === 'welcome' && !st.opening && !st.overlay && !this.reduced && !this.gestures?.busy;
     if (!idle) {
       this.nextFootsteps = Math.max(this.nextFootsteps, time + 20000);
       return;
@@ -3303,6 +3382,7 @@ export class GameScene extends Phaser.Scene {
     this.life?.update(this.time.now);
     this.distantFootsteps(time);
     this.sleepyFriend(time);
+    this.gestures?.update();
     this.companion?.watch(() => watchTrail(this.ctrl.engine, this.ctrl.state.layout, this.ctrl.state.screen));
     this.companion?.update(time);
     for (const a of this.cast) if (a.sprite.visible) a.update(time);

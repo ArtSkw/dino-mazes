@@ -2395,61 +2395,6 @@
   ]
  },
  "intro": {
-  "lightShafts": {
-   "image": "assets/intro/light-shafts.webp",
-   "width": 1536,
-   "height": 1024,
-   "bytes": 212102
-  },
-  "gigantoPeek": {
-   "atlas": "assets/intro/giganto-peek.json",
-   "frames": [
-    "peek-0",
-    "peek-1",
-    "peek-2",
-    "peek-3",
-    "peek-4",
-    "peek-5"
-   ],
-   "frameSize": 512,
-   "cut": {
-    "left": 0.0176,
-    "bottom": 0.9707,
-    "band": 0.0605
-   },
-   "bytes": 285125,
-   "decodedBytes": 7082496
-  },
-  "popups": {
-   "atlas": "assets/intro/popups.json",
-   "cellSize": 502,
-   "bytes": 463359,
-   "decodedBytes": 7929480
-  },
-  "dust": {
-   "atlas": "assets/intro/dust.json",
-   "frames": [
-    "dust-0",
-    "dust-1",
-    "dust-2"
-   ],
-   "bytes": 56378,
-   "decodedBytes": 1017144
-  },
-  "sprout": {
-   "stages": [
-    "assets/intro/sprout-0.webp",
-    "assets/intro/sprout-1.webp",
-    "assets/intro/sprout-2.webp",
-    "assets/intro/sprout-3.webp"
-   ],
-   "width": 376,
-   "height": 311,
-   "soil": {
-    "x": 0.2633,
-    "y": 0.8266
-   }
-  },
   "titleSign": {
    "image": "assets/intro/title-sign.webp",
    "width": 862,
@@ -2484,5 +2429,5 @@
    "bytes": 15130
   }
  },
- "totalBytes": 13557946
+ "totalBytes": 12469802
 }

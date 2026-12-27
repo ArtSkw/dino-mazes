@@ -10,7 +10,7 @@ for (let run = 0; run < 3; run++) {
   // Documented test profile: 10 Mbps down, 5 Mbps up, 40 ms latency.
   await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 40, downloadThroughput: (10 * 1024 * 1024) / 8, uploadThroughput: (5 * 1024 * 1024) / 8 });
   const t0 = Date.now();
-  // Pass a query (e.g. "?test&opening=full") to include the opening's assets.
+  // Pass a query (e.g. "?test&opening=hill") to include the opening's assets.
   await page.goto(`http://localhost:4323/${process.argv[2] ?? '?test'}`);
   // An opening waits behind the curtains for the first tap (the curtains are the loading screen).
   await page.waitForFunction(() => window.__dino?.ctrl?.state?.screen === 'welcome' || window.__dino?.ctrl?.state?.awaitingTap, null, { timeout: 60000, polling: 50 });

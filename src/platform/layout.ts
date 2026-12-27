@@ -567,6 +567,33 @@ export function plantClearOfFace(
   return { dx: left ? -maxShift : maxShift, dy: clearTop - top };
 }
 
+/** The tail of a speech bubble hangs this far below it (px). */
+const BUBBLE_TAIL = 12;
+
+/**
+ * Where a friend's speech bubble of `size` goes: over its head, as near as it can. It never covers the
+ * eyes of the one who speaks and keeps off the buttons (`keep`); it rather steps aside than covers the
+ * rest of the head or what is good to see (`spare`: the others' eyes, the sign).
+ */
+export function bubbleSpot(vw: number, vh: number, size: { w: number; h: number }, head: Rect, eyes: Rect, keep: readonly Rect[], spare: readonly Rect[] = []): { x: number; y: number } {
+  const { w, h } = size;
+  const over = { x: head.x + head.w / 2 - w / 2, y: head.y - h - 18 };
+  const beside = (r: Rect, gap: number): number[] => [r.x - gap - w, r.x + r.w + gap];
+  const inX = (x: number): number => Math.max(12, Math.min(vw - w - 12, x));
+  const inY = (y: number): number => Math.max(8, Math.min(vh - h - 8, y));
+  const xs = [over.x, ...[...keep, ...spare].flatMap((r) => beside(r, 8)), ...beside(eyes, 14)].map(inX);
+  const ys = [over.y, eyes.y - BUBBLE_TAIL - h, ...keep.flatMap((r) => [r.y + r.h + 8, r.y - BUBBLE_TAIL - 4 - h])].map(inY);
+  const cost = (x: number, y: number): number => {
+    const box = { x, y, w, h: h + BUBBLE_TAIL - 1 };
+    const count = (rects: readonly Rect[]): number => rects.filter((r) => overlapsRect(box, r)).length;
+    const covered = overlapsRect(box, head) ? y + h - head.y : 0;
+    return 1e6 * count([eyes]) + 1e5 * count(keep) + 200 * count(spare) + 1.5 * covered + Math.hypot(x - over.x, y - over.y);
+  };
+  let best = { x: 0, y: 0, cost: Infinity };
+  for (const x of xs) for (const y of ys) if (cost(x, y) < best.cost) best = { x, y, cost: cost(x, y) };
+  return { x: Math.round(best.x), y: Math.round(best.y) };
+}
+
 export function introCharacterRect(vw: number, vh: number, friend?: Pick<FriendFrame, 'aspect' | 'content'>): Rect {
   return introLayout(vw, vh, friend).character;
 }
@@ -617,49 +644,4 @@ export function castSlots(vw: number, vh: number, items: Array<{ aspect: number;
     x += w;
   });
   return out;
-}
-
-/**
- * Where the four friends pop up from their leafy hideouts in the opening:
- * a group centred on the screen (owner request, 16 Oct 2026), a row in
- * landscape and two rows of two in portrait, so the friends are big enough on
- * phones. `x` is the centre and `y` the bottom of a hideout; spots run left to
- * right (row by row). Afterwards each friend hops down to its own cast slot.
- */
-export function popupSpots(vw: number, vh: number, count = 4): Array<{ x: number; y: number; size: number }> {
-  const portrait = orientationOf(vw, vh) === 'portrait';
-  const cols = portrait ? Math.min(2, count) : count;
-  const rows = Math.ceil(count / cols);
-  const pitch = 1.08; // centre-to-centre distance, in hideout sizes
-  const size = Math.min(260, (vw * 0.9) / (cols * pitch), (vh * (portrait ? 0.46 : 0.5)) / rows);
-  const out: Array<{ x: number; y: number; size: number }> = [];
-  // Portrait: a little below the middle. Landscape: a little above it, so the
-  // left hideout clears Giganto, who already stands at the lower left.
-  const centreY = vh * (portrait ? 0.52 : 0.42);
-  for (let i = 0; i < count; i++) {
-    const c = i % cols;
-    const r = Math.floor(i / cols);
-    const x = vw / 2 + (c - (cols - 1) / 2) * size * pitch;
-    const mid = centreY + (r - (rows - 1) / 2) * size * 0.98;
-    out.push({ x, y: mid + size * 0.42, size });
-  }
-  return out;
-}
-
-/** Where a painted cell is cut straight (fractions of the cell) and how wide its fade is. */
-export interface CellCut {
-  left: number;
-  bottom: number;
-  band: number;
-}
-
-/**
- * Resting place of the opening's Giganto peek (a `size` px cell, origin at its
- * bottom-left corner): its straight left and bottom cuts, and most of their
- * fade, stay beyond the screen's left and bottom edges, even at the top of
- * its `lift` (the little bob while it sniffs).
- */
-export function peekRest(vh: number, size: number, cut: CellCut, lift: number): { x: number; y: number } {
-  const hidden = 0.7 * cut.band;
-  return { x: -(cut.left + hidden) * size, y: vh + (1 - cut.bottom + hidden) * size + lift };
 }

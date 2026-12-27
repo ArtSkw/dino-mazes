@@ -9,7 +9,7 @@
  */
 import { assetUrl } from './assets';
 import type { ArtImage, BoardImages } from './boardPainter';
-import { GIVE_UP_MS } from './worldKit';
+import { loadImage } from './worldKit';
 import { WORLDS, type ArtRole, type Grade, type World, type WorldId } from './worlds';
 
 const ready = new Map<WorldId, Promise<BoardImages>>();
@@ -35,13 +35,6 @@ export const picturesIn = (art: BoardImages): number => Object.values(art).filte
 /** Let go of every world's pictures but these. */
 export function releaseWorldArt(keep: readonly WorldId[]): void {
   for (const id of ready.keys()) if (!keep.includes(id)) ready.delete(id);
-}
-
-function loadImage(src: string): Promise<HTMLImageElement | null> {
-  const img = new Image();
-  img.src = src;
-  const late = new Promise<null>((resolve) => window.setTimeout(() => resolve(null), GIVE_UP_MS));
-  return Promise.race([img.decode().then(() => img, () => null), late]);
 }
 
 /** What a picture takes of the world's own hour. The path keeps the day, and what the lantern opens its warm colours. */
