@@ -671,7 +671,7 @@
       "influence": 0.5,
       "takes": 3,
       "plain": true,
-      "note": "Owner, 27 December 2026: a low rumble from Giganto in the opening; not more than 1500 credits for this and the greet- lines."
+      "note": "Owner, 27 December 2026: a low rumble from Giganto in the opening; the friends (not Giganto) greet in one or two words or laugh (greet- lines, the laughs serve both languages). At most 1500 credits together."
     }
   ],
   "music": [
@@ -863,6 +863,111 @@
         }
       ],
       "pick": 2
+    },
+    {
+      "id": "theme-hill",
+      "label": "Otwarcie: wzgórze mruga (od lekkiego napięcia do motywu z dżungli)",
+      "event": "the opening 'The hill blinks' (8 s) and on into the welcome screen: 0-3 s a green hill, a butterfly lands; 3 s the hill opens an eye; 3-6 s his breath carries the butterfly, it lands, stillness; from 6 s the clearing with the friends. Hands over to welcome-bed, which is in G major at about 90 BPM",
+      "model": "music_v2_5",
+      "takes": 2,
+      "chunks": [
+        {
+          "text": "[Instrumental intro, quiet suspense]",
+          "ms": 3000,
+          "styles": [
+            "G major",
+            "90 BPM, steady",
+            "children's cartoon jungle",
+            "acoustic instruments, close and warm",
+            "hushed, curious, tiptoeing suspense with a smile",
+            "something very big is asleep",
+            "soft low pizzicato double bass pulse",
+            "one long held low clarinet note, slowly swelling",
+            "a few single kalimba drops",
+            "very sparse",
+            "stays on the dominant, asks a question"
+          ],
+          "avoid": [
+            "vocals",
+            "singing",
+            "epic",
+            "scary",
+            "horror",
+            "dark",
+            "trailer",
+            "heavy drums",
+            "electric guitar",
+            "synthesizer",
+            "slide whistle",
+            "cheerful melody"
+          ]
+        },
+        {
+          "text": "[Instrumental, the wonder]",
+          "ms": 3000,
+          "styles": [
+            "G major",
+            "90 BPM, steady",
+            "children's cartoon jungle",
+            "acoustic instruments, close and warm",
+            "the suspense melts into tender wonder",
+            "warm major chord blooms softly",
+            "light rising kalimba and celesta figure like a butterfly taking off",
+            "soft strings, one gentle breath",
+            "ends on a tiny held pause"
+          ],
+          "avoid": [
+            "vocals",
+            "singing",
+            "epic",
+            "scary",
+            "horror",
+            "dark",
+            "trailer",
+            "heavy drums",
+            "electric guitar",
+            "synthesizer",
+            "slide whistle",
+            "loud hit",
+            "cymbal crash"
+          ]
+        },
+        {
+          "text": "[Instrumental theme]",
+          "ms": 12000,
+          "styles": [
+            "G major",
+            "90 BPM, steady",
+            "children's cartoon jungle",
+            "acoustic instruments, close and warm",
+            "cheerful, gentle children's cartoon jungle theme arrives",
+            "kalimba melody",
+            "soft marimba",
+            "light pizzicato strings",
+            "ukulele",
+            "soft shaker",
+            "relaxed and warm",
+            "no big drums",
+            "keeps going evenly so it can blend into a calm loop"
+          ],
+          "avoid": [
+            "vocals",
+            "singing",
+            "epic",
+            "scary",
+            "horror",
+            "dark",
+            "trailer",
+            "heavy drums",
+            "electric guitar",
+            "synthesizer",
+            "slide whistle",
+            "final flourish",
+            "ending chord"
+          ]
+        }
+      ],
+      "note": "Owner, 27 December 2026: new music, or a longer intro, that starts when the hill appears, builds a light tension and then changes into today's cheerful, gentle jungle theme; everything has to fit together."
     }
   ],
   "voices": [
@@ -1012,25 +1117,11 @@
       "id": "greet-tiny-pl",
       "voice": "tiny",
       "lang": "pl",
-      "text": "Juhu, witamy!",
-      "say": "[cheerfully] Juhu, witamy!"
-    },
-    {
-      "id": "greet-tiny-en",
-      "voice": "tiny",
-      "lang": "en",
-      "text": "Yoo-hoo, welcome!",
-      "say": "[cheerfully] Yoo-hoo, welcome!"
-    },
-    {
-      "id": "greet-tiny2-pl",
-      "voice": "tiny",
-      "lang": "pl",
       "text": "Hejo!",
       "say": "[playfully] Hejo!"
     },
     {
-      "id": "greet-tiny2-en",
+      "id": "greet-tiny-en",
       "voice": "tiny",
       "lang": "en",
       "text": "Hiya!",
@@ -1040,57 +1131,71 @@
       "id": "greet-rocky-pl",
       "voice": "rocky",
       "lang": "pl",
-      "text": "Hejo! Ruszamy?",
-      "say": "[excited] Hejo! Ruszamy?"
+      "text": "Hej, hej!",
+      "say": "[excited] Hej, hej!"
     },
     {
       "id": "greet-rocky-en",
       "voice": "rocky",
       "lang": "en",
-      "text": "Hey! Ready to go?",
-      "say": "[excited] Hey! Ready to go?"
+      "text": "Hey, hey!",
+      "say": "[excited] Hey, hey!"
     },
     {
       "id": "greet-bill-pl",
       "voice": "bill",
       "lang": "pl",
-      "text": "O… cześć!",
-      "say": "[shyly, happy] O… cześć!"
+      "text": "O, cześć!",
+      "say": "[shyly, happy] O, cześć!"
     },
     {
       "id": "greet-bill-en",
       "voice": "bill",
       "lang": "en",
-      "text": "Oh… hi!",
-      "say": "[shyly, happy] Oh… hi!"
+      "text": "Oh, hi!",
+      "say": "[shyly, happy] Oh, hi!"
     },
     {
       "id": "greet-mazu-pl",
       "voice": "mazu",
       "lang": "pl",
-      "text": "O, dobrze, że jesteś!",
-      "say": "[warmly] O, dobrze, że jesteś!"
+      "text": "Hejka!",
+      "say": "[warmly] Hejka!"
     },
     {
       "id": "greet-mazu-en",
       "voice": "mazu",
       "lang": "en",
-      "text": "Oh good, you're here!",
-      "say": "[warmly] Oh good, you're here!"
+      "text": "Hi there!",
+      "say": "[warmly] Hi there!"
     },
     {
-      "id": "greet-giganto-pl",
-      "voice": "giganto",
+      "id": "greet-tiny-laugh-pl",
+      "voice": "tiny",
       "lang": "pl",
-      "text": "Mmm… Witaj.",
-      "say": "[low, slow] Mmm… Witaj."
+      "text": "Hihihi!",
+      "say": "[giggles joyfully] Hihihi!"
     },
     {
-      "id": "greet-giganto-en",
-      "voice": "giganto",
-      "lang": "en",
-      "text": "Mmm… Hello.",
-      "say": "[low, slow] Mmm… Hello."
+      "id": "greet-rocky-laugh-pl",
+      "voice": "rocky",
+      "lang": "pl",
+      "text": "Haha!",
+      "say": "[laughs, bursting with energy] Haha!"
+    },
+    {
+      "id": "greet-bill-laugh-pl",
+      "voice": "bill",
+      "lang": "pl",
+      "text": "Hehe!",
+      "say": "[chuckles shyly] Hehe!"
+    },
+    {
+      "id": "greet-mazu-laugh-pl",
+      "voice": "mazu",
+      "lang": "pl",
+      "text": "Haha!",
+      "say": "[laughs softly and warmly] Haha!"
     }
   ],
   "lineDefaults": {

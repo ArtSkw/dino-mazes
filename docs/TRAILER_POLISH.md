@@ -205,14 +205,23 @@ Owner review of the build, 5–6 December 2026:
     painted one by one differ in colour and in parts, and it shows (Rudzia's belly and eyes, Miłka's
     outline, Dudek's hand, Giganto's changing arm). The tap greetings are made again with the arm as
     its own piece on the one bending picture. Giganto's greeting (decision 12) moved stiffly: it is
-    made again too, still slow and enigmatic (decision 9).
+    made again too, still slow and enigmatic (decision 9): **he lowers his great head, looks and
+    breathes out so that the leaves lean**, no paw (owner, same day, from the films). Czupur's greeting
+    and gestures are the model; Miłka, Rudzia and Dudek follow, each in their own manner.
 21. **The opening is "The hill blinks"** (owner, 27 December 2026, from three painted directions: the
     hill blinks / the travelling flower / the maze inside Graj). A butterfly lands on a green ridge;
     the ridge opens an eye: it is Giganto. His breath carries it to Czupur's crest. Later launches
-    the same day play it in one breath, 2.5 s. No squeaks: the jungle, a low rumble, real voices.
+    the same day play it in one breath, 2.5 s. No squeaks: the jungle, a low rumble from Giganto, and
+    a short friendly greeting or a joyful laugh from the others, never from him. **Its music is one piece** (owner,
+    same day, from the films): it starts with the hill, builds a light tension, and turns into the
+    cheerful, gentle jungle theme of today, so that picture and music belong together. The theme arrives
+    with the clearing; while the butterfly sits still on Czupur's crest the music holds its breath
+    for one beat (owner, from two mixes).
 22. **Giganto walks to the next place in full view** (owner, 27 December 2026, from: at his side / a
     world in one footprint / after you), in place of the shadow behind the leaves: the whole figure,
-    one painting cut into pieces, with the child keeping pace beside him.
+    one painting cut into pieces, with the child keeping pace beside him. His build follows the owner's
+    references: a deep heavy trunk, long legs, strong arms, a thigh that grows out of the flank. The tail
+    is very long, 3.1 times his head, and he takes 1.3 s for a step (owner, from pictures and films).
 
 Everything else in section 4a (code only) is approved to build. New art in 4b other than A1/A3/A6
 follows the same rule: pilot, then owner review.
