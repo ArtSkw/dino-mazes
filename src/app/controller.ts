@@ -9,6 +9,7 @@
  * Collection and settings are overlays and never create sessions.
  */
 import { CHARACTERS, GIGANTO_GENERIC, INTRO_PROMPT, TREASURE_OBJECT, TREASURES, VOICES, questById } from '../data/content';
+import { HILL_MUSIC } from '../data/hillMusic';
 import { t, type StringKey } from '../data/i18n';
 import { GENERATOR_VERSION, generateMaze, introMaze, profileFor, rebuildMaze, turnMaze, turnPoint } from '../domain/maze';
 import { PHONE_LEVEL, award, capDifficulty, levelFor, selectNextQuest, specialDifficulty } from '../domain/progress';
@@ -16,7 +17,7 @@ import { createRng, freshSeed } from '../domain/rng';
 import { TrailEngine, computeHint, type Dir, type Hint } from '../domain/trail';
 import type { CharacterId, Difficulty, Lang, Localized, Maze, Point, SaveV1, Session, Settings, TreasureId } from '../domain/types';
 import { friendFrame } from '../game/assets';
-import { hasFx, type MusicId, type SoundBoard, type Sfx, type Speaker } from '../game/audio';
+import { fxSeconds, hasFx, hasMusic, type MusicId, type SoundBoard, type Sfx, type Speaker } from '../game/audio';
 import { GREETERS, greetingCuts, rumbleCut, RUSTLE, type Greeter } from '../game/openingVoices';
 import { worldFor, type WorldId, type WorldPolicy } from '../game/worlds';
 import { computeLayout, fitGrid, isPhone, type Layout } from '../platform/layout';
@@ -235,6 +236,8 @@ export class Controller {
   /** Background music follows the screen: the theme with the opening, a calm bed on the welcome screen, silence in mazes. */
   private music(): void {
     const { screen, opening, overlay } = this.state;
+    // The hill leads its own sound (openingHill.ts score).
+    if (opening === 'hill' || opening === 'hill-return') return;
     let want: MusicId | null = null;
     if (opening === 'full') want = 'theme-opening';
     else if (opening === 'short') want = 'theme-short';
@@ -252,9 +255,15 @@ export class Controller {
   }
 
   /** The welcome screen's music starts under the end of an opening that has none of its own. */
-  welcomeBed(ms: number): void {
+  welcomeBed(ms: number, cut = false): void {
     this.musicNow = 'welcome-bed';
-    this.sound.playMusic('welcome-bed', true, ms / 1000);
+    this.sound.welcomeBed(ms, cut);
+  }
+
+  /** The hill's own music, once it has been recorded; `t`: ms since the tap. */
+  hillMusic(mode: keyof typeof HILL_MUSIC.enter, t: number): void {
+    const { offset, fade } = HILL_MUSIC.enter[mode];
+    if (hasMusic(HILL_MUSIC.cue)) this.sound.playHill(offset + t / 1000, fade);
   }
 
   /** What the opening is about to play, fetched while there is time; returns who will say hello. */
@@ -272,6 +281,7 @@ export class Controller {
     const cut = rumbleCut(this.lang);
     if (hasFx('giganto-rumble')) this.sfx('giganto-rumble' as Sfx, gain);
     else if (cut) this.sound.playCut(cut, gain);
+    this.sound.stepBack(fxSeconds('giganto-rumble') || (cut ? cut.to - cut.from : 0));
   }
 
   /** The leaves part. */

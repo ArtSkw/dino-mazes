@@ -198,6 +198,11 @@ No sounds for walls, wrong branches or dead ends (PRD). Nothing plays continuous
 - **Welcome bed**, 30–40 s, the same theme calmer and sparser, made to loop (crossfaded in
   mastering), quiet under the friends' voices; it fades out when "Graj" is pressed.
 - **Short opening**, a 2 s sting from the same theme.
+- **The hill's music**, cue `theme-hill`, 18 s, G major, 90 beats a minute like the welcome bed, a
+  beat at 0: a hush, the wonder at 3.0 s (the eye opens), the cheerful theme 5 beats later at 6.33 s
+  (the leaves sweep to the friends), on to 16 s, where the bed takes over on the beat. Where it is
+  entered, the seam and the levels are data: `src/data/hillMusic.ts`. Until it is in the sound list
+  the opening plays without it.
 - Optional later: a 3 s "all twelve classic treasures found" jingle.
 
 ## 6. The friends' voices

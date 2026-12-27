@@ -21,6 +21,7 @@ import { spring } from './motion';
 import type { OpeningHost } from './opening';
 import { bendPoint, MOVES, REST, type Motor, type Pose, type Rig } from './puppet';
 import type { CharacterId, Point } from '../domain/types';
+import { HILL_MUSIC } from '../data/hillMusic';
 import { isPhone, type Rect } from '../platform/layout';
 
 export type HillMode = 'hill' | 'hill-return';
@@ -39,8 +40,10 @@ export interface HillHost extends OpeningHost {
   leaves(poses: readonly LeafPose[] | null, held?: number, joint?: number): void;
   /** The jungle, 0..1 of its usual level, reached in about `ms`. */
   ambience(level: number, ms: number): void;
-  /** The welcome screen's music fades in. */
-  bed(ms: number): void;
+  /** The opening's own music comes in, `t` ms after the tap (when it has been recorded). */
+  music(t: number): void;
+  /** The welcome screen's music fades in, or follows the opening's own; `cut`: the opening was cut short. */
+  bed(ms: number, cut?: boolean): void;
   /** The leaves are pushed aside. */
   rustle(gain: number): void;
   /** Giganto breathes out. */
@@ -726,6 +729,7 @@ export class HillOpening {
     const board = !first && isLow(this.stage.vw, this.stage.vh) ? LOW_RETURN : b;
     return [
       ...cues,
+      { at: HILL_MUSIC.enter[this.mode].at, run: () => h.music(this.t) },
       { at: board.sign, run: () => h.step('sign', board.signMs) },
       { at: board.leaf, run: () => h.step('leaf', board.leafMs) },
       { at: b.hello, run: () => (this.greeter = h.hello()) },
@@ -854,7 +858,7 @@ export class HillOpening {
   skip(): void {
     if (this.finished) return;
     this.host.ambience(1, 400);
-    this.host.bed(1500);
+    this.host.bed(1500, true);
     this.finish();
   }
 

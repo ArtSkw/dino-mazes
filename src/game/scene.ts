@@ -1599,7 +1599,8 @@ export class GameScene extends Phaser.Scene {
           backdrop: () => this.bg,
           leaves: (poses, held, joint) => this.ui.openingLeaves(poses, held, joint),
           ambience: (level, ms) => this.ctrl.audio.setAmbience(level, ms),
-          bed: (ms) => this.ctrl.welcomeBed(ms),
+          music: (t) => this.ctrl.hillMusic(mode, t),
+          bed: (ms, cut) => this.ctrl.welcomeBed(ms, cut),
           rustle: (gain) => this.ctrl.rustle(gain),
           rumble: (gain) => this.ctrl.rumble(gain),
           hello: () => {

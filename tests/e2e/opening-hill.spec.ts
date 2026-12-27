@@ -1,4 +1,6 @@
+import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
+import { HILL_MUSIC } from '../../src/data/hillMusic';
 
 /**
  * The opening "The hill blinks" and its return (src/game/openingHill.ts), behind ?opening= until
@@ -22,6 +24,23 @@ async function tapIn(page: Page, query: string): Promise<void> {
   await page.waitForFunction(`window.__dino.ctrl.state.opening === '${query}'`);
 }
 const over = (page: Page, timeout: number): Promise<unknown> => page.waitForFunction('window.__dino.ctrl.state.opening === null', null, { timeout });
+
+/** The sound list with or without the opening's own music, whether or not it has been recorded; the welcome music stands in for it. */
+async function soundList(page: Page, own: boolean): Promise<void> {
+  const list = JSON.parse(readFileSync('src/data/audioManifest.json', 'utf8')) as { music: Record<string, { src: string; s: number }> };
+  if (own) list.music['theme-hill'] = list.music['welcome-bed']!;
+  else delete list.music['theme-hill'];
+  await page.route('**/src/data/audioManifest.json*', (r) => r.fulfill({ contentType: 'text/javascript', body: `export default ${JSON.stringify(list)}` }));
+}
+
+/** What music plays, and how far the hill's own is from its picture (s). */
+const music = (page: Page): Promise<{ id: string; late: number } | null> =>
+  page.evaluate((offset) => {
+    const { ctrl, game } = (window as never as { __dino: { ctrl: { audio: { ctx: AudioContext; music: { id: string; hill?: { zero: number } } | null } }; game: { scene: { getScene(k: string): { opening: { t: number } | null } } } } }).__dino;
+    const { ctx, music: m } = ctrl.audio;
+    const t = game.scene.getScene('game').opening?.t ?? 0;
+    return m && { id: m.id, late: ctx.currentTime - (m.hill?.zero ?? 0) - (offset + t / 1000) };
+  }, HILL_MUSIC.enter.hill.offset);
 
 /** The welcome screen as it always is, and nothing of the opening left on it. */
 async function landed(page: Page): Promise<void> {
@@ -113,6 +132,40 @@ test.describe('the hill blinks', () => {
     await page.setViewportSize({ width: 820, height: 1180 });
     await over(page, 1_500);
     await landed(page);
+  });
+
+  test('until its music is recorded the discovery is left bare: the welcome music comes with the friends', async ({ page }) => {
+    await soundList(page, false);
+    for (const [mode, bare] of [['hill', 5000], ['hill-return', 900]] as const) {
+      await tapIn(page, mode);
+      await page.waitForTimeout(bare);
+      expect(await music(page), mode).toBeNull();
+      await over(page, 9_000);
+      expect(await music(page), mode).toMatchObject({ id: 'welcome-bed' });
+    }
+  });
+
+  test('its own music keeps to the picture, makes way when it is cut short, and never follows into a maze', async ({ page }) => {
+    await soundList(page, true);
+    await tapIn(page, 'hill');
+    await page.waitForFunction("window.__dino.ctrl.audio.music?.hill?.zero != null && window.__dino.game.scene.getScene('game').opening.t > 1200");
+    const { id, late } = (await music(page))!;
+    expect(id).toBe('theme-hill');
+    expect(Math.abs(late)).toBeLessThan(0.12);
+    await page.mouse.click(600, 300);
+    await over(page, 1_500);
+    await page.waitForFunction("window.__dino.ctrl.audio.music?.id === 'welcome-bed'", null, { timeout: 3_000 });
+    await landed(page);
+
+    // The theme plays on over the welcome screen and the quest card, like the welcome music; the maze is without music.
+    await tapIn(page, 'hill-return');
+    await over(page, 6_000);
+    expect(await music(page)).toMatchObject({ id: 'theme-hill' });
+    await page.getByRole('button', { name: 'Graj', exact: true }).click({ force: true });
+    await page.waitForFunction("window.__dino.ctrl.state.screen === 'intro'");
+    await page.getByRole('button', { name: 'Szukajmy!' }).click({ force: true });
+    await page.waitForFunction("window.__dino.ctrl.state.screen === 'play'");
+    expect(await music(page)).toBeNull();
   });
 
   test('an upright phone gets the small close-up', async ({ browser }) => {

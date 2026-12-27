@@ -279,6 +279,7 @@ function playHill(mode: HillMode, until = Infinity, [vw, vh]: readonly [number, 
     sfx: (name: string) => heard.push(`sfx ${name}`),
     sparkle: () => heard.push('sparkle'),
     ambience: () => undefined,
+    music: () => heard.push('music'),
     bed: () => heard.push('bed'),
     rustle: () => heard.push('rustle'),
     rumble: () => heard.push('rumble'),
@@ -311,7 +312,7 @@ function playHill(mode: HillMode, until = Infinity, [vw, vh]: readonly [number, 
 describe.each(['hill', 'hill-return'] as const)('playing %s', (mode) => {
   it('a rustle, a breath, the music and one hello: no toot, pop, hop or any other effect', () => {
     const { heard, steps, doneAt, left } = playHill(mode);
-    expect(heard).toEqual(mode === 'hill' ? ['rustle', 'rumble', 'bed', 'hello'] : ['rumble', 'bed', 'hello']);
+    expect(heard).toEqual(mode === 'hill' ? ['rustle', 'music', 'rumble', 'bed', 'hello'] : ['music', 'rumble', 'bed', 'hello']);
     expect(steps).toEqual(['sign', 'leaf', 'finish']);
     expect(doneAt).toHaveLength(1);
     expect(Math.abs(doneAt[0]! - BEATS[mode].end)).toBeLessThanOrEqual(16);
