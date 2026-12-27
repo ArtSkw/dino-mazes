@@ -2601,13 +2601,15 @@ button:focus-visible,
 }
 
 /* Phones: the main buttons a size smaller, so the sign and the friends carry the screen. */
-@media (max-width: 600px) {
+@media (max-width: 600px), (max-height: 500px) and (orientation: landscape) {
   .welcome-card .btn-play {
     font-size: 1.45rem;
     min-width: 200px;
     min-height: 68px;
   }
+}
 
+@media (max-width: 600px) {
   .btn-go {
     font-size: 1.4rem;
     min-width: 190px;

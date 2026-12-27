@@ -57,3 +57,26 @@ for (const lang of ['pl', 'en'] as const) {
     });
   }
 }
+
+// The sign once hung under the buttons in the corner even where they stand beside it: "Graj" lay on Miłka.
+for (const [width, height] of [[844, 390], [667, 375], [932, 430], [740, 360], [390, 844], [820, 1180], [1180, 820]] as const) {
+  test(`welcome ${width}×${height}: the sign and "Graj" cover none of the friends`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto('?test&gestures=off');
+    await page.waitForFunction(() => {
+      const dino = (window as unknown as Partial<Stage>).__dino;
+      return dino?.ctrl.state.screen === 'welcome' && dino.game.scene.getScene('game').cast?.length === 5 && document.querySelectorAll('.cast-btn').length === 5;
+    }, null, { timeout: 30_000 });
+    await page.waitForTimeout(700);
+    const covered = await page.evaluate(() => {
+      const over = ['.sign-board', '.btn-play'].map((q) => document.querySelector(q)!.getBoundingClientRect());
+      return [...document.querySelectorAll<HTMLElement>('.cast-btn')]
+        .filter((b) => {
+          const f = b.getBoundingClientRect();
+          return over.some((o) => o.left < f.right && f.left < o.right && o.top < f.bottom && f.top < o.bottom);
+        })
+        .map((b) => b.dataset.id);
+    });
+    expect(covered).toEqual([]);
+  });
+}

@@ -796,7 +796,9 @@ export class Ui implements UiBridge {
     const vh = window.innerHeight;
     const card = this.welcomeCard;
     const cluster = this.cluster.getBoundingClientRect();
-    const regionTop = Math.max(cluster.bottom + 12, vh * 0.09);
+    // On a sideways phone the buttons stand in a column beside the sign: nothing to stay under.
+    const beside = cluster.height > cluster.width;
+    const regionTop = beside ? vh * 0.05 : Math.max(cluster.bottom + 12, vh * 0.09);
     // Size the sign so sign + button fit between the top and the friends' heads.
     const lowestHead = this.castBoxes.length ? Math.min(...this.castBoxes.map((b) => b.y)) - 12 : vh - 16;
     const art = ASSETS.intro.titleSign;
