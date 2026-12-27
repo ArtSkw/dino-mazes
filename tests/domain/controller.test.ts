@@ -38,3 +38,39 @@ describe("saving, in the parents' settings", () => {
     expect(store.failing).toBe(false);
   });
 });
+
+describe('"Easier maze" on Giganto\'s quest', () => {
+  const giganto: Partial<SaveV1> = { introDone: true, totalCompleted: 5, completedOrdinaryMazes: 5, ordinaryCompletionsSinceGiganto: 5, gigantoUnlocked: true };
+  const tablet = { w: 1180, h: 820 };
+  const onQuest = (screen: { w: number; h: number }) => {
+    const game = setup({ save: giganto, screen: { ...screen } });
+    game.ctrl.ready();
+    game.ctrl.play();
+    game.ctrl.reveal();
+    expect(game.ctrl.state.session?.special).toBe(true);
+    return game;
+  };
+
+  it.each([[390, 844], [844, 390]])('is not offered on a phone (%ix%i), where the level is the same, and the drawn path stays', (w, h) => {
+    const { ctrl } = onQuest({ w, h });
+    const before = ctrl.state.session;
+    expect(ctrl.canUseEasierMaze()).toBe(false);
+    ctrl.easierMaze();
+    expect(ctrl.state.session).toBe(before);
+  });
+
+  it.each([[1180, 820], [820, 1180], [1024, 768]])('is offered on a tablet (%ix%i) once, and gives a lower level', (w, h) => {
+    const { ctrl } = onQuest({ w, h });
+    expect(ctrl.state.session?.effectiveDifficulty).toBe('master');
+    expect(ctrl.canUseEasierMaze()).toBe(true);
+    ctrl.easierMaze();
+    expect(ctrl.state.session?.effectiveDifficulty).toBe('expert');
+    expect(ctrl.canUseEasierMaze()).toBe(false);
+  });
+
+  it('never swaps a maze begun on a small screen for a harder one when the screen grows', () => {
+    const { ctrl, screen } = onQuest({ w: 390, h: 844 });
+    Object.assign(screen, tablet);
+    expect(ctrl.canUseEasierMaze()).toBe(false);
+  });
+});

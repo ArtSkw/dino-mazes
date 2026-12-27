@@ -852,10 +852,10 @@ export class Controller {
     if (on !== this.state.settings.friendRuns) this.saveSettings({ friendRuns: on });
   }
 
-  /** Giganto's special quest may restart at the current normal level, no penalty. */
+  /** Giganto's special quest may restart at the current normal level, no penalty: offered only where this screen's cap leaves that one easier. */
   canUseEasierMaze(): boolean {
     const s = this.state.session;
-    return !!s && s.special && this.state.screen === 'play' && !this.state.travel && !this.state.celebrating && s.effectiveDifficulty !== s.difficulty;
+    return !!s && s.special && this.state.screen === 'play' && !this.state.travel && !this.state.celebrating && capDifficulty(s.effectiveDifficulty, this.screenCap(s.difficulty)) !== s.effectiveDifficulty;
   }
 
   easierMaze(): void {
