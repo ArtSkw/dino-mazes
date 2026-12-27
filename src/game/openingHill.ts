@@ -519,7 +519,7 @@ class CloseUp {
   private readonly head: Phaser.GameObjects.Mesh2D;
   private readonly lid: Phaser.GameObjects.Mesh2D;
   /** Where each vertex rests (px of the plate's canvas), in the order of the mesh. */
-  private readonly at: Array<{ x: number; y: number; iris: boolean }> = [];
+  private readonly at: Array<{ x: number; y: number; eye: 'white' | 'iris' | null }> = [];
   private readonly lidAt: Array<{ x: number; y: number; k: number; upper: boolean }> = [];
 
   constructor(scene: Phaser.Scene, rig: Rig, depth: number) {
@@ -557,13 +557,14 @@ class CloseUp {
     const grids: Array<[number, number, number]> = [];
     for (const name of HEAD) {
       const { rect: [x0, y0, x1, y1], uv } = piece(name);
-      const n = name === 'white' || name === 'iris' ? 2 : 7;
+      const eye = name === 'white' || name === 'iris' ? name : null;
+      const n = eye ? 2 : 7;
       grids.push([this.at.length, n, n]);
       for (let r = 0; r < n; r++)
         for (let c = 0; c < n; c++) {
           const x = mix(x0, x1, c / (n - 1));
           const y = mix(y0, y1, r / (n - 1));
-          this.at.push({ x, y, iris: name === 'iris' });
+          this.at.push({ x, y, eye });
           v.push(0, 0, ...uv(x, y));
         }
     }
@@ -600,8 +601,11 @@ class CloseUp {
       m.vertices[i * 4 + 1] = b.y;
     };
     this.at.forEach((a, i) => {
-      if (!a.iris) return put(this.head, i, a.x, a.y);
       const [cx, cy] = this.close.iris;
+      // As the painting fades, what lies behind its eyelids would show through them: from its first
+      // moment on the plate's own eye, the same drawing, looks out instead.
+      if (a.eye && alpha < 1) return put(this.head, i, cx, cy);
+      if (a.eye !== 'iris') return put(this.head, i, a.x, a.y);
       put(this.head, i, cx + (a.x - cx) * (1 + p.iris) + p.eyeX * eye, cy + (a.y - cy) * (1 + p.iris) + p.eyeY * eye);
     });
     this.lidAt.forEach((a, i) => {
