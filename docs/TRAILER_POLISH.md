@@ -214,11 +214,14 @@ Owner review of the build, 5–6 December 2026:
     the same day play it in one breath, 2.5 s. No squeaks: the jungle, a low rumble from Giganto, and
     a short friendly greeting or a joyful laugh from the others, never from him. **Its music is one piece** (owner,
     same day, from the films): it starts with the hill, builds a light tension, and turns into the
-    cheerful, gentle jungle theme of today, so that picture and music belong together.
+    cheerful, gentle jungle theme of today, so that picture and music belong together. The theme arrives
+    with the clearing; while the butterfly sits still on Czupur's crest the music holds its breath
+    for one beat (owner, from two mixes).
 22. **Giganto walks to the next place in full view** (owner, 27 December 2026, from: at his side / a
     world in one footprint / after you), in place of the shadow behind the leaves: the whole figure,
     one painting cut into pieces, with the child keeping pace beside him. His build follows the owner's
-    references: a deep heavy trunk, long legs, strong arms, a thigh that grows out of the flank.
+    references: a deep heavy trunk, long legs, strong arms, a thigh that grows out of the flank. The tail
+    is very long, 3.1 times his head, and he takes 1.3 s for a step (owner, from pictures and films).
 
 Everything else in section 4a (code only) is approved to build. New art in 4b other than A1/A3/A6
 follows the same rule: pilot, then owner review.
