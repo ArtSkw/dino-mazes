@@ -641,12 +641,18 @@ interface Strip {
   /** Its points, cross-section by cross-section. */
   n: number;
   points: () => Point[] | null;
+  /** A piece with a half-size picture beside the full one: where each point is in either (`uv[Number(half)]`), which is on, and the length of the piece in its picture. */
+  uv?: [number[], number[]];
+  half?: boolean;
+  span?: number;
 }
 
 /** Cross-sections: the upper arm bends at the shoulder, a hand at the wrist and the fingers. */
 const UPPER_RIBS = 14;
 const CORE_RIBS = 3;
 const HAND_RIBS = 20;
+/** Cells across an arm: with one, a bent piece's lines break at every triangle. */
+const ARM_COLS = 8;
 const SHADE_ROWS = 6;
 /** The open mouth starts at this share of its height, about where the closed jaw ends (a beak has its own). */
 const GAPE_MIN = 0.55;
@@ -793,11 +799,11 @@ export class Puppet {
   private build(half: boolean): void {
     this.half = half;
     const tex = this.scene.textures.get(this.key);
-    const suffix = half ? '@2' : '';
+    const own = half ? '@2' : '';
     const [cw] = this.rig.canvas;
     const { chest, chin } = this.rig.spine;
     const source = tex.source[0] as Phaser.Textures.TextureSource;
-    const layer = (name: string): { box: [number, number, number, number]; uv: (x: number, y: number) => [number, number] } => {
+    const layer = (name: string, suffix = own): { box: [number, number, number, number]; uv: (x: number, y: number) => [number, number] } => {
       const f = tex.get(name + suffix);
       const k = f.realWidth / cw;
       return {
@@ -852,20 +858,23 @@ export class Puppet {
     if (rig && arm) {
       const front = indices;
       const strip = (name: string, piece: Piece, n: number, lo: number, hi: number, ribs: () => Rib[] | null): void => {
-        const l = layer(name);
         const first = vertices.length / 4;
+        const w = ARM_COLS + 1;
+        const sides = span(-piece.half[0], piece.half[1], ARM_COLS).concat(piece.half[1]);
+        const flat = Array.from({ length: hi - lo + 1 }, (_, i) => sides.map((side) => inPicture(piece, (lo + i) / n, side))).flat();
+        const uv = (suffix: string): number[] => flat.flatMap(((l) => (q: Point) => l.uv(q.x, q.y))(layer(name, suffix)));
+        const small = uv('@2');
+        const uvs: [number[], number[]] = [half ? small : uv(''), small];
         this.strips.push({
           at: vertices.length,
-          n: (hi - lo + 1) * 2,
-          points: () => ribs()?.slice(lo, hi + 1).flatMap((r) => [across(r, -piece.half[0]), across(r, piece.half[1])]) ?? null,
+          n: flat.length,
+          points: () => ribs()?.slice(lo, hi + 1).flatMap((r) => sides.map((side) => across(r, side))) ?? null,
+          uv: uvs,
+          half,
+          span: ((pieceLength(piece) + piece.out[0] + piece.out[1]) * (hi - lo)) / n,
         });
-        for (let i = lo; i <= hi; i++) {
-          for (const side of [-piece.half[0], piece.half[1]]) {
-            const p = inPicture(piece, i / n, side);
-            vertices.push(0, 0, ...l.uv(p.x, p.y));
-          }
-        }
-        for (let i = 0; i < hi - lo; i++) cell(first + i * 2, first + i * 2 + 1, first + i * 2 + 2, first + i * 2 + 3);
+        for (let i = 0; i < flat.length; i++) vertices.push(0, 0, uvs[0][i * 2] as number, uvs[0][i * 2 + 1] as number);
+        for (let i = 0; i < hi - lo; i++) for (let c = 0; c < ARM_COLS; c++) cell(first + i * w + c, first + i * w + c + 1, first + (i + 1) * w + c, first + (i + 1) * w + c + 1);
       };
       const hands = Object.entries(rig.hands) as Array<[Hand, Piece]>;
       const split = (p: Piece): number => Math.round(((p.behind ?? 0) + p.out[0]) / ((pieceLength(p) + p.out[0] + p.out[1]) / HAND_RIBS));
@@ -979,12 +988,27 @@ export class Puppet {
       const open = this.motor.mouth && least + (1 - least) * this.motor.mouth;
       for (let r = 0; r <= GAPE_ROWS; r++) mouth.lip.forEach((lip, c) => put(mouthX(mouth, c), lip + (open * (mouth.bottom - lip) * r) / GAPE_ROWS));
     }
-    for (const { at, n, points } of this.strips) {
+    for (const strip of this.strips) {
+      const { at, n, uv } = strip;
       i = at;
-      const line = points();
+      const line = strip.points();
+      if (!line) {
+        // Folded away into one point.
+        for (; i < at + n * 4; i += 4) v[i] = v[i + 1] = 0;
+        continue;
+      }
+      for (const q of line) put(q.x, q.y);
+      if (!uv) continue;
+      // Turned toward the child a hand is a short one, and its full-size picture would lose lines between the pixels.
+      const mid = line.filter((_, k) => k % (ARM_COLS + 1) === ARM_COLS / 2);
+      const long = mid.reduce((sum, q, k) => (k ? sum + Math.hypot(q.x - (mid[k - 1] as Point).x, q.y - (mid[k - 1] as Point).y) : 0), 0);
+      const small = half || (rest / ch) * (long / (strip.span as number)) < HALF_BELOW;
+      if (small === strip.half) continue;
+      strip.half = small;
+      const from = uv[Number(small)] as number[];
       for (let k = 0; k < n; k++) {
-        const q = line ? (line[k] as Point) : { x: spine, y: this.rig.canvas[1] };
-        put(q.x, q.y);
+        v[at + k * 4 + 2] = from[k * 2] as number;
+        v[at + k * 4 + 3] = from[k * 2 + 1] as number;
       }
     }
     m.setPosition(s.x, s.y).setScale(s.scaleX, s.scaleY).setRotation(s.rotation).setAlpha(s.alpha).setScrollFactor(s.scrollFactorX, s.scrollFactorY);

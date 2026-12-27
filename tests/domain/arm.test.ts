@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { CharacterId } from '../../src/domain/types';
-import { across, ARM_REST, ArmMotor, elbow, handOn, inPicture, layHand, layUpper, SWAP, type ArmAim, type ArmPose, type ArmRig, type Hand, type Rib } from '../../src/game/arm';
+import { across, ARM_REST, ArmMotor, elbow, handOn, inPicture, layHand, layUpper, pieceLength, SWAP, type ArmAim, type ArmPose, type ArmRig, type Hand, type Rib } from '../../src/game/arm';
 import { ARM_TEMPERS, billArm, blown } from '../../src/game/greetings';
 
 const rigOf = (id: string): ArmRig => (JSON.parse(readFileSync(`public/assets/characters/${id}/arm/arm.json`, 'utf8')) as { textures: [{ rig: { arm: ArmRig } }] }).textures[0].rig.arm;
@@ -65,6 +65,25 @@ describe.each(Object.keys(ARM_TEMPERS) as CharacterId[])('the arm of %s', (id) =
       for (let i = 0; i < 30; i++) m.step(DT);
       expect(m.pose).toEqual(ARM_REST);
       expect(m.behind).toBe(false);
+    }
+  });
+
+  it('the fingers never press the picture on their inner side to nothing, and a small turn is what was asked', () => {
+    for (const [name, p] of Object.entries(rig.hands) as Array<[Hand, (typeof rig.hands)['rest']]>) {
+      if (p.knuckles === undefined) continue;
+      const L = pieceLength(p);
+      const rib = (t: number): number => ((t + p.out[0]) / (L + p.out[0] + p.out[1])) * 60;
+      for (const fore of [0, SWAP * 0.6, SWAP, SWAP * 1.5, 1.6]) {
+        for (let fingers = -0.9; fingers <= 0.9; fingers += 0.1) {
+          const ribs = layHand(rig, name, { ...ARM_REST, fore, fingers }, 60);
+          for (let i = Math.ceil(rib(p.knuckles)); i < 60; i++) {
+            const [a, b] = [ribs[i] as Rib, ribs[i + 1] as Rib];
+            for (const side of [-p.half[0], p.half[1]]) expect(dist(across(a, side), across(b, side)) / dist(a, b), `${name} fore ${fore} fingers ${fingers.toFixed(1)}`).toBeGreaterThan(0.35);
+          }
+        }
+      }
+      const at = (fingers: number): number => (layHand(rig, name, { ...ARM_REST, fore: 1.6, fingers }, 60)[60] as Rib).a;
+      expect(at(0.1) - at(0)).toBeCloseTo((0.1 * (L + p.out[1] - p.knuckles)) / (L - p.knuckles), 6);
     }
   });
 

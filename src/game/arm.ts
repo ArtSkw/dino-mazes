@@ -143,16 +143,26 @@ export function elbow(rig: ArmRig, pose: ArmPose): Point {
   return { x: end.x, y: end.y };
 }
 
+/** How far fingers may turn before the picture on the inner side is pressed to nothing; near it they turn less and less. */
+const PRESSED = 0.6;
+function withinReach(p: Piece, turn: number, short: number): number {
+  const most = (PRESSED * short * (pieceLength(p) - (p.knuckles as number))) / p.half[turn > 0 ? 1 : 0];
+  const free = 0.6 * most;
+  const over = Math.abs(turn) - free;
+  return over <= 0 ? turn : Math.sign(turn) * (free + (most - free) * Math.tanh(over / (most - free)));
+}
+
 /** A forearm with its hand, from the elbow. */
 export function layHand(rig: ArmRig, name: Hand, pose: ArmPose, n: number): Rib[] {
   const p = rig.hands[name] as Piece;
   const L = pieceLength(p);
   const wrist = p.wrist ?? L * 0.4;
+  const short = foreshortened(pose.fore, name, p.short);
   // A hand bent over at the wrist has its fingers across the line: they would fold, so it has no knuckles.
-  const fingers = (t: number): number => (p.knuckles === undefined ? 0 : pose.fingers * Math.max(0, (t - p.knuckles) / (L - p.knuckles)));
+  const turn = p.knuckles === undefined ? 0 : withinReach(p, pose.fingers, short);
+  const fingers = (t: number): number => (p.knuckles === undefined ? 0 : turn * Math.max(0, (t - p.knuckles) / (L - p.knuckles)));
   const base = angle(rig.hands.rest) + pose.fore;
   const dir = (t: number): number => base + pose.hand * smooth((t - wrist + 28) / 56) + fingers(t);
-  const short = foreshortened(pose.fore, name, p.short);
   return lay(p, n, elbow(rig, pose), dir, (t) => (t < 0 ? 1 : t < wrist ? pose.lower * short : short));
 }
 

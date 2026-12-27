@@ -265,7 +265,7 @@ function onStage(id: CharacterId, puppet: boolean, sheet = 'puppet/puppet') {
       const { textures } = JSON.parse(readFileSync(`public/${DIR}/${id}/${file}.json`, 'utf8')) as Sheet;
       const names = new Set(textures.flatMap((t) => t.frames.map((f) => f.filename)));
       const box = { x: 0, y: 0, cutX: 0, cutY: 0, cutWidth: 100, cutHeight: 100, realWidth: 1000 };
-      return [`char-${id}-${group}`, { has: (n: string) => names.has(n), get: () => box, customData: { rig: textures[0]!.rig }, source: textures.map(() => ({ width: 2048, height: 2048, glTexture: {} as object | null })) }] as const;
+      return [`char-${id}-${group}`, { has: (n: string) => names.has(n), get: (n?: string) => (n?.endsWith('@2') ? { ...box, cutX: 500 } : box), customData: { rig: textures[0]!.rig }, source: textures.map(() => ({ width: 2048, height: 2048, glTexture: {} as object | null })) }] as const;
     }),
   );
   const thing = (own: object): object => {
@@ -504,6 +504,35 @@ describe.each([...ARMED])('a friend with an arm of her own: %s', (id) => {
     expect(up * FRAME).toBeGreaterThan(600);
     for (let i = 0; i < 40; i++) s.frame();
     expect(arm!.resting).toBe(true);
+  });
+
+  it('a hand turned toward the child is drawn from the half-size picture, and at rest every piece from the full one', () => {
+    const s = stage();
+    // A big screen: the full-size pictures are on, with little to spare.
+    Object.assign(s.actor.sprite, { getData: () => 0.85 });
+    s.frame();
+    const puppet = s.actor['puppet']!;
+    const [strips, mesh, motor] = [puppet['strips'], puppet['mesh'], puppet.motor];
+    const pictures = strips.filter((q) => q.uv);
+    const drawn = (q: (typeof strips)[number], from: number[]): boolean => from.every((x, k) => (mesh.vertices as number[])[q.at + (k >> 1) * 4 + 2 + (k & 1)] === x);
+    const allFull = (): void => {
+      for (const q of pictures.filter((x) => x.points())) expect([q.half, drawn(q, q.uv![0])]).toEqual([false, true]);
+    };
+    allFull();
+    s.actor.react('encouragement', true);
+    let short = 0;
+    while (s.actor.busy) {
+      s.frame();
+      const { fore } = motor.arm!.pose;
+      const small = pictures.filter((q) => q.half);
+      for (const q of small) expect(drawn(q, q.uv![1])).toBe(true);
+      if (Math.abs(Math.abs(fore) - 0.62) > 0.1) continue;
+      short++;
+      expect(small.length, `fore ${fore.toFixed(2)}`).toBeGreaterThan(0);
+    }
+    expect(short).toBeGreaterThan(0);
+    for (let i = 0; i < 60; i++) s.frame();
+    allFull();
   });
 
   it('tapped again with the hand up, it stays up and waves on', () => {
