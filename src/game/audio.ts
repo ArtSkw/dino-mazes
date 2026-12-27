@@ -56,6 +56,27 @@ export function voiceFiles(lang: Lang): string[] {
   return [...(VOICE_INDEX[lang]?.values() ?? [])].map((c) => c.src);
 }
 
+/** A moment out of a voice clip (s): where it starts and ends, its fades, how much of the highs stays (Hz). */
+export interface VoiceCut {
+  src: string;
+  from: number;
+  to: number;
+  head: number;
+  tail: number;
+  lowpass?: number;
+  /** Speech dips the music and stops with the voices; a breath is an effect. */
+  speech: boolean;
+}
+
+export const hasFx = (id: string): boolean => id in manifest.fx;
+
+/** A voice clip by the name of its cue (tools/audio/cues.json), whatever words it says. */
+export function voiceCue(lang: Lang, cue: string): Clip | null {
+  const file = new RegExp(`/${cue}-[0-9a-f]+\\.m4a$`);
+  for (const clip of VOICE_INDEX[lang]?.values() ?? []) if (file.test(clip.src)) return clip;
+  return null;
+}
+
 const url = (src: string): string => `${import.meta.env.BASE_URL}${src}`;
 
 export class SoundBoard {
@@ -228,6 +249,46 @@ export class SoundBoard {
     this.synth(id);
   }
 
+  prepareCuts(cuts: readonly VoiceCut[]): void {
+    for (const c of cuts) void this.load(c.src);
+  }
+
+  /** Plays a moment of a voice clip; one that is not ready in time is left out (it belongs to a picture). */
+  playCut(c: VoiceCut, gain: number): boolean {
+    const ctx = this.ctx;
+    const bus = c.speech ? this.voiceBus : this.fxBus;
+    const buf = this.ready.get(c.src);
+    if (!ctx || !bus || !buf || !this.running || !(c.speech ? this.channels.voices : this.channels.effects)) return false;
+    let into: AudioNode = bus;
+    if (c.lowpass) {
+      const soft = ctx.createBiquadFilter();
+      soft.type = 'lowpass';
+      soft.frequency.value = c.lowpass;
+      soft.connect(bus);
+      into = soft;
+    }
+    const s = this.source(buf, into, 0);
+    const t = ctx.currentTime;
+    const end = t + Math.min(c.to, buf.duration) - c.from;
+    s.gain.gain.setValueAtTime(0, t);
+    s.gain.gain.linearRampToValueAtTime(gain, t + c.head);
+    s.gain.gain.setValueAtTime(gain, Math.max(t + c.head, end - c.tail));
+    s.gain.gain.linearRampToValueAtTime(0, end);
+    s.node.start(t, c.from, end - t);
+    if (c.speech) {
+      this.stopVoice();
+      this.voice = s.node;
+      const token = this.voiceToken;
+      this.duck?.gain.setTargetAtTime(DUCKED, t, 0.08);
+      s.node.onended = () => {
+        if (token !== this.voiceToken) return;
+        this.voice = null;
+        this.duck?.gain.setTargetAtTime(1, ctx.currentTime, 0.25);
+      };
+    }
+    return true;
+  }
+
   /** A looping effect (the sleepy friend's snore) until stopLoop. */
   loop(id: Sfx, gain = 1): void {
     if (!this.channels.effects || !this.running || !this.fxBus || this.loops.has(id)) return;
@@ -299,9 +360,9 @@ export class SoundBoard {
   /**
    * The rainforest around the game (music channel): full on the welcome
    * screen, quieter in the maze so the child still draws in the heart of the
-   * jungle (owner, round 6); 0 stops it.
+   * jungle (owner, round 6); 0 stops it. `ms`: about how long the change takes.
    */
-  setAmbience(level: number): void {
+  setAmbience(level: number, ms = 1800): void {
     const ctx = this.ctx;
     this.ambienceLevel = level;
     if (level <= 0) {
@@ -314,7 +375,7 @@ export class SoundBoard {
       return;
     }
     if (this.ambience?.node) {
-      if (ctx) this.ambience.gain?.gain.setTargetAtTime(level, ctx.currentTime, 0.6);
+      if (ctx) this.ambience.gain?.gain.setTargetAtTime(level, ctx.currentTime, ms / 3000);
       return;
     }
     if (this.ambience) return;
@@ -325,7 +386,7 @@ export class SoundBoard {
       if (!buf || !this.ctx || !this.musicBus || this.ambience?.token !== token) return;
       const s = this.source(buf, this.musicBus, 0);
       s.node.loop = true;
-      s.gain.gain.setTargetAtTime(this.ambienceLevel, this.ctx.currentTime, 0.8);
+      s.gain.gain.setTargetAtTime(this.ambienceLevel, this.ctx.currentTime, Math.min(0.8, ms / 2250));
       s.node.start();
       this.ambience = { node: s.node, gain: s.gain, token };
     });

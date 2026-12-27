@@ -16,14 +16,19 @@ import { createRng, freshSeed } from '../domain/rng';
 import { TrailEngine, computeHint, type Dir, type Hint } from '../domain/trail';
 import type { CharacterId, Difficulty, Lang, Localized, Maze, Point, SaveV1, Session, Settings, TreasureId } from '../domain/types';
 import { friendFrame } from '../game/assets';
-import type { MusicId, SoundBoard, Sfx, Speaker } from '../game/audio';
+import { hasFx, type MusicId, type SoundBoard, type Sfx, type Speaker } from '../game/audio';
+import { GREETERS, greetingCuts, rumbleCut, type Greeter } from '../game/openingVoices';
 import { worldFor, type WorldId, type WorldPolicy } from '../game/worlds';
 import { computeLayout, fitGrid, isPhone, type Layout } from '../platform/layout';
 import { restartedSave, type LoadStatus, type SaveStore } from '../storage/save';
 
 export type Screen = 'loading' | 'welcome' | 'intro' | 'play' | 'reward';
-/** Full story (first launch of the day), short greeting (later launches), or a plain fade (reduced motion). */
-export type OpeningMode = 'full' | 'short' | 'fade';
+/**
+ * Full story (first launch of the day), short greeting (later launches), or a plain fade (reduced
+ * motion). `hill` and `hill-return` will take the place of the first two (src/game/openingHill.ts);
+ * until then they play only when asked for (?opening=).
+ */
+export type OpeningMode = 'full' | 'short' | 'fade' | 'hill' | 'hill-return';
 export type OpeningPolicy = 'auto' | 'off' | OpeningMode;
 
 /** Local calendar date as YYYY-MM-DD. */
@@ -35,7 +40,8 @@ export function localDate(d = new Date()): string {
 /** Which opening plays (art/INTRO_ANIMATION_PLAN.md): pure, so it can be tested. */
 export function decideOpening(policy: OpeningPolicy, reducedMotion: boolean, shownOn: string | undefined, today: string): OpeningMode | null {
   if (policy === 'off') return null;
-  if (policy !== 'auto') return policy;
+  const hill = policy === 'hill' || policy === 'hill-return';
+  if (policy !== 'auto' && !(hill && reducedMotion)) return policy;
   if (reducedMotion) return 'fade';
   return shownOn === today ? 'short' : 'full';
 }
@@ -245,6 +251,37 @@ export class Controller {
     this.musicNow = want;
   }
 
+  /** The welcome screen's music starts under the end of an opening that has none of its own. */
+  welcomeBed(ms: number): void {
+    this.musicNow = 'welcome-bed';
+    this.sound.playMusic('welcome-bed', true, ms / 1000);
+  }
+
+  /** What the opening is about to play, fetched while there is time; returns who will say hello. */
+  prepareOpening(): Greeter {
+    // Somebody else than last time.
+    const others = GREETERS.filter((id) => id !== this.store.get().greetedBy);
+    const who = others[Math.floor(Math.random() * others.length)] as Greeter;
+    const rumble = hasFx('giganto-rumble') ? null : rumbleCut(this.lang);
+    this.sound.prepareCuts([...(rumble ? [rumble] : []), ...greetingCuts(who, this.lang)]);
+    return who;
+  }
+
+  /** Giganto breathes out. */
+  rumble(gain: number): void {
+    const cut = rumbleCut(this.lang);
+    if (hasFx('giganto-rumble')) this.sfx('giganto-rumble' as Sfx, gain);
+    else if (cut) this.sound.playCut(cut, gain);
+  }
+
+  /** One of the four small friends says hello as the opening lands: a word, now and then a laugh. */
+  openingHello(who: Greeter): boolean {
+    this.store.commit({ ...this.store.get(), greetedBy: who });
+    const cuts = greetingCuts(who, this.lang);
+    const cut = cuts[cuts.length > 1 && Math.random() < 0.35 ? 1 : 0];
+    return !!cut && this.sound.playCut(cut, 1);
+  }
+
   private announce(text: string): void {
     this.emit({ type: 'announce', text });
   }
@@ -265,7 +302,7 @@ export class Controller {
   planOpening(policy: OpeningPolicy, today = localDate()): OpeningMode | null {
     const plan = decideOpening(policy, this.state.reducedMotion, this.store.get().openingShownOn, today);
     this.set({ openingPlan: plan });
-    if (plan === 'full') {
+    if (plan === 'full' || plan === 'hill') {
       const save = this.store.get();
       this.store.commit({ ...save, openingShownOn: today });
     }
@@ -276,7 +313,7 @@ export class Controller {
     // An opening with sound waits behind the closed curtains for the first tap.
     const plan = this.state.openingPlan;
     // Browsers that say sound may start on its own (Firefox's autoplay policy) skip the wait.
-    if ((plan === 'full' || plan === 'short') && !this.sound.autoplayAllowed()) {
+    if (plan && plan !== 'fade' && !this.sound.autoplayAllowed()) {
       this.set({ awaitingTap: true });
       return;
     }

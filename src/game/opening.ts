@@ -24,11 +24,14 @@ import type { Sfx } from './audio';
 import type { CharacterActor } from './actor';
 import { ASSETS, assetUrl, baseHidden } from './assets';
 import { popUp } from './motion';
-import type { OpeningMode } from '../app/controller';
+import type { OpeningMode as AnyOpening } from '../app/controller';
 import type { CharacterId } from '../domain/types';
 import { peekRest, popupSpots, type Rect } from '../platform/layout';
 
-export type OpeningStep = 'curtains' | 'sign' | 'sprout' | 'finish';
+/** The openings this director plays (openingHill.ts has its own). */
+export type OpeningMode = Exclude<AnyOpening, 'hill' | 'hill-return'>;
+
+export type OpeningStep = 'curtains' | 'sign' | 'sprout' | 'leaf' | 'finish';
 
 export interface OpeningHost {
   scene: Phaser.Scene;

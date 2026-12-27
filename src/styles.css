@@ -863,6 +863,64 @@ button:focus-visible,
   }
 }
 
+/* The hill's opening: the leaf gives 3 % under the finger and lets go; the picture is already moving. */
+.tap-start.letting-go {
+  pointer-events: none;
+}
+
+.tap-start.letting-go .start-pill {
+  animation: start-let-go 340ms ease-in-out forwards;
+}
+
+@keyframes start-let-go {
+  32% {
+    transform: scale(0.97);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(0.6) rotate(-10deg) translateY(30px);
+    opacity: 0;
+  }
+}
+
+/* The layers led frame by frame by the opening; what is behind them is the game's own picture. */
+.curtains.led .layer {
+  transition: none;
+  will-change: transform;
+}
+
+.curtains.led .curtain-spinner {
+  display: none;
+}
+
+.curtains .mote {
+  transition-property: opacity;
+  transition-duration: 300ms;
+}
+
+/* The clearing behind them gives way to the game's own picture. */
+.curtains.playing .curtain-backing,
+.curtains.playing .mote {
+  opacity: 0;
+  transition-duration: 220ms;
+}
+
+/* Both sides crossing the screen in one sweep: big leaves over the line where they meet. */
+.curtain-joint {
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: 100%;
+  will-change: transform;
+}
+
+.curtain-joint img {
+  position: absolute;
+  width: max(48vh, 30vw);
+  max-width: none;
+  translate: -50% -25%;
+}
+
 /* While waiting, the jungle breathes: every layer sways in its own rhythm, the
    front leaves most and the far ones least (well inside Codex's tested ±24 px,
    ±1.5°), and on a desktop the layers follow the mouse at three depths. */

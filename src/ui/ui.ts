@@ -10,6 +10,7 @@ import type { CharacterId, Lang, TreasureId } from '../domain/types';
 import { ASSETS, assetUrl, friendFrame } from '../game/assets';
 import type { UiBridge } from '../game/scene';
 import type { OpeningStep } from '../game/opening';
+import type { LeafPose } from '../game/openingHill';
 import { bannerRect, clusterSpec, collectionFrame, introCardRect, isPhone, orientationOf, toScreen, type Layout, type Rect } from '../platform/layout';
 import { flash, h, place, show } from './dom';
 import { CollectionLife, TRAILER_ART, type ArtRef, type FriendFrames } from './collectionLife';
@@ -969,6 +970,7 @@ export class Ui implements UiBridge {
    */
   private pressStart(): void {
     if (this.starting || !this.ctrl.state.awaitingTap) return;
+    if (this.ctrl.state.openingPlan?.startsWith('hill')) return this.pressHill();
     this.starting = true;
     this.ctrl.sfx('ui-leaf');
     this.startBtn.classList.add('starting');
@@ -988,6 +990,68 @@ export class Ui implements UiBridge {
       this.starting = false;
     }, 420);
     window.setTimeout(() => burst.forEach((b) => b.remove()), 1000);
+  }
+
+  /** The hill's own start: the picture moves from the very tap, the leaf gives under the finger and lets go. */
+  private pressHill(): void {
+    this.starting = true;
+    this.ctrl.sfx('ui-leaf');
+    this.holdLeaves();
+    this.startBtn.classList.add('starting', 'letting-go');
+    this.ctrl.start();
+    window.setTimeout(() => {
+      this.starting = false;
+      this.startBtn.classList.remove('starting', 'letting-go');
+      this.render();
+    }, 360);
+  }
+
+  /** The curtain's layers, back to front, left then right, with the sway they had when the opening took them over. */
+  private led: Array<{ el: HTMLElement; x: number; y: number; r: number }> | null = null;
+
+  private joint: HTMLElement | null = null;
+
+  private holdLeaves(): void {
+    this.led = [...this.curtains.querySelectorAll<HTMLElement>('.layer')].map((el) => {
+      const cs = getComputedStyle(el);
+      const m = new DOMMatrixReadOnly(cs.transform);
+      const [px = 0, py = 0] = cs.translate.split(' ').map((v) => parseFloat(v) || 0);
+      return { el, x: m.e + px, y: m.f + py, r: (Math.atan2(m.b, m.a) * 180) / Math.PI };
+    });
+    this.curtains.classList.add('led');
+    for (const l of this.led) l.el.style.transform = `translate3d(${l.x}px, ${l.y}px, 0) rotate(${l.r}deg)`;
+  }
+
+  /**
+   * The opening leads the leaves itself, frame by frame (openingHill.ts); `held` is how much of the
+   * sway from before the tap is still in them. As both sides cross the screen in one sweep, `joint`
+   * is where they meet (px): big leaves in front cover it. null: they are gone.
+   */
+  openingLeaves(poses: readonly LeafPose[] | null, held = 0, joint?: number): void {
+    if (!poses) {
+      this.joint?.remove();
+      this.joint = null;
+      for (const l of this.led ?? []) l.el.style.transform = '';
+      this.led = null;
+      this.curtains.classList.remove('led', 'playing');
+      this.curtainsOpened = true;
+      show(this.curtains, false);
+      return;
+    }
+    if (!this.led) this.holdLeaves();
+    this.curtains.classList.add('playing');
+    if (joint !== undefined) {
+      if (!this.joint) {
+        const leaves = ASSETS.entry.leaves;
+        this.joint = h('div', { class: 'curtain-joint' }, ...[0, 3, 1, 4, 2].map((n, i) => h('img', { src: assetUrl((leaves[n] as { image: string }).image), alt: '', style: `top:${i * 25 - 12}%;rotate:${[-20, 24, -8, 38, 6][i]}deg;margin-left:${[-6, 5, -8, 7, -3][i]}vh` })));
+        this.curtains.append(this.joint);
+      }
+      this.joint.style.transform = `translate3d(${joint.toFixed(1)}px, 0, 0)`;
+    }
+    this.led?.forEach((l, i) => {
+      const p = poses[i] as LeafPose;
+      l.el.style.transform = `translate3d(${(p.x + l.x * held).toFixed(2)}px, ${(p.y + l.y * held).toFixed(2)}px, 0) rotate(${(p.r + l.r * held).toFixed(3)}deg)`;
+    });
   }
 
   /** Leaves loosened by the parting curtains drift down across the screen; only along its `sides` where a quest is being read. */
@@ -1186,13 +1250,28 @@ export class Ui implements UiBridge {
       }, ms * 0.7);
       return;
     }
+    if (step === 'leaf') {
+      // "Graj" is a leaf: it opens from its stem.
+      this.playBtn.classList.add('shown');
+      if (ms <= 0 || this.ctrl.state.reducedMotion) return;
+      this.playBtn.animate(
+        [
+          { transform: 'scale(0.05, 0.3) rotate(-24deg)', opacity: 0, easing: 'cubic-bezier(0.3, 0.6, 0.4, 1)' },
+          { opacity: 1, offset: 0.18 },
+          { transform: 'scale(1.04, 1.03) rotate(2deg)', offset: 0.7, easing: 'ease-in-out' },
+          { transform: 'none', opacity: 1 },
+        ],
+        { duration: ms },
+      );
+      return;
+    }
     // finish (or skip): everything in place, controls back.
     for (const t of this.openingTimers) window.clearTimeout(t);
     this.openingTimers = [];
     for (const img of this.sproutImgs) show(img, false);
     this.curtains.classList.remove('open', 'fade');
     show(this.curtains, false);
-    this.signEl.getAnimations().forEach((a) => a.finish());
+    for (const a of [...this.signEl.getAnimations(), ...this.playBtn.getAnimations().filter((x) => !(x instanceof CSSAnimation))]) a.finish();
     this.signEl.classList.add('shown');
     this.playBtn.classList.add('shown');
     this.placeWelcomeCard();
@@ -1334,7 +1413,7 @@ export class Ui implements UiBridge {
     for (const sp of this.spinners) sp.setReduced(s.reducedMotion);
     this.spinners[0]?.setActive(!this.loading.hidden && !s.loadError);
     this.spinners[1]?.setActive(!this.curtains.hidden && !s.opening && !s.awaitingTap && (!s.travel || this.curtains.classList.contains('slow')));
-    show(this.startBtn, s.awaitingTap && !s.loadError);
+    show(this.startBtn, (s.awaitingTap || this.startBtn.classList.contains('letting-go')) && !s.loadError);
     this.curtains.classList.toggle('waiting', s.awaitingTap);
     show(this.loadError, s.loadError);
     show(this.loadingText, !s.loadError);
