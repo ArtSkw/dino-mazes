@@ -425,7 +425,8 @@ def _items(layers: dict[str, np.ndarray], full: float, canvas: tuple[int, int], 
     return items
 
 
-def build(cid: str, src_root: str, public_root: str, review: str | None) -> None:
+def cut(cid: str, src_root: str, public_root: str, more: dict[str, str] | None = None) -> dict:
+    """A friend's layers at the size of the source, where they lie, and how her frames are cropped. `more`: other lids, name -> file."""
     spec = RIGS[cid]
     folder = os.path.join(src_root, f"character-{cid}-v3")
     load = lambda n: _floor_alpha(np.array(Image.open(os.path.join(folder, f"{n}.png")).convert("RGBA")))
@@ -540,8 +541,8 @@ def build(cid: str, src_root: str, public_root: str, review: str | None) -> None
         layers[f"rim-{k}"] = _over(rim, np.dstack([np.zeros((H, W, 3), np.float32), shade]))
 
         hx, hy = float(np.mean([p[0] for p in hull])), float(np.mean([p[1] for p in hull]))
-        for n in LIDS:
-            F = Image.fromarray(load(n))
+        for n in [*LIDS, *(more or {})]:
+            F = Image.fromarray(_floor_alpha(np.array(Image.open(more[n]).convert("RGBA"))) if more and n in more else load(n))
             socket = eye.get("socket", hull)
             box = eye["box"] if socket is hull else (min(p[0] for p in socket) - 24, min(p[1] for p in socket) - 24, max(p[0] for p in socket) + 24, max(p[1] for p in socket) + 24)
             res, dx, dy, s = _register(P, F, socket, box, spec["skin"])
@@ -555,7 +556,7 @@ def build(cid: str, src_root: str, public_root: str, review: str | None) -> None
                 lash = Image.fromarray((ink * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(5)).filter(ImageFilter.GaussianBlur(1))
                 cover = np.maximum(cover, np.array(lash).astype(np.float32) / 255)
             cover *= 1 - front
-            if spec["look"] and n != "idle-04":
+            if spec["look"] and n in ("idle-03", "idle-05"):
                 # What stands in front is a few px off in a lid frame: look clear of it.
                 ball = eyeball(lid) & ~beside
                 cover *= 1 - _under_lid(lid, ball, opening_hull(ball, eye), beside, spec["cut"])
@@ -580,31 +581,36 @@ def build(cid: str, src_root: str, public_root: str, review: str | None) -> None
         rest = _over(layers[f"rim-{k}"], _over(layers[f"iris-{k}"], rest))
     err = np.abs(rest[..., :3] - P[..., :3]).mean(axis=-1) * (a > 0)
     print(f"{cid}: layers at rest vs idle-00: max {err.max():.0f}/255, pixels off by > 12: {(err > 12).sum()} of {(a > 0).sum()}")
+    return {"layers": layers, "eyes": rig_eyes, "rest": rest, "canvas": canvas, "crop": (ux0, uy0, ux1, H), "frame": frame, "load": load, "idle": entry["decodedBytes"]["idle"]}
 
+
+def build(cid: str, src_root: str, public_root: str, review: str | None) -> None:
+    c = cut(cid, src_root, public_root)
+    layers, canvas, crop, frame, idle = c["layers"], c["canvas"], c["crop"], c["frame"], c["idle"]
     # The full-size layers are as large as fits the memory of the painted idle frames they replace.
     full = 1.0
     while True:
-        page, frames = _pack(_items(layers, full, canvas, (ux0, uy0, ux1, H), frame, load))
-        if page.width * page.height * 4 <= entry["decodedBytes"]["idle"]:
+        page, frames = _pack(_items(layers, full, canvas, crop, frame, c["load"]))
+        if page.width * page.height * 4 <= idle:
             break
         full -= 0.01
     out = os.path.join(public_root, "assets", "characters", cid, "puppet")
     kb = _save_webp(page, os.path.join(out, "puppet-0.webp"), QUALITY, 90) / 1024
-    sp = spec["spine"]
+    sp = RIGS[cid]["spine"]
     rig = {
         "canvas": list(canvas),
         "frame": list(frame),
-        "spine": {"x": sp["x"] - ux0, "chest": sp["chest"] - uy0, "chin": sp["chin"] - uy0},
-        "eyes": rig_eyes,
+        "spine": {"x": sp["x"] - crop[0], "chest": sp["chest"] - crop[1], "chin": sp["chin"] - crop[1]},
+        "eyes": c["eyes"],
         "decodedBytes": page.width * page.height * 4,
     }
     texture = {"image": "puppet-0.webp", "format": "RGBA8888", "size": {"w": page.width, "h": page.height}, "scale": 1, "frames": frames, "rig": rig}
     with open(os.path.join(out, "puppet.json"), "w") as fh:
         json.dump({"textures": [texture], "meta": {"app": "tools/art/puppet.py", "version": "1"}}, fh, separators=(",", ":"))
-    print(f"{cid}: {page.width}x{page.height}, {rig['decodedBytes'] / 2**20:.2f} MiB decoded, full layers at {full:.2f} (idle atlas {entry['decodedBytes']['idle'] / 2**20:.2f}), {kb:.0f} KB")
+    print(f"{cid}: {page.width}x{page.height}, {rig['decodedBytes'] / 2**20:.2f} MiB decoded, full layers at {full:.2f} (idle atlas {idle / 2**20:.2f}), {kb:.0f} KB")
     if review:
-        Image.fromarray(np.clip(rest, 0, 255).astype(np.uint8)).save(os.path.join(review, f"{cid}-rest.png"))
-        Image.fromarray(np.clip(clean, 0, 255).astype(np.uint8)).save(os.path.join(review, f"{cid}-clean.png"))
+        Image.fromarray(np.clip(c["rest"], 0, 255).astype(np.uint8)).save(os.path.join(review, f"{cid}-rest.png"))
+        Image.fromarray(np.clip(layers["plate"], 0, 255).astype(np.uint8)).save(os.path.join(review, f"{cid}-clean.png"))
         page.save(os.path.join(review, f"{cid}-page.png"))
 
 

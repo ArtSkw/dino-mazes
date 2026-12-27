@@ -789,6 +789,7 @@ export class HillOpening {
     this.borrowed.set(a.id, p);
     p.motor.step = () => {
       p.lid = this.shot.lids[a.id] ?? null;
+      p.motor.mouth = this.hello?.who === a.id ? this.says() : 0;
       return Object.assign(p.motor.pose, this.shot.poses[a.id]);
     };
   }
@@ -853,6 +854,12 @@ export class HillOpening {
     if (out > CLOSE_OUT[1]) this.letGo();
   };
 
+  /** The mouth of the one who says hello: open while the voice is heard, on the picture it is painted for. */
+  private says(): number {
+    const { hello } = this;
+    return hello?.mouth?.(this.scene.time.now - (this.t0 ?? 0) - BEATS[this.mode].hello) ?? 0;
+  }
+
   /** The friend who says hello is heard past the landing: it goes on moving with it, over its own live motion. */
   private goOnGreeting(): void {
     const { hello, scene } = this;
@@ -864,7 +871,9 @@ export class HillOpening {
       const since = scene.time.now - began;
       const pose = own(dt);
       if (since < hello.ms) greet(pose, since, hello);
-      else delete (motor as { step?: unknown }).step;
+      // Its own mouth closes softly behind the voice; a tap that makes it speak opens it wider.
+      motor.mouth = Math.max(motor.mouth, this.says());
+      if (since >= hello.ms) delete (motor as { step?: unknown }).step;
       return pose;
     };
   }

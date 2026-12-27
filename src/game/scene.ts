@@ -24,6 +24,8 @@ import { canopyShower, confettiBurst } from './confetti';
 import { Visitors } from './visitors';
 import { FadeOpening, type OpeningHost, type OpeningStep } from './opening';
 import { HillOpening, preloadHill, type LeafPose } from './openingHill';
+import { Gestures } from './gestures';
+import { leavesBeside, stir } from './greetings';
 import type { WorldLife } from './worldLife';
 import { importKit, type WorldKit } from './worldKit';
 import { WORLDS, type ArtRole, type World } from './worlds';
@@ -155,6 +157,8 @@ export class GameScene extends Phaser.Scene {
   private skipHold: (() => void) | null = null;
   private dropLeavingCast: (() => void) | null = null;
   private castPlants: Phaser.GameObjects.Image[] = [];
+  /** The friends' gestures on the welcome screen. */
+  private gestures: Gestures | null = null;
   private hand!: Phaser.GameObjects.Image;
   /** Frames of the painted hand (up, pressing) and its height in still pixels. */
   private handFrames: { up: string; press: string; height: number } | null = null;
@@ -315,6 +319,7 @@ export class GameScene extends Phaser.Scene {
     this.nextFootsteps = this.time.now + 40000;
     this.unsubscribe = this.ctrl.on((e) => this.onEvent(e));
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.unsubscribe?.());
+    this.gestures = new Gestures(this, this.ctrl, () => this.cast);
     this.ctrl.ready();
   }
 
@@ -1508,6 +1513,8 @@ export class GameScene extends Phaser.Scene {
     for (const id of CAST_ORDER) {
       const a = new CharacterActor(this, id, this.reduced, this.chars);
       a.sprite.setDepth(D.companion);
+      a.onPuff = (share) => !this.reduced && stir(this, this.castPlants, a.sprite, share);
+      a.leaves = () => leavesBeside(a.sprite, this.castPlants);
       this.cast.push(a);
     }
     const plants = ['fern', 'banana-plant', 'monstera', 'fern', 'banana-plant', 'monstera'];
@@ -1639,6 +1646,7 @@ export class GameScene extends Phaser.Scene {
       const actor = new CharacterActor(this, id, this.reduced, this.chars, tier);
       actor.sprite.setDepth(D.companion);
       actor.onAccent = (kind, t) => this.friendSparkle(actor, kind, t);
+      actor.onPuff = (share) => !this.reduced && stir(this, this.companionPlants, actor.sprite, share);
       this.companion = actor;
       if (screen === 'intro') this.introEntrance(actor);
       else if (screen === 'play' || screen === 'reward') {
@@ -3290,7 +3298,7 @@ export class GameScene extends Phaser.Scene {
   /** Now and then on the welcome screen, Giganto stomps somewhere nearby. */
   private distantFootsteps(time: number): void {
     const st = this.ctrl.state;
-    const idle = st.screen === 'welcome' && !st.opening && !st.overlay && !this.reduced;
+    const idle = st.screen === 'welcome' && !st.opening && !st.overlay && !this.reduced && !this.gestures?.busy;
     if (!idle) {
       this.nextFootsteps = Math.max(this.nextFootsteps, time + 20000);
       return;
@@ -3320,6 +3328,7 @@ export class GameScene extends Phaser.Scene {
     this.life?.update(this.time.now);
     this.distantFootsteps(time);
     this.sleepyFriend(time);
+    this.gestures?.update();
     this.companion?.watch(() => watchTrail(this.ctrl.engine, this.ctrl.state.layout, this.ctrl.state.screen));
     this.companion?.update(time);
     for (const a of this.cast) if (a.sprite.visible) a.update(time);

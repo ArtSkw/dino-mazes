@@ -7,11 +7,11 @@ import type { Controller, GameEvent, Reward } from '../app/controller';
 import { ALL_TREASURE_IDS, CHARACTERS, GIGANTO_TREASURE_ORDER, TREASURES, TREASURE_AGAIN, TREASURE_ORDER, treasureHasArt } from '../data/content';
 import type { StringKey } from '../data/i18n';
 import type { CharacterId, Lang, TreasureId } from '../domain/types';
-import { ASSETS, assetUrl, friendFrame } from '../game/assets';
+import { ASSETS, assetUrl, EYES, friendFrame } from '../game/assets';
 import type { UiBridge } from '../game/scene';
 import type { OpeningStep } from '../game/opening';
 import type { LeafPose } from '../game/openingHill';
-import { bannerRect, clusterSpec, collectionFrame, introCardRect, isPhone, orientationOf, toScreen, type Layout, type Rect } from '../platform/layout';
+import { bannerRect, bubbleSpot, clusterSpec, collectionFrame, introCardRect, isPhone, orientationOf, toScreen, type Layout, type Rect } from '../platform/layout';
 import { flash, h, place, show } from './dom';
 import { CollectionLife, TRAILER_ART, type ArtRef, type FriendFrames } from './collectionLife';
 import { ICONS, type IconName } from './icons';
@@ -33,6 +33,7 @@ export class Ui implements UiBridge {
   /** Screen rect of the companion's frame (from the renderer), or null when hidden. */
   private companionRect: Rect | null = null;
   private castBoxes: Rect[] = [];
+  private castEyes: Rect[] = [];
   private castIds: CharacterId[] = [];
   private castBubble!: HTMLElement;
   private castBubbleText!: HTMLElement;
@@ -914,6 +915,7 @@ export class Ui implements UiBridge {
       const c = ASSETS.characters[id].content;
       return { x: rect.x + rect.w * c.x, y: rect.y + 8 + rect.h * c.y, w: rect.w * c.w, h: rect.h * c.h };
     });
+    this.castEyes = rects.map(({ id, rect }) => ({ x: rect.x + rect.w * EYES[id].x, y: rect.y + 8 + rect.h * EYES[id].y, w: rect.w * EYES[id].w, h: rect.h * EYES[id].h }));
     this.placeWelcomeCard();
   }
 
@@ -933,20 +935,15 @@ export class Ui implements UiBridge {
     const w = b.offsetWidth;
     const h = b.offsetHeight;
     const headX = box.x + box.w * 0.5;
-    let left = Math.min(vw - w - 12, Math.max(12, headX - w / 2));
-    let top = box.y - h - 18;
-    // Keep "Graj" visible: first tuck the bubble just under the button (it may
-    // touch the friend's forehead), only then slide it sideways.
-    const play = this.playBtn.getBoundingClientRect();
-    const hits = (): boolean => left < play.right + 6 && left + w > play.left - 6 && top < play.bottom + 4 && top + h > play.top;
-    if (hits()) top = Math.max(top, play.bottom + 8);
-    if (hits() || top + h > box.y + box.h * 0.2) {
-      top = box.y - h - 18;
-      left = headX < play.left + play.width / 2 ? Math.max(12, play.left - 8 - w) : Math.min(vw - w - 12, play.right + 8);
-    }
-    b.style.left = `${Math.round(left)}px`;
-    b.style.top = `${Math.round(Math.max(8, Math.min(top, vh - h - 8)))}px`;
-    b.style.setProperty('--tail-x', `${Math.round(Math.min(w - 22, Math.max(22, headX - left)))}px`);
+    const on = (e: HTMLElement): Rect => {
+      const r = e.getBoundingClientRect();
+      return { x: r.x, y: r.y, w: r.width, h: r.height };
+    };
+    const { x: left, y: top } = bubbleSpot(vw, vh, { w, h }, box, this.castEyes[i] as Rect, [on(this.playBtn)], [on(this.signEl), ...this.castEyes.filter((_, k) => k !== i)]);
+    b.style.left = `${left}px`;
+    b.style.top = `${top}px`;
+    // The tail grows out of the straight edge, never out of a round corner.
+    b.style.setProperty('--tail-x', `${Math.round(Math.min(w - 36, Math.max(36, headX - left)))}px`);
     b.style.setProperty('--accent', CHARACTERS[id].accent);
     flash(b, 'bubble-in', 320);
     window.clearTimeout(this.castBubbleTimer);

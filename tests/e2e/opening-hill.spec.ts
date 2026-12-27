@@ -161,6 +161,56 @@ test.describe('the hill blinks', () => {
     await landed(page);
   });
 
+  /** Every frame from now until well after the landing: whose mouth is how far open, and is a voice heard. */
+  const mouths = (page: Page): Promise<Array<{ open: Record<string, number>; heard: boolean }>> =>
+    page.evaluate(async () => {
+      type Live = { ctrl: { state: { opening: string | null }; audio: { voice: object | null } }; game: { scene: { getScene(k: string): { cast: Array<{ id: string; puppet: { motor: { mouth: number } } }> } } } };
+      const { ctrl, game } = (window as never as { __dino: Live }).__dino;
+      const seen: Array<{ open: Record<string, number>; heard: boolean }> = [];
+      let left = Infinity;
+      while (performance.now() < left) {
+        await new Promise((r) => requestAnimationFrame(r));
+        if (left === Infinity && !ctrl.state.opening) left = performance.now() + 2600;
+        seen.push({ open: Object.fromEntries(game.scene.getScene('game').cast.map((a) => [a.id, a.puppet.motor.mouth])), heard: !!ctrl.audio.voice });
+      }
+      return seen;
+    });
+
+  for (const [mode, roll, says] of [['hill', 0.99, 'word'], ['hill', 0.01, 'laugh'], ['hill-return', 0.99, 'word'], ['hill-return', 0.01, 'laugh']] as const) {
+    test(`${mode}: the one who says hello opens its mouth with the voice (a ${says}), and it is shut again at its end`, async ({ page }) => {
+      const pictures: string[] = [];
+      page.on('request', (r) => {
+        const m = /assets\/characters\/([^?]*)/.exec(r.url());
+        if (m) pictures.push(m[1]!);
+      });
+      await page.addInitScript((r) => void (Math.random = () => r), roll);
+      await page.goto(`?test&opening=${mode}`);
+      await page.waitForFunction('window.__dino?.ctrl.state.awaitingTap === true', null, { timeout: 30_000 });
+      // The mouth came with the pictures the friends stand there with: the first screen waits for nothing more.
+      const sheets = ['bill', 'mazu', 'rocky', 'tiny'].flatMap((id) => ['arm-0.webp', 'arm.json', 'corner-0.webp'].map((f) => `${id}/arm/${f}`));
+      expect([...new Set(pictures)].sort()).toEqual([...sheets, 'giganto/puppet/puppet-0.webp', 'giganto/puppet/puppet.json'].sort());
+      await page.locator('.tap-start').click();
+      const seen = await mouths(page);
+      const who = (await hill(page, (d) => d.store.get().greetedBy))!;
+      const open = seen.map((f) => f.open[who]!);
+      expect(Math.max(...open), who).toBeGreaterThan(0.7);
+      expect(seen.every((f) => Object.entries(f.open).every(([id, v]) => id === who || v === 0)), 'nobody else').toBe(true);
+      const last = seen.map((f) => f.heard).lastIndexOf(true);
+      expect(last, 'the voice was heard').toBeGreaterThan(0);
+      expect(Math.max(...open.slice(0, seen.findIndex((f) => f.heard))), 'shut before it').toBe(0);
+      expect(open.at(-1), 'shut after it').toBe(0);
+      await landed(page);
+    });
+  }
+
+  test('a recording that never comes leaves the mouth shut', async ({ page }) => {
+    await page.route('**/voice/**/greet-*.m4a', (r) => r.abort());
+    await tapIn(page, 'hill-return');
+    const seen = await mouths(page);
+    expect(Math.max(...seen.flatMap((f) => Object.values(f.open)))).toBe(0);
+    await landed(page);
+  });
+
   test('its own music keeps to the picture, makes way when it is cut short, and never follows into a maze', async ({ page }) => {
     await tapIn(page, 'hill');
     await page.waitForFunction("window.__dino.ctrl.audio.music?.hill?.zero != null && window.__dino.game.scene.getScene('game').opening.t > 1200");
