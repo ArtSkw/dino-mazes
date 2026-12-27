@@ -4,7 +4,8 @@
  *
  *   welcome  every friend's corner `idle` (a tap adds that friend's `wave`)
  *   intro    the host's `stage` key poses + corner `idle` (for the reveal)
- *   play     the host's corner `idle`, `wave` and `more`
+ *   play     the host's corner `idle`, `wave` and `more`; who cheers on the
+ *            bending picture needs `more` alone (reactions.ts mazeSheet)
  *
  * A friend with painted stage breakdowns also has `stageExtra`, which the
  * actor fetches once the quest pose is on screen; it is kept and released

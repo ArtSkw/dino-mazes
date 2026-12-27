@@ -7,10 +7,14 @@ edits of the plate): the body behind the arm, the upper arm's end that the forea
 hand, one with a scratching hand, the open mouth, lids that laugh. At rest the pieces lie where they were, and the
 whole is the plate.
 
-  python3 tools/art/arm.py <art/source> [review folder] [rocky|tiny|mazu|bill]
+A friend who also cheers has a second sheet, with the other arm in pieces too (`other`) and a mouth that laughs. It is
+for the one in the maze: all five on the welcome screen with two loose arms each would not fit on the GPU.
+
+  python3 tools/art/arm.py <art/source> [review folder] [rocky|tiny|mazu|bill] [one: the sheet with one arm, for who has both]
 
 Reads character-<id>-v3 and greeting/<id>; writes public/assets/characters/<id>/arm/arm.json (the puppet's
-multiatlas, puppet.py, with `rig.arm` and `rig.mouth`), arm-0.webp and corner-0.webp. Coordinates below: px on the 1254 px source.
+multiatlas, puppet.py, with `rig.arm` and `rig.mouth`) and arm-0.webp, or both.json and both-0.webp; and corner-0.webp.
+Coordinates below: px on the 1254 px source.
 """
 from __future__ import annotations
 
@@ -98,6 +102,42 @@ ARMS = {
         "belly": [(866, 735.5), (882, 738.5), (900, 743), (940, 749), (970, 756), (1000, 763), (1030, 773), (1055, 782), (1080, 790.5), (1100, 796.5), (1120, 802), (1150, 809.5), (1185, 816), (1220, 824), (1252, 828)],
         "back": [(866, 738.5), (882, 741.5), (900, 746), (920, 749.5), (960, 758.5), (1000, 771), (1030, 783.5), (1060, 796), (1090, 806.5), (1120, 816), (1150, 826), (1190, 838), (1200, 842), (1220, 849), (1252, 858)],
         "lit": (60, 20, "grey"),
+        # The other arm, for a cheer: it lies on the body and its shoulder is grown to it (`root`: from here to here along it the skin
+        # comes in), so it turns whole. `back`: the outline it shares with the back, which stays on the body when it goes.
+        # `belly`: how far the painted-in body's belly edge is off the plate's, y -> px.
+        "other": {
+            "upper": {"from": (580, 1003), "to": (489, 1186), "out": (26, 50), "half": (48, 62)},
+            "rest": {"from": (489, 1186), "to": (700, 1112), "out": (52, 26), "half": (62, 84), "wrist": 108, "knuckles": 150},
+            "open": {"from": (627, 1000), "to": (627, 624), "out": (52, 20), "half": (104, 106), "wrist": 214, "knuckles": 300, "short": 0.6, "scale": 0.4, "elbow": (636, 1078)},
+            "back": [(558, 960), (545, 978), (532, 997), (520, 1015), (505, 1039), (492, 1060), (481, 1082), (470, 1108), (462, 1127), (455, 1147), (449, 1166), (446, 1176)],
+            # Further down the elbow hides it.
+            "below": [(1190, 441), (1214, 436), (1236, 428), (1254, 421)],
+            # The skin between the arm and the belly is the painted-in body's too: a freckle is never two halves.
+            "beside": [(584, 1034), (600, 1046), (604, 1060), (608, 1078), (606, 1096), (596, 1108), (560, 1130), (548, 1120)],
+            "arm": [
+                ("free", [(446, 1186)]),
+                ("back", None),
+                ("free", [(576, 956), (574, 985), (576, 1008), (581, 1024)]),
+                ("ink", [(583.5, 1035), (583, 1050), (581, 1065), (576, 1080), (570, 1092), (562, 1105), (555, 1117), (547, 1129)]),
+                ("free", [(560, 1140), (540, 1190), (489, 1210)]),
+            ],
+            "fore": [
+                ("free", [(447, 1177), (466, 1173)]),
+                ("ink", [(491, 1167.5), (510, 1152), (530, 1139.5), (547.5, 1129), (565, 1117.5), (582.5, 1104), (600, 1091), (617.5, 1081), (635, 1072.5), (652.5, 1065), (667.5, 1062), (682.5, 1064.5), (695, 1072.5), (706, 1085), (714, 1100), (716.7, 1115), (714.5, 1130), (707.5, 1142.5), (696, 1151), (685, 1154)]),
+                ("ink", [(679.5, 1160), (675, 1172.5), (666, 1182.5), (655, 1188), (644, 1190), (632.5, 1187), (622.5, 1180), (616, 1170)]),
+                ("ink", [(607.5, 1171), (600, 1172), (592, 1171), (582.5, 1179), (570, 1190), (555, 1202.5), (537.5, 1215), (517.5, 1225), (500, 1231), (487.5, 1232.5), (472.5, 1230), (460, 1224), (450, 1214), (444.5, 1202.5), (443, 1190)]),
+            ],
+            # No line parts the elbow from the forearm here: the plate's skin goes on under it.
+            "elbow": [(438, 1160), (494, 1160), (506, 1176), (512, 1206), (508, 1240), (438, 1240)],
+            "root": (-14, 10),
+            "fit": [((485, 1197), (486, 1188)), ((537, 1085), (525, 1084)), ((522, 1214), (521.5, 1203.5))],
+            "belly": [(1000, 0), (1040, 2), (1254, 2)],
+            # On this sheet either forearm comes out of the upper arm's skin: no line across the elbow.
+            "grows": (-36, 6),
+            "tint": (0, 0, -2),
+            # The laugh: `inner` is the lower lip, down to which it opens; below that the jaw comes down as it is. `speaks`: how much of it is an open mouth in speech.
+            "mouth": {"file": "other-laugh", "bottom": 640, "jaw": [(640, 500), (790, 500), (782, 535), (770, 562), (752, 597), (735, 622), (714, 632), (702, 638), (674, 642), (649, 624), (631, 587), (627, 545)], "inner": [(653, 516), (657, 533), (661, 553), (668, 573), (678, 590), (691, 601), (704, 604.5), (717, 600), (728, 587), (739, 566), (750, 546), (765, 538)], "speaks": 0.32},
+        },
     },
 }
 MOUTHS = {
@@ -111,7 +151,11 @@ MOUTHS = {
 
 
 # Whose skin it is, not the claws' or the belly's.
-SKIN = {"green": lambda c: c[..., 1] > c[..., 0], "orange": lambda c: c[..., 2] < c[..., 0] * 0.5, "grey": lambda c: c[..., 2] > c[..., 0]}
+SKIN = {
+    "green": lambda c: c[..., 1] > c[..., 0], "orange": lambda c: c[..., 2] < c[..., 0] * 0.5,
+    "grey": lambda c: c[..., 2] > c[..., 0],
+    # The same grey without what is nearly violet in the shade: a hue of 180 to 215 degrees, as greeting.spec.ts looks at it.
+    "slate": lambda c: (c[..., 2] >= c[..., 1]) & (c[..., 1] - c[..., 0] >= 0.417 * (c[..., 2] - c[..., 0]))}
 # The belly, against the back beside it.
 CREAM = {"green": lambda c: (c[..., 0] > c[..., 1] * 1.1) & (c[..., 0] > 150), "orange": lambda c: (c[..., 2] > 110) & (c[..., 0] > 150), "grey": lambda c: (c[..., 0] > 140) & (c[..., 0] > c[..., 2] * 1.2)}
 
@@ -305,7 +349,24 @@ def _straightened(body: np.ndarray, spec: dict) -> np.ndarray:
     return np.dstack([out[..., :3] * 255 / np.maximum(out[..., 3:], 1e-3), out[..., 3]])
 
 
-def painted(cid: str, plate: np.ndarray, src_root: str) -> tuple[dict[str, np.ndarray], np.ndarray, dict]:
+def _hand(im: np.ndarray, p: dict, size: tuple[int, int], arm: np.ndarray, lit: tuple, grows: tuple | None) -> np.ndarray:
+    """A painted forearm with its hand, at its size and place, in the colour of the arm she stands with."""
+    k, (ex, ey) = p["scale"], p["elbow"]
+    pil = Image.fromarray(np.clip(im, 0, 255).astype(np.uint8)).convert("RGBa")
+    small = pil.resize((round(size[0] * k), round(size[1] * k)), Image.LANCZOS)
+    page = Image.new("RGBa", size, (0, 0, 0, 0))
+    page.paste(small, (round(p["from"][0] - ex * k), round(p["from"][1] - ey * k)))
+    hand = np.array(page.convert("RGBA")).astype(np.float32)
+    # (What counts as lit changes a little with every shift.)
+    for _ in range(4 if grows else 1):
+        hand[..., :3] = np.clip(hand[..., :3] + _lit(arm, lit) - _lit(hand, lit), 0, 255)
+    if grows:
+        t = np.clip((p["from"][1] - np.arange(size[1]) - grows[0]) / (grows[1] - grows[0]), 0, 1)
+        hand[..., 3] *= (t * t * (3 - 2 * t))[:, None]
+    return hand
+
+
+def painted(cid: str, plate: np.ndarray, src_root: str, grows: tuple | None = None) -> tuple[dict[str, np.ndarray], np.ndarray, dict]:
     """As `pieces`, for a friend whose upper arm is painted on under the forearm, not carried on."""
     spec = ARMS[cid]
     load = lambda n: _floor_alpha(np.array(Image.open(os.path.join(src_root, "greeting", cid, f"{n}.png")).convert("RGBA"))).astype(np.float32)
@@ -357,18 +418,70 @@ def painted(cid: str, plate: np.ndarray, src_root: str) -> tuple[dict[str, np.nd
         rig["under"] = True
     for name in ("open",):
         p = spec[name]
-        im = load(name)
-        k, (ex, ey) = p["scale"], p["elbow"]
-        pil = Image.fromarray(np.clip(im, 0, 255).astype(np.uint8)).convert("RGBa")
-        small = pil.resize((round(W * k), round(H * k)), Image.LANCZOS)
-        page = Image.new("RGBa", (W, H), (0, 0, 0, 0))
-        page.paste(small, (round(p["from"][0] - ex * k), round(p["from"][1] - ey * k)))
-        hand = np.array(page.convert("RGBA")).astype(np.float32)
         # Evenly to the lit skin of the arm she stands with, both its pieces together (greeting.spec.ts measures the same).
-        hand[..., :3] = np.clip(hand[..., :3] + _lit(np.vstack([upper, rest]), spec["lit"]) - _lit(hand, spec["lit"]), 0, 255)
+        hand = _hand(load(name), p, (W, H), np.vstack([upper, rest]), spec["lit"], grows)
         out[f"arm-{name}"] = hand
         rig["hands"][name] = joints(p)
     return out, body, rig
+
+
+def other(plate: np.ndarray, body: np.ndarray, spec: dict, folder: str) -> tuple[dict[str, np.ndarray], np.ndarray, dict]:
+    """The arm that lies on the body, for a cheer: its layers, the body without either arm, its rig. `body`: the plate without the first one."""
+    load = lambda n: _floor_alpha(np.array(Image.open(os.path.join(folder, f"{n}.png")).convert("RGBA"))).astype(np.float32)
+    H, W = plate.shape[:2]
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    back = _snap(_curve(spec["back"][::-1]), plate)
+    fore = _fill(_outline(spec["fore"], plate), (W, H))
+    arm = _fill([q for kind, points in spec["arm"] for q in (back if kind == "back" else _outline([(kind, points)], plate))], (W, H)) * (1 - fore)
+    rest = _with(plate, fore)
+    # The upper arm: what is seen of it is the plate's, its end under the forearm is painted; toward the shoulder its skin fades into the back's.
+    whole = _match(_fitted(load("other-upper"), spec["fit"]), plate, 1 - _soft(arm, -6, 0.1), "grey")
+    t, _, L = _along(spec["upper"], xx, yy)
+    ex, ey = spec["upper"]["to"]
+    joint = _soft(_fill(spec["elbow"], (W, H)), 0, 2) * np.where((yy > ey) & (xx > ex), np.clip(47 - np.hypot(xx - ex, yy - ey), 0, 1), 1)
+    seen = np.maximum(arm * (1 - _soft(fore, 3, 1)), joint * np.minimum(arm + fore, 1))
+    grown = np.clip((t - spec["root"][0]) / (spec["root"][1] - spec["root"][0]), 0, 1)
+    grown = grown * grown * (3 - 2 * grown)
+    end = _with(whole, np.clip((t - 0.5 * L) / 10, 0, 1) * _soft(fore, 6, 1))
+    upper = _with(_mix(end, plate, seen), grown)
+    # The body behind: the belly's edge where the plate has it, and the back's outline the plate's own.
+    both = load("armless-both")
+    pm = np.dstack([both[..., :3] * both[..., 3:] / 255, both[..., 3]])
+    off = np.interp(np.arange(H), *zip(*spec["belly"]))
+    edge = np.interp(np.arange(H), [y for _, y in back[::-1]], [x for x, _ in back[::-1]])
+    for y in range(int(spec["belly"][0][0]), H):
+        line = 628 - (y - 1000) * 0.24
+        src = np.arange(W) + off[y] * np.exp(-(((np.arange(W) - line) / 40) ** 2))
+        j = np.floor(src).astype(int).clip(0, W - 2)
+        pm[y] = pm[y, j] * (1 - (src - j))[:, None] + pm[y, j + 1] * (src - j)[:, None]
+    both = np.dstack([pm[..., :3] * 255 / np.maximum(pm[..., 3:], 1e-3), pm[..., 3]])
+    hidden = np.maximum(arm, fore)
+    behind = _match(both, plate, hidden, "grey")
+    # The belly that shows when the arm is up: evenly to the belly round it.
+    cream = CREAM["grey"]
+    round_it = (_soft(fore, 60, 0.1) > 0.5) & (_soft(fore, 24, 0.1) < 0.5) & (hidden < 0.01) & cream(plate) & (plate[..., 3] > 250)
+    here = round_it & cream(behind)
+    behind[..., :3] = np.clip(behind[..., :3] + cream(behind)[..., None] * np.median((plate - behind)[here][:, :3], axis=0), 0, 255)
+    low = np.interp(np.arange(H), *zip(*spec["below"]))[:, None]
+    deep = np.clip((yy - 1160) / 30, 0, 1)
+    own = np.clip((xx - (edge[:, None] * (1 - deep) + low * deep) - 9 * (1 - deep)) / 4, 0, 1)
+    beside = _fill(spec["beside"], (W, H))
+    gone = np.maximum.reduce([_soft(arm, 8, 3) * np.clip((t - spec["root"][1] - 1) / 9, 0, 1), _soft(np.maximum(fore, np.roll(fore, 18, axis=0)), 10, 4), _soft(beside, 2, 2)]) * own
+    out = _mix(body, behind, gone)
+    # Its soft shadow, as with the first arm.
+    near = np.maximum.reduce([_soft(fore, 34, 4), _soft(arm, 16, 3), _soft(beside, 8, 2)]) * (1 - _soft(np.maximum(arm, fore), -1, 0.7))
+    shade = _shade(body, out, near)
+    rest = _over(rest, _shade(body, _over(upper, _over(shade, out)), _soft(fore, 2, 0.8)))
+    a, _, _ = _along(spec["rest"], xx, yy)
+    grown = np.clip((a + 24) / 34, 0, 1)
+    rest[..., 3] *= grown * grown * (3 - 2 * grown)
+    hand = _hand(load("other-open"), spec["open"], (W, H), np.vstack([upper, rest]), (60, 20, "slate"), spec["grows"])
+    # What the file's own compression adds to this one, measured in it.
+    hand[..., :3] = np.clip(hand[..., :3] + np.array(spec["tint"]), 0, 255)
+    ys, xs = np.nonzero(shade[..., 3] > 2)
+    joints = lambda p: {k: v for k, v in p.items() if k not in ("scale", "elbow")}
+    rig = {"turns": True, "upper": spec["upper"], "hands": {"rest": spec["rest"], "open": joints(spec["open"])}, "shade": [int(v) for v in (xs.min() - 1, ys.min() - 1, xs.max() + 2, min(H, ys.max() + 2))]}
+    return {"other-shade": shade, "other-upper": upper, "other-rest": rest, "other-open": hand}, out, rig
 
 
 def _snap(points: list[tuple[float, float]], plate: np.ndarray) -> list[tuple[float, float]]:
@@ -422,12 +535,12 @@ def _match(under: np.ndarray, plate: np.ndarray, hole: np.ndarray, of: str) -> n
     return out
 
 
-def mouth(cid: str, plate: np.ndarray, src_root: str) -> tuple[np.ndarray, dict]:
+def mouth(cid: str, plate: np.ndarray, src_root: str, own: dict) -> tuple[np.ndarray, dict]:
     """The open mouth, from the upper lip down: it opens by growing from the lip (Puppet)."""
-    spec = MOUTHS[cid]
+    spec = {**MOUTHS[cid], **own}
     H, W = plate.shape[:2]
     yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
-    im = _floor_alpha(np.array(Image.open(os.path.join(src_root, "greeting", cid, "mouth.png")).convert("RGBA"))).astype(np.float32)
+    im = _floor_alpha(np.array(Image.open(os.path.join(src_root, "greeting", cid, f"{spec.get('file', 'mouth')}.png")).convert("RGBA"))).astype(np.float32)
     lip = _curve(spec["lip"])
     xs, ys = [p[0] for p in lip], [p[1] for p in lip]
     line = np.interp(xx, xs, ys)
@@ -436,7 +549,11 @@ def mouth(cid: str, plate: np.ndarray, src_root: str) -> tuple[np.ndarray, dict]
     diff = np.abs(np.dstack([im[..., :3] * im[..., 3:] / 255, im[..., 3]]) - np.dstack([plate[..., :3] * plate[..., 3:] / 255, plate[..., 3]])).max(axis=-1)
     m = (diff > 14) & (yy > line - 6) & (yy < y1) & (xx > xs[0] - 6) & (xx < xs[-1] + 6)
     m = _soft(_soft(m.astype(np.float32), 5, 0.1), -3, 1.5) * _soft(_fill(spec["jaw"], (W, H)), 0, 3)
-    rig = {"x": [xs[0] - 8, xs[-1] + 8], "lip": [round(float(np.interp(x, xs, ys)) - 6, 1) for x in np.linspace(xs[0] - 8, xs[-1] + 8, 11)], "bottom": y1 + 6, **({"ajar": spec["ajar"]} if "ajar" in spec else {})}
+    at = np.linspace(xs[0] - 8, xs[-1] + 8, 21 if "inner" in spec else 11)
+    rig = {"x": [xs[0] - 8, xs[-1] + 8], "lip": [round(float(np.interp(x, xs, ys)) - 6, 1) for x in at], "bottom": y1 + 6, **({"ajar": spec["ajar"]} if "ajar" in spec else {})}
+    if "inner" in spec:
+        inner = _curve(spec["inner"])
+        rig |= {"inner": [round(max(float(np.interp(x, [p[0] for p in inner], [p[1] for p in inner])), float(np.interp(x, xs, ys))) + 3, 1) for x in at], "speaks": spec["speaks"]}
     return _with(im, m), rig
 
 
@@ -464,18 +581,28 @@ def _loose(name: str, arr: np.ndarray, box: tuple[float, float, float, float], c
     return [(name, _premul_resize(whole, size).crop((a, b, c, d)), (a, b, c - a, d - b), size), half]
 
 
-def build(cid: str, src_root: str, public_root: str, review: str | None) -> None:
-    laugh = os.path.join(src_root, "greeting", cid, "happy.png")
-    c = cut(cid, src_root, public_root, {"laugh": laugh} if os.path.exists(laugh) else {})
+def build(cid: str, src_root: str, public_root: str, review: str | None, two: bool) -> None:
+    """`two`: the friend in the maze, who also cheers: both arms, both.json. Else as all five stand on the welcome screen together: arm.json."""
+    lids = [p for p in (os.path.join(src_root, "greeting", cid, f"{n}.png") for n in (["other-happy"] if two else []) + ["happy"]) if os.path.exists(p)]
+    c = cut(cid, src_root, public_root, {"laugh": lids[0]} if lids else {})
     layers, canvas, (ux0, uy0, _, _), frame = c["layers"], c["canvas"], c["crop"], c["frame"]
-    limbs, body, arm = (painted if "fit" in ARMS[cid] else pieces)(cid, layers["plate"], src_root)
-    lips, gape = mouth(cid, body, src_root)
+    spec = ARMS[cid]["other"] if two else {}
+    limbs, body, arm = painted(cid, layers["plate"], src_root, spec.get("grows")) if "fit" in ARMS[cid] else pieces(cid, layers["plate"], src_root)
+    second = None
+    if two:
+        more, body, second = other(layers["plate"], body, spec, os.path.join(src_root, "greeting", cid))
+        limbs |= more
+        arm["high"] = True
+    lips, gape = mouth(cid, body, src_root, spec.get("mouth", {}))
     # The full-size layers are as large as on the plain puppet (puppet.py): four of these sheets, Giganto's and the
     # opening's close-up are on the GPU together.
     plain = json.load(open(os.path.join(public_root, "assets", "characters", cid, "puppet", "puppet.json")))["textures"][0]["frames"]
     full = next(f["sourceSize"]["w"] for f in plain if f["filename"] == "plate") / canvas[0]
     items = _items({**layers, "plate": body}, full, canvas, c["crop"], frame, c["load"])
-    boxes = {"arm-upper": _cell(arm["upper"]), **({"arm-core": _cell(arm["core"])} if "core" in arm else {}), **({"arm-shade": arm["shade"]} if "shade" in arm else {}), **{f"arm-{k}": _cell(v) for k, v in arm["hands"].items()}, "mouth": (gape["x"][0], min(gape["lip"]), gape["x"][1], gape["bottom"])}
+    boxes = {"mouth": (gape["x"][0], min(gape["lip"]), gape["x"][1], gape["bottom"])}
+    for own, r in (("arm", arm), ("other", second)):
+        if r:
+            boxes |= {f"{own}-upper": _cell(r["upper"]), **({f"{own}-core": _cell(r["core"])} if "core" in r else {}), **({f"{own}-shade": r["shade"]} if "shade" in r else {}), **{f"{own}-{k}": _cell(v) for k, v in r["hands"].items()}}
     for name, arr in {**limbs, "mouth": lips}.items():
         items += _loose(name, arr, boxes[name], canvas, (ux0, uy0), full)
     # The painted corner frames others read are never drawn beside the mesh: a page of their own stays off the GPU (puppet.ts).
@@ -483,25 +610,28 @@ def build(cid: str, src_root: str, public_root: str, review: str | None) -> None
     painted_page, painted_frames = _pack([i for i in items if i[0] in CORNER])
     move = lambda p: {k: ([round(v[0] - ux0, 1), round(v[1] - uy0, 1)] if k in ("from", "to") else list(v) if isinstance(v, tuple) else v) for k, v in p.items()}
     sp = RIGS[cid]["spine"]
+    limb = lambda r: {"upper": move(r["upper"]), **({"core": move(r["core"])} if "core" in r else {}), "hands": {k: move(v) for k, v in r["hands"].items()}, **{k: True for k in ("under", "turns", "high") if r.get(k)}, **({"shade": [r["shade"][0] - ux0, r["shade"][1] - uy0, r["shade"][2] - ux0, r["shade"][3] - uy0]} if "shade" in r else {})}
     rig = {
         "canvas": list(canvas),
         "frame": list(frame),
         "spine": {"x": sp["x"] - ux0, "chest": sp["chest"] - uy0, "chin": sp["chin"] - uy0},
         "eyes": c["eyes"],
-        "arm": {"upper": move(arm["upper"]), **({"core": move(arm["core"])} if "core" in arm else {}), "hands": {k: move(v) for k, v in arm["hands"].items()}, **({"under": True} if arm.get("under") else {}), **({"shade": [arm["shade"][0] - ux0, arm["shade"][1] - uy0, arm["shade"][2] - ux0, arm["shade"][3] - uy0]} if "shade" in arm else {})},
-        "mouth": {"x": [v - ux0 for v in gape["x"]], "lip": [round(v - uy0, 1) for v in gape["lip"]], "bottom": gape["bottom"] - uy0, **({"ajar": gape["ajar"]} if "ajar" in gape else {})},
+        "arm": limb(arm),
+        **({"other": limb(second)} if second else {}),
+        "mouth": {"x": [v - ux0 for v in gape["x"]], "lip": [round(v - uy0, 1) for v in gape["lip"]], "bottom": gape["bottom"] - uy0, **({"inner": [round(v - uy0, 1) for v in gape["inner"]]} if "inner" in gape else {}), **{k: gape[k] for k in ("ajar", "speaks") if k in gape}},
         "decodedBytes": page.width * page.height * 4,
     }
     out = os.path.join(public_root, "assets", "characters", cid, "arm")
-    kb = sum(_save_webp(p, os.path.join(out, f"{n}-0.webp"), QUALITY, 90) for n, p in (("arm", page), ("corner", painted_page))) / 1024
+    name = "both" if two else "arm"
+    kb = sum(_save_webp(p, os.path.join(out, f"{n}-0.webp"), QUALITY, 90) for n, p in ((name, page), ("corner", painted_page))) / 1024
     sheet = lambda name, p, frames: {"image": f"{name}-0.webp", "format": "RGBA8888", "size": {"w": p.width, "h": p.height}, "scale": 1, "frames": frames}
-    textures = [{**sheet("arm", page, frames), "rig": rig}, sheet("corner", painted_page, painted_frames)]
-    with open(os.path.join(out, "arm.json"), "w") as fh:
+    textures = [{**sheet(name, page, frames), "rig": rig}, sheet("corner", painted_page, painted_frames)]
+    with open(os.path.join(out, f"{name}.json"), "w") as fh:
         json.dump({"textures": textures, "meta": {"app": "tools/art/arm.py", "version": "1"}}, fh, separators=(",", ":"))
-    print(f"{cid} arm: {page.width}x{page.height}, {rig['decodedBytes'] / 2**20:.2f} MiB decoded, full layers at {full:.2f}, {kb:.0f} KB")
+    print(f"{cid} {name}: {page.width}x{page.height}, {rig['decodedBytes'] / 2**20:.2f} MiB decoded, full layers at {full:.2f}, {kb:.0f} KB")
     under = [limbs["arm-upper"], body, limbs["arm-shade"]] if arm.get("under") else [body, *([limbs["arm-shade"]] if "arm-shade" in limbs else []), limbs["arm-upper"]]
     whole_again = np.zeros_like(body)
-    for layer in [*under, limbs["arm-rest"]]:
+    for layer in [*under, limbs["arm-rest"], *(limbs[f"other-{n}"] for n in ("shade", "upper", "rest") if second)]:
         whole_again = _over(layer, whole_again)
     err = np.abs(whole_again - layers["plate"]).max(axis=-1)
     print(f"{cid} arm at rest vs the plate: max {err.max():.0f}/255, pixels off by > 12: {(err > 12).sum()}, by > 40: {(err > 40).sum()}")
@@ -512,4 +642,5 @@ def build(cid: str, src_root: str, public_root: str, review: str | None) -> None
 
 if __name__ == "__main__":
     root = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
-    build(sys.argv[3] if len(sys.argv) > 3 else "rocky", sys.argv[1] if len(sys.argv) > 1 else os.path.join(root, "art", "source"), os.path.join(root, "public"), sys.argv[2] if len(sys.argv) > 2 else None)
+    who = sys.argv[3] if len(sys.argv) > 3 else "rocky"
+    build(who, sys.argv[1] if len(sys.argv) > 1 else os.path.join(root, "art", "source"), os.path.join(root, "public"), sys.argv[2] if len(sys.argv) > 2 else None, "other" in ARMS[who] and "one" not in sys.argv)

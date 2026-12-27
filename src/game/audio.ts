@@ -111,6 +111,8 @@ export class SoundBoard {
   private ambienceLevel = 0;
   private voice: AudioBufferSourceNode | null = null;
   private voiceToken = 0;
+  /** When its first sample was (or would have been) heard (s, the context's clock). */
+  private voiceFrom = 0;
   private token = 0;
   private loops = new Map<Sfx, { node: AudioBufferSourceNode; gain: GainNode }>();
 
@@ -320,6 +322,7 @@ export class SoundBoard {
     if (c.speech) {
       this.stopVoice();
       this.voice = s.node;
+      this.voiceFrom = t - from;
       const token = this.voiceToken;
       this.duck?.gain.setTargetAtTime(DUCKED, t, 0.08);
       s.node.onended = () => {
@@ -562,8 +565,18 @@ export class SoundBoard {
         this.duck?.gain.setTargetAtTime(1, ctx.currentTime, 0.25);
       };
       s.node.start();
+      this.voiceFrom = ctx.currentTime;
     });
     return clip.s;
+  }
+
+  /** This line, from the moment it is asked for (right after `say`): what is heard of it now and since when (ms); null before, after, and once another line has taken over. */
+  line(): () => { recording: AudioBuffer; since: number } | null {
+    const token = this.voiceToken;
+    return () => {
+      const recording = this.voice?.buffer;
+      return recording && this.ctx && token === this.voiceToken ? { recording, since: (this.ctx.currentTime - this.voiceFrom) * 1000 } : null;
+    };
   }
 
   /** The recording of this cut while it is being heard. */

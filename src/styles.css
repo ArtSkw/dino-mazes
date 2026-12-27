@@ -1763,6 +1763,21 @@ button:focus-visible,
   visibility: visible;
 }
 
+/* The living picture (ui/figureView.ts) stands in for all of them, and breathes by itself. */
+.cfriend canvas {
+  position: absolute;
+  pointer-events: none;
+  visibility: hidden;
+}
+
+.cfriend[data-live] canvas {
+  visibility: visible;
+}
+
+.cfriend[data-live] .cfriend-breath {
+  display: none;
+}
+
 @keyframes f-breath {
   50% { scale: 0.995 1.012; }
 }

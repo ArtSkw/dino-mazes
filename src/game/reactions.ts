@@ -1,0 +1,161 @@
+/**
+ * What a friend does on the bending picture beside a greeting (greetings.ts): she speaks, cheers, is glad for a
+ * while, holds her breath at a gift. The same body she stands with, so nothing changes colour and nothing is
+ * cut (author, 27 December 2026). Charts of `Beat`s, played by the actor like a greeting; talking is a function
+ * of time, for it goes with the voice.
+ */
+import type { CharacterId } from '../domain/types';
+import type { ArmAim } from './arm';
+import { ASSETS } from './assets';
+import { at, step, type Still } from './greetings';
+import { PUPPET_BLINK, type Act, type Beat } from './puppet';
+
+const DEG = Math.PI / 180;
+
+export interface Reactions {
+  /** Both arms go up. `up`: they are up already (another treasure): on from there. */
+  cheer(up: boolean): Beat[];
+  /** Glad for so long (ms), alive all the while; the arms come down in their own time. */
+  joy(ms: number): Beat[];
+  /** She looks up at the gift for so long (ms), then lets go. */
+  awe(ms: number): Beat[];
+  /** How wide a loud word opens the mouth (`Beat.mouth`). */
+  loudest: number;
+  /** The body `s` seconds into what she says; `loud`: how strongly, smoothed (0..1). */
+  speak(s: number, loud: number): Act;
+  /** Beside the treasure board, where nobody cheers and nothing is heard: she looks in, glad; the treasure is home (she still looks at it when this starts); the child touched her. */
+  board: { enter(): Beat[]; home(): Beat[]; answer(): Beat[] };
+  /** Reduced motion: one pose each. */
+  still: { celebration: Still; awe: Still; talk: Still };
+}
+
+/** One blink on the way, `slow` times her usual one. */
+const blink = (slow: number, first: Partial<Beat> = {}): Beat[] => [
+  step(PUPPET_BLINK.half * slow, { ...first, eyes: 'idle-03' }),
+  step(PUPPET_BLINK.closed * slow, { eyes: 'idle-04' }),
+  step(PUPPET_BLINK.opening * slow, { eyes: 'idle-05' }),
+];
+const laughing = { eyes: 'idle-04', laugh: true } as const;
+
+/** What a mouth says when no voice is heard (sound off): syllables, now and then a gap between two words. */
+export function babble(ms: number, rand: () => number = Math.random): (since: number) => number | null {
+  const said: Array<[at: number, ms: number, open: number]> = [];
+  for (let t = 60; t < ms - 160; ) {
+    const long = 130 + rand() * 90;
+    said.push([t, long, 0.5 + rand() * 0.5]);
+    t += long * 0.9 + (rand() < 0.25 ? 170 : 0);
+  }
+  return (since) => (since > ms ? null : said.reduce((open, [from, long, how]) => (since > from && since < from + long ? Math.max(open, how * Math.sin((Math.PI * (since - from)) / long)) : open), 0));
+}
+
+// ---------------------------------------------------------------------------
+// Dudek: shy. One arm goes up, then, as if it were allowed after all, the other. He laughs with his eyes shut.
+
+const BILL_UP: ArmAim = { up: -112 * DEG, upper: 1.04, fore: 80 * DEG, lower: 1.06, hand: 4 * DEG, shape: 'open', behind: false, quick: 1.3 };
+const BILL_OTHER: ArmAim = { up: 128 * DEG, fore: -88 * DEG, lower: 1.06, hand: -4 * DEG, shape: 'open', behind: false, quick: 1.3 };
+/** Both hands on his chest. */
+const BILL_CHEST = [
+  { up: -12 * DEG, upper: 0.9, fore: 10 * DEG, lower: 1.4, quick: 0.8 },
+  { up: 12 * DEG, upper: 0.9, fore: -6 * DEG, lower: 1.15, quick: 0.8 },
+] as const;
+const swung = (aim: ArmAim, deg: number): ArmAim => ({ ...aim, fore: (aim.fore as number) + deg * DEG, hand: (aim.hand as number) + deg * 1.3 * DEG });
+
+const bill: Reactions = {
+  cheer(up) {
+    const rise: Beat[] = [
+      // Is it? It is! He gathers, small.
+      step(150, { act: at(-1, { wide: 1, stretch: -0.09 }), bob: 0.03, arm: { up: 5 * DEG, fore: -7 * DEG }, other: { up: -4 * DEG, fore: 6 * DEG } }),
+      step(80, { act: at(2, { wide: 1, stretch: 0.03 }), arm: { ...BILL_UP, fore: 12 * DEG }, mouth: 0.8 }),
+      step(120, { act: at(3.5, { wide: 1, stretch: 0.06 }), arm: BILL_UP, mouth: 1.5 }),
+      step(40, { eyes: 'idle-03', other: { ...BILL_OTHER, fore: -14 * DEG } }),
+      step(70, { ...laughing }),
+      step(280, { ...laughing, act: at(-2, { stretch: 0.06, tilt: -3 * DEG }), other: BILL_OTHER, mouth: 2, bob: -0.05, accent: 'land' }),
+    ];
+    const again: Beat[] = [
+      step(120, { act: at(0, { stretch: -0.05 }), mouth: 1.2, bob: 0.025, arm: { ...BILL_UP, up: -92 * DEG, fore: 66 * DEG }, other: { ...BILL_OTHER, up: 106 * DEG, fore: -74 * DEG } }),
+      step(280, { ...laughing, act: at(3, { stretch: 0.06 }), arm: BILL_UP, other: BILL_OTHER, mouth: 2, bob: -0.05, accent: 'pump' }),
+    ];
+    return [
+      ...(up ? again : rise),
+      ...[1, -1, 1].map((side, i) => step(250, { ...laughing, act: at(side * 4, { stretch: 0.045, tilt: side * 4 * DEG }), arm: swung(BILL_UP, side * 9), other: swung(BILL_OTHER, side * 7), mouth: i % 2 ? 1.7 : 2, ...(i === 1 ? { accent: 'pump' as const } : {}) })),
+    ];
+  },
+  joy(ms) {
+    const down: Beat[] = [
+      step(180, { ...laughing, act: at(1, { stretch: 0.03 }), arm: BILL_UP, other: BILL_OTHER, mouth: 1.6 }),
+      // First the one that was late.
+      step(PUPPET_BLINK.opening * 2, { eyes: 'idle-05', other: { quick: 0.75 }, mouth: 1.2 }),
+      step(260, { act: at(-2.5, { stretch: 0.02, tilt: -3 * DEG }) }),
+      step(420, { arm: { quick: 0.75 }, mouth: 0.9 }),
+      step(420, { act: at(2, { tilt: 2.5 * DEG }), mouth: 0.6 }),
+    ];
+    const out: Beat[] = [];
+    let left = ms - down.reduce((sum, s) => sum + s.ms, 0);
+    for (let i = 0; left > 900; i++) {
+      const side = i % 2 ? 1 : -1;
+      const sway = { act: at(side * 2.4, { tilt: side * 2.5 * DEG, stretch: i % 3 === 1 ? 0.025 : 0.005 }), mouth: i % 3 === 1 ? 0.75 : 0.5 };
+      const beats = i % 2 ? [step(820, sway)] : [step(500, sway), ...blink(1.6)];
+      out.push(...beats);
+      left -= beats.reduce((sum, s) => sum + s.ms, 0);
+    }
+    return [...down, ...out, step(Math.max(160, left), { act: null, mouth: 0 })];
+  },
+  awe(ms) {
+    // Up at it, his hands together on his chest: they rise with the breath he takes.
+    const up = (stretch: number, bend = 1): Act => at(bend, { eyeX: -0.02, sky: 0.2, wide: 1, stretch, tilt: -3 * DEG });
+    const lifted = (k: number): Pick<Beat, 'arm' | 'other'> => ({ arm: { ...BILL_CHEST[0], up: BILL_CHEST[0].up * k }, other: { ...BILL_CHEST[1], up: BILL_CHEST[1].up * k } });
+    const inn = [...blink(1.3, { act: up(0.02), ...lifted(0.6), mouth: 0.6 }), step(420, { act: up(0.06), ...lifted(1), mouth: 1.4 })];
+    const out: Beat[] = [];
+    let left = ms - inn.reduce((sum, s) => sum + s.ms, 0) - 420;
+    for (let i = 0; left > 700; i++) {
+      const beats = i % 2 ? [...blink(1.2), step(560, { act: up(0.06, 1.6), ...lifted(1), mouth: 1.4 })] : [step(760, { act: up(0.035, 0.4), ...lifted(0.7), mouth: 1.25 })];
+      out.push(...beats);
+      left -= beats.reduce((sum, s) => sum + s.ms, 0);
+    }
+    return [...inn, ...out, step(Math.max(120, left), {}), step(420, { act: null, arm: { quick: 0.8 }, other: { quick: 0.8 }, mouth: 0 })];
+  },
+  loudest: 1.5,
+  // Not much: the head goes from side to side a little, and the neck rises with what is said louder.
+  speak: (s, loud) => at(2.2 * Math.sin((2 * Math.PI * s) / 2.3), { tilt: 3 * DEG * Math.sin((2 * Math.PI * s) / 1.7 + 0.6), stretch: 0.035 * loud - 0.01, wide: 0.3 * loud }),
+  board: {
+    enter: () => [
+      step(420, { act: at(-2, { wide: 0.5, stretch: 0.03 }), mouth: 0.5 }),
+      step(900, { act: at(-3, { tilt: -4 * DEG, stretch: 0.01 }), mouth: 0.8 }),
+      step(500, { act: at(1), mouth: 0.4 }),
+      step(300, { act: null, mouth: 0 }),
+    ],
+    home: () => [
+      step(380, { mouth: 1.1, arm: { up: -6 * DEG, fore: 22 * DEG, hand: 8 * DEG }, other: { up: 6 * DEG, fore: -24 * DEG, hand: -8 * DEG } }),
+      step(60, { eyes: 'idle-03' }),
+      step(620, { ...laughing, act: at(-3, { tilt: -5 * DEG, stretch: 0.02 }), mouth: 1.3 }),
+      step(60, { eyes: 'idle-05', arm: { quick: 0.8 }, other: { quick: 0.8 } }),
+      step(700, { act: at(1.5, { tilt: 2 * DEG }), mouth: 0.6 }),
+      step(300, { act: null, mouth: 0 }),
+    ],
+    // Oh, me? He draws his neck in, shuts his eyes and smiles.
+    answer: () => [
+      step(190, { act: at(0, { wide: 1, stretch: 0.04 }), mouth: 0.3 }),
+      step(60, { eyes: 'idle-03', act: at(-3.5, { tilt: -6 * DEG, stretch: -0.07 }) }),
+      step(560, { ...laughing, mouth: 0.9, arm: { up: -5 * DEG, fore: 15 * DEG, hand: 10 * DEG } }),
+      step(70, { eyes: 'idle-05', act: at(-1.5, { tilt: -2 * DEG, stretch: 0.02 }), arm: null }),
+      step(420, { mouth: 0.5 }),
+      step(260, { act: null, mouth: 0 }),
+    ],
+  },
+  still: {
+    celebration: { arm: BILL_UP, other: BILL_OTHER, mouth: 2, laugh: true },
+    awe: { arm: BILL_CHEST[0], other: BILL_CHEST[1], mouth: 1.35, pose: { eyeX: -0.02, eyeY: -0.2, iris: 0.1, stretch: 0.05 } },
+    talk: { mouth: 1.3 },
+  },
+};
+
+/** The friends who do all this on the bending picture; the others still have their paintings. */
+export const REACTIONS: Partial<Record<CharacterId, Reactions>> = { bill };
+
+/**
+ * The sheet a friend plays from in the maze. Who does all this has one with both arms (tools/art/arm.py), in place
+ * of her painted cheers, smiles, words and awe, which nothing loads or ships any more (vite.config.ts,
+ * UNUSED_AT_RUNTIME); with it she needs none of the others there.
+ */
+for (const id of Object.keys(REACTIONS) as CharacterId[]) ASSETS.characters[id].atlases.more = `assets/characters/${id}/arm/both.json`;
+export const mazeSheet = (id: CharacterId): 'idle' | 'more' => (REACTIONS[id] ? 'more' : 'idle');

@@ -9,9 +9,10 @@ import { ASSETS } from '../../src/game/assets';
 import { CharacterTextures } from '../../src/game/characterTextures';
 import { GESTURES, type Spots } from '../../src/game/gestures';
 import { ARM_TEMPERS, NAPES } from '../../src/game/greetings';
+import { REACTIONS } from '../../src/game/reactions';
 import { bendPoint, BLINK_GAP, lookAt, Motor, MOVES, oneBlink, press, Puppet, PUPPETS, REST, sectionAt, watchTrail, type Beat, type Moves, type Pose, type Rig, type Watch } from '../../src/game/puppet';
 import type { Layout } from '../../src/platform/layout';
-import { UNUSED_AT_RUNTIME } from '../../vite.config';
+import { RETIRED, UNUSED_AT_RUNTIME } from '../../vite.config';
 import { centerlinePath } from './helpers';
 
 const DIR = 'assets/characters';
@@ -261,7 +262,8 @@ function onStage(id: CharacterId, puppet: boolean, sheet = 'puppet/puppet') {
   (PUPPETS as Set<CharacterId>)[puppet ? 'add' : 'delete'](id);
   const sheets = new Map<string, object>(
     (['idle', 'wave', 'more'] as const).map((group) => {
-      const file = group === 'idle' && puppet ? sheet : group;
+      // (Who cheers on the bending picture has a sheet with both arms for the maze: reactions.ts.)
+      const file = group === 'idle' && puppet ? sheet : group === 'more' && REACTIONS[id] ? 'arm/both' : group;
       const { textures } = JSON.parse(readFileSync(`public/${DIR}/${id}/${file}.json`, 'utf8')) as Sheet;
       const names = new Set(textures.flatMap((t) => t.frames.map((f) => f.filename)));
       const box = { x: 0, y: 0, cutX: 0, cutY: 0, cutWidth: 100, cutHeight: 100, realWidth: 1000 };
@@ -288,8 +290,8 @@ function onStage(id: CharacterId, puppet: boolean, sheet = 'puppet/puppet') {
   const actor = new CharacterActor(scene, id, false, new CharacterTextures(scene));
   return {
     actor,
-    /** Which pages of the idle sheet are on the GPU. */
-    pages: (): boolean[] => (sheets.get(`char-${id}-idle`) as { source: Array<{ glTexture: object | null }> }).source.map((p) => p.glTexture !== null),
+    /** Which pages of the sheet she stands on are on the GPU. */
+    pages: (): boolean[] => (sheets.get(`char-${id}-${actor['sheet']}`) as { source: Array<{ glTexture: object | null }> }).source.map((p) => p.glTexture !== null),
     /** A sheet that has not come. */
     lose: (group: string): void => void sheets.delete(`char-${id}-${group}`),
     now: (): number => scene.time.now,
@@ -504,6 +506,9 @@ describe.each(Object.values(GESTURES).flat())('the child touches the screen duri
   });
 });
 
+/** They cheer, speak and marvel on the bending picture; the rest of the friends still change to a painting for it. */
+const FIGURED = Object.keys(REACTIONS) as CharacterId[];
+
 describe.each([...ARMED])('a friend with an arm of her own: %s', (id) => {
   const FRAME = 1000 / 60;
   const stage = (): ReturnType<typeof onStage> => {
@@ -528,7 +533,7 @@ describe.each([...ARMED])('a friend with an arm of her own: %s', (id) => {
     const s = stage();
     expect(s.pages()).toEqual([true, false]);
     s.actor['show']('celebration-31');
-    expect(s.actor['puppet']!.active).toBe(false);
+    expect(s.actor['puppet']!.active).toBe(!!REACTIONS[id]);
     s.actor['show']('idle-00');
     s.lose('more');
     s.actor['show']('celebration-31');
@@ -596,7 +601,7 @@ describe.each([...ARMED])('a friend with an arm of her own: %s', (id) => {
     expect(greet(s)).toBeLessThan(once);
   });
 
-  it('a cheer in the middle waits until the arm hangs again: the painting starts from the plate', () => {
+  it.skipIf(REACTIONS[id])('a cheer in the middle waits until the arm hangs again: the painting starts from the plate', () => {
     for (let k = 5; k < 90; k += 7) {
       const s = stage();
       s.actor.react('encouragement', true);
@@ -625,6 +630,111 @@ describe.each([...ARMED])('a friend with an arm of her own: %s', (id) => {
     for (let i = 0; i < 60; i++) s.frame();
     expect(arm!.resting).toBe(true);
     expect(s.actor.act([])).toBe(false);
+  });
+});
+
+describe.each(FIGURED)('a friend who does everything on one picture: %s', (id) => {
+  const FRAME = 1000 / 60;
+  const stage = (): ReturnType<typeof onStage> => {
+    vi.stubGlobal('window', { innerWidth: 1180, innerHeight: 820 });
+    const s = onStage(id, true, 'arm/arm');
+    for (let i = 0; i < 20; i++) s.frame();
+    return s;
+  };
+  const DEEDS = {
+    greets: (s) => s.actor.react('encouragement', true),
+    cheers: (s) => s.actor.cheer(3000),
+    marvels: (s) => s.actor.awe(2100),
+    speaks: (s) => s.actor.talk(1800),
+  } satisfies Record<string, (s: ReturnType<typeof onStage>) => void>;
+  const body = (s: ReturnType<typeof onStage>): Record<string, number> => {
+    const { arm, other, pose, mouth } = s.actor['puppet']!.motor;
+    return { up: arm!.pose.up, fore: arm!.pose.fore, up2: other!.pose.up, fore2: other!.pose.fore, bend: pose.low + pose.high, head: pose.head, stretch: pose.stretch, eye: pose.eyeY, mouth };
+  };
+  /** The furthest each may go in one frame: about what the greetings need. */
+  const MOST: Record<string, number> = { up: 0.42, fore: 0.36, up2: 0.42, fore2: 0.36, bend: 0.03, head: 0.03, stretch: 0.02, eye: 0.03, mouth: 0.95 };
+  /** One more frame: no painting, no jump. */
+  const on = (s: ReturnType<typeof onStage>, was: Record<string, number>, why: string): Record<string, number> => {
+    s.frame();
+    expect(s.actor['puppet']!.active, why).toBe(true);
+    expect(s.actor.sprite.frame.name, why).toBe('idle-00');
+    const is = body(s);
+    for (const [k, v] of Object.entries(is)) expect(Math.abs(v - was[k]!), `${why}: ${k}`).toBeLessThan(MOST[k]!);
+    return is;
+  };
+  afterEach(() => void vi.unstubAllGlobals());
+
+  it.each(Object.keys(DEEDS) as Array<keyof typeof DEEDS>)('%s, or anything cuts in on any frame: one picture, no jump, and home', (first) => {
+    for (const then of Object.keys(DEEDS) as Array<keyof typeof DEEDS>) {
+      for (let k = 3; k < 200; k += 47) {
+        const s = stage();
+        DEEDS[first](s);
+        let was = body(s);
+        for (let i = 0; i < k; i++) was = on(s, was, `${first} ${i}`);
+        DEEDS[then](s);
+        for (let i = 0; i < 700 && s.actor.busy; i++) was = on(s, was, `${first} ${k}, ${then} ${i}`);
+        expect(s.actor.busy).toBe(false);
+        for (let i = 0; i < 60; i++) was = on(s, was, 'home');
+        const { motor } = s.actor['puppet']!;
+        expect([motor.arm!.resting, motor.other!.resting, motor.mouth], `${first} ${k}, ${then}`).toEqual([true, true, 0]);
+      }
+    }
+  });
+
+  it('cheers with both arms over the head, one later than the other, and again from wherever they are', () => {
+    const s = stage();
+    s.actor.cheer(3000);
+    const upAt = { up: 0, up2: 0 };
+    for (let i = 1; i < 90; i++) {
+      s.frame();
+      const b = body(s);
+      for (const k of ['up', 'up2'] as const) if (!upAt[k] && Math.abs(b[k]!) > 1.4) upAt[k] = i * FRAME;
+    }
+    expect(upAt.up).toBeGreaterThan(150);
+    expect(upAt.up2).toBeGreaterThan(upAt.up + 60);
+    expect(upAt.up2).toBeLessThan(900);
+    // The held joy: the arms come down by themselves, and she is not a still.
+    let frames = 0;
+    while (s.actor['puppet']!.motor.other!.raised && frames++ < 600) s.frame();
+    expect(frames).toBeLessThan(600);
+    s.actor.cheer(3000);
+    for (let i = 0; i < 40; i++) s.frame();
+    expect(Math.min(Math.abs(body(s).up!), Math.abs(body(s).up2!))).toBeGreaterThan(1.4);
+  });
+
+  it('speaks with the voice: open where it is loud, shut where it is silent, and not a frame longer', () => {
+    const s = stage();
+    const from = s.now();
+    const voice = (): number | null => (s.now() - from > 1500 ? null : Math.floor((s.now() - from) / 300) % 2 ? 0 : 0.8);
+    s.actor.talk(1500, voice);
+    const at = (ms: number): number => {
+      while (s.now() - from < ms) s.frame();
+      return body(s).mouth!;
+    };
+    expect(at(280)).toBeGreaterThan(0.6);
+    expect(at(560)).toBeLessThan(0.1);
+    expect(at(860)).toBeGreaterThan(0.6);
+    while (s.actor.busy) s.frame();
+    expect(s.now() - from).toBeLessThan(1700);
+  });
+
+  it('reduced motion: one still pose each, on the same picture, then the plate', () => {
+    for (const [name, deed] of Object.entries(DEEDS)) {
+      const s = stage();
+      s.actor.setReduced(true);
+      s.frame();
+      deed(s);
+      s.frame();
+      const still = body(s);
+      expect(Object.values(still).some((v) => v !== 0), name).toBe(true);
+      for (let i = 0; i < 20; i++) {
+        s.frame();
+        expect(body(s), name).toEqual(still);
+        expect(s.actor['puppet']!.active).toBe(true);
+      }
+      for (let i = 0; i < 300; i++) s.frame();
+      expect(Object.values(body(s)).every((v) => v === 0), name).toBe(true);
+    }
   });
 });
 
@@ -804,7 +914,8 @@ describe('puppet files', () => {
     const still = (n: string): string[] => [`${DIR}/${id}/still/${n}.json`, `${DIR}/${id}/still/${n}-0.webp`];
     expect([atlases.wave, atlases.stage]).toEqual(greets ? [still('mouth')[0], still('stage')[0]] : [`${DIR}/${id}/wave.json`, `${DIR}/${id}/stage.json`]);
     expect(!!atlases.stageExtra).toBe(!greets);
-    for (const f of [...still('mouth'), ...still('stage')]) expect([f, offline(f), size(f) > 0]).toEqual([f, greets, true]);
+    // (Who speaks on the bending picture does not need the painted half-open mouth either.)
+    for (const n of ['mouth', 'stage']) for (const f of still(n)) expect([f, offline(f), size(f) > 0]).toEqual([f, greets && !(n === 'mouth' && REACTIONS[id]), true]);
     for (const n of ['wave', 'stage', 'stage-extra']) for (const f of [`${DIR}/${id}/${n}.json`, `${DIR}/${id}/${n}-0.webp`]) expect([f, offline(f), size(f) > 0]).toEqual([f, !greets, true]);
     if (!greets) return;
     // What stays of them is what is asked for by name, at the size of the sheets it stands for.
@@ -813,6 +924,19 @@ describe('puppet files', () => {
       const was = frames(`${DIR}/${id}/${whole}.json`).find((f) => f.filename === frame)!;
       expect(frames(small)).toMatchObject([{ filename: frame, sourceSize: was.sourceSize, spriteSourceSize: was.spriteSourceSize }]);
     }
+  });
+
+  it.each(FIGURED)('%s: who does everything on the bending picture has a sheet for it, and her paintings are neither loaded nor shipped', (id) => {
+    const both = [`${DIR}/${id}/arm/both.json`, `${DIR}/${id}/arm/both-0.webp`];
+    expect(ASSETS.characters[id].atlases.more).toBe(both[0]);
+    for (const f of both) expect([f, offline(f), size(f) > 0]).toEqual([f, true, true]);
+    for (const f of ['more.json', 'more-0.webp'].map((n) => `${DIR}/${id}/${n}`)) expect([f, offline(f), RETIRED.some((re) => re.test(f)), size(f) > 0]).toEqual([f, false, true, true]);
+    const { size: s, frames, rig } = (JSON.parse(readFileSync(`public/${both[0]}`, 'utf8')) as Sheet).textures[0]!;
+    expect(rig.decodedBytes).toBe(s.w * s.h * 4);
+    expect(rig.decodedBytes).toBeLessThanOrEqual(painted[id]!.decodedBytes.more / 2);
+    expect(Math.max(s.w, s.h)).toBeLessThanOrEqual(2048);
+    const names = new Set(frames.map((f) => f.filename));
+    for (const n of ['plate', 'mouth', 'laugh-l', 'laugh-r', ...(['arm', 'other'] as const).flatMap((a) => [`${a}-upper`, ...Object.keys(rig[a]!.hands).map((h) => `${a}-${h}`)])]) for (const k of ['', '@2']) expect(names, n + k).toContain(n + k);
   });
 
   it.each([...ARMED])('%s: her sheet with the arm takes no more memory than the painted idle frames and the painted wave it replaces', (id) => {

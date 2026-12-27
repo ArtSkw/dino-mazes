@@ -41,6 +41,10 @@ export interface ArmRig {
   hands: Partial<Record<Hand, Piece>> & { rest: Piece };
   /** The upper arm comes out from behind the body. */
   under?: true;
+  /** It lies on the body and its shoulder has no outline: the whole arm turns about the shoulder, instead of growing out of a still one. */
+  turns?: true;
+  /** It goes up over the head, in a cheer. */
+  high?: true;
   /** The box of the soft shadow the resting arm throws on the body. */
   shade?: [number, number, number, number];
 }
@@ -60,6 +64,8 @@ export interface ArmAim extends Partial<ArmPose> {
   shape?: Exclude<Hand, 'rest'>;
   /** The hand goes behind the head. */
   behind?: boolean;
+  /** So many times as fast as her arm usually goes. */
+  quick?: number;
 }
 
 export const ARM_REST: Readonly<ArmPose> = { up: 0, upper: 1, fore: 0, lower: 1, hand: 0, fingers: 0 };
@@ -113,15 +119,20 @@ function lay(p: Piece, n: number, root: Point, dir: (t: number) => number, scale
   return out;
 }
 
-/** The turn at the shoulder starts this far inside it (px). */
+/** The turn at the shoulder starts this far inside it (px), and is over at this share of the arm. */
 const SHOULDER = 45;
+const TURNED = 0.4;
+/** An arm from behind the body that goes up higher than this (rad), over the head, does its turning back there: it comes out already pointing up, not like a pipe. */
+const HIGH = [1.05, 1.8] as const;
 
 /** The upper arm (or its core): grown to the body at the shoulder, turned by `up` from under halfway on. */
 export const layUpper = (rig: ArmRig, piece: Piece, pose: ArmPose, n: number): Rib[] => {
   const { upper } = rig;
   const L = pieceLength(upper);
   const a = angle(upper);
-  const dir = (t: number): number => a + pose.up * smooth((t + SHOULDER) / (L * 0.4 + SHOULDER));
+  const high = rig.under && rig.high ? smooth((Math.abs(pose.up) - HIGH[0]) / (HIGH[1] - HIGH[0])) : 0;
+  const [starts, ends] = [SHOULDER * (1 + 1.4 * high), L * TURNED * (1 - high)];
+  const dir = (t: number): number => a + pose.up * (rig.turns ? 1 : smooth((t + starts) / (ends + starts)));
   const between = (end: number) => (t: number): number => (t > 0 && t < end ? pose.upper : 1);
   // The core starts further down the same line.
   const t0 = Math.hypot(piece.from[0] - upper.from[0], piece.from[1] - upper.from[1]);
@@ -270,12 +281,13 @@ export class ArmMotor {
     }
     const { temper: m, s } = this;
     const to = { ...ARM_REST, ...this.aim };
-    stepSpring(s.up, to.up, dt, ...m.up);
-    stepSpring(s.upper, to.upper, dt, 0.95, m.up[1]);
-    stepSpring(s.fore, to.fore, dt, ...m.fore);
-    stepSpring(s.lower, to.lower, dt, 0.95, m.fore[1]);
-    stepSpring(s.hand, to.hand, dt, ...m.hand);
-    stepSpring(s.fingers, to.fingers, dt, ...m.hand);
+    const quick = this.aim?.quick ?? 1;
+    stepSpring(s.up, to.up, dt, m.up[0], m.up[1] * quick);
+    stepSpring(s.upper, to.upper, dt, 0.95, m.up[1] * quick);
+    stepSpring(s.fore, to.fore, dt, m.fore[0], m.fore[1] * quick);
+    stepSpring(s.lower, to.lower, dt, 0.95, m.fore[1] * quick);
+    stepSpring(s.hand, to.hand, dt, m.hand[0], m.hand[1] * quick);
+    stepSpring(s.fingers, to.fingers, dt, m.hand[0], m.hand[1] * quick);
     // What hangs on a turning part comes after it, and swings on when it stops.
     this.late.fore = lag(this.late.fore, s.fore.x, dt, m.trailS[0]);
     p.up = s.up.x;

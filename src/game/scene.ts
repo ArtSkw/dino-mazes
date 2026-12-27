@@ -11,7 +11,7 @@ import type { Hint } from '../domain/trail';
 import type { CharacterId, Point, TreasureId } from '../domain/types';
 import { castSlots, introCharacterRect, plantClearOfFace, toScreen, type Rect } from '../platform/layout';
 import { CharacterActor } from './actor';
-import { watchTrail } from './puppet';
+import { sheetOf, watchTrail } from './puppet';
 import { BUSH_LEAD, PASSAGE_PACE, passageOf, SINK_SETTLE, temperOf, WAVE_AFTER_ARRIVAL, type Temperament } from './actorTiming';
 import { ASSETS, CAST_SCALE, assetUrl, baseHidden, faceRect, friendFrame, rigFor, grainTexture, handTexture, pawTexture, ringTexture, sparkTexture, starTexture } from './assets';
 import { AmbientWorld } from './ambient';
@@ -26,6 +26,8 @@ import { FadeOpening, type OpeningHost, type OpeningStep } from './opening';
 import { CLOSE, HillOpening, preloadHill, type LeafPose } from './openingHill';
 import { Gestures } from './gestures';
 import { leavesBeside, stir } from './greetings';
+import { mazeSheet } from './reactions';
+import type { FriendFigure } from '../ui/figureView';
 import type { WorldLife } from './worldLife';
 import { importKit, loadImage, type WorldKit } from './worldKit';
 import type { PassageArt, PassageScene } from './giantPassage';
@@ -41,8 +43,8 @@ export interface UiBridge {
   setChestAway(away: boolean): void;
   /** Act 2 of a new treasure: the collection opens out of the stage chest at `from`. */
   rewardJourney(j: { treasureId: TreasureId; from: { x: number; y: number; size: number } }): void;
-  /** The host's painted frames as data URLs, for the friend in the collection. */
-  setFriendFrames(f: { id: CharacterId; idle: string; blink: string; cheer: string; cheer2: string; content: string } | null): void;
+  /** The host for the collection: her living picture, or her painted frames as data URLs. */
+  setFriendFrames(f: { id: CharacterId; idle: string; blink: string; cheer: string; cheer2: string; content: string } | FriendFigure | null): void;
   /** The arriving butterfly has landed beside the friend: reveal the hint button. */
   hintLanded(): void;
   /** Screen rect of the corner companion's frame (null while it is not on the board). */
@@ -398,7 +400,7 @@ export class GameScene extends Phaser.Scene {
         break;
       case 'talk':
         this.boop(this.companion?.sprite);
-        this.companion?.talk(e.ms);
+        this.companion?.talk(e.ms, e.lips);
         break;
       case 'wave': {
         const actor = this.cast.find((a) => a.id === e.characterId) ?? (this.companion?.id === e.characterId ? this.companion : null);
@@ -1678,8 +1680,13 @@ export class GameScene extends Phaser.Scene {
     const leaving = this.castLeaving.flatMap((a) => [[a.id, 'idle'], [a.id, 'wave']] as AtlasRef[]);
     if (!session) return leaving;
     const id = session.characterId;
-    if (screen === 'intro') return [[id, 'stage'], [id, 'idle'], ...leaving];
-    return [[id, 'idle'], [id, 'wave'], [id, 'more'], ...leaving];
+    if (screen === 'intro') return [[id, 'stage'], [id, mazeSheet(id)], ...leaving];
+    return [...this.cornerAtlases(id), ...leaving];
+  }
+
+  /** What the friend in the maze plays from (reactions.ts mazeSheet). */
+  private cornerAtlases(id: CharacterId): AtlasRef[] {
+    return mazeSheet(id) === 'more' ? [[id, 'more']] : [[id, 'idle'], [id, 'wave'], [id, 'more']];
   }
 
   private scheduleRelease(ms: number): void {
@@ -1690,8 +1697,8 @@ export class GameScene extends Phaser.Scene {
   /** Load the host's atlases for the current screen, then put the friend on stage. */
   private loadCompanion(id: CharacterId): void {
     const serial = ++this.companionSerial;
-    const refs = this.wantedAtlases().filter(([cid, g]) => cid === id && (g === 'stage' || g === 'idle'));
-    void (this.filmOver ?? Promise.resolve()).then(() => this.chars.ensure(refs.length ? refs : [[id, 'idle']])).then(() => {
+    const refs = this.wantedAtlases().filter(([cid, g]) => cid === id && (g === 'stage' || g === mazeSheet(id)));
+    void (this.filmOver ?? Promise.resolve()).then(() => this.chars.ensure(refs.length ? refs : [[id, mazeSheet(id)]])).then(() => {
       if (serial !== this.companionSerial || this.companion) return;
       const screen = this.ctrl.state.screen;
       const tier = screen === 'intro' && this.chars.has(id, 'stage') ? 'stage' : 'corner';
@@ -1765,7 +1772,7 @@ export class GameScene extends Phaser.Scene {
   private ensureCompanionCorner(): void {
     const id = this.ctrl.state.session?.characterId;
     if (!id) return;
-    void this.chars.ensure([[id, 'idle'], [id, 'wave'], [id, 'more']]).then(() => {
+    void this.chars.ensure(this.cornerAtlases(id)).then(() => {
       this.scheduleRelease(900);
       this.sendFriendFrames(id);
     });
@@ -1776,7 +1783,7 @@ export class GameScene extends Phaser.Scene {
   private sendFriendFrames(id: CharacterId): void {
     if (this.friendFramesFor === id) return;
     const url = (frame: string): string | null => {
-      const key = atlasKey(id, cornerGroupOf(frame));
+      const key = atlasKey(id, frame === 'idle-00' ? mazeSheet(id) : cornerGroupOf(frame));
       if (!this.textures.exists(key) || !this.textures.get(key).has(frame)) return null;
       // The whole untrimmed frame, so every pose keeps the same canvas and proportions in the HTML.
       const f = this.textures.getFrame(key, frame);
@@ -1790,6 +1797,28 @@ export class GameScene extends Phaser.Scene {
       g.drawImage(src, f.cutX, f.cutY, f.cutWidth, f.cutHeight, f.x, f.y, f.cutWidth, f.cutHeight);
       return canvas.toDataURL('image/webp', 0.9);
     };
+    if (mazeSheet(id) === 'more') {
+      // (Asked once more when she is on the stage.)
+      if (this.companion?.id !== id) return;
+      const { rig } = this.companion;
+      const plate = (): string => url('idle-00') ?? '';
+      this.friendFramesFor = id;
+      // No bending picture here (no WebGL): her plate, still.
+      if (!rig) return this.ui.setFriendFrames({ id, idle: plate(), blink: plate(), cheer: plate(), cheer2: plate(), content: plate() });
+      const sheet = this.textures.get(atlasKey(id, mazeSheet(id)));
+      const { source } = sheet;
+      const page = source[0] as Phaser.Textures.TextureSource;
+      const { part } = sheetOf(sheet);
+      this.ui.setFriendFrames({
+        id,
+        rig,
+        image: page.image as HTMLImageElement,
+        size: [page.width, page.height],
+        parts: new Map(sheet.getFrameNames().flatMap((name) => { const p = part(name); return p ? [[name, p] as const] : []; })),
+        plate,
+      });
+      return;
+    }
     // The collection only shows her resting face, her blink and her content smile (she never
     // cheers there). One encode per idle moment, never in the maze's reveal frame.
     this.friendFramesFor = id;

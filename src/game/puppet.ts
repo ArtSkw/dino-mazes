@@ -146,10 +146,17 @@ export interface Rig {
   eyes: { l: Eye; r?: Eye };
   /** An arm that is a piece of its own (arm.ts); the plate has none there. */
   arm?: ArmRig;
+  /** The other arm, which goes up only with the first: a cheer (reactions.ts). */
+  other?: ArmRig;
   /** A neck soft enough for a bow (`Nape`). */
   nape?: Nape;
-  /** The open mouth: the upper lip (y at even steps from `x[0]` to `x[1]`), and how far down the jaw reaches. */
-  mouth?: { x: [number, number]; lip: number[]; bottom: number; /** The least it opens (share of its height): the jaw is then where the closed one ends. */ ajar?: number };
+  /**
+   * The open mouth: the upper lip (y at even steps from `x[0]` to `x[1]`), and how far down the jaw reaches.
+   * `ajar`: the least it opens (share of its height); the jaw is then where the closed one ends.
+   * `inner`: the lower lip. With it only what is inside the mouth grows and the jaw comes down as it is, so it opens
+   * from nothing; such a mouth can laugh, and `speaks` is the share of that which is a mouth open in speech.
+   */
+  mouth?: { x: [number, number]; lip: number[]; bottom: number; ajar?: number; inner?: number[]; speaks?: number };
 }
 
 /**
@@ -287,6 +294,8 @@ export interface Act extends Look {
   stretch?: number;
   /** Eyes wide open, 0..1. */
   wide?: number;
+  /** The irises go this far up, higher than after any line (share of the eye's width): up at a gift. */
+  sky?: number;
   /** The head tips to a side by itself (rad), whatever the neck does. */
   tilt?: number;
   /** The head goes down about the nape (rad). */
@@ -299,11 +308,12 @@ export interface Act extends Look {
 export interface Beat extends Step {
   /** Absent: as before; null: let go. */
   act?: Act | null;
-  /** The whole body dips once within this step (fraction of its height). */
+  /** The whole body dips once within this step (fraction of its height); below zero: it hops. */
   bob?: number;
-  /** The arm, for a friend who has one of her own: the same rule. */
+  /** The arm, for a friend who has one of her own, and the other one: the same rule. */
   arm?: ArmAim | null;
-  /** The mouth from here on: 0 closed, 1 wide open. */
+  other?: ArmAim | null;
+  /** The mouth from here on: 0 closed, 1 open as in speech, up to 2 laughing (for who has such a mouth). */
   mouth?: number;
   /** He breathes out through the nose: what grows in front of him stirs this much (1: his greeting). */
   puff?: number;
@@ -375,8 +385,9 @@ export class Motor {
   asleep = false;
   /** A gesture is being played. The child's line and sleep come first. */
   act: Act | null = null;
-  /** The arm, when it is a piece of its own. */
+  /** The arms, where they are pieces of their own. */
   readonly arm: ArmMotor | null;
+  readonly other: ArmMotor | null;
   /** The mouth: how far it is to open, and how far it is. */
   gape = 0;
   mouth = 0;
@@ -393,7 +404,7 @@ export class Motor {
   private bow: Spring = { x: 0, v: 0 };
   /** His own breath: how full, and how much of it there is instead of the quiet one. */
   private air = { x: 0, on: 0 };
-  private eye = { x1: 0, x2: 0, y1: 0, y2: 0 };
+  private eye = { x1: 0, x2: 0, y1: 0, y2: 0, up1: 0, up2: 0 };
   /** Where the body looks: with `dart`, not always where the line is by now. */
   private held: Look | null = null;
   private heldFor = 0;
@@ -407,12 +418,13 @@ export class Motor {
   private rest: Homing<Pose> | null = null;
   /** It waits there for a painting. */
   private lingers = true;
-  /** Reduced motion: bowed, and still. */
-  private stillBow = 0;
+  /** Reduced motion: one pose, and still. */
+  private still: Partial<Pose> = {};
 
-  constructor(id: CharacterId, phase = 0, arm?: ArmTemper) {
+  constructor(id: CharacterId, phase = 0, arm?: ArmTemper, other?: ArmTemper) {
     this.moves = MOVES[id] as Moves;
     this.arm = arm ? new ArmMotor(arm) : null;
+    this.other = other ? new ArmMotor(other) : null;
     const [zeta, hz] = this.moves.spring;
     this.spring = (s, to, dt) => stepSpring(s, to, dt, zeta, hz);
     this.full = Math.min(0.98, 0.995 / (1 + Math.exp((-Math.PI * zeta) / Math.sqrt(1 - zeta * zeta))));
@@ -437,7 +449,7 @@ export class Motor {
 
   /** How long the way back to the plate takes from here (ms). */
   restMs(): number {
-    const arm = this.arm?.resting === false || this.mouth > 0 ? ARM_REST_MS : 0;
+    const arm = this.arm?.resting === false || this.other?.resting === false || this.mouth > 0 ? ARM_REST_MS : 0;
     if (this.rest) return Math.max(arm, (this.rest.T - this.rest.t) * 1000);
     const p = this.pose;
     const { limit, restMs } = this.moves;
@@ -448,6 +460,7 @@ export class Motor {
   /** Ease back to the plate within `ms` and wait there for the painting. */
   toRest(ms: number): void {
     this.arm?.toRest(ms);
+    this.other?.toRest(ms);
     this.gape = 0;
     if (this.rest) return;
     const speed = { ...REST } as Pose;
@@ -460,12 +473,14 @@ export class Motor {
     this.lingers = false;
   }
 
-  /** At once, without moving: this arm, mouth and bow on the plate; whatever she was doing is over. */
-  hold(arm: ArmAim | null, mouth: number, bow = 0): void {
+  /** At once, without moving: these arms, mouth and bow on the plate; whatever she was doing is over. */
+  hold(arm: ArmAim | null, mouth: number, bow = 0, other: ArmAim | null = null, pose: Partial<Pose> = {}): void {
     this.act = null;
     this.arm?.snap(arm);
+    this.other?.snap(other);
     this.gape = this.mouth = mouth;
-    this.pose.bow = this.stillBow = bow;
+    this.still = { ...pose, bow };
+    Object.assign(this.pose, this.still);
   }
 
   /** From the plate, back to life: every movement starts from zero. */
@@ -477,8 +492,8 @@ export class Motor {
     this.cocked = false;
     for (const s of [this.bend, this.stretch, this.tilt, this.iris, this.bow]) s.x = s.v = 0;
     this.air = { x: 0, on: 0 };
-    this.eye = { x1: 0, x2: 0, y1: 0, y2: 0 };
-    Object.assign(this.pose, REST, { bow: this.stillBow });
+    this.eye = { x1: 0, x2: 0, y1: 0, y2: 0, up1: 0, up2: 0 };
+    Object.assign(this.pose, REST, this.still);
     Object.assign(this.before, REST);
   }
 
@@ -489,6 +504,7 @@ export class Motor {
     Object.assign(this.before, p);
     this.lastDt = dt;
     this.arm?.step(dt);
+    this.other?.step(dt);
     this.mouth = lag(this.mouth, this.gape, dt, 0.035);
     if (this.gape === 0 && this.mouth < 0.02) this.mouth = 0;
     const r = this.rest;
@@ -552,6 +568,8 @@ export class Motor {
     e.y1 = lag(e.y1, look?.eyeY ?? 0, dt, m.eyeS);
     e.x2 = lag(e.x2, e.x1, dt, m.eyeS);
     e.y2 = lag(e.y2, e.y1, dt, m.eyeS);
+    e.up1 = lag(e.up1, act?.sky ?? 0, dt, m.eyeS);
+    e.up2 = lag(e.up2, e.up1, dt, m.eyeS);
 
     const half = limit.bend / 2;
     p.low = knee((this.bend.x + sway * wave(this.t)) / 2, half, this.full);
@@ -561,7 +579,7 @@ export class Motor {
     p.breath = limit.breath * (life * (0.5 - 0.5 * Math.cos((2 * Math.PI * this.t) / m.breathS)) * (1 - this.air.on) + BOW.air * this.air.x * this.air.on);
     p.bow = Math.abs(this.bow.x) < 1e-5 ? 0 : this.bow.x;
     p.eyeX = clamp(e.x2, -limit.eye, limit.eye);
-    p.eyeY = clamp(e.y2, -limit.eye, limit.eye);
+    p.eyeY = clamp(e.y2, -limit.eye, limit.eye) - e.up2;
     p.iris = knee(Math.max(0, this.iris.x), limit.iris, this.full);
     return p;
   }
@@ -634,6 +652,12 @@ interface Quad {
   box: [number, number, number, number];
 }
 
+interface Layer {
+  box: [number, number, number, number];
+  uv: (x: number, y: number) => [number, number];
+}
+
+const span = (a: number, b: number, n: number): number[] => Array.from({ length: n }, (_, i) => a + ((b - a) * i) / n);
 const mouthX = (m: NonNullable<Rig['mouth']>, c: number): number => m.x[0] + ((m.x[1] - m.x[0]) * c) / (m.lip.length - 1);
 
 /** A piece of the arm on the mesh: its cross-sections, or nothing. */
@@ -658,14 +682,53 @@ const SHADE_ROWS = 6;
 /** The open mouth starts at this share of its height, about where the closed jaw ends (a beak has its own). */
 const GAPE_MIN = 0.55;
 const GAPE_ROWS = 4;
+/** This much along either lip keeps its size while the mouth between them opens: a line squeezed flat breaks into steps. */
+const LIP = 9;
+/** Every row of the mouth (y) in one column: `open` 0..2 (`Beat.mouth`), or absent: where it is in its picture. */
+export function mouthRows(m: NonNullable<Rig['mouth']>, c: number, open?: number): number[] {
+  const lip = m.lip[c] as number;
+  const inner = m.inner?.[c];
+  const rows = Array.from({ length: GAPE_ROWS + 1 }, (_, r) => r);
+  if (inner === undefined) {
+    const least = m.ajar ?? GAPE_MIN;
+    const k = open === undefined ? 1 : open && least + (1 - least) * Math.min(1, open);
+    return rows.map((r) => lip + (k * (m.bottom - lip) * r) / GAPE_ROWS);
+  }
+  const speaks = m.speaks ?? 1;
+  const k = open === undefined ? 1 : open < 1 ? open * speaks : speaks + (1 - speaks) * Math.min(1, open - 1);
+  // The upper lip, the lower one, the jaw's edge; closed, all of it is folded away and the plate's own mouth shows.
+  const low = lip + k * (inner - lip);
+  const edge = Math.min(LIP, (low - lip) / 2);
+  return open === 0 ? rows.map(() => lip) : [lip, lip + edge, low - edge, low, low + m.bottom - inner];
+}
 
-export class Puppet {
+/** A named part of a sheet: where it lies there, and on the picture it was cut from (a Phaser frame is one). */
+export type Part = Pick<Phaser.Textures.Frame, 'x' | 'y' | 'cutX' | 'cutY' | 'cutWidth' | 'cutHeight' | 'realWidth'>;
+export interface Sheet {
+  width: number;
+  height: number;
+  part(name: string): Part | null;
+}
+
+/** From the picture's px to where it is drawn: `x * kx - ox`. */
+export interface Place {
+  kx: number;
+  ky: number;
+  ox: number;
+  oy: number;
+}
+
+/**
+ * The bending picture itself: triangles on one sheet, laid where the pose puts them. Who draws them is not
+ * its business: the game's mesh (`Puppet`), or the small picture beside the treasure board (figureView.ts).
+ */
+export class Figure {
   readonly motor: Motor;
-  private readonly scene: Phaser.Scene;
-  private readonly sprite: Phaser.GameObjects.Sprite;
-  private readonly key: string;
-  private readonly mesh: Phaser.GameObjects.Mesh2D;
-  private readonly rig: Rig;
+  readonly rig: Rig;
+  private readonly sheet: Sheet;
+  /** x, y, u, v of every point, and the triangles, in pairs that share an edge (as Mesh2D wants them). */
+  vertices: number[] = [];
+  indices: number[] = [];
   private half: boolean | null = null;
   private rows: number[] = [];
   private cols: number[] = [];
@@ -678,6 +741,224 @@ export class Puppet {
   /** While they are closed they laugh, if she has the lids for it. */
   laughs = false;
   private canLaugh = false;
+
+  constructor(rig: Rig, motor: Motor, sheet: Sheet) {
+    this.rig = rig;
+    this.motor = motor;
+    this.sheet = sheet;
+  }
+
+  /** Lay out the vertices, texture coordinates and triangles for the full or the half-size layers. */
+  private build(half: boolean): void {
+    this.half = half;
+    const { sheet } = this;
+    const own = half ? '@2' : '';
+    const [cw] = this.rig.canvas;
+    const { chest, chin } = this.rig.spine;
+    const layer = (name: string, suffix = own): Layer => {
+      const f = sheet.part(name + suffix) as Part;
+      const k = f.realWidth / cw;
+      return {
+        box: [f.x / k, f.y / k, (f.x + f.cutWidth) / k, (f.y + f.cutHeight) / k],
+        uv: (x, y) => [(f.cutX + x * k - f.x) / sheet.width, 1 - (f.cutY + y * k - f.y) / sheet.height],
+      };
+    };
+    const vertices: number[] = [];
+    /** Behind the body, and the body with all that lies on it. */
+    const back: number[] = [];
+    const front: number[] = [];
+    const cell = (a: number, b: number, c: number, d: number, on = front): void => void on.push(a, b, c, 0, b, c, d, 0);
+
+    const plate = layer('plate');
+    const [x0, y0, x1, y1] = plate.box;
+    const { nape } = this.rig;
+    this.cols = [...span(x0, x1, nape ? BOW_COLS : COLS), x1];
+    this.rows = [...span(y0, chin, nape ? BOW_ROWS : HEAD_ROWS), ...span(chin, chest, NECK_ROWS), ...span(chest, y1, CHEST_ROWS), y1];
+    for (const y of this.rows) for (const x of this.cols) vertices.push(0, 0, ...plate.uv(x, y));
+    const n = this.cols.length;
+    for (let r = 0; r + 1 < this.rows.length; r++) for (let c = 0; c + 1 < n; c++) cell(r * n + c, r * n + c + 1, (r + 1) * n + c, (r + 1) * n + c + 1);
+
+    this.quads = [];
+    const eyes = Object.entries(this.rig.eyes) as Array<[string, Eye]>;
+    const quad = (name: string, eye: Eye, lid: Quad['lid'], iris: boolean): void => {
+      const l = layer(name);
+      const [a, b, c, d] = l.box;
+      const i = vertices.length / 4;
+      vertices.push(0, 0, ...l.uv(a, b), 0, 0, ...l.uv(c, b), 0, 0, ...l.uv(a, d), 0, 0, ...l.uv(c, d));
+      cell(i, i + 1, i + 2, i + 3);
+      this.quads.push({ eye, lid, iris, box: l.box });
+    };
+    for (const [side, eye] of eyes) quad(`iris-${side}`, eye, null, true);
+    for (const [side, eye] of eyes) quad(`rim-${side}`, eye, null, false);
+    for (const lid of LIDS) for (const [side, eye] of eyes) quad(`${lid}-${side}`, eye, lid, false);
+    this.canLaugh = !!sheet.part('laugh-l');
+    if (this.canLaugh) for (const [side, eye] of eyes) quad(`laugh-${side}`, eye, 'laugh', false);
+
+    this.mouthAt = -1;
+    const { mouth } = this.rig;
+    if (mouth) {
+      const l = layer('mouth');
+      this.mouthAt = vertices.length;
+      const first = vertices.length / 4;
+      const w = mouth.lip.length;
+      const at = mouth.lip.map((_, c) => mouthRows(mouth, c));
+      for (let r = 0; r <= GAPE_ROWS; r++) at.forEach((rows, c) => vertices.push(0, 0, ...l.uv(mouthX(mouth, c), rows[r] as number)));
+      for (let r = 0; r < GAPE_ROWS; r++) for (let c = 0; c + 1 < w; c++) cell(first + r * w + c, first + r * w + c + 1, first + (r + 1) * w + c, first + (r + 1) * w + c + 1);
+    }
+
+    this.strips = [];
+    const { motor } = this;
+    if (this.rig.arm && motor.arm) this.buildArm('arm', this.rig.arm, motor.arm, layer, vertices, (behind) => (a, b, c, d) => cell(a, b, c, d, behind ? back : front));
+    if (this.rig.other && motor.other) this.buildArm('other', this.rig.other, motor.other, layer, vertices, (behind) => (a, b, c, d) => cell(a, b, c, d, behind ? back : front));
+
+    this.vertices = vertices;
+    this.indices = [...back, ...front];
+  }
+
+  /** An arm: a hand that goes behind the head and an arm that comes from behind the body go behind it, the rest over everything. */
+  private buildArm(own: 'arm' | 'other', rig: ArmRig, arm: ArmMotor, layer: (name: string, suffix?: string) => Layer, vertices: number[], cells: (behind: boolean) => (a: number, b: number, c: number, d: number) => void): void {
+    const half = this.half as boolean;
+    const strip = (name: string, piece: Piece, n: number, lo: number, hi: number, behind: boolean, ribs: () => Rib[] | null): void => {
+      const first = vertices.length / 4;
+      const w = ARM_COLS + 1;
+      const cell = cells(behind);
+      const sides = span(-piece.half[0], piece.half[1], ARM_COLS).concat(piece.half[1]);
+      const flat = Array.from({ length: hi - lo + 1 }, (_, i) => sides.map((side) => inPicture(piece, (lo + i) / n, side))).flat();
+      const uv = (suffix: string): number[] => flat.flatMap(((l) => (q: Point) => l.uv(q.x, q.y))(layer(`${own}-${name}`, suffix)));
+      const small = uv('@2');
+      const uvs: [number[], number[]] = [half ? small : uv(''), small];
+      this.strips.push({
+        at: vertices.length,
+        n: flat.length,
+        points: () => ribs()?.slice(lo, hi + 1).flatMap((r) => sides.map((side) => across(r, side))) ?? null,
+        uv: uvs,
+        half,
+        span: ((pieceLength(piece) + piece.out[0] + piece.out[1]) * (hi - lo)) / n,
+      });
+      for (let i = 0; i < flat.length; i++) vertices.push(0, 0, uvs[0][i * 2] as number, uvs[0][i * 2 + 1] as number);
+      for (let i = 0; i < hi - lo; i++) for (let c = 0; c < ARM_COLS; c++) cell(first + i * w + c, first + i * w + c + 1, first + (i + 1) * w + c, first + (i + 1) * w + c + 1);
+    };
+    const hands = Object.entries(rig.hands) as Array<[Hand, Piece]>;
+    const split = (p: Piece): number => Math.round(((p.behind ?? 0) + p.out[0]) / ((pieceLength(p) + p.out[0] + p.out[1]) / HAND_RIBS));
+    const on = (name: Hand, behind: boolean) => (): Rib[] | null => (handOn(arm.pose, arm.shape) === name && (arm.behind && name !== 'rest') === behind ? layHand(rig, name, arm.pose, HAND_RIBS) : null);
+    const always = (name: Hand) => (): Rib[] | null => (handOn(arm.pose, arm.shape) === name ? layHand(rig, name, arm.pose, HAND_RIBS) : null);
+    for (const [name, p] of hands) if (p.behind) strip(name, p, HAND_RIBS, split(p), HAND_RIBS, true, on(name, true));
+    const upper = (): void => strip('upper', rig.upper, UPPER_RIBS, 0, UPPER_RIBS, !!rig.under, () => layUpper(rig, rig.upper, arm.pose, UPPER_RIBS));
+    if (rig.under) upper();
+    if (rig.shade) {
+      const [a, b, c, d] = rig.shade;
+      const l = layer(`${own}-shade`);
+      const first = vertices.length / 4;
+      const { from, to } = rig.hands.rest;
+      const mid = { x: (from[0] + to[0]) / 2, y: (from[1] + to[1]) / 2 };
+      const at = Array.from({ length: SHADE_ROWS + 1 }, (_, i) => b + ((d - b) * i) / SHADE_ROWS).flatMap((y) => [{ x: a, y }, { x: c, y }]);
+      this.strips.push({
+        at: vertices.length,
+        n: at.length,
+        points: () => {
+          const k = shadeOf(arm.pose);
+          return k > 0 ? at.map((q) => ({ x: mid.x + (q.x - mid.x) * k, y: mid.y + (q.y - mid.y) * k })) : null;
+        },
+      });
+      for (const q of at) vertices.push(0, 0, ...l.uv(q.x, q.y));
+      for (let i = 0; i < SHADE_ROWS; i++) cells(false)(first + i * 2, first + i * 2 + 1, first + i * 2 + 2, first + i * 2 + 3);
+    }
+    if (!rig.under) upper();
+    for (const [name, p] of hands) {
+      if (p.behind) strip(name, p, HAND_RIBS, split(p), HAND_RIBS, false, on(name, false));
+      strip(name, p, HAND_RIBS, 0, p.behind ? split(p) : HAND_RIBS, false, always(name));
+    }
+    // At rest the elbow is the painted one.
+    const { core } = rig;
+    if (core) strip('core', core, CORE_RIBS, 0, CORE_RIBS, false, () => (arm.raised ? layUpper(rig, core, arm.pose, CORE_RIBS) : null));
+  }
+
+  /** Every point where the pose puts it. `rest`: how tall she stands on the screen (device px). True: the triangles are new. */
+  lay({ kx, ky, ox, oy }: Place, rest: number): boolean {
+    const p = this.motor.pose;
+    const [, ch] = this.rig.canvas;
+    const half = rest < ch * HALF_BELOW;
+    const fresh = half !== this.half;
+    if (fresh) this.build(half);
+    const v = this.vertices;
+    const spine = this.rig.spine.x;
+    let i = 0;
+    for (const y of this.rows) {
+      const c = sectionAt(this.rig, p, y);
+      for (const x of this.cols) {
+        if (p.bow) {
+          const at = bendPoint(this.rig, p, x, y);
+          v[i] = at.x * kx - ox;
+          v[i + 1] = at.y * ky - oy;
+          i += 4;
+          continue;
+        }
+        const d = (x - spine) * c.width;
+        v[i] = (c.x + d * c.cos) * kx - ox;
+        v[i + 1] = (c.y + d * c.sin) * ky - oy;
+        i += 4;
+      }
+    }
+    const put = (x: number, y: number): void => {
+      const at = bendPoint(this.rig, p, x, y);
+      v[i] = at.x * kx - ox;
+      v[i + 1] = at.y * ky - oy;
+      i += 4;
+    };
+    const lid = this.lid === 'idle-04' && this.laughs && this.canLaugh ? 'laugh' : this.lid;
+    for (const q of this.quads) {
+      const [a, b, c, d] = q.box;
+      const folded = q.lid !== null && q.lid !== lid;
+      const e = q.eye;
+      for (const [x, y] of [[a, b], [c, b], [a, d], [c, d]] as const) {
+        if (!q.iris) {
+          put(folded ? a : x, folded ? b : y);
+          continue;
+        }
+        // Both eyes turn by the same distance, or he would squint; at the edge of the ball an iris narrows.
+        const dx = p.eyeX * this.rig.eyes.l.width;
+        const wide = e.edge ? Math.min(1 + p.iris, (e.edge[1] - dx) / e.edge[0]) : 1 + p.iris;
+        put(e.iris[0] + (x - e.iris[0]) * wide + dx, e.iris[1] + (y - e.iris[1]) * (1 + p.iris) + p.eyeY * this.rig.eyes.l.width);
+      }
+    }
+    if (this.rig.mouth && this.mouthAt >= 0) {
+      const { mouth } = this.rig;
+      i = this.mouthAt;
+      const at = mouth.lip.map((_, c) => mouthRows(mouth, c, this.motor.mouth));
+      for (let r = 0; r <= GAPE_ROWS; r++) at.forEach((rows, c) => put(mouthX(mouth, c), rows[r] as number));
+    }
+    for (const strip of this.strips) {
+      const { at, n, uv } = strip;
+      i = at;
+      const line = strip.points();
+      if (!line) {
+        // Folded away into one point.
+        for (; i < at + n * 4; i += 4) v[i] = v[i + 1] = 0;
+        continue;
+      }
+      for (const q of line) put(q.x, q.y);
+      if (!uv) continue;
+      // Turned toward the child a hand is a short one, and its full-size picture would lose lines between the pixels.
+      const mid = line.filter((_, k) => k % (ARM_COLS + 1) === ARM_COLS / 2);
+      const long = mid.reduce((sum, q, k) => (k ? sum + Math.hypot(q.x - (mid[k - 1] as Point).x, q.y - (mid[k - 1] as Point).y) : 0), 0);
+      const small = half || (rest / ch) * (long / (strip.span as number)) < HALF_BELOW;
+      if (small === strip.half) continue;
+      strip.half = small;
+      const from = uv[Number(small)] as number[];
+      for (let k = 0; k < n; k++) {
+        v[at + k * 4 + 2] = from[k * 2] as number;
+        v[at + k * 4 + 3] = from[k * 2 + 1] as number;
+      }
+    }
+    return fresh;
+  }
+}
+
+/** The figure in the game: one Mesh2D, laid where the actor's sprite is. */
+export class Puppet extends Figure {
+  private readonly scene: Phaser.Scene;
+  private readonly sprite: Phaser.GameObjects.Sprite;
+  private readonly mesh: Phaser.GameObjects.Mesh2D;
   private shown = false;
   private still = false;
   private watched: Watch | null = null;
@@ -686,19 +967,17 @@ export class Puppet {
   private dippedAt = -Infinity;
 
   constructor(scene: Phaser.Scene, id: CharacterId, sprite: Phaser.GameObjects.Sprite, key: string, arm?: ArmTemper, nape?: Nape) {
+    const texture = scene.textures.get(key);
+    const { rig } = texture.customData as { rig: Rig };
+    super(nape ? { ...rig, nape } : rig, new Motor(id, Math.random() * 60, rig.arm && arm, rig.other && arm), sheetOf(texture));
     this.scene = scene;
     this.sprite = sprite;
-    this.key = key;
-    const sheet = scene.textures.get(key);
     // Painted frames on a page of their own are for the collection's picture book: with the mesh on
     // screen nothing draws them, so they stay off the GPU.
-    for (const page of sheet.source.slice(1)) {
+    for (const page of texture.source.slice(1)) {
       if (page.glTexture) (scene.renderer as Phaser.Renderer.WebGL.WebGLRenderer).deleteTexture(page.glTexture);
       page.glTexture = null;
     }
-    const { rig } = sheet.customData as { rig: Rig };
-    this.rig = nape ? { ...rig, nape } : rig;
-    this.motor = new Motor(id, Math.random() * 60, this.rig.arm ? arm : undefined);
     this.mesh = scene.add.mesh2d(0, 0, key, [], []).setVisible(false);
   }
 
@@ -710,6 +989,11 @@ export class Puppet {
   /** The greeting is played on the bending picture: with an arm of its own, or with a bow. */
   get greets(): boolean {
     return !!this.motor.arm || !!this.rig.nape;
+  }
+
+  /** Her other arm is a piece too: she cheers on the bending picture. */
+  get cheers(): boolean {
+    return !!this.motor.other;
   }
 
   /** He is following the child's line right now. */
@@ -769,8 +1053,8 @@ export class Puppet {
     this.motor.dip();
   }
 
-  /** Every frame: move, then lay the mesh where the sprite is. `still`: reduced motion. */
-  update(now: number, dtMs: number, asleep: boolean, still: boolean): void {
+  /** Every frame: move, then lay the mesh where the sprite is. `still`: reduced motion; `taken`: what she does now is for the child, not for the line. */
+  update(now: number, dtMs: number, asleep: boolean, still: boolean, taken = false): void {
     if (!this.shown) return;
     this.still = still;
     const m = this.motor;
@@ -778,7 +1062,7 @@ export class Puppet {
     else {
       const w = this.watched;
       m.asleep = asleep;
-      if (w && !asleep && now - this.movedAt < (w.close ? WATCH_CLOSE_MS : WATCH_MS)) {
+      if (w && !asleep && !taken && now - this.movedAt < (w.close ? WATCH_CLOSE_MS : WATCH_MS)) {
         m.look = lookAt(m.moves, this.head, w.close ? w.treasure : w.tip, { w: window.innerWidth, h: window.innerHeight });
         m.eager = w.close;
       } else {
@@ -787,232 +1071,35 @@ export class Puppet {
       }
       m.step(dtMs / 1000);
     }
-    this.draw(m.pose);
+    this.draw();
   }
 
   destroy(): void {
     this.mesh.destroy();
   }
 
-  // -------------------------------------------------------------------------
-
-  /** Lay out the vertices, texture coordinates and triangles for the full or the half-size layers. */
-  private build(half: boolean): void {
-    this.half = half;
-    const tex = this.scene.textures.get(this.key);
-    const own = half ? '@2' : '';
-    const [cw] = this.rig.canvas;
-    const { chest, chin } = this.rig.spine;
-    const source = tex.source[0] as Phaser.Textures.TextureSource;
-    const layer = (name: string, suffix = own): { box: [number, number, number, number]; uv: (x: number, y: number) => [number, number] } => {
-      const f = tex.get(name + suffix);
-      const k = f.realWidth / cw;
-      return {
-        box: [f.x / k, f.y / k, (f.x + f.cutWidth) / k, (f.y + f.cutHeight) / k],
-        uv: (x, y) => [(f.cutX + x * k - f.x) / source.width, 1 - (f.cutY + y * k - f.y) / source.height],
-      };
-    };
-    const vertices: number[] = [];
-    let indices: number[] = [];
-    const cell = (a: number, b: number, c: number, d: number): void => void indices.push(a, b, c, 0, b, c, d, 0);
-
-    const plate = layer('plate');
-    const [x0, y0, x1, y1] = plate.box;
-    const span = (a: number, b: number, n: number): number[] => Array.from({ length: n }, (_, i) => a + ((b - a) * i) / n);
-    const { nape } = this.rig;
-    this.cols = [...span(x0, x1, nape ? BOW_COLS : COLS), x1];
-    this.rows = [...span(y0, chin, nape ? BOW_ROWS : HEAD_ROWS), ...span(chin, chest, NECK_ROWS), ...span(chest, y1, CHEST_ROWS), y1];
-    for (const y of this.rows) for (const x of this.cols) vertices.push(0, 0, ...plate.uv(x, y));
-    const n = this.cols.length;
-    for (let r = 0; r + 1 < this.rows.length; r++) for (let c = 0; c + 1 < n; c++) cell(r * n + c, r * n + c + 1, (r + 1) * n + c, (r + 1) * n + c + 1);
-
-    this.quads = [];
-    const eyes = Object.entries(this.rig.eyes) as Array<[string, Eye]>;
-    const quad = (name: string, eye: Eye, lid: Quad['lid'], iris: boolean): void => {
-      const l = layer(name);
-      const [a, b, c, d] = l.box;
-      const i = vertices.length / 4;
-      vertices.push(0, 0, ...l.uv(a, b), 0, 0, ...l.uv(c, b), 0, 0, ...l.uv(a, d), 0, 0, ...l.uv(c, d));
-      cell(i, i + 1, i + 2, i + 3);
-      this.quads.push({ eye, lid, iris, box: l.box });
-    };
-    for (const [side, eye] of eyes) quad(`iris-${side}`, eye, null, true);
-    for (const [side, eye] of eyes) quad(`rim-${side}`, eye, null, false);
-    for (const lid of LIDS) for (const [side, eye] of eyes) quad(`${lid}-${side}`, eye, lid, false);
-    this.canLaugh = tex.has('laugh-l');
-    if (this.canLaugh) for (const [side, eye] of eyes) quad(`laugh-${side}`, eye, 'laugh', false);
-
-    this.mouthAt = -1;
-    const { mouth, arm: rig } = this.rig;
-    if (mouth) {
-      const l = layer('mouth');
-      this.mouthAt = vertices.length;
-      const first = vertices.length / 4;
-      const w = mouth.lip.length;
-      for (let r = 0; r <= GAPE_ROWS; r++) mouth.lip.forEach((lip, c) => vertices.push(0, 0, ...l.uv(mouthX(mouth, c), lip + ((mouth.bottom - lip) * r) / GAPE_ROWS)));
-      for (let r = 0; r < GAPE_ROWS; r++) for (let c = 0; c + 1 < w; c++) cell(first + r * w + c, first + r * w + c + 1, first + (r + 1) * w + c, first + (r + 1) * w + c + 1);
-    }
-
-    // The arm: a hand that goes behind the head and an arm that comes from behind the body first of all, the rest over everything.
-    this.strips = [];
-    const arm = this.motor.arm;
-    if (rig && arm) {
-      const front = indices;
-      const strip = (name: string, piece: Piece, n: number, lo: number, hi: number, ribs: () => Rib[] | null): void => {
-        const first = vertices.length / 4;
-        const w = ARM_COLS + 1;
-        const sides = span(-piece.half[0], piece.half[1], ARM_COLS).concat(piece.half[1]);
-        const flat = Array.from({ length: hi - lo + 1 }, (_, i) => sides.map((side) => inPicture(piece, (lo + i) / n, side))).flat();
-        const uv = (suffix: string): number[] => flat.flatMap(((l) => (q: Point) => l.uv(q.x, q.y))(layer(name, suffix)));
-        const small = uv('@2');
-        const uvs: [number[], number[]] = [half ? small : uv(''), small];
-        this.strips.push({
-          at: vertices.length,
-          n: flat.length,
-          points: () => ribs()?.slice(lo, hi + 1).flatMap((r) => sides.map((side) => across(r, side))) ?? null,
-          uv: uvs,
-          half,
-          span: ((pieceLength(piece) + piece.out[0] + piece.out[1]) * (hi - lo)) / n,
-        });
-        for (let i = 0; i < flat.length; i++) vertices.push(0, 0, uvs[0][i * 2] as number, uvs[0][i * 2 + 1] as number);
-        for (let i = 0; i < hi - lo; i++) for (let c = 0; c < ARM_COLS; c++) cell(first + i * w + c, first + i * w + c + 1, first + (i + 1) * w + c, first + (i + 1) * w + c + 1);
-      };
-      const hands = Object.entries(rig.hands) as Array<[Hand, Piece]>;
-      const split = (p: Piece): number => Math.round(((p.behind ?? 0) + p.out[0]) / ((pieceLength(p) + p.out[0] + p.out[1]) / HAND_RIBS));
-      const on = (name: Hand, behind: boolean) => (): Rib[] | null => (handOn(arm.pose, arm.shape) === name && (arm.behind && name !== 'rest') === behind ? layHand(rig, name, arm.pose, HAND_RIBS) : null);
-      const always = (name: Hand) => (): Rib[] | null => (handOn(arm.pose, arm.shape) === name ? layHand(rig, name, arm.pose, HAND_RIBS) : null);
-      indices = [];
-      for (const [name, p] of hands) if (p.behind) strip(`arm-${name}`, p, HAND_RIBS, split(p), HAND_RIBS, on(name, true));
-      const upper = (): void => strip('arm-upper', rig.upper, UPPER_RIBS, 0, UPPER_RIBS, () => layUpper(rig, rig.upper, arm.pose, UPPER_RIBS));
-      if (rig.under) upper();
-      indices.push(...front);
-      if (rig.shade) {
-        const [a, b, c, d] = rig.shade;
-        const l = layer('arm-shade');
-        const first = vertices.length / 4;
-        const { from, to } = rig.hands.rest;
-        const mid = { x: (from[0] + to[0]) / 2, y: (from[1] + to[1]) / 2 };
-        const at = Array.from({ length: SHADE_ROWS + 1 }, (_, i) => b + ((d - b) * i) / SHADE_ROWS).flatMap((y) => [{ x: a, y }, { x: c, y }]);
-        this.strips.push({
-          at: vertices.length,
-          n: at.length,
-          points: () => {
-            const k = shadeOf(arm.pose);
-            return k > 0 ? at.map((q) => ({ x: mid.x + (q.x - mid.x) * k, y: mid.y + (q.y - mid.y) * k })) : null;
-          },
-        });
-        for (const q of at) vertices.push(0, 0, ...l.uv(q.x, q.y));
-        for (let i = 0; i < SHADE_ROWS; i++) cell(first + i * 2, first + i * 2 + 1, first + i * 2 + 2, first + i * 2 + 3);
-      }
-      if (!rig.under) upper();
-      for (const [name, p] of hands) {
-        if (p.behind) strip(`arm-${name}`, p, HAND_RIBS, split(p), HAND_RIBS, on(name, false));
-        strip(`arm-${name}`, p, HAND_RIBS, 0, p.behind ? split(p) : HAND_RIBS, always(name));
-      }
-      // At rest the elbow is the painted one.
-      const { core } = rig;
-      if (core) strip('arm-core', core, CORE_RIBS, 0, CORE_RIBS, () => (arm.raised ? layUpper(rig, core, arm.pose, CORE_RIBS) : null));
-    }
-
-    this.mesh.vertices = vertices;
-    this.mesh.indices = indices;
-    // The triangles already come in pairs that share an edge.
-    this.mesh.indicesOrdered = indices;
-    this.mesh.useOrderedIndices = true;
-  }
-
-  private draw(p: Pose): void {
+  private draw(): void {
     const s = this.sprite;
     const m = this.mesh;
     m.setVisible(s.visible);
     if (!s.visible) return;
     const [cw, ch] = this.rig.canvas;
     const rest = ((s.getData('baseScale') as number | undefined) ?? s.scaleY) * s.height * this.scene.cameras.main.zoom;
-    const half = rest < ch * HALF_BELOW;
-    if (half !== this.half) this.build(half);
-
     // Canvas px → the sprite's own space (its frame size and origin).
-    const kx = s.width / cw;
-    const ky = s.height / ch;
-    const ox = s.originX * s.width;
-    const oy = s.originY * s.height;
-    const v = m.vertices;
-    const spine = this.rig.spine.x;
-    let i = 0;
-    for (const y of this.rows) {
-      const c = sectionAt(this.rig, p, y);
-      for (const x of this.cols) {
-        if (p.bow) {
-          const at = bendPoint(this.rig, p, x, y);
-          v[i] = at.x * kx - ox;
-          v[i + 1] = at.y * ky - oy;
-          i += 4;
-          continue;
-        }
-        const d = (x - spine) * c.width;
-        v[i] = (c.x + d * c.cos) * kx - ox;
-        v[i + 1] = (c.y + d * c.sin) * ky - oy;
-        i += 4;
-      }
-    }
-    const lid = this.lid === 'idle-04' && this.laughs && this.canLaugh ? 'laugh' : this.lid;
-    for (const q of this.quads) {
-      const [a, b, c, d] = q.box;
-      const folded = q.lid !== null && q.lid !== lid;
-      const e = q.eye;
-      for (const [x, y] of [[a, b], [c, b], [a, d], [c, d]] as const) {
-        let px = folded ? a : x;
-        let py = folded ? b : y;
-        if (q.iris) {
-          // Both eyes turn by the same distance, or he would squint; at the edge of the ball an iris narrows.
-          const dx = p.eyeX * this.rig.eyes.l.width;
-          const wide = e.edge ? Math.min(1 + p.iris, (e.edge[1] - dx) / e.edge[0]) : 1 + p.iris;
-          px = e.iris[0] + (x - e.iris[0]) * wide + dx;
-          py = e.iris[1] + (y - e.iris[1]) * (1 + p.iris) + p.eyeY * this.rig.eyes.l.width;
-        }
-        const at = bendPoint(this.rig, p, px, py);
-        v[i] = at.x * kx - ox;
-        v[i + 1] = at.y * ky - oy;
-        i += 4;
-      }
-    }
-    const put = (x: number, y: number): void => {
-      const at = bendPoint(this.rig, p, x, y);
-      v[i] = at.x * kx - ox;
-      v[i + 1] = at.y * ky - oy;
-      i += 4;
-    };
-    if (this.rig.mouth && this.mouthAt >= 0) {
-      const { mouth } = this.rig;
-      i = this.mouthAt;
-      const least = mouth.ajar ?? GAPE_MIN;
-      const open = this.motor.mouth && least + (1 - least) * this.motor.mouth;
-      for (let r = 0; r <= GAPE_ROWS; r++) mouth.lip.forEach((lip, c) => put(mouthX(mouth, c), lip + (open * (mouth.bottom - lip) * r) / GAPE_ROWS));
-    }
-    for (const strip of this.strips) {
-      const { at, n, uv } = strip;
-      i = at;
-      const line = strip.points();
-      if (!line) {
-        // Folded away into one point.
-        for (; i < at + n * 4; i += 4) v[i] = v[i + 1] = 0;
-        continue;
-      }
-      for (const q of line) put(q.x, q.y);
-      if (!uv) continue;
-      // Turned toward the child a hand is a short one, and its full-size picture would lose lines between the pixels.
-      const mid = line.filter((_, k) => k % (ARM_COLS + 1) === ARM_COLS / 2);
-      const long = mid.reduce((sum, q, k) => (k ? sum + Math.hypot(q.x - (mid[k - 1] as Point).x, q.y - (mid[k - 1] as Point).y) : 0), 0);
-      const small = half || (rest / ch) * (long / (strip.span as number)) < HALF_BELOW;
-      if (small === strip.half) continue;
-      strip.half = small;
-      const from = uv[Number(small)] as number[];
-      for (let k = 0; k < n; k++) {
-        v[at + k * 4 + 2] = from[k * 2] as number;
-        v[at + k * 4 + 3] = from[k * 2 + 1] as number;
-      }
+    if (this.lay({ kx: s.width / cw, ky: s.height / ch, ox: s.originX * s.width, oy: s.originY * s.height }, rest)) {
+      m.vertices = this.vertices;
+      m.indices = this.indices;
+      // The triangles already come in pairs that share an edge.
+      m.indicesOrdered = this.indices;
+      m.useOrderedIndices = true;
     }
     m.setPosition(s.x, s.y).setScale(s.scaleX, s.scaleY).setRotation(s.rotation).setAlpha(s.alpha).setScrollFactor(s.scrollFactorX, s.scrollFactorY);
     if (m.depth !== s.depth) m.setDepth(s.depth);
   }
 }
+
+/** A loaded sheet, as the figure reads it. */
+export const sheetOf = (texture: Phaser.Textures.Texture): Sheet => {
+  const { width, height } = texture.source[0] as Phaser.Textures.TextureSource;
+  return { width, height, part: (name) => (texture.has(name) ? texture.get(name) : null) };
+};

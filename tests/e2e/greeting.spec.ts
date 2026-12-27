@@ -2,7 +2,8 @@
  * The gate for greetings (author, 27 December 2026: "these sprites have slightly different colours, and it shows"):
  * a friend with an arm of her own greets on one picture. Outside the arm and the mouth nothing may change between
  * rest and the top of the greeting, and the arm has the colour of the arm she stands with. Today's painted wave
- * frames go through the same measurement here, and fail it.
+ * frames go through the same measurement here, and fail it. The same for what a friend does in the maze on that
+ * picture (src/game/reactions.ts): she speaks, cheers with both arms, looks up at a gift; against the paintings it was.
  */
 import { expect, test, type Page } from '@playwright/test';
 
@@ -28,30 +29,44 @@ const ARMED: Armed[] = [
   { id: 'giganto', skin: [60, 95], top: 150, own: [], painted: [], box: [0.01, 0.56, 0.25, 0.3], belly: [32, 46], bows: true },
 ];
 
+/** What a friend in the maze does on one picture: its frame that is the top, and the painted frame it was. */
+interface Deed { deed: 'speaks' | 'cheers' | 'marvels'; at: number; was: string }
+const DEEDS: Deed[] = [
+  { deed: 'speaks', at: 40, was: 'talk-33' },
+  { deed: 'cheers', at: 52, was: 'celebration-28' },
+  { deed: 'marvels', at: 50, was: 'awe-2' },
+];
+/** Who does it all on one picture so far. */
+const FIGURED = ARMED.filter(({ id }) => id === 'bill');
+
 /** Where the arm and the mouth are on the screen; `shade`: the box of the arm's soft shadow on the body, which goes when the arm lifts. */
 interface Cells { arm: number[][]; shade: number[][] }
 type Which = 'rest' | 'top' | 'painted' | 'gone';
 interface Sprite {
   x: number; y: number; originX: number; originY: number; displayWidth: number; displayHeight: number;
   frame: { name: string };
-  getData(key: string): number;
+  getData(key: string): number | undefined; setData(key: string, v: number): Sprite; setTexture(key: string, frame: string): Sprite;
+  scaleX: number; setPosition(x: number, y: number): Sprite;
   setVisible(on: boolean): Sprite; setScale(k: number): Sprite; setDepth(d: number): Sprite; setRotation(r: number): Sprite;
 }
 interface Frame { name: string; x: number; y: number; cutX: number; cutY: number; cutWidth: number; cutHeight: number; realWidth: number; realHeight: number; source: { image: CanvasImageSource } }
+interface Limb { raised: boolean; pose: object; shape: string }
 /** What this test reaches for inside the game. */
 interface Actor {
   id: string; ready: boolean; sprite: Sprite;
   react(kind: string, now: boolean): void; toIdle(): void; show(frame: string): void;
+  tick(): void; cheer(ms: number): void; awe(ms: number): void; talk(ms: number, lips: () => number): void;
   puppet: {
-    mouthAt: number;
+    mouthAt: number; hide(): void;
     strips: Array<{ at: number; n: number }>;
     rig: { arm?: { shade?: number[]; under?: true } };
     mesh: { x: number; y: number; scaleX: number; scaleY: number; indices: number[]; vertices: number[]; setVisible(on: boolean): void };
-    motor: { pose: Record<string, number>; step: () => unknown; arm: { raised: boolean; pose: object; shape: string } | null; hold(arm: object | null, mouth: number, bow?: number): void };
+    motor: { pose: Record<string, number>; step: () => unknown; arm: Limb | null; other: Limb | null; mouth: number; hold(arm: object | null, mouth: number, bow?: number, other?: object | null): void };
   };
 }
 interface Scene {
   cast?: Actor[];
+  companion: Actor | null;
   chars: { releaseExcept: () => void };
   load: { multiatlas(key: string, json: string, dir: string): void; once(event: string, then: () => void): void; start(): void };
   textures: { get(key: string): { get(name: string): Frame; getFrameNames(): string[] }; getTextureKeys(): string[] };
@@ -78,8 +93,8 @@ interface Measured {
   seenPainted: number | null;
 }
 
-async function measure(page: Page, armed: Armed): Promise<Measured> {
-  const clip = await page.evaluate(async ({ id, top: at }) => {
+async function measure(page: Page, armed: Armed, deed: Deed | null = null): Promise<Measured> {
+  const clip = await page.evaluate(async ({ id, top: greeted, deed }) => {
     const w = window as unknown as Stage;
     const scene = w.__dino!.game.scene.getScene('game');
     // The painted wave, to compare with: a friend with an arm does not load it, and the screen would tidy it away.
@@ -87,6 +102,7 @@ async function measure(page: Page, armed: Armed): Promise<Measured> {
     // (The game itself keeps only one frame of it under this key.)
     await new Promise<void>((done) => {
       scene.load.multiatlas(`char-${id}-wave`, `assets/characters/${id}/wave.json`, `assets/characters/${id}/`);
+      if (deed) scene.load.multiatlas(`painted-${id}`, `assets/characters/${id}/more.json`, `assets/characters/${id}/`);
       scene.load.once('complete', () => done());
       scene.load.start();
     });
@@ -95,43 +111,60 @@ async function measure(page: Page, armed: Armed): Promise<Measured> {
     loop.raf.stop();
     let clock = loop.lastTime;
     w.__step = (ms: number) => loop.step((clock += ms));
-    const a = scene.cast!.find((x) => x.id === id)!;
+    const a = deed ? scene.companion! : scene.cast!.find((x) => x.id === id)!;
     const motor = a.puppet.motor;
     for (let i = 0; i < 600 && !a.ready; i++) w.__step(1000 / 60);
     // The top of the real greeting: its arm and its mouth, on a body at rest.
-    a.react('encouragement', true);
-    for (let i = 0; i < at; i++) w.__step(1000 / 60);
-    if (motor.arm ? !motor.arm.raised : motor.pose.bow! < 0.12) throw new Error('this is not the top of the greeting');
+    if (deed?.deed === 'speaks') a.talk(2000, () => 0.9);
+    else if (deed?.deed === 'cheers') a.cheer(3000);
+    else if (deed) a.awe(2000);
+    else a.react('encouragement', true);
+    for (let i = 0; i < (deed?.at ?? greeted); i++) w.__step(1000 / 60);
+    if (deed ? motor.mouth < 0.5 || (deed.deed === 'cheers' && !(motor.arm?.raised && motor.other?.raised)) : motor.arm ? !motor.arm.raised : motor.pose.bow! < 0.12) throw new Error('this is not the top of the greeting');
     const top = motor.arm && { ...motor.arm.pose, shape: motor.arm.shape };
+    const second = deed && motor.other && { ...motor.other.pose, shape: motor.other.shape };
+    const open = deed ? motor.mouth : 1;
     const bow = motor.pose.bow;
     a.toIdle();
     motor.step = () => motor.pose;
     for (const k of Object.keys(motor.pose)) motor.pose[k] = 0;
-    for (const x of scene.cast!) if (x !== a) x.sprite.setVisible(false);
+    for (const x of scene.cast ?? []) if (x !== a) x.sprite.setVisible(false);
     const s = a.sprite;
-    s.setScale(s.getData('baseScale'));
+    // In the maze's corner she is small: twice as large, there is enough of her to measure.
+    const size = (s.getData('baseScale') ?? s.scaleX) * (deed ? 2 : 1);
+    s.setScale(size);
+    // (There the scene keeps her base under the edge; here it is on it, in every pose.)
+    const at = { x: s.x, y: deed ? window.innerHeight : s.y };
+    s.setPosition(at.x, at.y);
+    if (deed) s.setData('baseScale', size).setData('restY', at.y);
     // In front of the leaves.
     s.setDepth(9999);
     w.__pose = (which: Which) => {
-      motor.hold(which === 'top' ? top : null, which === 'top' && motor.arm ? 1 : 0, which === 'top' ? bow : 0);
-      if (which === 'painted') a.show('encouragement-20');
-      else a.show('idle-00');
-      if (which === 'painted' && s.frame.name !== 'encouragement-20') throw new Error(`the painted frame is not shown: ${s.frame.name}`);
+      motor.hold(which === 'top' ? top : null, which === 'top' && motor.arm ? open : 0, which === 'top' && !deed ? bow : 0, which === 'top' ? second : null);
+      if (Object.hasOwn(a, 'tick')) delete (a as Partial<Actor>).tick;
+      a.show('idle-00');
+      if (which === 'painted' && deed) {
+        // (She no longer knows these frames, and would go back to her plate.)
+        a.puppet.hide();
+        s.setTexture(`painted-${id}`, deed.was);
+        a.tick = () => {};
+      } else if (which === 'painted') a.show('encouragement-20');
+      if (which === 'painted' && s.frame.name !== (deed?.was ?? 'encouragement-20')) throw new Error(`the painted frame is not shown: ${s.frame.name}`);
       w.__step(0);
-      s.setScale(s.getData('baseScale')).setRotation(0);
+      s.setScale(size).setRotation(0).setPosition(at.x, at.y).setDepth(1e6);
       s.setVisible(which !== 'gone');
       a.puppet.mesh.setVisible(which === 'rest' || which === 'top');
       w.__step(0);
       // Where arm and mouth are: the mesh's own cells after the plate and the eyes.
       const m = a.puppet.mesh;
       const from = Math.min(a.puppet.mouthAt < 0 ? Infinity : a.puppet.mouthAt, ...a.puppet.strips.map((x) => x.at)) / 4;
-      const soft = a.puppet.rig.arm?.shade ? a.puppet.strips[a.puppet.rig.arm.under ? 1 : 0]! : null;
+      const soft = a.puppet.rig.arm?.shade ? [a.puppet.strips[a.puppet.rig.arm.under ? 1 : 0]!, ...(motor.other ? [a.puppet.strips[a.puppet.strips.length / 2]!] : [])] : [];
       const cells: Cells = { arm: [], shade: [] };
       if (which === 'rest' || which === 'top')
         for (let i = 0; i + 7 < m.indices.length; i += 8) {
           // A cell: its left pair of corners, then its right pair the other way round.
           const q = [m.indices[i]!, m.indices[i + 1]!, m.indices[i + 6]!, m.indices[i + 5]!];
-          const shade = soft && q[0]! >= soft.at / 4 && q[0]! < soft.at / 4 + soft.n;
+          const shade = soft.some((x) => q[0]! >= x.at / 4 && q[0]! < x.at / 4 + x.n);
           if (q[0]! >= from) cells[shade ? 'shade' : 'arm'].push(q.flatMap((v) => [m.x + m.vertices[v * 4]! * m.scaleX, m.y + m.vertices[v * 4 + 1]! * m.scaleY]));
         }
       return cells;
@@ -141,7 +174,7 @@ async function measure(page: Page, armed: Armed): Promise<Measured> {
     const left = Math.max(0, Math.floor(s.x - s.originX * s.displayWidth));
     const right = Math.min(window.innerWidth, Math.ceil(s.x + (1 - s.originX) * s.displayWidth));
     return { x: left, y: Math.floor(top0), width: right - left, height: Math.floor(Math.min(window.innerHeight, s.y) - top0) };
-  }, armed);
+  }, { ...armed, deed });
 
   const shot = async (which: Which): Promise<{ png: string; cells: Cells }> => {
     const cells = await page.evaluate((k) => (window as unknown as Stage).__pose(k), which);
@@ -155,7 +188,7 @@ async function measure(page: Page, armed: Armed): Promise<Measured> {
   const gone = await shot('gone');
 
   return page.evaluate(
-    async ({ rest, top, painted, gone, clip, armed: { id, skin, lit: least, own: mine, painted: names, box: wave, belly: cream, pale, bows }, CHANGED }) => {
+    async ({ rest, top, painted, gone, clip, deed, armed: { id, skin, lit: least, own: mine, painted: names, box: wave, belly: cream, pale, bows }, CHANGED }) => {
       const w = window as unknown as Stage;
       const px = async (png: string): Promise<ImageData> => {
         const im = await createImageBitmap(await (await fetch(`data:image/png;base64,${png}`)).blob());
@@ -241,7 +274,7 @@ async function measure(page: Page, armed: Armed): Promise<Measured> {
         const R = -2 * Math.sqrt(C ** 7 / (C ** 7 + 25 ** 7)) * Math.sin(60 * Math.exp(-(((H - 275) / 25) ** 2)) * rad);
         return Math.sqrt(dL ** 2 + dC ** 2 + dH ** 2 + R * dC * dH);
       };
-      const key = `char-${id}-idle`;
+      const key = `char-${id}-${deed ? 'more' : 'idle'}`;
       // The plate's own arm: the two pieces cut from it. Together, because its light is uneven (the upper arm lies in
       // shade, the resting hand in light: 5 apart on one picture). The other hands were painted: they are measured.
       const own = mine.length ? median(mine.flatMap((n) => pixels(key, n))) : null;
@@ -249,7 +282,8 @@ async function measure(page: Page, armed: Armed): Promise<Measured> {
       // The belly that shows when the arm is up, and the belly right beside it.
       let behind: number | null = null;
       let today: number | null = null;
-      if (cream && !bows) {
+      // (Speaking, she keeps her arms where they are.)
+      if (cream && !bows && deed?.deed !== 'speaks') {
         const mask = (cells: number[][], width: number): Uint8ClampedArray => {
           const g = new OffscreenCanvas(a!.width, a!.height).getContext('2d')!;
           g.lineWidth = width;
@@ -296,7 +330,8 @@ async function measure(page: Page, armed: Armed): Promise<Measured> {
         bodyPixels: body.of,
         moved,
         painted: off(a!, c!).n,
-        skin: Object.fromEntries(names.map((n) => [n, from(own, median(pixels(key, n)))])),
+        // The other arm against its own two pieces: it lies in another light.
+        skin: Object.fromEntries([...names.map((n) => [n, from(own, median(pixels(key, n)))]), ...(deed ? [['other-open', from(median(['other-upper', 'other-rest'].flatMap((n) => pixels(key, n))), median(pixels(key, 'other-open')))]] : [])]),
         paintedSkin: from(own, median(pixels(`char-${id}-wave`, 'encouragement-20', wave))),
         belly: behind,
         paintedBelly: today,
@@ -304,16 +339,19 @@ async function measure(page: Page, armed: Armed): Promise<Measured> {
         seenPainted,
       };
     },
-    { rest, top, painted, gone, clip, armed, CHANGED },
+    { rest, top, painted, gone, clip, armed, deed, CHANGED },
   );
 }
+
+const saved = (page: Page): Promise<unknown> =>
+  page.addInitScript(() => {
+    localStorage.setItem('dino-mazes:save', JSON.stringify({ schemaVersion: 1, settings: { lang: 'pl', muted: true, difficulty: 'easy', motion: 'system' }, langChosen: true, collection: {}, recentQuestIds: [], recentLayoutHashes: [], questBag: [], completedOrdinaryMazes: 5, ordinaryCompletionsSinceGiganto: 1, gigantoUnlocked: true, gigantoCompleted: 0, totalCompleted: 5, introDone: true }));
+  });
 
 for (const armed of ARMED) {
   const { id } = armed;
   test(`${id} greets on one picture: nothing but the arm and the mouth changes, and the arm is her own colour`, async ({ page }) => {
-    await page.addInitScript(() => {
-      localStorage.setItem('dino-mazes:save', JSON.stringify({ schemaVersion: 1, settings: { lang: 'pl', muted: true, difficulty: 'easy', motion: 'system' }, langChosen: true, collection: {}, recentQuestIds: [], recentLayoutHashes: [], questBag: [], completedOrdinaryMazes: 5, ordinaryCompletionsSinceGiganto: 1, gigantoUnlocked: true, gigantoCompleted: 0, totalCompleted: 5, introDone: true }));
-    });
+    await saved(page);
     await page.goto('?test&gestures=off');
     await page.waitForFunction(() => {
       const dino = (window as unknown as Stage).__dino;
@@ -338,3 +376,31 @@ for (const armed of ARMED) {
     expect(Math.max(m.paintedSkin, m.paintedBelly ?? 0)).toBeGreaterThan(SKIN);
   });
 }
+
+for (const armed of FIGURED)
+  for (const deed of DEEDS)
+    test(`${armed.id} ${deed.deed} on one picture: nothing but the arms and the mouth changes, and both arms are her own colour`, async ({ page }) => {
+      await saved(page);
+      await page.goto('?test&gestures=off&opening=off');
+      await page.waitForFunction(() => (window as unknown as Stage).__dino?.ctrl.state.screen === 'welcome', null, { timeout: 30_000 });
+      await page.evaluate((id) => {
+        const { ctrl } = (window as unknown as { __dino: { ctrl: { state: { session: object | null }; newSession(o: object): void } } }).__dino;
+        ctrl.newSession({ keepQuestOf: { ...ctrl.state.session, characterId: id, questId: `${id}-coconut`, treasureId: 'coconut', intro: false, special: false }, difficultyOverride: 'easy' });
+      }, armed.id);
+      await page.waitForFunction((id) => {
+        const friend = (window as unknown as Stage).__dino!.game.scene.getScene('game').companion;
+        return friend?.id === id && friend.ready;
+      }, armed.id, { timeout: 20_000 });
+      // The leaves over the maze are gone.
+      await page.waitForTimeout(2_500);
+      const m = await measure(page, armed, deed);
+      test.info().annotations.push({ type: 'measured', description: JSON.stringify(m) });
+      console.info(armed.id, deed.deed, JSON.stringify(m));
+      expect(m.bodyPixels).toBeGreaterThan(50_000);
+      expect(m.moved).toBeGreaterThan(deed.deed === 'speaks' ? 300 : 3_000);
+      expect(m.body).toBeLessThan(BODY);
+      for (const [name, d] of Object.entries(m.skin)) expect(d, name).toBeLessThan(SKIN);
+      if (deed.deed === 'cheers') expect(m.belly).toBeLessThan(SKIN);
+      // What it was does not pass.
+      expect(m.painted).toBeGreaterThan(BODY * 20);
+    });

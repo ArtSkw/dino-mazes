@@ -837,20 +837,20 @@ test.describe('opening animation and V3 characters (14 October 2026)', () => {
     await page.getByRole('button', { name: /^(Graj|Play)$/ }).click({ force: true });
     await page.waitForFunction(() => (window as never as { __dino: { ctrl: { state: { screen: string } } } }).__dino.ctrl.state.screen === 'intro');
     // Quest intro: the host's large stage pose (with its painted breakdowns, once the
-    // pose is on screen) + corner idle only. The cast keeps its atlases until it has sunk
+    // pose is on screen) + the sheet he has in the maze only (reactions.ts mazeSheet). The cast keeps its atlases until it has sunk
     // away (decision 11, ≈ 0.8 s; game time runs slower in a headless browser).
     await page.waitForFunction(() => {
       const k = (window as never as { __dino: { game: { textures: { getTextureKeys(): string[] } } } }).__dino.game.textures.getTextureKeys().filter((x) => x.startsWith('char-'));
-      const allowed = ['char-bill-stage', 'char-bill-stageExtra', 'char-bill-idle'];
-      return k.includes('char-bill-stage') && k.includes('char-bill-idle') && k.every((x) => allowed.includes(x));
+      const allowed = ['char-bill-stage', 'char-bill-stageExtra', 'char-bill-more'];
+      return k.includes('char-bill-stage') && k.includes('char-bill-more') && k.every((x) => allowed.includes(x));
     }, null, { timeout: 8_000 });
     await page.getByRole('button', { name: /Szukajmy/ }).click({ force: true });
-    // Play: the corner set; the stage pose is released after the reveal.
+    // Play: one sheet, his bending picture with both arms; no painting. The stage pose is released after the reveal.
     await page.waitForFunction(() => {
       const k = (window as never as { __dino: { game: { textures: { getTextureKeys(): string[] } } } }).__dino.game.textures.getTextureKeys().filter((x) => x.startsWith('char-')).sort().join(',');
-      return k === 'char-bill-idle,char-bill-more,char-bill-wave';
+      return k === 'char-bill-more';
     }, null, { timeout: 5_000 });
-    // Tapping the friend plays the talking mouth poses.
+    // Tapping the friend, he speaks on that picture.
     await page.getByRole('button', { name: /Dotknij, żeby porozmawiać/ }).click();
     await page.waitForFunction(() => {
       // The actor plays its own timing charts (actorTiming.ts), not Phaser animations.
@@ -1495,7 +1495,7 @@ test.describe('the middle row of treasures (9 December 2026)', () => {
     // Once her frames are there, the collection opens with the same board.
     await page.locator('.collection-inner .close-btn').click({ force: true });
     await page.waitForFunction(() => (window as never as { __dino: { ctrl: { state: { overlay: string | null } } } }).__dino.ctrl.state.overlay === null);
-    await expect(page.locator('.cfriend img').first()).toHaveAttribute('src', /^data:/, { timeout: 15_000 });
+    await page.waitForFunction(() => document.querySelector('.cfriend')!.hasAttribute('data-live') || !!document.querySelector<HTMLImageElement>('.cfriend img')!.src.startsWith('data:'), null, { timeout: 15_000 });
     await page.waitForTimeout(1_200);
     await page.locator('.cluster .collection-btn').click({ force: true });
     await page.waitForFunction(() => (window as never as { __dino: { ctrl: { state: { overlay: string | null } } } }).__dino.ctrl.state.overlay === 'collection');
