@@ -152,6 +152,18 @@
   "giganto-rumble": {
    "src": "assets/audio/fx/giganto-rumble-e7c7f42f.m4a",
    "s": 1.07
+  },
+  "step-water": {
+   "src": "assets/audio/fx/step-water-df269482.m4a",
+   "s": 1.2
+  },
+  "step-grass": {
+   "src": "assets/audio/fx/step-grass-9f51b6e2.m4a",
+   "s": 1.2
+  },
+  "step-stones": {
+   "src": "assets/audio/fx/step-stones-c6eefc24.m4a",
+   "s": 1.2
   }
  },
  "music": {
@@ -1314,5 +1326,5 @@
    }
   }
  },
- "bytes": 6181998
+ "bytes": 6211231
 }

@@ -702,7 +702,9 @@
       "takes": 2,
       "plain": true,
       "note": "Owner, 27 December 2026: footsteps that fit the places he walks into; at most 300 credits together (2 takes of 1.2 s each, 288).",
-      "pick": 1
+      "pick": 2,
+      "work": "[0:a]asplit=2[a][b];[b]highpass=f=400,highpass=f=400,volume=16dB[h];[a]volume=-4dB[l];[l][h]amix=inputs=2:normalize=0",
+      "workNote": "The rustle lies 25 dB under the thump, too faint for a tablet's speaker: the part above 400 Hz is lifted."
     },
     {
       "id": "step-stones",
@@ -714,7 +716,9 @@
       "takes": 2,
       "plain": true,
       "note": "Owner, 27 December 2026: footsteps that fit the places he walks into; at most 300 credits together (2 takes of 1.2 s each, 288).",
-      "pick": 1
+      "pick": 2,
+      "work": "[0:a]asplit=2[a][b];[b]highpass=f=400,highpass=f=400,volume=7dB[h];[a]volume=-1dB[l];[l][h]amix=inputs=2:normalize=0",
+      "workNote": "The crunch is lifted for a tablet's speaker, like the rustle of step-grass."
     }
   ],
   "music": [
