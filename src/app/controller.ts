@@ -9,7 +9,7 @@
  * Collection and settings are overlays and never create sessions.
  */
 import { CHARACTERS, GIGANTO_GENERIC, INTRO_PROMPT, TREASURE_OBJECT, TREASURES, VOICES, questById } from '../data/content';
-import { HILL_MUSIC } from '../data/hillMusic';
+import type { HillMusicMode } from '../data/hillMusic';
 import { t, type StringKey } from '../data/i18n';
 import { GENERATOR_VERSION, generateMaze, introMaze, profileFor, rebuildMaze, turnMaze, turnPoint } from '../domain/maze';
 import { PHONE_LEVEL, award, capDifficulty, levelFor, selectNextQuest, specialDifficulty } from '../domain/progress';
@@ -17,8 +17,8 @@ import { createRng, freshSeed } from '../domain/rng';
 import { TrailEngine, computeHint, type Dir, type Hint } from '../domain/trail';
 import type { CharacterId, Difficulty, Lang, Localized, Maze, Point, SaveV1, Session, Settings, TreasureId } from '../domain/types';
 import { friendFrame } from '../game/assets';
-import { fxSeconds, hasFx, hasMusic, type MusicId, type SoundBoard, type Sfx, type Speaker } from '../game/audio';
-import { GREETERS, greetingCuts, rumbleCut, RUSTLE, type Greeter } from '../game/openingVoices';
+import type { MusicId, SoundBoard, Sfx, Speaker } from '../game/audio';
+import { GREETERS, greetingCuts, RUSTLE, type Greeter, type Hello } from '../game/openingVoices';
 import { worldFor, type WorldId, type WorldPolicy } from '../game/worlds';
 import { computeLayout, fitGrid, isPhone, type Layout } from '../platform/layout';
 import { restartedSave, type LoadStatus, type SaveStore } from '../storage/save';
@@ -26,10 +26,9 @@ import { restartedSave, type LoadStatus, type SaveStore } from '../storage/save'
 export type Screen = 'loading' | 'welcome' | 'intro' | 'play' | 'reward';
 /**
  * Full story (first launch of the day), short greeting (later launches), or a plain fade (reduced
- * motion). `hill` and `hill-return` will take the place of the first two (src/game/openingHill.ts);
- * until then they play only when asked for (?opening=).
+ * motion).
  */
-export type OpeningMode = 'full' | 'short' | 'fade' | 'hill' | 'hill-return';
+export type OpeningMode = 'hill' | 'hill-return' | 'fade';
 export type OpeningPolicy = 'auto' | 'off' | OpeningMode;
 
 /** Local calendar date as YYYY-MM-DD. */
@@ -38,13 +37,12 @@ export function localDate(d = new Date()): string {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 
-/** Which opening plays (art/INTRO_ANIMATION_PLAN.md): pure, so it can be tested. */
+/** Which opening plays (src/game/openingHill.ts): pure, so it can be tested. */
 export function decideOpening(policy: OpeningPolicy, reducedMotion: boolean, shownOn: string | undefined, today: string): OpeningMode | null {
   if (policy === 'off') return null;
-  const hill = policy === 'hill' || policy === 'hill-return';
-  if (policy !== 'auto' && !(hill && reducedMotion)) return policy;
   if (reducedMotion) return 'fade';
-  return shownOn === today ? 'short' : 'full';
+  if (policy !== 'auto') return policy;
+  return shownOn === today ? 'hill-return' : 'hill';
 }
 export type Overlay = 'collection' | 'settings' | null;
 
@@ -233,37 +231,31 @@ export class Controller {
     if (text) this.speak('narrator', text);
   }
 
-  /** Background music follows the screen: the theme with the opening, a calm bed on the welcome screen, silence in mazes. */
+  /** Background music follows the screen: a calm bed on the welcome screen, silence in mazes. */
   private music(): void {
     const { screen, opening, overlay } = this.state;
     // The hill leads its own sound (openingHill.ts score).
     if (opening === 'hill' || opening === 'hill-return') return;
-    let want: MusicId | null = null;
-    if (opening === 'full') want = 'theme-opening';
-    else if (opening === 'short') want = 'theme-short';
-    else if (screen === 'welcome' && overlay !== 'settings') want = 'welcome-bed';
+    const want: MusicId | null = screen === 'welcome' && overlay !== 'settings' ? 'welcome-bed' : null;
     if (want === this.musicNow) return;
-    // The opening's theme ends on its own; the bed fades in after it.
-    if (this.musicNow?.startsWith('theme-') && want === 'welcome-bed') this.sound.playMusic(want, true, 2.5);
-    else if (want) this.sound.playMusic(want, want === 'welcome-bed', want === 'welcome-bed' ? 1.5 : 0);
+    if (want) this.sound.playMusic(want, true, 1.5);
     else this.sound.stopMusic(0.8);
     // The rainforest: full on the welcome screen, quieter but always there in the mazes.
-    this.sound.setAmbience(opening ? 0 : screen === 'welcome' ? 1 : ['intro', 'play', 'reward'].includes(screen) ? 0.45 : 0);
+    this.sound.setAmbience(screen === 'welcome' ? 1 : ['intro', 'play', 'reward'].includes(screen) ? 0.45 : 0);
     // The sleepy friend's snore never follows the child off the maze.
     if (screen !== 'play') this.sound.stopLoop('snore');
     this.musicNow = want;
   }
 
-  /** The welcome screen's music starts under the end of an opening that has none of its own. */
+  /** It is time for the welcome screen's music; `cut`: the opening was cut short. */
   welcomeBed(ms: number, cut = false): void {
     this.musicNow = 'welcome-bed';
     this.sound.welcomeBed(ms, cut);
   }
 
-  /** The hill's own music, once it has been recorded; `t`: ms since the tap. */
-  hillMusic(mode: keyof typeof HILL_MUSIC.enter, t: number): void {
-    const { offset, fade } = HILL_MUSIC.enter[mode];
-    if (hasMusic(HILL_MUSIC.cue)) this.sound.playHill(offset + t / 1000, fade);
+  /** The hill's own music; `t`: ms since the tap. */
+  hillMusic(mode: HillMusicMode, t: number): void {
+    this.sound.playHill(mode, t / 1000);
   }
 
   /** What the opening is about to play, fetched while there is time; returns who will say hello. */
@@ -271,17 +263,14 @@ export class Controller {
     // Somebody else than last time.
     const others = GREETERS.filter((id) => id !== this.store.get().greetedBy);
     const who = others[Math.floor(Math.random() * others.length)] as Greeter;
-    const rumble = hasFx('giganto-rumble') ? null : rumbleCut(this.lang);
-    this.sound.prepareCuts([...(rumble ? [rumble] : []), ...greetingCuts(who, this.lang)]);
+    this.sound.prepareCuts(greetingCuts(who, this.lang));
     return who;
   }
 
   /** Giganto breathes out. */
   rumble(gain: number): void {
-    const cut = rumbleCut(this.lang);
-    if (hasFx('giganto-rumble')) this.sfx('giganto-rumble' as Sfx, gain);
-    else if (cut) this.sound.playCut(cut, gain);
-    this.sound.stepBack(fxSeconds('giganto-rumble') || (cut ? cut.to - cut.from : 0));
+    this.sfx('giganto-rumble', gain);
+    this.sound.stepBack();
   }
 
   /** The leaves part. */
@@ -290,11 +279,13 @@ export class Controller {
   }
 
   /** One of the four small friends says hello as the opening lands: a word, now and then a laugh. */
-  openingHello(who: Greeter): void {
+  openingHello(who: Greeter): Hello {
     this.store.commit({ ...this.store.get(), greetedBy: who });
-    const cuts = greetingCuts(who, this.lang);
-    const cut = cuts[cuts.length > 1 && Math.random() < 0.35 ? 1 : 0];
-    if (cut) this.sound.playCut(cut, 1);
+    const laugh = Math.random() < 0.35;
+    const cut = greetingCuts(who, this.lang)[laugh ? 1 : 0];
+    // A little over a line of speech: it is one word against the music.
+    if (cut) this.sound.playCut(cut, 1.12);
+    return { who, ms: (cut?.to ?? 0.8) * 1000, laugh };
   }
 
   private announce(text: string): void {
@@ -317,7 +308,7 @@ export class Controller {
   planOpening(policy: OpeningPolicy, today = localDate()): OpeningMode | null {
     const plan = decideOpening(policy, this.state.reducedMotion, this.store.get().openingShownOn, today);
     this.set({ openingPlan: plan });
-    if (plan === 'full' || plan === 'hill') {
+    if (plan === 'hill') {
       const save = this.store.get();
       this.store.commit({ ...save, openingShownOn: today });
     }

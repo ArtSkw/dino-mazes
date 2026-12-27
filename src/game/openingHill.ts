@@ -19,9 +19,9 @@ import type { Eyes } from './actorTiming';
 import { ASSETS, assetUrl } from './assets';
 import { spring } from './motion';
 import type { OpeningHost } from './opening';
+import type { Hello } from './openingVoices';
 import { bendPoint, MOVES, REST, type Motor, type Pose, type Rig } from './puppet';
 import type { CharacterId, Point } from '../domain/types';
-import { HILL_MUSIC } from '../data/hillMusic';
 import { isPhone, type Rect } from '../platform/layout';
 
 export type HillMode = 'hill' | 'hill-return';
@@ -40,7 +40,7 @@ export interface HillHost extends OpeningHost {
   leaves(poses: readonly LeafPose[] | null, held?: number, joint?: number): void;
   /** The jungle, 0..1 of its usual level, reached in about `ms`. */
   ambience(level: number, ms: number): void;
-  /** The opening's own music comes in, `t` ms after the tap (when it has been recorded). */
+  /** The opening's own music comes in, `t` ms after the tap. */
   music(t: number): void;
   /** The welcome screen's music fades in, or follows the opening's own; `cut`: the opening was cut short. */
   bed(ms: number, cut?: boolean): void;
@@ -48,8 +48,8 @@ export interface HillHost extends OpeningHost {
   rustle(gain: number): void;
   /** Giganto breathes out. */
   rumble(gain: number): void;
-  /** One of the four small friends says hello (in silence when voices are off); who it is. */
-  hello(): CharacterId;
+  /** One of the four small friends says hello (in silence when voices are off). */
+  hello(): Hello;
 }
 
 // ---------------------------------------------------------------------------
@@ -409,13 +409,18 @@ export function hillShot(mode: HillMode, s: Stage, t: number): Shot {
   };
 }
 
-/** The friend who says hello lifts its head to the child and tips it; over before the screen is live. */
-function greet(p: Pose, since: number): void {
-  const up = bump(since, 0, 130, 150, 330);
-  const tip = bump(since, 40, 190, 200, 330);
-  p.stretch += 0.045 * up;
+/** The friend who says hello lifts its head to the child and tips it for as long as it is heard; a laugh shakes it. */
+function greet(p: Pose, since: number, { ms, laugh }: Hello): void {
+  const up = bump(since, 0, 150, ms - 260, ms);
+  const tip = bump(since, 40, 230, ms - 300, ms);
+  p.stretch += (laugh ? 0.02 : 0.045) * up;
   p.head += 5 * DEG * tip;
   p.high += 2 * DEG * tip;
+  if (!laugh) return;
+  // As the laughs were recorded: five a second, dying down. The head comes a little after the body.
+  const ha = (late: number): number => up * (1 - (0.5 * since) / ms) * Math.sin(((since - late) * 2 * Math.PI) / 205);
+  p.stretch += 0.032 * ha(0);
+  p.head += 1.3 * DEG * ha(55);
 }
 
 /** The butterfly's place on the crest, whose upper part gives by `give`. */
@@ -677,7 +682,13 @@ interface Borrowed {
 export class HillOpening {
   private readonly host: HillHost;
   private readonly mode: HillMode;
-  private readonly t0: number;
+  /**
+   * The game clock's time at the first frame that begins after the tap. It stands still within a frame, and
+   * the tap's own frame can be a long one (the close-up goes to the GPU): counted from there, the picture
+   * would jump ahead of its music.
+   */
+  private t0: number | null = null;
+  private readonly asked: number;
   private readonly stage: Stage;
   private readonly borrowed = new Map<CharacterId, Borrowed>();
   private objects: Phaser.GameObjects.GameObject[] = [];
@@ -687,14 +698,14 @@ export class HillOpening {
   private shot: Shot;
   private t = 0;
   private played = 0;
-  private greeter: CharacterId | null = null;
+  private hello: Hello | null = null;
   private finished = false;
   private readonly cues: Array<{ at: number; run: () => void }>;
 
   constructor(host: HillHost, mode: HillMode) {
     this.host = host;
     this.mode = mode;
-    this.t0 = host.scene.time.now;
+    this.asked = host.scene.time.now;
     this.stage = this.measure();
     this.shot = hillShot(mode, this.stage, 0);
     this.cues = this.score();
@@ -707,32 +718,30 @@ export class HillOpening {
     const first = this.mode === 'hill';
     const cues = first
       ? [
-          { at: 0, run: () => h.ambience(0.85, 600) },
+          // The jungle keeps low under the music, lowest for the discovery.
+          { at: 0, run: () => h.ambience(0.75, 400) },
           { at: 127, run: () => h.rustle(0.4) },
-          // The discovery is left bare.
-          { at: 1580, run: () => h.ambience(0.18, 360) },
-          { at: 2640, run: () => h.ambience(0.65, 430) },
-          { at: b.breath, run: () => h.rumble(0.48) },
-          { at: 4360, run: () => h.ambience(0.95, 440) },
+          { at: 1580, run: () => h.ambience(0.25, 420) },
+          { at: 2640, run: () => h.ambience(0.5, 460) },
+          { at: b.breath, run: () => h.rumble(0.8) },
           // While Czupur keeps still nobody would see a frame come late; by the sweep it has to be there.
           { at: 5500, run: () => this.unpackSand() },
           { at: b.wipe, run: () => bringSand(this.scene, h.backdrop()) },
+          { at: b.wipe, run: () => h.ambience(0.625, 1100) },
           { at: 6037, run: () => h.bed(1950) },
-          { at: 6200, run: () => h.ambience(1, 800) },
         ]
       : [
-          { at: 0, run: () => h.ambience(0.8, 400) },
-          { at: 527, run: () => h.rumble(0.3) },
+          { at: 0, run: () => h.ambience(0.56, 400) },
+          { at: 527, run: () => h.rumble(0.5) },
           { at: 1540, run: () => h.bed(980) },
-          { at: 1740, run: () => h.ambience(1, 420) },
         ];
     const board = !first && isLow(this.stage.vw, this.stage.vh) ? LOW_RETURN : b;
     return [
       ...cues,
-      { at: HILL_MUSIC.enter[this.mode].at, run: () => h.music(this.t) },
+      { at: 0, run: () => h.music(this.t) },
       { at: board.sign, run: () => h.step('sign', board.signMs) },
       { at: board.leaf, run: () => h.step('leaf', board.leafMs) },
-      { at: b.hello, run: () => (this.greeter = h.hello()) },
+      { at: b.hello, run: () => (this.hello = h.hello()) },
       { at: b.end, run: () => this.finish() },
     ].sort((x, y) => x.at - y.at);
   }
@@ -766,7 +775,7 @@ export class HillOpening {
     if (this.mode === 'hill' && scene.textures.exists(CLOSE)) this.close = new CloseUp(scene, this.stage.cast.giganto.rig, this.host.depth.popup + 1.5);
     this.canopy = scene.children.getByName(CANOPY) as Phaser.GameObjects.Image | null;
     if (this.canopy) this.objects.push(this.canopy);
-    scene.events.on(Phaser.Scenes.Events.UPDATE, this.before);
+    scene.events.on(Phaser.Scenes.Events.UPDATE, this.tick);
     // After the friends have been drawn (their listeners came first).
     scene.events.on(Phaser.Scenes.Events.POST_UPDATE, this.after);
     this.before();
@@ -784,14 +793,20 @@ export class HillOpening {
     };
   }
 
-  private readonly before = (): void => {
-    if (this.finished) return;
-    this.t = this.scene.time.now - this.t0;
-    this.shot = hillShot(this.mode, this.stage, this.t);
-    if (this.greeter) greet(this.shot.poses[this.greeter], this.t - BEATS[this.mode].hello);
-    this.lay();
-    while (!this.finished && this.played < this.cues.length && (this.cues[this.played] as { at: number }).at <= this.t) (this.cues[this.played++] as { run: () => void }).run();
+  private readonly tick = (): void => {
+    const { now } = this.scene.time;
+    if (now > this.asked) this.t0 ??= now;
+    this.before();
   };
+
+  private before(): void {
+    if (this.finished) return;
+    this.t = this.t0 === null ? 0 : this.scene.time.now - this.t0;
+    this.shot = hillShot(this.mode, this.stage, this.t);
+    if (this.hello) greet(this.shot.poses[this.hello.who], this.t - BEATS[this.mode].hello, this.hello);
+    this.lay();
+    while (this.t0 !== null && !this.finished && this.played < this.cues.length && (this.cues[this.played] as { at: number }).at <= this.t) (this.cues[this.played++] as { run: () => void }).run();
+  }
 
   /** Camera, backdrops, leaves. */
   private lay(): void {
@@ -838,6 +853,22 @@ export class HillOpening {
     if (out > CLOSE_OUT[1]) this.letGo();
   };
 
+  /** The friend who says hello is heard past the landing: it goes on moving with it, over its own live motion. */
+  private goOnGreeting(): void {
+    const { hello, scene } = this;
+    const motor = hello && this.borrowed.get(hello.who)?.motor;
+    if (!motor) return;
+    const began = (this.t0 ?? 0) + BEATS[this.mode].hello;
+    const own = motor.step.bind(motor);
+    motor.step = (dt) => {
+      const since = scene.time.now - began;
+      const pose = own(dt);
+      if (since < hello.ms) greet(pose, since, hello);
+      else delete (motor as { step?: unknown }).step;
+      return pose;
+    };
+  }
+
   private letGo(): void {
     this.close?.destroy();
     this.close = null;
@@ -857,7 +888,6 @@ export class HillOpening {
   /** Jump to the end state immediately (tap, key or resize). */
   skip(): void {
     if (this.finished) return;
-    this.host.ambience(1, 400);
     this.host.bed(1500, true);
     this.finish();
   }
@@ -866,13 +896,14 @@ export class HillOpening {
     if (this.finished) return;
     this.finished = true;
     const scene = this.scene;
-    scene.events.off(Phaser.Scenes.Events.UPDATE, this.before);
+    scene.events.off(Phaser.Scenes.Events.UPDATE, this.tick);
     scene.events.off(Phaser.Scenes.Events.POST_UPDATE, this.after);
     for (const p of this.borrowed.values()) {
       delete (p.motor as { step?: unknown }).step;
       p.lid = null;
       p.motor.wake();
     }
+    this.goOnGreeting();
     const { vw, vh } = { vw: this.host.vw(), vh: this.host.vh() };
     const cam = scene.cameras.main;
     cam.setZoom(cam.width / vw).setScroll(0, 0);

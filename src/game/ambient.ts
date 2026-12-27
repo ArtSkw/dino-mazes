@@ -156,7 +156,7 @@ export class AmbientWorld {
     }
 
     // Sun spots drift slowly; they brighten a little as a gust shakes the canopy.
-    // The opening has its own light shafts; the spots fade in once it is over.
+    // The opening is lit by its own picture; the spots fade in once it is over.
     const showLight = !reduced && this.world.life.sunSpots && m.screen !== 'loading' && !m.opening;
     this.light = showLight ? Math.min(1, this.light + this.host.scene.game.loop.delta / 1200) : 0;
     const gustGlow = Math.max(0, this.wind(vw * 0.5, t) - 1) * 0.04;

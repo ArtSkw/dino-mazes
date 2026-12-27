@@ -697,13 +697,13 @@ test.describe('opening animation and V3 characters (14 October 2026)', () => {
   const opening = (page: Page): Promise<string | null> => state<string | null>(page, 'c.state.opening');
   const textures = (page: Page): Promise<string[]> => state<string[]>(page, "d.game.textures.getTextureKeys().filter((k) => k.startsWith('char-') || k.startsWith('intro-')).sort()");
 
-  test('the full opening plays through and ends on the welcome screen, its textures released', async ({ page }) => {
-    await boot(page, '?test&opening=full');
-    expect(await opening(page)).toBe('full');
+  test('the opening plays through and ends on the welcome screen, its textures released', async ({ page }) => {
+    await boot(page, '?test&opening=hill');
+    expect(await opening(page)).toBe('hill');
     await expect(page.getByRole('button', { name: 'Pomiń' }).first()).toBeVisible();
-    // The play button waits for its moment (sprouts near the end).
+    // The play button waits for its moment (opens like a leaf near the end).
     await expect(page.locator('.btn-play')).toBeHidden();
-    // 7.5 s of scene time; software GL under parallel load runs the clock slow.
+    // 8 s of scene time; software GL under parallel load runs the clock slow.
     await page.waitForFunction(() => (window as never as { __dino: { ctrl: { state: { opening: string | null } } } }).__dino.ctrl.state.opening === null, null, { timeout: 25_000 });
     await expect(page.getByRole('button', { name: 'Graj', exact: true })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Dino Labirynty' })).toBeVisible();
@@ -715,27 +715,30 @@ test.describe('opening animation and V3 characters (14 October 2026)', () => {
 
   test("the friends' flat waist cut never rises into view (rise, greetings, hops)", async ({ page }) => {
     // Every frame: how far each cast member's base sits below the screen edge
-    // in CSS px (camera shake included). The busts are cut flat at the waist.
+    // in CSS px, as the camera sees it (shake included). The busts are cut flat at the waist.
     await page.addInitScript(() => {
       const w = window as never as { __cut: Record<string, number>; __dino?: { game: { scene: { getScene(k: string): unknown } } } };
       w.__cut = {};
       const tick = (): void => {
         const g = w.__dino?.game.scene.getScene('game') as
-          | { cast?: Array<{ id: string; sprite: { y: number; active: boolean; visible: boolean; alpha: number } }>; vh: number; cameras: { main: { shakeEffect: { isRunning: boolean; _offsetY: number } } } }
+          | { cast?: Array<{ id: string; sprite: { y: number; active: boolean; visible: boolean; alpha: number } }>; vh: number; cameras: { main: { zoom: number; scrollY: number; height: number; shakeEffect: { isRunning: boolean; _offsetY: number } } } }
           | undefined;
         if (g?.cameras?.main) {
           const shake = g.cameras.main.shakeEffect;
           const dy = shake.isRunning ? shake._offsetY : 0;
+          // The lower edge of what the camera sees (it is close to the friends during the opening).
+          const { scrollY, height, zoom } = g.cameras.main;
+          const below = scrollY + height / zoom;
           for (const a of g.cast ?? []) {
             if (!a.sprite.active || !a.sprite.visible || a.sprite.alpha < 0.05) continue;
-            w.__cut[a.id] = Math.min(w.__cut[a.id] ?? Infinity, a.sprite.y + dy - g.vh);
+            w.__cut[a.id] = Math.min(w.__cut[a.id] ?? Infinity, a.sprite.y + dy - below);
           }
         }
         requestAnimationFrame(tick);
       };
       requestAnimationFrame(tick);
     });
-    await boot(page, '?test&opening=short');
+    await boot(page, '?test&opening=hill-return');
     await page.waitForFunction(() => (window as never as { __dino: { ctrl: { state: { opening: string | null } } } }).__dino.ctrl.state.opening === null, null, { timeout: 15_000 });
     // Quick repeated greetings make the neighbours hop over and over.
     for (const id of ['tiny', 'tiny', 'mazu', 'tiny', 'rocky']) {
@@ -745,53 +748,49 @@ test.describe('opening animation and V3 characters (14 October 2026)', () => {
     await page.waitForTimeout(1200);
     const below = await page.evaluate(() => (window as never as { __cut: Record<string, number> }).__cut);
     expect(Object.keys(below).sort()).toEqual(['bill', 'giganto', 'mazu', 'rocky', 'tiny']);
-    for (const [id, px] of Object.entries(below)) expect(px, id).toBeGreaterThanOrEqual(0);
+    for (const [id, px] of Object.entries(below)) expect(px, id).toBeGreaterThanOrEqual(-0.01);
   });
 
-  test("Giganto's peek never shows the cell's straight left or bottom cut", async ({ page }) => {
-    // Every frame: the peek's cut edges in CSS px against the screen edges (camera shake included).
+  test("Giganto close up never shows the painting's straight left or bottom cut", async ({ page }) => {
+    // Every frame: the cut edges of his picture in CSS px against the edges of what the camera sees.
     await page.addInitScript(() => {
-      const w = window as never as { __peek: { left: number; bottom: number; seen: number }; __dino?: { game: { scene: { getScene(k: string): unknown } } } };
-      w.__peek = { left: -Infinity, bottom: Infinity, seen: 0 };
+      const w = window as never as { __near: { left: number; bottom: number; seen: number }; __dino?: { game: { scene: { getScene(k: string): unknown } } } };
+      w.__near = { left: -Infinity, bottom: Infinity, seen: 0 };
       const tick = (): void => {
         const g = w.__dino?.game.scene.getScene('game') as
-          | { opening?: { objects: Array<{ texture?: { key: string }; active: boolean; x: number; y: number; scaleX: number; scaleY: number }> } | null; vh: number; cameras: { main: { zoom: number; shakeEffect: { isRunning: boolean; _offsetX: number; _offsetY: number } } } }
+          | { opening?: object | null; cast?: Array<{ id: string; sprite: { x: number; y: number; originX: number; displayWidth: number } }>; cameras: { main: { scrollX: number; scrollY: number; height: number; zoom: number } } }
           | undefined;
-        const peek = g?.opening?.objects.find((o) => o.active && o.texture?.key === 'intro-peek');
-        if (g && peek) {
-          const cut = { left: 0.0176, bottom: 0.9707 };
-          // The shake moves the picture in canvas pixels (CSS px × zoom).
-          const { shakeEffect: sh, zoom } = g.cameras.main;
-          const dx = sh.isRunning ? sh._offsetX / zoom : 0;
-          const dy = sh.isRunning ? sh._offsetY / zoom : 0;
-          w.__peek.left = Math.max(w.__peek.left, peek.x + cut.left * 512 * peek.scaleX + dx);
-          w.__peek.bottom = Math.min(w.__peek.bottom, peek.y - (1 - cut.bottom) * 512 * peek.scaleY + dy - g.vh);
-          w.__peek.seen++;
+        const him = g?.cast?.find((a) => a.id === 'giganto')?.sprite;
+        if (g?.opening && him) {
+          const see = g.cameras.main;
+          w.__near.left = Math.max(w.__near.left, him.x - him.originX * him.displayWidth - see.scrollX);
+          w.__near.bottom = Math.min(w.__near.bottom, him.y - see.scrollY - see.height / see.zoom);
+          w.__near.seen++;
         }
         requestAnimationFrame(tick);
       };
       requestAnimationFrame(tick);
     });
-    await boot(page, '?test&opening=full');
+    await boot(page, '?test&opening=hill');
     await page.waitForFunction(() => (window as never as { __dino: { ctrl: { state: { opening: string | null } } } }).__dino.ctrl.state.opening === null, null, { timeout: 25_000 });
-    const peek = await page.evaluate(() => (window as never as { __peek: { left: number; bottom: number; seen: number } }).__peek);
-    expect(peek.seen).toBeGreaterThan(10);
-    expect(peek.left, 'left cut stays left of the screen').toBeLessThan(0);
-    expect(peek.bottom, 'bottom cut stays below the screen').toBeGreaterThan(0);
+    const near = await page.evaluate(() => (window as never as { __near: { left: number; bottom: number; seen: number } }).__near);
+    expect(near.seen).toBeGreaterThan(10);
+    expect(near.left, 'left cut stays left of the screen').toBeLessThanOrEqual(0.01);
+    expect(near.bottom, 'bottom cut stays below the screen').toBeGreaterThanOrEqual(-0.01);
   });
 
-  test('an opening with sound waits behind the curtains for the first tap, then plays with its theme', async ({ page }) => {
-    await page.goto('?test&opening=full');
+  test('an opening with sound waits behind the curtains for the first tap, then plays with its music', async ({ page }) => {
+    await page.goto('?test&opening=hill');
     await page.waitForFunction(() => (window as never as { __dino?: { ctrl: { state: { awaitingTap: boolean } } } }).__dino?.ctrl.state.awaitingTap === true, null, { timeout: 30_000 });
     await expect(page.locator('.tap-start')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Dotknij, żeby zacząć' })).toBeVisible();
     expect(await state<string>(page, 'c.state.screen')).toBe('loading');
     expect(await state<string | null>(page, 'c.state.opening')).toBeNull();
-    const theme = page.waitForRequest(/assets\/audio\/music\/theme-opening-[0-9a-f]{8}\.m4a$/);
+    const theme = page.waitForRequest(/assets\/audio\/music\/theme-hill-[0-9a-f]{8}\.m4a$/);
     await page.locator('.tap-start').click();
     await theme;
     // The leaf pops into leaves first, then the curtains part.
-    await page.waitForFunction(() => (window as never as { __dino: { ctrl: { state: { opening: string | null } } } }).__dino.ctrl.state.opening === 'full');
+    await page.waitForFunction(() => (window as never as { __dino: { ctrl: { state: { opening: string | null } } } }).__dino.ctrl.state.opening === 'hill');
     await expect(page.locator('.tap-start')).toBeHidden();
   });
 
@@ -803,21 +802,23 @@ test.describe('opening animation and V3 characters (14 October 2026)', () => {
   });
 
   test('a tap skips the opening at once; a key does too', async ({ page }) => {
-    await boot(page, '?test&opening=full');
+    await boot(page, '?test&opening=hill');
     await page.waitForTimeout(900);
     await page.mouse.click(600, 400);
     await page.waitForFunction(() => (window as never as { __dino: { ctrl: { state: { opening: string | null } } } }).__dino.ctrl.state.opening === null, null, { timeout: 1_500 });
     await expect(page.getByRole('button', { name: 'Graj', exact: true })).toBeVisible();
-    await boot(page, '?test&opening=short');
+    await boot(page, '?test&opening=hill-return');
+    // An excited second tap right after the first is not a skip.
+    await page.waitForTimeout(450);
     await page.keyboard.press('Space');
     await page.waitForFunction(() => (window as never as { __dino: { ctrl: { state: { opening: string | null } } } }).__dino.ctrl.state.opening === null, null, { timeout: 1_500 });
   });
 
-  test('first launch of the day gets the full opening, later launches the short one', async ({ page }) => {
+  test('first launch of the day gets the story, later launches its return', async ({ page }) => {
     await boot(page, '?test&opening=auto');
-    expect(await opening(page)).toBe('full');
+    expect(await opening(page)).toBe('hill');
     await boot(page, '?test&opening=auto');
-    expect(await opening(page)).toBe('short');
+    expect(await opening(page)).toBe('hill-return');
   });
 
   test('reduced motion gets a plain fade', async ({ browser }) => {

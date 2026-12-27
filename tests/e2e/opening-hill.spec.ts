@@ -1,11 +1,6 @@
-import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { HILL_MUSIC } from '../../src/data/hillMusic';
 
-/**
- * The opening "The hill blinks" and its return (src/game/openingHill.ts), behind ?opening= until
- * they take the place of today's openings.
- */
+/** The opening "The hill blinks" and its return (src/game/openingHill.ts). */
 type Hill = {
   ctrl: { state: { screen: string; opening: string | null; awaitingTap: boolean } };
   store: { get(): { greetedBy?: string } };
@@ -25,22 +20,14 @@ async function tapIn(page: Page, query: string): Promise<void> {
 }
 const over = (page: Page, timeout: number): Promise<unknown> => page.waitForFunction('window.__dino.ctrl.state.opening === null', null, { timeout });
 
-/** The sound list with or without the opening's own music, whether or not it has been recorded; the welcome music stands in for it. */
-async function soundList(page: Page, own: boolean): Promise<void> {
-  const list = JSON.parse(readFileSync('src/data/audioManifest.json', 'utf8')) as { music: Record<string, { src: string; s: number }> };
-  if (own) list.music['theme-hill'] = list.music['welcome-bed']!;
-  else delete list.music['theme-hill'];
-  await page.route('**/src/data/audioManifest.json*', (r) => r.fulfill({ contentType: 'text/javascript', body: `export default ${JSON.stringify(list)}` }));
-}
-
 /** What music plays, and how far the hill's own is from its picture (s). */
 const music = (page: Page): Promise<{ id: string; late: number } | null> =>
-  page.evaluate((offset) => {
+  page.evaluate(() => {
     const { ctrl, game } = (window as never as { __dino: { ctrl: { audio: { ctx: AudioContext; music: { id: string; hill?: { zero: number } } | null } }; game: { scene: { getScene(k: string): { opening: { t: number } | null } } } } }).__dino;
     const { ctx, music: m } = ctrl.audio;
     const t = game.scene.getScene('game').opening?.t ?? 0;
-    return m && { id: m.id, late: ctx.currentTime - (m.hill?.zero ?? 0) - (offset + t / 1000) };
-  }, HILL_MUSIC.enter.hill.offset);
+    return m && { id: m.id, late: ctx.currentTime - (m.hill?.zero ?? 0) - t / 1000 };
+  });
 
 /** The welcome screen as it always is, and nothing of the opening left on it. */
 async function landed(page: Page): Promise<void> {
@@ -60,17 +47,18 @@ async function landed(page: Page): Promise<void> {
     return { cam: [c.zoom, c.scrollX, c.scrollY, c.width], vw: g.vw, held: g.cast.filter((a) => a.puppet && Object.hasOwn(a.puppet.motor, 'step')).map((a) => a.id) };
   });
   expect(cam.slice(0, 3)).toEqual([cam[3]! / vw, 0, 0]);
-  expect(held, 'every friend moves by itself again').toEqual([]);
+  expect(held.length, 'nobody but the friend who is saying hello').toBeLessThanOrEqual(1);
+  await expect.poll(() => hill(page, (d) => d.game.scene.getScene('game').cast.filter((a) => a.puppet && Object.hasOwn(a.puppet.motor, 'step')).length), { message: 'every friend moves by itself again', timeout: 4_000 }).toBe(0);
 }
 
 test.describe('the hill blinks', () => {
   for (const [mode, ms] of [['hill', 30_000], ['hill-return', 15_000]] as const) {
-    test(`${mode}: plays through to the live welcome screen, without the old opening's pictures`, async ({ page }) => {
+    test(`${mode}: plays through to the live welcome screen, with no pictures but its own`, async ({ page }) => {
       const errors: string[] = [];
       page.on('pageerror', (e) => errors.push(e.message));
       const asked: string[] = [];
       page.on('request', (r) => {
-        const m = /assets\/intro\/((?:hill|giganto-peek|popups|dust|light-shafts)[^?]*)/.exec(r.url());
+        const m = /assets\/intro\/((?!title-sign|vine)[^?]*)/.exec(r.url());
         if (m) asked.push(m[1]!);
       });
       await tapIn(page, mode);
@@ -134,8 +122,8 @@ test.describe('the hill blinks', () => {
     await landed(page);
   });
 
-  test('until its music is recorded the discovery is left bare: the welcome music comes with the friends', async ({ page }) => {
-    await soundList(page, false);
+  test('when its music cannot be fetched the discovery is left bare: the welcome music comes with the friends', async ({ page }) => {
+    await page.route('**/theme-hill*.m4a', (r) => r.abort());
     for (const [mode, bare] of [['hill', 5000], ['hill-return', 900]] as const) {
       await tapIn(page, mode);
       await page.waitForTimeout(bare);
@@ -145,8 +133,35 @@ test.describe('the hill blinks', () => {
     }
   });
 
+  test('each asks for its own music only', async ({ page }) => {
+    const asked: string[] = [];
+    page.on('request', (r) => void (r.url().includes('/music/theme-') && asked.push(r.url().replace(/.*\/(.*)-[0-9a-f]{8}\.m4a.*/, '$1'))));
+    for (const [mode, file] of [['hill', 'theme-hill'], ['hill-return', 'theme-hill-return']] as const) {
+      asked.length = 0;
+      await tapIn(page, mode);
+      await over(page, 20_000);
+      expect([...new Set(asked)], mode).toEqual([file]);
+    }
+  });
+
+  test('a long laugh is heard to its end, past the landing, and the friend laughs with it', async ({ page }) => {
+    await page.addInitScript(() => void (Math.random = () => 0.01));
+    await tapIn(page, 'hill-return');
+    await over(page, 6_000);
+    type Live = { __dino: { store: { get(): { greetedBy: string } }; game: { scene: { getScene(k: string): { cast: Array<{ id: string; puppet: { motor: { pose: { head: number } } } }> } } } } };
+    const { who, held, head } = await page.evaluate(() => {
+      const d = (window as never as Live).__dino;
+      const a = d.game.scene.getScene('game').cast.find((c) => c.id === d.store.get().greetedBy)!;
+      return { who: a.id, held: Object.hasOwn(a.puppet.motor, 'step'), head: a.puppet.motor.pose.head };
+    });
+    expect(['tiny', 'rocky', 'bill', 'mazu']).toContain(who);
+    expect(held, 'still laughing').toBe(true);
+    expect(head).toBeGreaterThan(0.03);
+    await page.waitForTimeout(2300);
+    await landed(page);
+  });
+
   test('its own music keeps to the picture, makes way when it is cut short, and never follows into a maze', async ({ page }) => {
-    await soundList(page, true);
     await tapIn(page, 'hill');
     await page.waitForFunction("window.__dino.ctrl.audio.music?.hill?.zero != null && window.__dino.game.scene.getScene('game').opening.t > 1200");
     const { id, late } = (await music(page))!;
@@ -160,7 +175,7 @@ test.describe('the hill blinks', () => {
     // The theme plays on over the welcome screen and the quest card, like the welcome music; the maze is without music.
     await tapIn(page, 'hill-return');
     await over(page, 6_000);
-    expect(await music(page)).toMatchObject({ id: 'theme-hill' });
+    expect(await music(page)).toMatchObject({ id: 'theme-hill-return' });
     await page.getByRole('button', { name: 'Graj', exact: true }).click({ force: true });
     await page.waitForFunction("window.__dino.ctrl.state.screen === 'intro'");
     await page.getByRole('button', { name: 'Szukajmy!' }).click({ force: true });

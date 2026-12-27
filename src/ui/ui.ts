@@ -51,7 +51,6 @@ export class Ui implements UiBridge {
   private welcomeCard!: HTMLElement;
   private signEl!: HTMLElement;
   private vines: HTMLElement[] = [];
-  private sproutImgs: HTMLImageElement[] = [];
   private curtains!: HTMLElement;
   private curtainsOpened = false;
   private curtainsReady: Promise<void> | null = null;
@@ -214,7 +213,7 @@ export class Ui implements UiBridge {
     }, this.icon('play'), this.playLabel);
     this.castLayer = h('div', { class: 'cast-layer' });
     // Title on a wooden sign hanging from two vines (live, localized text),
-    // "Graj" below it; during the opening the button sprouts from a seedling.
+    // "Graj" below it; in the opening the button opens like a leaf.
     const signArt = ASSETS.intro.titleSign;
     // Each vine: its looped end at its own size, the stem repeating above it to the top of the screen.
     const stemUrl = new URL(assetUrl(ASSETS.intro.vine.stem.image), document.baseURI).href;
@@ -238,8 +237,7 @@ export class Ui implements UiBridge {
         this.tr(h('p', { class: 'tagline' }), 'tagline'),
       ),
     );
-    this.sproutImgs = ASSETS.intro.sprout.stages.map((src) => h('img', { class: 'sprout', src: assetUrl(src), alt: '', hidden: true, draggable: 'false' }));
-    this.welcomeCard = h('div', { class: 'welcome-card' }, this.signEl, h('div', { class: 'play-wrap' }, ...this.sproutImgs, this.playBtn));
+    this.welcomeCard = h('div', { class: 'welcome-card' }, this.signEl, h('div', { class: 'play-wrap' }, this.playBtn));
     this.castBubbleText = h('span');
     this.castBubble = h('div', { class: 'cast-bubble', hidden: true, 'aria-hidden': 'true' }, this.castBubbleText);
     this.welcome = h('div', { class: 'screen welcome' }, this.castLayer, this.welcomeCard, this.castBubble);
@@ -1055,18 +1053,18 @@ export class Ui implements UiBridge {
     });
   }
 
-  /** Leaves loosened by the parting curtains drift down across the screen; only along its `sides` where a quest is being read. */
-  private fallingLeaves(ms: number, sides = false): void {
+  /** Leaves loosened by the parting curtains drift down along the sides of the screen: a quest is being read in the middle. */
+  private fallingLeaves(ms: number): void {
     const leaves = ASSETS.entry.leaves;
     const layer = h('div', { class: 'falling-leaves', 'aria-hidden': 'true' });
-    for (let i = 0; i < (sides ? 6 : 9); i++) {
+    for (let i = 0; i < 6; i++) {
       const leaf = leaves[(i * 2 + 1) % leaves.length] as { image: string };
-      const x = sides ? (i % 2 ? 94 - i : i) : 8 + ((i * 41) % 84);
+      const x = i % 2 ? 94 - i : i;
       layer.append(
         h('img', {
           src: assetUrl(leaf.image),
           alt: '',
-          style: `left:${x}%;--d:${(1.8 + (i % 4) * 0.35).toFixed(2)}s;--delay:${((i * 0.11) % 0.6).toFixed(2)}s;--sway:${(i % 2 ? 1 : -1) * (sides ? 12 : 40 + i * 9)}px;--rot:${(i % 2 ? 1 : -1) * (200 + i * 30)}deg;--s:${(0.6 + (i % 3) * 0.2).toFixed(2)}`,
+          style: `left:${x}%;--d:${(1.8 + (i % 4) * 0.35).toFixed(2)}s;--delay:${((i * 0.11) % 0.6).toFixed(2)}s;--sway:${(i % 2 ? 1 : -1) * 12}px;--rot:${(i % 2 ? 1 : -1) * (200 + i * 30)}deg;--s:${(0.6 + (i % 3) * 0.2).toFixed(2)}`,
         }),
       );
     }
@@ -1123,7 +1121,7 @@ export class Ui implements UiBridge {
     c.style.setProperty('--ms', `${Math.round(ms / 1.16)}ms`);
     void c.offsetWidth;
     c.classList.add(away);
-    if (away === 'open') this.fallingLeaves(ms, true);
+    if (away === 'open') this.fallingLeaves(ms);
     this.curtainsAway = window.setTimeout(() => {
       c.classList.remove('travel', 'open', 'fade');
       show(c, false);
@@ -1190,27 +1188,18 @@ export class Ui implements UiBridge {
 
   /** DOM side of the opening (driven by the renderer's timeline). */
   openingStep(step: OpeningStep, ms: number): void {
-    const later = (fn: () => void, delay: number): void => {
-      this.openingTimers.push(window.setTimeout(fn, delay));
-    };
     if (step === 'curtains') {
       this.curtainsOpened = true;
       const c = this.curtains;
-      if (ms <= 0) {
-        c.classList.remove('open', 'fade');
-        show(c, false);
-        return;
-      }
       c.style.setProperty('--ms', `${ms}ms`);
       void c.offsetWidth;
-      const fade = this.ctrl.state.opening === 'fade';
-      c.classList.add(fade ? 'fade' : 'open');
-      // A few painted leaves drift down over the opening as the curtains part.
-      if (!fade && !this.ctrl.state.reducedMotion) this.fallingLeaves(ms);
-      later(() => {
-        c.classList.remove('open', 'fade');
-        show(c, false);
-      }, ms + 60);
+      c.classList.add('fade');
+      this.openingTimers.push(
+        window.setTimeout(() => {
+          c.classList.remove('fade');
+          show(c, false);
+        }, ms + 60),
+      );
       return;
     }
     if (step === 'sign') {
@@ -1231,28 +1220,6 @@ export class Ui implements UiBridge {
       );
       return;
     }
-    if (step === 'sprout') {
-      const btn = this.playBtn;
-      if (ms <= 0 || this.ctrl.state.reducedMotion) {
-        for (const img of this.sproutImgs) show(img, false);
-        btn.classList.add('shown');
-        return;
-      }
-      const each = (ms * 0.7) / this.sproutImgs.length;
-      this.sproutImgs.forEach((_, i) =>
-        later(() => {
-          this.sproutImgs.forEach((o, j) => show(o, j === i));
-          if (i === 0) this.ctrl.sfx('sprout');
-        }, i * each),
-      );
-      later(() => {
-        btn.classList.add('shown', 'sprouted');
-        later(() => {
-          for (const img of this.sproutImgs) show(img, false);
-        }, 180);
-      }, ms * 0.7);
-      return;
-    }
     if (step === 'leaf') {
       // "Graj" is a leaf: it opens from its stem.
       this.playBtn.classList.add('shown');
@@ -1271,8 +1238,7 @@ export class Ui implements UiBridge {
     // finish (or skip): everything in place, controls back.
     for (const t of this.openingTimers) window.clearTimeout(t);
     this.openingTimers = [];
-    for (const img of this.sproutImgs) show(img, false);
-    this.curtains.classList.remove('open', 'fade');
+    this.curtains.classList.remove('fade');
     show(this.curtains, false);
     for (const a of [...this.signEl.getAnimations(), ...this.playBtn.getAnimations().filter((x) => !(x instanceof CSSAnimation))]) a.finish();
     this.signEl.classList.add('shown');

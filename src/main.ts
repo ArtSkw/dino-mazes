@@ -26,10 +26,6 @@ rootStyle.setProperty('--img-leaf-deco', cssImage(ASSETS.ui['panel-leaf']?.image
 rootStyle.setProperty('--img-board', cssImage(ASSETS.ui['collection-board']?.image));
 rootStyle.setProperty('--img-collection', cssImage(ASSETS.backgrounds.collection.image));
 rootStyle.setProperty('--img-collection-portrait', cssImage((ASSETS.backgrounds.collectionPortrait ?? ASSETS.backgrounds.collection).image));
-// Seedling art: where the soil mound sits (loader and "Graj" sprout grow from it).
-rootStyle.setProperty('--soil-x', `${(ASSETS.intro.sprout.soil.x * 100).toFixed(2)}%`);
-rootStyle.setProperty('--soil-y', `${(ASSETS.intro.sprout.soil.y * 100).toFixed(2)}%`);
-rootStyle.setProperty('--sprout-ar', `${ASSETS.intro.sprout.width} / ${ASSETS.intro.sprout.height}`);
 
 const storage = probeStorage(() => window.localStorage);
 const store = new SaveStore(storage);
@@ -41,12 +37,11 @@ ctrl.setSystemReducedMotion(motionQuery.matches);
 motionQuery.addEventListener('change', (e) => ctrl.setSystemReducedMotion(e.matches));
 
 // Opening animation: automatic for families; off for the test hooks unless a
-// test asks for one explicitly (?opening=full|short|fade). ?opening=hill|hill-return is the
-// new opening, waiting for the author's yes (docs/TRAILER_POLISH.md decision 21).
+// test asks for one explicitly (?opening=hill|hill-return|fade).
 const params = new URLSearchParams(window.location.search);
 const openingParam = params.get('opening');
 const policy: OpeningPolicy =
-  openingParam === 'full' || openingParam === 'short' || openingParam === 'fade' || openingParam === 'off' || openingParam === 'auto' || openingParam === 'hill' || openingParam === 'hill-return'
+  openingParam === 'hill' || openingParam === 'hill-return' || openingParam === 'fade' || openingParam === 'off' || openingParam === 'auto'
     ? openingParam
     : params.has('test')
       ? 'off'

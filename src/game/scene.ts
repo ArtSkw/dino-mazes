@@ -22,7 +22,7 @@ import { PartRig, RIG_ATLAS_KEY, RigFollowers } from './rig';
 import { HOPPERS, STAR_FLARE, TURNERS } from './rigMotion';
 import { canopyShower, confettiBurst } from './confetti';
 import { Visitors } from './visitors';
-import { OpeningDirector, preloadOpening, type OpeningHost, type OpeningStep } from './opening';
+import { FadeOpening, type OpeningHost, type OpeningStep } from './opening';
 import { HillOpening, preloadHill, type LeafPose } from './openingHill';
 import type { WorldLife } from './worldLife';
 import { importKit, type WorldKit } from './worldKit';
@@ -44,7 +44,7 @@ export interface UiBridge {
   hintLanded(): void;
   /** Screen rect of the corner companion's frame (null while it is not on the board). */
   setCompanionRect(rect: Rect | null): void;
-  /** Drive the DOM parts of the opening (curtains, title sign, sprouting button). */
+  /** Drive the DOM parts of the opening (curtains, title sign, the "Graj" leaf). */
   openingStep(step: OpeningStep, ms: number): void;
   /** The opening leads the leaf curtain itself (null: it is gone); `held`: how much of its sway from before the tap is left. */
   openingLeaves(poses: readonly LeafPose[] | null, held?: number, joint?: number): void;
@@ -186,7 +186,7 @@ export class GameScene extends Phaser.Scene {
   private friendAwayForCollection = false;
   private unsubscribe: (() => void) | null = null;
   private chars!: CharacterTextures;
-  private opening: OpeningDirector | HillOpening | null = null;
+  private opening: FadeOpening | HillOpening | null = null;
   /** Bumped per maze so a slow atlas load never installs a stale companion. */
   private companionSerial = 0;
   private castSerial = 0;
@@ -228,7 +228,6 @@ export class GameScene extends Phaser.Scene {
     this.chars.preload(CAST_ORDER.map((id) => [id, 'idle'] as const));
     const plan = this.ctrl.state.openingPlan;
     if (plan === 'hill' || plan === 'hill-return') preloadHill(this, plan, () => this.bg);
-    else preloadOpening(this, plan);
   }
 
   create(): void {
@@ -1583,9 +1582,7 @@ export class GameScene extends Phaser.Scene {
       castSlots: () => this.castSlots(),
       step: (step, ms) => this.ui.openingStep(step, ms),
       plants: () => this.castPlants,
-      sfx: (name, gain, rate) => this.ctrl.sfx(name, gain, 0, rate),
-      sparkle: (x, y, n) => this.sparkle.explode(n, x, y),
-      depth: { shadow: D.ambient + 1, peek: D.companion - 2, popup: D.companion - 1, dust: D.foreground + 1, shafts: D.foreground + 2 },
+      depth: { popup: D.companion - 1, shafts: D.foreground + 2 },
       done: () => {
         this.opening = null;
         this.ctrl.finishOpening();
@@ -1599,18 +1596,16 @@ export class GameScene extends Phaser.Scene {
           backdrop: () => this.bg,
           leaves: (poses, held, joint) => this.ui.openingLeaves(poses, held, joint),
           ambience: (level, ms) => this.ctrl.audio.setAmbience(level, ms),
-          music: (t) => this.ctrl.hillMusic(mode, t),
+          // A frame carries the time it began at; its code runs a little later, and sound keeps the real time.
+          music: (t) => this.ctrl.hillMusic(mode, t + performance.now() - this.time.now),
           bed: (ms, cut) => this.ctrl.welcomeBed(ms, cut),
           rustle: (gain) => this.ctrl.rustle(gain),
           rumble: (gain) => this.ctrl.rumble(gain),
-          hello: () => {
-            this.ctrl.openingHello(greeter);
-            return greeter;
-          },
+          hello: () => this.ctrl.openingHello(greeter),
         },
         mode,
       );
-    } else this.opening = new OpeningDirector(host, mode);
+    } else this.opening = new FadeOpening(host);
     this.opening.start();
   }
 

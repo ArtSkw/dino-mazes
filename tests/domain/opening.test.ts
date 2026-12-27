@@ -2,10 +2,11 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { decideOpening, localDate } from '../../src/app/controller';
 import { CAST_SCALE } from '../../src/game/assets';
-import { OpeningDirector, openingBeats, type OpeningHost } from '../../src/game/opening';
+import { FadeOpening, type OpeningHost } from '../../src/game/opening';
 import { BEATS, HillOpening, hillShot, track, type HillHost, type HillMode, type Shot, type Stage } from '../../src/game/openingHill';
-import { GREETERS, greetingCuts, rumbleCut } from '../../src/game/openingVoices';
-import { bendPoint, REST, type Rig } from '../../src/game/puppet';
+import { voiceCue } from '../../src/game/audio';
+import { GREETERS, greetingCuts, type Hello } from '../../src/game/openingVoices';
+import { bendPoint, MOVES, REST, type Rig } from '../../src/game/puppet';
 import { castSlots } from '../../src/platform/layout';
 import type { CharacterId } from '../../src/domain/types';
 
@@ -13,19 +14,20 @@ import type { CharacterId } from '../../src/domain/types';
 vi.mock('phaser', () => ({ default: { BlendModes: { ADD: 1 }, Scenes: { Events: { UPDATE: 'update', POST_UPDATE: 'postupdate' } } } }));
 
 describe('which opening plays', () => {
-  it('full on the first launch of the day, short later that day, a fade with reduced motion', () => {
-    expect(decideOpening('auto', false, undefined, '2026-10-14')).toBe('full');
-    expect(decideOpening('auto', false, '2026-10-13', '2026-10-14')).toBe('full');
-    expect(decideOpening('auto', false, '2026-10-14', '2026-10-14')).toBe('short');
+  it('the story on the first launch of the day, its return later that day, a fade with reduced motion', () => {
+    expect(decideOpening('auto', false, undefined, '2026-10-14')).toBe('hill');
+    expect(decideOpening('auto', false, '2026-10-13', '2026-10-14')).toBe('hill');
+    expect(decideOpening('auto', false, '2026-10-14', '2026-10-14')).toBe('hill-return');
     expect(decideOpening('auto', true, undefined, '2026-10-14')).toBe('fade');
   });
 
   it('explicit policies win; off means no opening', () => {
     expect(decideOpening('off', false, undefined, '2026-10-14')).toBeNull();
-    expect(decideOpening('short', true, undefined, '2026-10-14')).toBe('short');
+    expect(decideOpening('hill-return', false, undefined, '2026-10-14')).toBe('hill-return');
+    expect(decideOpening('fade', false, undefined, '2026-10-14')).toBe('fade');
   });
 
-  it('the hill plays only when asked for, and never against reduced motion', () => {
+  it('asked for, either plays whatever the date, and never against reduced motion', () => {
     expect(decideOpening('hill', false, '2026-10-14', '2026-10-14')).toBe('hill');
     expect(decideOpening('hill-return', false, undefined, '2026-10-14')).toBe('hill-return');
     for (const policy of ['hill', 'hill-return'] as const) expect(decideOpening(policy, true, undefined, '2026-10-14')).toBe('fade');
@@ -33,96 +35,6 @@ describe('which opening plays', () => {
 
   it('dates are local YYYY-MM-DD', () => {
     expect(localDate(new Date(2026, 9, 4, 23, 30))).toBe('2026-10-04');
-  });
-});
-
-interface Played {
-  at: number;
-  name: string;
-  gain?: number;
-  rate?: number;
-}
-
-const CAST = ['giganto', 'rocky', 'tiny', 'mazu', 'bill'] as const;
-
-/** Runs the real director on a fake scene and clock; returns every sound it asks for and when it is done. */
-function playOpening(mode: 'full' | 'short'): { played: Played[]; doneAt: number } {
-  let now = 0;
-  let doneAt = -1;
-  const played: Played[] = [];
-  const queue: Array<{ at: number; fn: () => void; off: boolean }> = [];
-  const thing = (): Record<string, unknown> => {
-    const o: Record<string, unknown> = { active: true, x: 0, y: 0, width: 100, height: 100, scaleX: 1, scaleY: 1, displayHeight: 100, frame: { x: 0, y: 0, width: 80, height: 90, realWidth: 100, realHeight: 100 } };
-    for (const m of ['setOrigin', 'setDepth', 'setScale', 'setAlpha', 'setX', 'setY', 'setFrame', 'setDisplaySize', 'setBlendMode', 'destroy']) o[m] = () => o;
-    return o;
-  };
-  const scene = {
-    time: {
-      delayedCall: (ms: number, fn: () => void) => {
-        const e = { at: now + ms, fn, off: false };
-        queue.push(e);
-        return { remove: () => (e.off = true) };
-      },
-    },
-    tweens: { add: () => ({}), killTweensOf: () => undefined },
-    add: { image: thing, sprite: thing },
-    textures: { exists: () => true, remove: () => undefined },
-    cameras: { main: { shake: () => undefined } },
-  };
-  const cast = CAST.map((id) => ({ id, frameHeight: 100, sprite: thing() }));
-  const host = {
-    scene,
-    vw: () => 1180,
-    vh: () => 820,
-    cast: () => cast,
-    castSlots: () => CAST.map((_, i) => ({ x: i * 200, y: 520, w: 180, h: 300 })),
-    plants: () => [],
-    step: () => undefined,
-    sfx: (name: string, gain?: number, rate?: number) => played.push({ at: now, name, gain, rate }),
-    sparkle: () => undefined,
-    depth: { shadow: 1, peek: 2, popup: 3, dust: 4, shafts: 5 },
-    done: () => (doneAt = now),
-  };
-  new OpeningDirector(host as unknown as OpeningHost, mode).start();
-  for (;;) {
-    const next = queue.filter((e) => !e.off).sort((a, b) => a.at - b.at)[0];
-    if (!next) return { played, doneAt };
-    next.off = true;
-    now = next.at;
-    next.fn();
-  }
-}
-
-describe.each(['full', 'short'] as const)('one friend, one entrance, one sound (%s opening)', (mode) => {
-  const { played, doneAt } = playOpening(mode);
-  const friends = played.filter((s) => ['pop', 'toot', 'hop'].includes(s.name));
-
-  it('nobody is heard twice, and no two friends sound the same', () => {
-    expect(friends.map((s) => s.name)).toEqual(mode === 'full' ? ['toot', 'pop', 'hop', 'pop'] : ['toot', 'hop']);
-    expect(new Set(friends.map((s) => `${s.name}@${s.rate ?? 1}`)).size).toBe(friends.length);
-  });
-
-  it('entrance sounds never rattle, Giganto\'s step included', () => {
-    const giganto = played.filter((s) => s.name === 'bum').at(-1) as Played;
-    const at = [giganto, ...friends].map((s) => s.at);
-    const gaps = at.slice(1).map((t, i) => t - (at[i] as number));
-    expect(Math.min(...gaps)).toBeGreaterThanOrEqual(mode === 'full' ? 350 : 200);
-  });
-
-  it('every sound is in the beat sheet, on the first beat of the friend it belongs to', () => {
-    const beats = openingBeats(mode);
-    expect(played.map((s) => [s.at, s.name])).toEqual(beats.filter((b) => b.sound).sort((a, b) => a.at - b.at).map((b) => [b.at, b.sound?.name]));
-    for (const who of CAST) {
-      const own = beats.filter((b) => b.who === who).sort((a, b) => a.at - b.at);
-      const heard = mode === 'full' || ['giganto', 'rocky', 'mazu'].includes(who);
-      expect(own.map((b) => !!b.sound), who).toEqual(own.map((_, i) => heard && i === 0));
-      // However they come, everyone ends up standing in front.
-      expect(own.at(-1)?.act, who).toBe('rise');
-    }
-  });
-
-  it('ends on time', () => {
-    expect(doneAt).toBe(mode === 'full' ? 7500 : 2100);
   });
 });
 
@@ -220,10 +132,16 @@ describe.each(['hill', 'hill-return'] as const)('the score of %s', (mode) => {
 });
 
 /** Runs the real player on a fake scene; `until` skips it at that moment. */
-function playHill(mode: HillMode, until = Infinity, [vw, vh]: readonly [number, number] = [1180, 820]): { heard: string[]; steps: string[]; stepAt: Record<string, number>; doneAt: number[]; left: () => string[] } {
+function playHill(mode: HillMode, until = Infinity, [vw, vh]: readonly [number, number] = [1180, 820], hello: Hello = { who: 'bill', ms: 700, laugh: false }): { heard: string[]; heardAt: Record<string, number>; greeter: { step: () => unknown; pose: Record<string, number> }; tick: (ms: number) => void; steps: string[]; stepAt: Record<string, number>; doneAt: number[]; left: () => string[] } {
   const s = stageOf(vw, vh);
-  let now = 5000;
+  // At the tap the game's clock still tells the time of the frame before it, a slow one.
+  let now = 5000 - 420;
   const heard: string[] = [];
+  const heardAt: Record<string, number> = {};
+  const hear = (what: string): void => {
+    heard.push(what);
+    heardAt[what] = now - 5000;
+  };
   const steps: string[] = [];
   const stepAt: Record<string, number> = {};
   const doneAt: number[] = [];
@@ -250,7 +168,7 @@ function playHill(mode: HillMode, until = Infinity, [vw, vh]: readonly [number, 
   const fly = (JSON.parse(readFileSync('public/assets/intro/hill.json', 'utf8')) as { textures: Array<{ fly: unknown }> }).textures[0]!.fly;
   const pose = (): Record<string, number> => ({ ...REST });
   const cast = FRIENDS.map((id) => {
-    const motor: { step: () => unknown } = Object.assign(Object.create({ step: () => 'its own' }) as { step: () => unknown }, { pose: pose(), wake: () => undefined });
+    const motor: { step: () => unknown } = Object.assign(Object.create({ step(this: { pose: object }) { return Object.assign(this.pose, REST); } }) as { step: () => unknown }, { pose: pose(), wake: () => undefined });
     const { box } = s.cast[id];
     return { id, sprite: thing({ x: box.x, y: box.y + box.h, displayWidth: box.w, displayHeight: box.h, texture: { key: id } }), puppet: { motor, lid: 'idle-04', cols: [], rows: [], mesh: { visible: true, vertices: [] } } };
   });
@@ -276,21 +194,21 @@ function playHill(mode: HillMode, until = Infinity, [vw, vh]: readonly [number, 
     backdrop: () => backdrop,
     step: (step: string) => (steps.push(step), (stepAt[step] = now - 5000)),
     leaves: (poses: unknown) => (leavesGone = poses === null),
-    sfx: (name: string) => heard.push(`sfx ${name}`),
-    sparkle: () => heard.push('sparkle'),
+    sfx: (name: string) => hear(`sfx ${name}`),
+    sparkle: () => hear('sparkle'),
     ambience: () => undefined,
-    music: () => heard.push('music'),
-    bed: () => heard.push('bed'),
-    rustle: () => heard.push('rustle'),
-    rumble: () => heard.push('rumble'),
-    hello: () => (heard.push('hello'), 'bill'),
-    depth: { shadow: 1, peek: 2, popup: 3, dust: 4, shafts: 5 },
+    music: () => hear('music'),
+    bed: () => hear('bed'),
+    rustle: () => hear('rustle'),
+    rumble: () => hear('rumble'),
+    hello: () => (hear('hello'), hello),
+    depth: { popup: 3, shafts: 5 },
     done: () => doneAt.push(now - 5000),
   };
   const opening = new HillOpening(host as unknown as HillHost, mode);
   opening.start();
   const run = (e: string): void => [...(listeners.get(e) ?? [])].forEach((f) => f());
-  for (; now < 5000 + 9000; now += 16) {
+  for (now = 5000; now < 5000 + 9000; now += 16) {
     if (now - 5000 >= until) opening.skip();
     run('update');
     run('postupdate');
@@ -303,16 +221,17 @@ function playHill(mode: HillMode, until = Infinity, [vw, vh]: readonly [number, 
     ...(sand.glTexture && sandShown ? [] : ['no sand']),
     ...[...listeners.values()].flatMap((l) => [...l].map(() => 'listener')),
     ...(leavesGone ? [] : ['leaves']),
-    ...cast.flatMap((a) => [...(a.puppet.motor.step() === 'its own' ? [] : [`${a.id} still borrowed`]), ...(a.puppet.lid === null ? [] : [`${a.id} eyes`]), ...((a.sprite as { x: number }).x === s.cast[a.id].box.x ? [] : [`${a.id} moved`])]),
+    ...cast.flatMap((a) => [...(Object.hasOwn((a.puppet.motor.step(), a.puppet.motor), 'step') ? [`${a.id} still borrowed`] : []), ...(a.puppet.lid === null ? [] : [`${a.id} eyes`]), ...((a.sprite as { x: number }).x === s.cast[a.id].box.x ? [] : [`${a.id} moved`])]),
     ...(camera.zoom === 2 && camera.scroll.join() === '0,0' ? [] : ['camera']),
   ];
-  return { heard, steps, stepAt, doneAt, left };
+  const greeter = cast.find((a) => a.id === hello.who)!.puppet.motor as unknown as { step: () => unknown; pose: Record<string, number> };
+  return { heard, heardAt, greeter, tick: (ms) => void (now += ms), steps, stepAt, doneAt, left };
 }
 
 describe.each(['hill', 'hill-return'] as const)('playing %s', (mode) => {
   it('a rustle, a breath, the music and one hello: no toot, pop, hop or any other effect', () => {
     const { heard, steps, doneAt, left } = playHill(mode);
-    expect(heard).toEqual(mode === 'hill' ? ['rustle', 'music', 'rumble', 'bed', 'hello'] : ['music', 'rumble', 'bed', 'hello']);
+    expect(heard).toEqual(mode === 'hill' ? ['music', 'rustle', 'rumble', 'bed', 'hello'] : ['music', 'rumble', 'bed', 'hello']);
     expect(steps).toEqual(['sign', 'leaf', 'finish']);
     expect(doneAt).toHaveLength(1);
     expect(Math.abs(doneAt[0]! - BEATS[mode].end)).toBeLessThanOrEqual(16);
@@ -341,19 +260,128 @@ it('on a phone held sideways the sign comes down only when the butterfly has lef
   expect(playHill('hill-return').stepAt.sign).toBeLessThan(BEATS['hill-return'].crest);
 });
 
+describe.each(['hill', 'hill-return'] as const)('one friend, one voice, one breath (%s)', (mode) => {
+  const { heard, heardAt } = playHill(mode);
+
+  it('nobody is heard twice, and no two friends sound the same', () => {
+    expect(new Set(heard).size).toBe(heard.length);
+    for (const lang of ['pl', 'en'] as const) {
+      const sounds = GREETERS.flatMap((who) => greetingCuts(who, lang).map((c) => c.src));
+      expect(sounds).toHaveLength(2 * GREETERS.length);
+      expect(new Set(sounds).size).toBe(sounds.length);
+    }
+  });
+
+  it('the sounds never rattle', () => {
+    const at = ['rustle', 'rumble', 'hello'].flatMap((s) => heardAt[s] ?? []);
+    expect(Math.min(...at.slice(1).map((t, i) => t - at[i]!))).toBeGreaterThanOrEqual(1000);
+  });
+
+  it('every sound comes with the beat it belongs to', () => {
+    for (const [sound, beat] of [['rumble', BEATS[mode].breath], ['hello', BEATS[mode].hello], ['music', 0]] as const) expect(Math.abs(heardAt[sound]! - beat), sound).toBeLessThanOrEqual(34);
+  });
+
+  it('ends on time', () => {
+    expect(playHill(mode).doneAt).toEqual([expect.closeTo(mode === 'hill' ? 8000 : 2520, -1.5)]);
+  });
+});
+
 describe('who says hello', () => {
-  it('one of the four small friends, a word cut from their own hello; Giganto only rumbles', () => {
+  it('one of the four small friends, in a word or two or a laugh that is played to its end; Giganto only rumbles', () => {
     expect(GREETERS).not.toContain('giganto');
     for (const lang of ['pl', 'en'] as const) {
       for (const who of GREETERS) {
-        const [word] = greetingCuts(who, lang);
-        expect(word!.src, who).toMatch(new RegExp(`/${lang}/(greet-)?${who}`));
-        expect(word!.to - word!.from, who).toBeGreaterThanOrEqual(0.5);
-        expect(word!.to - word!.from, who).toBeLessThanOrEqual(0.8);
+        const [word, laugh] = greetingCuts(who, lang);
+        expect(word!.src, who).toContain(`/${lang}/greet-${who}-`);
+        expect(word!.to, who).toBeGreaterThanOrEqual(0.5);
+        expect(word!.to, who).toBeLessThanOrEqual(1.5);
+        // Recorded once: the English game laughs the same laugh.
+        expect(laugh!.src, who).toBe(voiceCue('pl', `greet-${who}-laugh`)!.src);
+        expect(laugh!.to, who).toBe(voiceCue(lang, `greet-${who}-laugh`)!.s);
+        expect(laugh!.to, who).toBeLessThanOrEqual(2.1);
       }
-      // Only the low end of his voice: no word of it can be made out.
-      expect(rumbleCut(lang)).toMatchObject({ speech: false });
-      expect(rumbleCut(lang)!.lowpass).toBeLessThan(500);
+      for (const cue of ['greet-giganto', 'greet-giganto-laugh']) expect(voiceCue(lang, cue)).toBeNull();
     }
   });
+
+  it('a laugh goes on past the landing, and the friend moves with it until it is over', () => {
+    for (const mode of ['hill', 'hill-return'] as const) {
+      const ms = 2040;
+      const { greeter, doneAt, tick, left } = playHill(mode, BEATS[mode].hello + 200, undefined, { who: 'tiny', ms, laugh: true });
+      expect(doneAt[0]).toBeLessThan(BEATS[mode].hello + 300);
+      // The fake clock stands at 9000 ms; back to just after the skip.
+      tick(BEATS[mode].hello + 500 - 9000);
+      // It shakes with laughter, within what its picture may bend.
+      const seen: number[] = [];
+      for (let i = 0; i < 30; i++, tick(16)) {
+        greeter.step();
+        seen.push(greeter.pose.stretch!);
+        expect(greeter.pose.head).toBeGreaterThan(REST.head + 0.04);
+      }
+      expect(Math.max(...seen) - Math.min(...seen)).toBeGreaterThan(0.04);
+      expect(Math.max(...seen)).toBeLessThanOrEqual(MOVES.tiny!.limit.stretch);
+      tick(ms);
+      expect(left()).toEqual([]);
+      expect(greeter.pose).toEqual(REST);
+    }
+  });
+});
+
+describe('the pictures of the openings', () => {
+  // The old opening's leafy hideouts (owner request, 16 Oct 2026): inside the screen, and big enough on phones.
+  it('who matters is on the screen, apart, and big enough on phones', () => {
+    for (const [w, h] of [[393, 852], [852, 393], [375, 667], [667, 375], [1180, 820], [768, 1024], [1366, 768]] as const) {
+      const s = stageOf(w, h);
+      const inside = (p: { x: number; y: number }, what: string): void => {
+        expect(p.x, `${what} ${w}x${h}`).toBeGreaterThanOrEqual(0);
+        expect(p.x, `${what} ${w}x${h}`).toBeLessThanOrEqual(w);
+        expect(p.y, `${what} ${w}x${h}`).toBeGreaterThanOrEqual(0);
+        expect(p.y, `${what} ${w}x${h}`).toBeLessThanOrEqual(h);
+      };
+      for (const mode of ['hill', 'hill-return'] as const) {
+        const b = BEATS[mode];
+        // The eye that opens (the return: as the leaves have let the view free), and the butterfly on his nose.
+        const shot = hillShot(mode, s, mode === 'hill' ? b.lidOpen + 200 : 620);
+        const eye = spot(s, shot, 'giganto', 605, 330);
+        inside(eye, `${mode} eye`);
+        inside(flyAt(shot), `${mode} butterfly`);
+        expect(apart(eye, flyAt(shot)), `${mode} ${w}x${h}`).toBeGreaterThan(40);
+        // The old hideouts were at least min(30 % of the height, 20 % of the width, 250); his head is more.
+        const head = apart(spot(s, shot, 'giganto', 340, 330), spot(s, shot, 'giganto', 925, 330));
+        expect(head, `${mode} ${w}x${h}`).toBeGreaterThanOrEqual(Math.min(h * 0.3, w * 0.2, 250));
+        inside(flyAt(hillShot(mode, s, b.crest + 40)), `${mode} on the crest`);
+      }
+    }
+  });
+
+  // The old opening's Giganto peek: a painting cut straight never shows its cut.
+  it("the friends' flat waists stay at or below the edge of the screen, whatever the camera does", () => {
+    for (const [w, h] of [[393, 852], [852, 393], [1180, 820], [768, 1024], [1366, 768]] as const) {
+      const s = stageOf(w, h);
+      for (const mode of ['hill', 'hill-return'] as const) {
+        for (let t = 0; t <= BEATS[mode].end; t += 40) {
+          const { view, leaves } = hillShot(mode, s, t);
+          const cut = (h - view.y) * view.zoom;
+          if (cut >= h - 0.5) continue;
+          // Only close to the hill on an upright screen, and only behind the big leaves at its foot.
+          expect([h > w, mode, leaves !== null], `${mode} ${w}x${h} at ${t}`).toEqual([true, 'hill', true]);
+          expect(cut, `${mode} ${w}x${h} at ${t}`).toBeGreaterThanOrEqual(0.79 * h);
+        }
+      }
+    }
+  });
+});
+
+it('with reduced motion the curtain fades and everything is in place, once', () => {
+  for (const early of [false, true]) {
+    const steps: string[] = [];
+    let done = 0;
+    let later = (): void => undefined;
+    const fade = new FadeOpening({ scene: { time: { delayedCall: (_: number, fn: () => void) => ((later = fn), { remove: () => undefined }) } }, step: (s: string) => steps.push(s), done: () => done++ } as unknown as OpeningHost);
+    fade.start();
+    if (early) fade.skip();
+    later();
+    expect(steps).toEqual(['curtains', 'sign', 'leaf', 'finish']);
+    expect(done).toBe(1);
+  }
 });
