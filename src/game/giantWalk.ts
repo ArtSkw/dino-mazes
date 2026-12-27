@@ -532,12 +532,16 @@ export function squeezed(side: number, painted: number, now: number): number {
 
 export type LimbName = 'near' | 'far' | 'nearArm' | 'farArm';
 
+const SOUGHT = 40;
+
 export class Limb {
   private readonly root: Knot;
   /** Px before and after each joint. */
   private readonly bends: ReadonlyArray<readonly [number, number]>;
   private readonly spans: number[] = [];
   private readonly rest: Knot[];
+  /** Points along the painted line, `SOUGHT` to a span: where `find` looks first. */
+  private readonly marks: Point[][];
   private readonly rig: GiantRig;
   private readonly name: LimbName;
 
@@ -559,6 +563,7 @@ export class Limb {
     this.rest = this.line(joints, this.root);
     // A piece round a joint is as long as the two stretches of bone it rounds off.
     this.bends.forEach(([before, after], i) => this.spans.push(before + after, bones[i]! - after - (this.bends[i + 1]?.[0] ?? 0)));
+    this.marks = this.spans.map((_, i) => Array.from({ length: SOUGHT + 1 }, (_, n) => this.on(this.rest, i, n / SOUGHT).at));
   }
 
   private joints(from: GiantRig | GiantPose): Point[] {
@@ -608,14 +613,13 @@ export class Limb {
   find(p: Point): OnLimb {
     const far = (i: number, u: number): number => len(this.on(this.rest, i, u).at, p);
     let best = { i: 0, u: 0, d: Infinity };
-    const N = 40;
-    for (let i = 0; i < this.spans.length; i++) {
-      for (let n = 0; n <= N; n++) {
-        const d = far(i, n / N);
-        if (d < best.d) best = { i, u: n / N, d };
+    for (const [i, marks] of this.marks.entries()) {
+      for (const [n, mark] of marks.entries()) {
+        const d = len(mark, p);
+        if (d < best.d) best = { i, u: n / SOUGHT, d };
       }
     }
-    let [low, high] = [Math.max(0, best.u - 1 / N), Math.min(1, best.u + 1 / N)];
+    let [low, high] = [Math.max(0, best.u - 1 / SOUGHT), Math.min(1, best.u + 1 / SOUGHT)];
     for (let n = 0; n < 30; n++) {
       const [a, b] = [low + (high - low) / 3, high - (high - low) / 3];
       if (far(best.i, a) < far(best.i, b)) high = b;

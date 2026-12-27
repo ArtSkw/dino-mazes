@@ -98,6 +98,64 @@ test("the chosen language's voices are kept for offline play, the other language
   await context.setOffline(false);
 });
 
+test('offline, Giganto still walks to the next place', async ({ page, context }) => {
+  type Film = { at: number; scene: { isVisible(): boolean } };
+  type Dino = { __dino?: { ctrl: { key(d: string): void; state: { screen: string; world: string; travel: unknown; celebrating: boolean; session: { special: boolean } | null; maze: { metrics: { solution: number[] }; entranceNode: number; width: number; entrance: { outside: { x: number; y: number } } } } }; game: { scene: { getScene(k: string): Film | null } } } };
+  const settled = (screen: string): Promise<unknown> => page.waitForFunction((s) => {
+    const { state } = (window as never as Dino).__dino?.ctrl ?? {};
+    return state?.screen === s && !state.travel && !state.celebrating;
+  }, screen, { timeout: 30_000 });
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem('seeded')) return;
+    sessionStorage.setItem('seeded', '1');
+    localStorage.setItem('dino-mazes:save', JSON.stringify({
+      schemaVersion: 1, settings: { lang: 'pl', muted: true, difficulty: 'easy', motion: 'system' }, langChosen: true,
+      collection: {}, recentQuestIds: [], recentLayoutHashes: [], questBag: [], completedOrdinaryMazes: 5,
+      ordinaryCompletionsSinceGiganto: 5, gigantoUnlocked: true, gigantoCompleted: 0, totalCompleted: 5, introDone: true,
+    }));
+  });
+  await page.goto('./?test');
+  await settled('welcome');
+  // Everything is put away before the service worker takes charge.
+  await expect.poll(() => page.evaluate(async () => !!(await navigator.serviceWorker.getRegistration())?.active), { timeout: 60_000, intervals: [500] }).toBe(true);
+  await context.setOffline(true);
+  await page.reload();
+  await settled('welcome');
+  const film: Array<{ path: string; cached: boolean }> = [];
+  page.on('response', (r) => {
+    const { pathname } = new URL(r.url());
+    if (/\/assets\/passage\//.test(pathname) && r.ok()) film.push({ path: pathname, cached: r.fromServiceWorker() });
+  });
+  await page.getByRole('button', { name: 'Graj' }).press('Enter');
+  await settled('intro');
+  expect(await page.evaluate(() => (window as never as Dino).__dino!.ctrl.state.session?.special)).toBe(true);
+  await page.getByRole('button', { name: 'Szukajmy' }).press('Enter');
+  await settled('play');
+  // The way is fetched while the child draws; so quick a child as this one would be there before it.
+  await expect.poll(() => film.some(({ path }) => path.endsWith('/giganto.webp')), { timeout: 15_000 }).toBe(true);
+  await page.evaluate(() => {
+    const { ctrl } = (window as never as Dino).__dino!;
+    const m = ctrl.state.maze;
+    const pos = (id: number): { x: number; y: number } => (id === m.entranceNode ? m.entrance.outside : { x: (id % m.width) + 0.5, y: Math.floor(id / m.width) + 0.5 });
+    const nodes = [m.entranceNode, ...m.metrics.solution].map(pos);
+    nodes.slice(1).forEach((b, i) => {
+      const [dx, dy] = [b.x - nodes[i]!.x, b.y - nodes[i]!.y];
+      ctrl.key(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up');
+    });
+  });
+  await settled('reward');
+  await page.getByRole('button', { name: 'Kolejna przygoda' }).last().click({ force: true });
+  await page.waitForFunction(() => {
+    const walk = (window as never as Dino).__dino!.game.scene.getScene('passage');
+    return !!walk && walk.at > 2000 && walk.scene.isVisible();
+  }, null, { timeout: 30_000 });
+  await settled('intro');
+  expect(await page.evaluate(() => (window as never as Dino).__dino!.ctrl.state.world)).toBe('shallows');
+  expect(film.some(({ path }) => path.endsWith('/giganto.json'))).toBe(true);
+  expect(film.filter(({ cached }) => !cached)).toEqual([]);
+  await context.setOffline(false);
+});
+
 test("a version that takes over cannot take the way to the other worlds with it", async ({ page, context }) => {
   type Dino = { __dino?: { ctrl: { state: { screen: string; world: string; travel: unknown } } } };
   await page.addInitScript(() => {
@@ -120,7 +178,7 @@ test("a version that takes over cannot take the way to the other worlds with it"
   await page.evaluate(async () => {
     for (const k of await caches.keys()) await caches.delete(k);
   });
-  await context.route(/world(Art|Life)-.*\.js/, (route) => route.fulfill({ status: 404 }));
+  await context.route(/(world(Art|Life)|giant\w*)-[^/]*\.js/, (route) => route.fulfill({ status: 404 }));
   await page.getByRole('button', { name: 'Graj' }).click({ force: true });
   await page.waitForFunction(() => (window as never as Dino).__dino?.ctrl.state.screen === 'intro' && !(window as never as Dino).__dino?.ctrl.state.travel, null, { timeout: 30_000 });
   expect(await page.evaluate(() => (window as never as Dino).__dino!.ctrl.state.world)).toBe('shallows');

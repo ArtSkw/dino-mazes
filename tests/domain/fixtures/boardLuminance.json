@@ -1,21 +1,21 @@
 {
   "jungle": {
-    "look": "33e99417f79db273",
+    "look": "6fd0ba67860286a9",
     "wall": 44.7,
     "path": 84.2
   },
   "shallows": {
-    "look": "88ca6e28accc420c",
+    "look": "698de60b1291bf61",
     "wall": 55.2,
     "path": 92
   },
   "glade": {
-    "look": "90f92e0b9a8d3527",
+    "look": "46d2402b53a8cc5f",
     "wall": 35,
     "path": 83.1
   },
   "gully": {
-    "look": "66f075e9d8eacf47",
+    "look": "20f8247cd5a36e51",
     "wall": 49.9,
     "path": 90.9
   }
