@@ -5,7 +5,7 @@ import { CAST_SCALE } from '../../src/game/assets';
 import { FadeOpening, type OpeningHost } from '../../src/game/opening';
 import { BEATS, HillOpening, hillShot, track, type HillHost, type HillMode, type Shot, type Stage } from '../../src/game/openingHill';
 import { voiceCue } from '../../src/game/audio';
-import { GREETERS, greetingCuts, type Hello } from '../../src/game/openingVoices';
+import { GREETERS, greetingCuts, mouthOf, type Hello } from '../../src/game/openingVoices';
 import { bendPoint, MOVES, REST, type Rig } from '../../src/game/puppet';
 import { castSlots } from '../../src/platform/layout';
 import type { CharacterId } from '../../src/domain/types';
@@ -132,7 +132,7 @@ describe.each(['hill', 'hill-return'] as const)('the score of %s', (mode) => {
 });
 
 /** Runs the real player on a fake scene; `until` skips it at that moment. */
-function playHill(mode: HillMode, until = Infinity, [vw, vh]: readonly [number, number] = [1180, 820], hello: Hello = { who: 'bill', ms: 700, laugh: false }): { heard: string[]; heardAt: Record<string, number>; greeter: { step: () => unknown; pose: Record<string, number> }; tick: (ms: number) => void; steps: string[]; stepAt: Record<string, number>; doneAt: number[]; left: () => string[] } {
+function playHill(mode: HillMode, until = Infinity, [vw, vh]: readonly [number, number] = [1180, 820], hello: Hello = { who: 'bill', ms: 700, laugh: false }): { heard: string[]; heardAt: Record<string, number>; greeter: { step: () => unknown; pose: Record<string, number>; mouth: number }; opened: string[]; tick: (ms: number) => void; steps: string[]; stepAt: Record<string, number>; doneAt: number[]; left: () => string[] } {
   const s = stageOf(vw, vh);
   // At the tap the game's clock still tells the time of the frame before it, a slow one.
   let now = 5000 - 420;
@@ -145,6 +145,8 @@ function playHill(mode: HillMode, until = Infinity, [vw, vh]: readonly [number, 
   const steps: string[] = [];
   const stepAt: Record<string, number> = {};
   const doneAt: number[] = [];
+  /** Whose mouth has been open. */
+  const opened = new Set<string>();
   // The first opening starts with the sand off the GPU and out of sight.
   const sand = { glTexture: mode === 'hill' ? null : {}, init: () => void (sand.glTexture = {}) } as { glTexture: object | null; init: () => void };
   let sandShown = mode !== 'hill';
@@ -168,7 +170,7 @@ function playHill(mode: HillMode, until = Infinity, [vw, vh]: readonly [number, 
   const fly = (JSON.parse(readFileSync('public/assets/intro/hill.json', 'utf8')) as { textures: Array<{ fly: unknown }> }).textures[0]!.fly;
   const pose = (): Record<string, number> => ({ ...REST });
   const cast = FRIENDS.map((id) => {
-    const motor: { step: () => unknown } = Object.assign(Object.create({ step(this: { pose: object }) { return Object.assign(this.pose, REST); } }) as { step: () => unknown }, { pose: pose(), wake: () => undefined });
+    const motor: { step: () => unknown } = Object.assign(Object.create({ step(this: { pose: object }) { return Object.assign(this.pose, REST); } }) as { step: () => unknown }, { pose: pose(), mouth: 0, wake: () => undefined });
     const { box } = s.cast[id];
     return { id, sprite: thing({ x: box.x, y: box.y + box.h, displayWidth: box.w, displayHeight: box.h, texture: { key: id } }), puppet: { motor, lid: 'idle-04', cols: [], rows: [], mesh: { visible: true, vertices: [] } } };
   });
@@ -211,6 +213,8 @@ function playHill(mode: HillMode, until = Infinity, [vw, vh]: readonly [number, 
   for (now = 5000; now < 5000 + 9000; now += 16) {
     if (now - 5000 >= until) opening.skip();
     run('update');
+    // The friends draw themselves in between.
+    if (!doneAt.length) for (const { id, puppet } of cast) if ((puppet.motor.step(), (puppet.motor as unknown as { mouth: number }).mouth > 0)) opened.add(id);
     run('postupdate');
   }
   opening.skip();
@@ -224,8 +228,8 @@ function playHill(mode: HillMode, until = Infinity, [vw, vh]: readonly [number, 
     ...cast.flatMap((a) => [...(Object.hasOwn((a.puppet.motor.step(), a.puppet.motor), 'step') ? [`${a.id} still borrowed`] : []), ...(a.puppet.lid === null ? [] : [`${a.id} eyes`]), ...((a.sprite as { x: number }).x === s.cast[a.id].box.x ? [] : [`${a.id} moved`])]),
     ...(camera.zoom === 2 && camera.scroll.join() === '0,0' ? [] : ['camera']),
   ];
-  const greeter = cast.find((a) => a.id === hello.who)!.puppet.motor as unknown as { step: () => unknown; pose: Record<string, number> };
-  return { heard, heardAt, greeter, tick: (ms) => void (now += ms), steps, stepAt, doneAt, left };
+  const greeter = cast.find((a) => a.id === hello.who)!.puppet.motor as unknown as { step: () => unknown; pose: Record<string, number>; mouth: number };
+  return { heard, heardAt, greeter, opened: [...opened], tick: (ms) => void (now += ms), steps, stepAt, doneAt, left };
 }
 
 describe.each(['hill', 'hill-return'] as const)('playing %s', (mode) => {
@@ -324,6 +328,44 @@ describe('who says hello', () => {
       expect(left()).toEqual([]);
       expect(greeter.pose).toEqual(REST);
     }
+  });
+});
+
+describe('the mouth of the one who says hello', () => {
+  /** "Hej, … hej": a breath, a word, a pause, a word, a rest. Loudness per 100 ms. */
+  const rate = 8000;
+  const voice = (levels: number[]): Float32Array => Float32Array.from({ length: levels.length * rate * 0.1 }, (_, i) => (levels[Math.floor(i / (rate * 0.1))] as number) * Math.sin(i * 0.9));
+
+  it('opens with the voice, a moment ahead of it, never snaps, and is shut at both ends', () => {
+    const open = mouthOf(voice([0.05, 0, 0.8, 0.9, 0, 0, 0, 0, 0.6, 0.7, 0]), rate);
+    expect([open(0), open(1100), open(2000)]).toEqual([0, 0, 0]);
+    expect(open(60), 'a breath is no word').toBe(0);
+    expect(open(180), 'ahead of the word').toBeGreaterThan(0.3);
+    for (const t of [240, 300, 380, 860, 940]) expect(open(t), `at ${t}`).toBeGreaterThan(0.8);
+    expect(open(660), 'the pause').toBe(0);
+    for (let t = 0; t < 1200; t += 10) expect(Math.abs(open(t + 10) - open(t)), `at ${t}`).toBeLessThan(0.15);
+  });
+
+  it('is shut for silence, and while there is no recording', () => {
+    const open = mouthOf(new Float32Array(4000), rate);
+    for (let t = 0; t < 600; t += 20) expect(open(t)).toBe(0);
+  });
+
+  it.each(['hill', 'hill-return'] as const)('moves on her bending picture before and past the landing, and nobody else opens theirs (%s)', (mode) => {
+    const at: number[] = [];
+    const mouth = (since: number): number => (at.push(since), since < 1500 ? 0.7 : 0);
+    const { hello } = BEATS[mode];
+    const { greeter, tick, opened } = playHill(mode, hello + 300, undefined, { who: 'mazu', ms: 1600, laugh: true, mouth });
+    expect(at[0], 'counted from the voice').toBeGreaterThanOrEqual(0);
+    expect(at[0]).toBeLessThan(34);
+    expect(opened).toEqual(['mazu']);
+    tick(hello + 900 - 9000);
+    greeter.step();
+    expect(greeter.mouth).toBeCloseTo(0.7);
+    // A tap that makes her speak opens it wider.
+    greeter.mouth = 1;
+    greeter.step();
+    expect(greeter.mouth).toBe(1);
   });
 });
 

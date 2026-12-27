@@ -566,6 +566,12 @@ export class SoundBoard {
     return clip.s;
   }
 
+  /** The recording of this cut while it is being heard. */
+  heard(c: Cut): AudioBuffer | null {
+    const buf = this.voice?.buffer;
+    return buf && buf === this.ready.get(c.src) ? buf : null;
+  }
+
   /** Fetch and decode lines that are about to be said, so they start on time. */
   prepare(lang: Lang, lines: Array<[Speaker, string]>): void {
     if (!this.ctx || !this.channels.voices) return;

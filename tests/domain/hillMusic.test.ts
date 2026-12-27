@@ -26,6 +26,8 @@ class Param {
     this.events.push({ v, t, tau });
     this.events.sort((a, b) => a.t - b.t);
   }
+  setValueAtTime = (v: number, t: number): void => this.setTargetAtTime(v, t, 0);
+  linearRampToValueAtTime = (v: number, t: number): void => this.setTargetAtTime(v, t, 0);
   cancelScheduledValues(t: number): void {
     this.events = this.events.filter((e) => e.t < t);
   }
@@ -366,6 +368,24 @@ it('a browser whose clock starts late: the music is where the picture is, and th
   });
   expect(theme()).toBeGreaterThan(0.95 * FULL);
   expect(Ctx.now.sources.filter((s) => s.buffer.src.includes('curtains'))).toHaveLength(0);
+});
+
+it('a voice counts as heard from its start to its end, and not a moment when voices are off or it is cut short', async () => {
+  const cut = { src: 'assets/audio/voice/pl/greet-tiny-laugh.m4a', from: 0, to: 2, head: 0.005, tail: 0.02, speech: true };
+  board.unlock();
+  board.prepareCuts([cut]);
+  await pass(50);
+  expect(board.heard(cut)).toBeNull();
+  board.playCut(cut, 1);
+  expect(board.heard(cut)).not.toBeNull();
+  expect(board.heard({ ...cut, src: 'another' })).toBeNull();
+  await pass(500);
+  expect(board.heard(cut)).not.toBeNull();
+  board.stopVoice();
+  expect(board.heard(cut)).toBeNull();
+  board.setChannels({ effects: true, music: true, voices: false });
+  board.playCut(cut, 1);
+  expect(board.heard(cut)).toBeNull();
 });
 
 it('the next beat', () => {

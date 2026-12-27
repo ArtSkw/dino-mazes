@@ -18,7 +18,7 @@ import { TrailEngine, computeHint, type Dir, type Hint } from '../domain/trail';
 import type { CharacterId, Difficulty, Lang, Localized, Maze, Point, SaveV1, Session, Settings, TreasureId } from '../domain/types';
 import { friendFrame } from '../game/assets';
 import type { MusicId, SoundBoard, Sfx, Speaker } from '../game/audio';
-import { GREETERS, greetingCuts, RUSTLE, type Greeter, type Hello } from '../game/openingVoices';
+import { GREETERS, greetingCuts, mouthOf, RUSTLE, type Greeter, type Hello } from '../game/openingVoices';
 import { worldFor, type WorldId, type WorldPolicy } from '../game/worlds';
 import { computeLayout, fitGrid, isPhone, type Layout } from '../platform/layout';
 import { restartedSave, type LoadStatus, type SaveStore } from '../storage/save';
@@ -285,7 +285,12 @@ export class Controller {
     const cut = greetingCuts(who, this.lang)[laugh ? 1 : 0];
     // A little over a line of speech: it is one word against the music.
     if (cut) this.sound.playCut(cut, 1.12);
-    return { who, ms: (cut?.to ?? 0.8) * 1000, laugh };
+    let says: ReturnType<typeof mouthOf> | null = null;
+    const mouth = (since: number): number => {
+      const voice = cut && this.sound.heard(cut);
+      return voice ? (says ??= mouthOf(voice.getChannelData(0), voice.sampleRate))(since) : 0;
+    };
+    return { who, ms: (cut?.to ?? 0.8) * 1000, laugh, mouth };
   }
 
   private announce(text: string): void {
