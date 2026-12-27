@@ -184,5 +184,7 @@ export interface SaveV1 {
   introDone: boolean;
   /** Local date (YYYY-MM-DD) the full opening animation last played; later launches that day get the short one. */
   openingShownOn?: string;
+  /** Who said hello at the end of the last opening (a different friend each time). */
+  greetedBy?: CharacterId;
   activeSession?: Session;
 }

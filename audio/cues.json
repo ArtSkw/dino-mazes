@@ -398,7 +398,8 @@
       "takes": 2,
       "style": "gentle",
       "note": "Owner, round 2: too rough and dry; softer, playful, sweet.",
-      "pick": 1
+      "pick": 1,
+      "retired": "Owner, 27 December 2026: the opening is \"The hill blinks\" (TRAILER_POLISH.md, decision 21); only the old openings used it."
     },
     {
       "id": "hop",
@@ -459,7 +460,8 @@
       "takes": 1,
       "style": "gentle",
       "note": "Owner, round 2: too rough and dry; softer, playful, sweet.",
-      "pick": 1
+      "pick": 1,
+      "retired": "Owner, 27 December 2026: the opening is \"The hill blinks\" (TRAILER_POLISH.md, decision 21); only the old openings used it."
     },
     {
       "id": "sprout",
@@ -471,7 +473,8 @@
       "takes": 1,
       "style": "gentle",
       "note": "Owner, round 2: too rough and dry; softer, playful, sweet.",
-      "pick": 1
+      "pick": 1,
+      "retired": "Owner, 27 December 2026: the opening is \"The hill blinks\" (TRAILER_POLISH.md, decision 21); only the old openings used it."
     },
     {
       "id": "bum-far",
@@ -661,6 +664,21 @@
       "note": "Owner, round 7: too strong and hard; subtle and delicate.",
       "pick": 1,
       "lufs": -24
+    },
+    {
+      "id": "giganto-rumble",
+      "label": "Niski pomruk Giganto w otwarciu",
+      "event": "the opening: Giganto breathes out through his nose and a butterfly takes off",
+      "prompt": "One gentle chest rumble from a very large resting dinosaur, mouth closed, breathing out through the nose. Low warm grain with a little air audible on a small tablet speaker. Soft onset, one rounded swell, natural release, close and dry. No roar, words, snore, menace, footfall, percussion, pitch slide, music or background.",
+      "seconds": 1.2,
+      "influence": 0.5,
+      "takes": 3,
+      "plain": true,
+      "note": "Owner, 27 December 2026: a low rumble from Giganto in the opening; the friends (not Giganto) greet in one or two words or laugh (greet- lines, the laughs serve both languages). At most 1500 credits together.",
+      "pick": 3,
+      "gain": 0,
+      "work": "[0:a]asplit=2[a][b];[a]aeval=tanh(val(ch)*4)/1.4:c=same[low];[b]aeval=tanh(val(ch)*8+0.3):c=same,highpass=f=150,highpass=f=150,lowpass=f=700,volume=1.6[over];[low][over]amix=inputs=2:normalize=0",
+      "workNote": "The take lies below 150 Hz: tanh(x*4)/1.4 is the sound the owner heard in the mix, the second branch adds the overtones a tablet's speaker can play."
     }
   ],
   "music": [
@@ -718,7 +736,8 @@
           ]
         }
       ],
-      "pick": 1
+      "pick": 1,
+      "retired": "Owner, 27 December 2026: the opening is \"The hill blinks\" (TRAILER_POLISH.md, decision 21); only the old openings used it."
     },
     {
       "id": "jingle-success",
@@ -790,7 +809,8 @@
           ]
         }
       ],
-      "pick": 1
+      "pick": 1,
+      "retired": "Owner, 27 December 2026: the opening is \"The hill blinks\" (TRAILER_POLISH.md, decision 21); only the old openings used it."
     },
     {
       "id": "welcome-bed",
@@ -852,6 +872,148 @@
         }
       ],
       "pick": 2
+    },
+    {
+      "id": "theme-hill",
+      "label": "Otwarcie: wzgórze mruga (od lekkiego napięcia do motywu z dżungli)",
+      "event": "the opening 'The hill blinks' (8 s) and on into the welcome screen: 0-3 s a green hill, a butterfly lands; 3 s the hill opens an eye; 3-6 s his breath carries the butterfly, it lands, stillness; from 6 s the clearing with the friends. Hands over to welcome-bed, which is in G major at about 90 BPM",
+      "model": "music_v2_5",
+      "takes": 2,
+      "chunks": [
+        {
+          "text": "[Instrumental intro, quiet suspense]",
+          "ms": 3000,
+          "styles": [
+            "G major",
+            "90 BPM, steady",
+            "children's cartoon jungle",
+            "acoustic instruments, close and warm",
+            "hushed, curious, tiptoeing suspense with a smile",
+            "something very big is asleep",
+            "soft low pizzicato double bass pulse",
+            "one long held low clarinet note, slowly swelling",
+            "a few single kalimba drops",
+            "very sparse",
+            "stays on the dominant, asks a question"
+          ],
+          "avoid": [
+            "vocals",
+            "singing",
+            "epic",
+            "scary",
+            "horror",
+            "dark",
+            "trailer",
+            "heavy drums",
+            "electric guitar",
+            "synthesizer",
+            "slide whistle",
+            "cheerful melody"
+          ]
+        },
+        {
+          "text": "[Instrumental, the wonder]",
+          "ms": 3000,
+          "styles": [
+            "G major",
+            "90 BPM, steady",
+            "children's cartoon jungle",
+            "acoustic instruments, close and warm",
+            "the suspense melts into tender wonder",
+            "warm major chord blooms softly",
+            "light rising kalimba and celesta figure like a butterfly taking off",
+            "soft strings, one gentle breath",
+            "ends on a tiny held pause"
+          ],
+          "avoid": [
+            "vocals",
+            "singing",
+            "epic",
+            "scary",
+            "horror",
+            "dark",
+            "trailer",
+            "heavy drums",
+            "electric guitar",
+            "synthesizer",
+            "slide whistle",
+            "loud hit",
+            "cymbal crash"
+          ]
+        },
+        {
+          "text": "[Instrumental theme]",
+          "ms": 12000,
+          "styles": [
+            "G major",
+            "90 BPM, steady",
+            "children's cartoon jungle",
+            "acoustic instruments, close and warm",
+            "cheerful, gentle children's cartoon jungle theme arrives",
+            "kalimba melody",
+            "soft marimba",
+            "light pizzicato strings",
+            "ukulele",
+            "soft shaker",
+            "relaxed and warm",
+            "no big drums",
+            "keeps going evenly so it can blend into a calm loop"
+          ],
+          "avoid": [
+            "vocals",
+            "singing",
+            "epic",
+            "scary",
+            "horror",
+            "dark",
+            "trailer",
+            "heavy drums",
+            "electric guitar",
+            "synthesizer",
+            "slide whistle",
+            "final flourish",
+            "ending chord"
+          ]
+        }
+      ],
+      "note": "Owner, 27 December 2026: new music, or a longer intro, that starts when the hill appears, builds a light tension and then changes into today's cheerful, gentle jungle theme; everything has to fit together.",
+      "pick": 2,
+      "lufs": -22,
+      "cuts": {
+        "theme-hill": [
+          {
+            "from": 0.09,
+            "to": 5.3,
+            "at": 0,
+            "in": 0.02,
+            "out": 0.12
+          },
+          {
+            "from": 7.996,
+            "to": 16.7,
+            "at": 5.906,
+            "in": 0.004,
+            "out": 0.7
+          }
+        ],
+        "theme-hill-return": [
+          {
+            "from": 5.416,
+            "to": 6.64,
+            "at": 0,
+            "in": 0.12,
+            "out": 0.08
+          },
+          {
+            "from": 7.996,
+            "to": 13.833,
+            "at": 1.246,
+            "in": 0.004,
+            "out": 0.6
+          }
+        ]
+      },
+      "cutsNote": "Owner, 27 December 2026, mix A: second 0.09 belongs to the tap, so the turn (2.667) meets the eye; a rest while the butterfly sits still; the theme (8.000) comes with the clearing at 5.91 s. The return: the last beat of the wonder, the theme at 1.25 s. Where the welcome bed takes over: src/data/hillMusic.ts."
     }
   ],
   "voices": [
@@ -996,6 +1158,118 @@
       "text": "You draw, I toot. Toot! That one's for you!",
       "say": "[excited] You draw, I toot. Toot! That one's for you!",
       "pick": 1
+    },
+    {
+      "id": "greet-tiny-pl",
+      "voice": "tiny",
+      "lang": "pl",
+      "text": "Hejo!",
+      "say": "[playfully] Hejo!",
+      "pick": 1
+    },
+    {
+      "id": "greet-tiny-en",
+      "voice": "tiny",
+      "lang": "en",
+      "text": "Hiya!",
+      "say": "[playfully] Hiya!",
+      "pick": 1
+    },
+    {
+      "id": "greet-rocky-pl",
+      "voice": "rocky",
+      "lang": "pl",
+      "text": "Hej, hej!",
+      "say": "[excited] Hej, hej!",
+      "pick": 1
+    },
+    {
+      "id": "greet-rocky-en",
+      "voice": "rocky",
+      "lang": "en",
+      "text": "Hey, hey!",
+      "say": "[excited] Hey, hey!",
+      "pick": 1
+    },
+    {
+      "id": "greet-bill-pl",
+      "voice": "bill",
+      "lang": "pl",
+      "text": "O, cześć!",
+      "say": "[shyly, happy] O, cześć!",
+      "pick": 1
+    },
+    {
+      "id": "greet-bill-en",
+      "voice": "bill",
+      "lang": "en",
+      "text": "Oh, hi!",
+      "say": "[shyly, happy] Oh, hi!",
+      "pick": 1
+    },
+    {
+      "id": "greet-mazu-pl",
+      "voice": "mazu",
+      "lang": "pl",
+      "text": "Hejka!",
+      "say": "[warmly] Hejka!",
+      "pick": 1
+    },
+    {
+      "id": "greet-mazu-en",
+      "voice": "mazu",
+      "lang": "en",
+      "text": "Hi there!",
+      "say": "[warmly] Hi there!",
+      "pick": 1
+    },
+    {
+      "id": "greet-tiny-laugh-pl",
+      "voice": "tiny",
+      "lang": "pl",
+      "text": "Hihihi!",
+      "say": "[giggles joyfully] Hihihi!",
+      "pick": 1,
+      "langs": [
+        "pl",
+        "en"
+      ]
+    },
+    {
+      "id": "greet-rocky-laugh-pl",
+      "voice": "rocky",
+      "lang": "pl",
+      "text": "Haha!",
+      "say": "[laughs, bursting with energy] Haha!",
+      "pick": 1,
+      "langs": [
+        "pl",
+        "en"
+      ]
+    },
+    {
+      "id": "greet-bill-laugh-pl",
+      "voice": "bill",
+      "lang": "pl",
+      "text": "Hehe!",
+      "say": "[chuckles shyly] Hehe!",
+      "pick": 1,
+      "langs": [
+        "pl",
+        "en"
+      ]
+    },
+    {
+      "id": "greet-mazu-laugh-pl",
+      "voice": "mazu",
+      "lang": "pl",
+      "text": "Haha!",
+      "say": "[laughs softly and warmly] Haha!",
+      "pick": 1,
+      "langs": [
+        "pl",
+        "en"
+      ]
     }
   ],
   "lineDefaults": {

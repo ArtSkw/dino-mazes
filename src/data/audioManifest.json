@@ -105,10 +105,6 @@
    "src": "assets/audio/fx/friend-tap-fa56df6b.m4a",
    "s": 0.16
   },
-  "toot": {
-   "src": "assets/audio/fx/toot-8dd49d38.m4a",
-   "s": 1
-  },
   "hop": {
    "src": "assets/audio/fx/hop-5d540630.m4a",
    "s": 0.48
@@ -124,14 +120,6 @@
   "curtains": {
    "src": "assets/audio/fx/curtains-ca817545.m4a",
    "s": 1.2
-  },
-  "sign": {
-   "src": "assets/audio/fx/sign-d8b8bfd9.m4a",
-   "s": 0.87
-  },
-  "sprout": {
-   "src": "assets/audio/fx/sprout-f76813ff.m4a",
-   "s": 0.49
   },
   "bum-far": {
    "src": "assets/audio/fx/bum-far-9f7ae9ff.m4a",
@@ -160,24 +148,28 @@
   "visitor-snail": {
    "src": "assets/audio/fx/visitor-snail-af0144e3.m4a",
    "s": null
+  },
+  "giganto-rumble": {
+   "src": "assets/audio/fx/giganto-rumble-e7c7f42f.m4a",
+   "s": 1.07
   }
  },
  "music": {
-  "theme-opening": {
-   "src": "assets/audio/music/theme-opening-a846765b.m4a",
-   "s": 7.55
-  },
   "jingle-success": {
    "src": "assets/audio/music/jingle-success-b16a0508.m4a",
-   "s": 3.03
-  },
-  "theme-short": {
-   "src": "assets/audio/music/theme-short-b109aeae.m4a",
    "s": 3.03
   },
   "welcome-bed": {
    "src": "assets/audio/music/welcome-bed-00a2cb32.m4a",
    "s": 36.05
+  },
+  "theme-hill": {
+   "src": "assets/audio/music/theme-hill-2d23d292.m4a",
+   "s": 14.61
+  },
+  "theme-hill-return": {
+   "src": "assets/audio/music/theme-hill-return-c4250a9a.m4a",
+   "s": 7.08
   }
  },
  "voice": {
@@ -194,6 +186,14 @@
     "Ładnie rysujesz! Jak na moich obrazkach.": {
      "src": "assets/audio/voice/pl/tiny-cheer-0bd68771.m4a",
      "s": 3.58
+    },
+    "Hejo!": {
+     "src": "assets/audio/voice/pl/greet-tiny-7c1000aa.m4a",
+     "s": 0.9
+    },
+    "Hihihi!": {
+     "src": "assets/audio/voice/pl/greet-tiny-laugh-29eabad9.m4a",
+     "s": 2.04
     },
     "Czemu Giganto tak tupie? Nie umie chodzić na paluszkach!": {
      "src": "assets/audio/voice/pl/tiny-line2-389dd7ee.m4a",
@@ -245,6 +245,14 @@
      "src": "assets/audio/voice/pl/rocky-cheer-4132afb4.m4a",
      "s": 3.89
     },
+    "Hej, hej!": {
+     "src": "assets/audio/voice/pl/greet-rocky-00ca2cbc.m4a",
+     "s": 1.13
+    },
+    "Haha!": {
+     "src": "assets/audio/voice/pl/greet-rocky-laugh-c29c3adb.m4a",
+     "s": 1.85
+    },
     "Mam trąbkę na głowie. Tuuu, tuuu!": {
      "src": "assets/audio/voice/pl/rocky-line2-5d4e905a.m4a",
      "s": 3.4
@@ -283,6 +291,14 @@
     }
    },
    "bill": {
+    "O, cześć!": {
+     "src": "assets/audio/voice/pl/greet-bill-f45aa04c.m4a",
+     "s": 1.46
+    },
+    "Hehe!": {
+     "src": "assets/audio/voice/pl/greet-bill-laugh-e94ebeb9.m4a",
+     "s": 1.55
+    },
     "Cześć, jestem Dudek! Masz coś do jedzenia?": {
      "src": "assets/audio/voice/pl/bill-hello-49e26307.m4a",
      "s": 3.31
@@ -333,6 +349,14 @@
     }
    },
    "mazu": {
+    "Hejka!": {
+     "src": "assets/audio/voice/pl/greet-mazu-f4d91482.m4a",
+     "s": 0.73
+    },
+    "Haha!": {
+     "src": "assets/audio/voice/pl/greet-mazu-laugh-7cc47507.m4a",
+     "s": 1.34
+    },
     "Cześć, jestem Rudzia! Wiem prawie wszystko o dinozaurach.": {
      "src": "assets/audio/voice/pl/mazu-hello-20589948.m4a",
      "s": 4.35
@@ -733,6 +757,14 @@
      "src": "assets/audio/voice/en/tiny-cheer-ed781ffb.m4a",
      "s": 3.57
     },
+    "Hiya!": {
+     "src": "assets/audio/voice/en/greet-tiny-4acddd46.m4a",
+     "s": 0.9
+    },
+    "Hihihi!": {
+     "src": "assets/audio/voice/pl/greet-tiny-laugh-29eabad9.m4a",
+     "s": 2.04
+    },
     "Why does Giganto stomp so loudly? He can't tiptoe!": {
      "src": "assets/audio/voice/en/tiny-line2-d70c7f1b.m4a",
      "s": 4.68
@@ -783,6 +815,14 @@
      "src": "assets/audio/voice/en/rocky-cheer-03c83877.m4a",
      "s": 3.63
     },
+    "Hey, hey!": {
+     "src": "assets/audio/voice/en/greet-rocky-cf40d89a.m4a",
+     "s": 0.98
+    },
+    "Haha!": {
+     "src": "assets/audio/voice/pl/greet-rocky-laugh-c29c3adb.m4a",
+     "s": 1.85
+    },
     "I've got a trumpet on my head. Toot, toot!": {
      "src": "assets/audio/voice/en/rocky-line2-fcbbde16.m4a",
      "s": 2.88
@@ -821,6 +861,14 @@
     }
    },
    "bill": {
+    "Oh, hi!": {
+     "src": "assets/audio/voice/en/greet-bill-32c082c6.m4a",
+     "s": 1.24
+    },
+    "Hehe!": {
+     "src": "assets/audio/voice/pl/greet-bill-laugh-e94ebeb9.m4a",
+     "s": 1.55
+    },
     "Hi, I'm Bill! Got anything to eat?": {
      "src": "assets/audio/voice/en/bill-hello-50b56d6f.m4a",
      "s": 2.75
@@ -871,6 +919,14 @@
     }
    },
    "mazu": {
+    "Hi there!": {
+     "src": "assets/audio/voice/en/greet-mazu-f65ca9db.m4a",
+     "s": 0.75
+    },
+    "Haha!": {
+     "src": "assets/audio/voice/pl/greet-mazu-laugh-7cc47507.m4a",
+     "s": 1.34
+    },
     "Hi, I'm Mazu! I know almost everything about dinosaurs.": {
      "src": "assets/audio/voice/en/mazu-hello-c6f363af.m4a",
      "s": 4.42
@@ -1258,5 +1314,5 @@
    }
   }
  },
- "bytes": 5992795
+ "bytes": 6181998
 }

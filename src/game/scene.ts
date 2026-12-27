@@ -22,7 +22,8 @@ import { PartRig, RIG_ATLAS_KEY, RigFollowers } from './rig';
 import { HOPPERS, STAR_FLARE, TURNERS } from './rigMotion';
 import { canopyShower, confettiBurst } from './confetti';
 import { Visitors } from './visitors';
-import { OpeningDirector, preloadOpening, type OpeningStep } from './opening';
+import { FadeOpening, type OpeningHost, type OpeningStep } from './opening';
+import { HillOpening, preloadHill, type LeafPose } from './openingHill';
 import { Gestures } from './gestures';
 import { leavesBeside, stir } from './greetings';
 import type { WorldLife } from './worldLife';
@@ -45,8 +46,10 @@ export interface UiBridge {
   hintLanded(): void;
   /** Screen rect of the corner companion's frame (null while it is not on the board). */
   setCompanionRect(rect: Rect | null): void;
-  /** Drive the DOM parts of the opening (curtains, title sign, sprouting button). */
+  /** Drive the DOM parts of the opening (curtains, title sign, the "Graj" leaf). */
   openingStep(step: OpeningStep, ms: number): void;
+  /** The opening leads the leaf curtain itself (null: it is gone); `held`: how much of its sway from before the tap is left. */
+  openingLeaves(poses: readonly LeafPose[] | null, held?: number, joint?: number): void;
   /** The leaf curtains between two worlds: their pictures, their moves, Giganto's footsteps behind them. */
   prepareCurtains(): Promise<void>;
   travelCurtains(step: 'close' | 'wait' | 'open', ms: number): void;
@@ -187,7 +190,7 @@ export class GameScene extends Phaser.Scene {
   private friendAwayForCollection = false;
   private unsubscribe: (() => void) | null = null;
   private chars!: CharacterTextures;
-  private opening: OpeningDirector | null = null;
+  private opening: FadeOpening | HillOpening | null = null;
   /** Bumped per maze so a slow atlas load never installs a stale companion. */
   private companionSerial = 0;
   private castSerial = 0;
@@ -227,7 +230,8 @@ export class GameScene extends Phaser.Scene {
     // (other atlases load on demand; see characterTextures.ts).
     this.chars = new CharacterTextures(this);
     this.chars.preload(CAST_ORDER.map((id) => [id, 'idle'] as const));
-    preloadOpening(this, this.ctrl.state.openingPlan);
+    const plan = this.ctrl.state.openingPlan;
+    if (plan === 'hill' || plan === 'hill-return') preloadHill(this, plan, () => this.bg);
   }
 
   create(): void {
@@ -1577,25 +1581,38 @@ export class GameScene extends Phaser.Scene {
   private startOpening(): void {
     const mode = this.ctrl.state.opening;
     if (!mode || this.opening) return;
-    this.opening = new OpeningDirector(
-      {
-        scene: this,
-        vw: () => this.vw,
-        vh: () => this.vh,
-        cast: () => this.cast,
-        castSlots: () => this.castSlots(),
-        step: (step, ms) => this.ui.openingStep(step, ms),
-        plants: () => this.castPlants,
-        sfx: (name, gain, rate) => this.ctrl.sfx(name, gain, 0, rate),
-        sparkle: (x, y, n) => this.sparkle.explode(n, x, y),
-        depth: { shadow: D.ambient + 1, peek: D.companion - 2, popup: D.companion - 1, dust: D.foreground + 1, shafts: D.foreground + 2 },
-        done: () => {
-          this.opening = null;
-          this.ctrl.finishOpening();
-        },
+    const host: OpeningHost = {
+      scene: this,
+      vw: () => this.vw,
+      vh: () => this.vh,
+      cast: () => this.cast,
+      castSlots: () => this.castSlots(),
+      step: (step, ms) => this.ui.openingStep(step, ms),
+      plants: () => this.castPlants,
+      depth: { popup: D.companion - 1, shafts: D.foreground + 2 },
+      done: () => {
+        this.opening = null;
+        this.ctrl.finishOpening();
       },
-      mode,
-    );
+    };
+    if (mode === 'hill' || mode === 'hill-return') {
+      const greeter = this.ctrl.prepareOpening();
+      this.opening = new HillOpening(
+        {
+          ...host,
+          backdrop: () => this.bg,
+          leaves: (poses, held, joint) => this.ui.openingLeaves(poses, held, joint),
+          ambience: (level, ms) => this.ctrl.audio.setAmbience(level, ms),
+          // A frame carries the time it began at; its code runs a little later, and sound keeps the real time.
+          music: (t) => this.ctrl.hillMusic(mode, t + performance.now() - this.time.now),
+          bed: (ms, cut) => this.ctrl.welcomeBed(ms, cut),
+          rustle: (gain) => this.ctrl.rustle(gain),
+          rumble: (gain) => this.ctrl.rumble(gain),
+          hello: () => this.ctrl.openingHello(greeter),
+        },
+        mode,
+      );
+    } else this.opening = new FadeOpening(host);
     this.opening.start();
   }
 

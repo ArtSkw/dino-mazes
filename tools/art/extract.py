@@ -6,7 +6,7 @@ Reads immutable sources from art/source/ and writes optimized runtime
 derivatives to public/assets/ plus QA aids to art/review/runtime/.
 
 * Characters (V3) and intro assets: see tools/art/v3.py (36 frames per friend,
-  tiered trimmed Phaser multiatlases; intro curtains, pop-ups, sign, sprout).
+  tiered trimmed Phaser multiatlases; the title sign and its vine).
 * Treasure, foliage and UI kits: isolated by alpha connected components.
 * Backgrounds: converted to WebP at source resolution (never upscaled).
 
@@ -457,7 +457,6 @@ def main() -> int:
         SRC,
         os.path.join(ROOT, "public"),
         os.path.join(ROOT, "art", "review", "intro", "measurements.json"),
-        os.path.join(ROOT, "art", "review", "intro", "cell-rects.json"),
         report,
     )
 
