@@ -56,7 +56,7 @@ Measured visible-content boxes per character frame are now part of the asset man
 
 The owner played 2.0 and asked for a better opening, natural tap greetings without squeaks, and for
 Giganto to be seen walking to the next place. Direction in [TRAILER_POLISH.md](TRAILER_POLISH.md)
-decisions 20 to 22. **Not on `main` yet: it waits for the owner's yes.**
+decisions 20 to 22. **Live on `main` 27 December 2026** (pull request 5).
 
 - **Opening "The hill blinks"** (`openingHill.ts`): 8 s on the day's first launch, 2.5 s later that
   day, a calm fade with reduced motion, with one piece of music made for it (`hillMusic.ts`).
