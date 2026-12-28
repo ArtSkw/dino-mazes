@@ -71,6 +71,8 @@ export interface Moves {
   restMs: readonly [number, number];
   /** The press on the way there: slight, the neck comes down by itself. */
   press: number;
+  /** How long the mouth takes after the voice (s), where a jaw has weight. */
+  jawS?: number;
 }
 
 export const MOVES: Partial<Record<CharacterId, Moves>> = {
@@ -107,7 +109,7 @@ export const MOVES: Partial<Record<CharacterId, Moves>> = {
   giganto: {
     limit: { bend: 3 * DEG, head: 3 * DEG, stretch: 0.002, dip: 0.002, breath: 0.012, eye: 0.11, iris: 0.005 },
     spring: [0.92, 0.42], eyeS: 0.14, waitS: 0.06, pace: 2, blink: 1.7,
-    breathS: 5.6, sway: 0.35 * DEG, swayS: [11.7, 17.9], lagS: 0.2, counter: 0.1, reach: 2.6 * DEG, rise: 0, tilt: 0, dipS: 0.6, keep: 1, restMs: [200, 340], press: 0.02,
+    breathS: 5.6, sway: 0.35 * DEG, swayS: [11.7, 17.9], lagS: 0.2, counter: 0.1, reach: 2.6 * DEG, rise: 0, tilt: 0, dipS: 0.6, keep: 1, restMs: [200, 340], press: 0.02, jawS: 0.09,
   },
 };
 
@@ -153,10 +155,13 @@ export interface Rig {
   /**
    * The open mouth: the upper lip (y at even steps from `x[0]` to `x[1]`), and how far down the jaw reaches.
    * `ajar`: the least it opens (share of its height); the jaw is then where the closed one ends.
-   * `inner`: the lower lip. With it only what is inside the mouth grows and the jaw comes down as it is, so it opens
-   * from nothing; such a mouth can laugh, and `speaks` is the share of that which is a mouth open in speech.
+   * `inner`: the lower lip. With it nothing is ever squeezed: shut, the middle of the mouth is covered (`laughRows`).
+   * Such a mouth can laugh, and `speaks` is the share of that which is a mouth open in speech: so far the chin she
+   * stands with comes down, and only beyond it does the laughing jaw fade in over it (`jaw-0`.. on the sheet).
    */
   mouth?: { x: [number, number]; lip: number[]; bottom: number; ajar?: number; inner?: number[]; speaks?: number };
+  /** Instead of such a mouth: a jaw of his own, which turns about `at`; between the two `back` (x) it goes along more and more. The upper teeth (`fangs`) lie over it. */
+  jaw?: { at: [number, number]; back: [number, number] };
 }
 
 /**
@@ -505,7 +510,7 @@ export class Motor {
     this.lastDt = dt;
     this.arm?.step(dt);
     this.other?.step(dt);
-    this.mouth = lag(this.mouth, this.gape, dt, 0.035);
+    this.mouth = lag(this.mouth, this.gape, dt, this.moves.jawS ?? 0.035);
     if (this.gape === 0 && this.mouth < 0.02) this.mouth = 0;
     const r = this.rest;
     if (r) {
@@ -635,6 +640,10 @@ const CHEST_ROWS = 2;
 /** A bow bends the picture across its width too, and across the head's lower edge. */
 const BOW_COLS = 28;
 const BOW_ROWS = 24;
+/** A jaw of his own: its grid, and how far down it goes (rad; `Motor.mouth` 1). */
+const JAW_COLS = 18;
+const JAW_ROWS = 10;
+const JAW_DOWN = 8 * DEG;
 const LIDS: readonly Eyes[] = ['idle-03', 'idle-04', 'idle-05'];
 /** The full-size layers are drawn down to this share of their pixels, then the half-size ones. */
 const HALF_BELOW = 0.5;
@@ -682,25 +691,50 @@ const SHADE_ROWS = 6;
 /** The open mouth starts at this share of its height, about where the closed jaw ends (a beak has its own). */
 const GAPE_MIN = 0.55;
 const GAPE_ROWS = 4;
-/** This much along either lip keeps its size while the mouth between them opens: a line squeezed flat breaks into steps. */
-const LIP = 9;
-/** Every row of the mouth (y) in one column: `open` 0..2 (`Beat.mouth`), or absent: where it is in its picture. */
-export function mouthRows(m: NonNullable<Rig['mouth']>, c: number, open?: number): number[] {
+/** Every row of the mouth (y) in one column: `open` 0..1 (`Beat.mouth`), or absent: where it is in its picture. */
+function mouthRows(m: NonNullable<Rig['mouth']>, c: number, open?: number): number[] {
   const lip = m.lip[c] as number;
-  const inner = m.inner?.[c];
-  const rows = Array.from({ length: GAPE_ROWS + 1 }, (_, r) => r);
-  if (inner === undefined) {
-    const least = m.ajar ?? GAPE_MIN;
-    const k = open === undefined ? 1 : open && least + (1 - least) * Math.min(1, open);
-    return rows.map((r) => lip + (k * (m.bottom - lip) * r) / GAPE_ROWS);
-  }
-  const speaks = m.speaks ?? 1;
-  const k = open === undefined ? 1 : open < 1 ? open * speaks : speaks + (1 - speaks) * Math.min(1, open - 1);
-  // The upper lip, the lower one, the jaw's edge; closed, all of it is folded away and the plate's own mouth shows.
-  const low = lip + k * (inner - lip);
-  const edge = Math.min(LIP, (low - lip) / 2);
-  return open === 0 ? rows.map(() => lip) : [lip, lip + edge, low - edge, low, low + m.bottom - inner];
+  const least = m.ajar ?? GAPE_MIN;
+  const k = open === undefined ? 1 : open && least + (1 - least) * Math.min(1, open);
+  return Array.from({ length: GAPE_ROWS + 1 }, (_, r) => lip + (k * (m.bottom - lip) * r) / GAPE_ROWS);
 }
+
+/** The lines of both lips when they meet (px, from the top of `lip` to the bottom of `inner`), and each of them whole. */
+const LIPS = 9;
+const UPPER_LIP = 8;
+const LOWER_LIP = 5;
+/** What is between them is never pressed closer than this: a mouth not far open is dark inside, and the tongue comes up with more. */
+const PRESSED = 1.6;
+/** How much of the laugh the mouth is open, for `open` 0..2 (`Beat.mouth`). */
+const laughShare = (m: NonNullable<Rig['mouth']>, open: number): number => {
+  const speaks = m.speaks ?? 1;
+  return open < 1 ? open * speaks : speaks + (1 - speaks) * Math.min(1, open - 1);
+};
+/** A mouth that laughs: the rows of what is between the lips and of the jaw under it (`at`), and where each is in the picture (`from`). */
+export function laughRows(m: NonNullable<Rig['mouth']>, c: number, open: number): { at: number[]; from: number[] } {
+  const lip = m.lip[c] as number;
+  const inner = m.inner?.[c] as number;
+  // Closed, all of it is folded away and the plate's own mouth shows.
+  if (open === 0) return { at: LAUGH_ROWS.map(() => lip), from: LAUGH_ROWS.map(() => lip) };
+  const lips = Math.min(LIPS, inner - lip);
+  const tall = lips + laughShare(m, open) * (inner - lip - lips);
+  const low = lip + tall;
+  const part = Math.min(1, tall / (UPPER_LIP + LOWER_LIP));
+  const under = lip + UPPER_LIP * part;
+  const over = LOWER_LIP * part;
+  const deep = Math.max(0, Math.min(inner - over - under, (low - over - under) * PRESSED));
+  return { at: [lip, under, low - over, low - over, low, low, low + m.bottom - inner], from: [lip, under, under + deep, inner - over, inner, inner, m.bottom] };
+}
+/** Its rows, and those a strip of the picture starts from, the jaw first: upper lip, inside, lower lip lie over it. */
+const LAUGH_ROWS = [0, 1, 2, 3, 4, 5, 6];
+const LAUGH_STRIPS = [5, 0, 1, 3];
+/** The rows from here on are the jaw's own picture. */
+const JAW_ROW = 5;
+/** The laughing jaw comes in over the chin between these two (`Beat.mouth`), by as many steps as the sheet has. */
+const JAW_IN = [1, 1.5] as const;
+/** The chin comes down whole as far as here (px under the lip); the throat gives way over so much below it. */
+const CHIN = 50;
+const THROAT = 90;
 
 /** A named part of a sheet: where it lies there, and on the picture it was cut from (a Phaser frame is one). */
 export type Part = Pick<Phaser.Textures.Frame, 'x' | 'y' | 'cutX' | 'cutY' | 'cutWidth' | 'cutHeight' | 'realWidth'>;
@@ -736,6 +770,11 @@ export class Figure {
   private strips: Strip[] = [];
   /** Where the mouth's vertices start (-1: none). */
   private mouthAt = -1;
+  /** A mouth that laughs: its picture, and before it the jaw, fainter and fainter. */
+  private jaws: Layer[] = [];
+  /** A jaw of his own and the teeth over it: every point as painted, and how much of the jaw's turn it takes. */
+  private hinged: Array<[x: number, y: number, turn: number]> = [];
+  private hingedAt = 0;
   /** The lids on the eyes now; null: open. */
   lid: Eyes | null = null;
   /** While they are closed they laugh, if she has the lids for it. */
@@ -796,7 +835,16 @@ export class Figure {
 
     this.mouthAt = -1;
     const { mouth } = this.rig;
-    if (mouth) {
+    if (mouth?.inner) {
+      this.jaws = [];
+      while (sheet.part(`jaw-${this.jaws.length}`)) this.jaws.push(layer(`jaw-${this.jaws.length}`));
+      this.jaws.push(layer('mouth'));
+      this.mouthAt = vertices.length;
+      const first = vertices.length / 4;
+      const w = mouth.lip.length;
+      for (let i = 0; i < LAUGH_ROWS.length * w; i++) vertices.push(0, 0, 0, 0);
+      for (const r of LAUGH_STRIPS) for (let c = 0; c + 1 < w; c++) cell(first + r * w + c, first + r * w + c + 1, first + (r + 1) * w + c, first + (r + 1) * w + c + 1);
+    } else if (mouth) {
       const l = layer('mouth');
       this.mouthAt = vertices.length;
       const first = vertices.length / 4;
@@ -804,6 +852,26 @@ export class Figure {
       const at = mouth.lip.map((_, c) => mouthRows(mouth, c));
       for (let r = 0; r <= GAPE_ROWS; r++) at.forEach((rows, c) => vertices.push(0, 0, ...l.uv(mouthX(mouth, c), rows[r] as number)));
       for (let r = 0; r < GAPE_ROWS; r++) for (let c = 0; c + 1 < w; c++) cell(first + r * w + c, first + r * w + c + 1, first + (r + 1) * w + c, first + (r + 1) * w + c + 1);
+    }
+
+    this.hinged = [];
+    this.hingedAt = vertices.length;
+    const { jaw } = this.rig;
+    if (jaw) {
+      const grid = (l: Layer, across: number, down: number, turn: (x: number) => number): void => {
+        const [a, b, c, d] = l.box;
+        const first = vertices.length / 4;
+        const w = across + 1;
+        for (const y of span(b, d, down).concat(d)) {
+          for (const x of span(a, c, across).concat(c)) {
+            vertices.push(0, 0, ...l.uv(x, y));
+            this.hinged.push([x, y, turn(x)]);
+          }
+        }
+        for (let r = 0; r < down; r++) for (let k = 0; k < across; k++) cell(first + r * w + k, first + r * w + k + 1, first + (r + 1) * w + k, first + (r + 1) * w + k + 1);
+      };
+      grid(layer('jaw'), JAW_COLS, JAW_ROWS, (x) => smooth((x - jaw.back[0]) / (jaw.back[1] - jaw.back[0])));
+      grid(layer('fangs'), JAW_COLS, JAW_ROWS, () => 0);
     }
 
     this.strips = [];
@@ -873,6 +941,29 @@ export class Figure {
     if (core) strip('core', core, CORE_RIBS, 0, CORE_RIBS, false, () => (arm.raised ? layUpper(rig, core, arm.pose, CORE_RIBS) : null));
   }
 
+  /** With a mouth that laughs, the chin of the plate comes down with the lower lip as far as speech goes: how far, at any point of it. */
+  private chinDrop(): ((x: number, y: number) => number) | null {
+    const { mouth: m } = this.rig;
+    const open = this.motor.mouth;
+    if (!m?.inner || !open) return null;
+    const { lip, inner, x: [x0, x1] } = m;
+    const k = laughShare(m, Math.min(1, open));
+    const most = Math.max(...inner.map((y, c) => y - (lip[c] as number))) - LIPS;
+    return (x, y) => {
+      const s = ((x - x0) / (x1 - x0)) * (lip.length - 1);
+      if (s <= 0 || s >= lip.length - 1) return 0;
+      const c = Math.floor(s);
+      const between = (of: number[]): number => (of[c] as number) + ((of[c + 1] as number) - (of[c] as number)) * (s - c);
+      const top = between(lip);
+      if (y <= top + LIPS / 2) return 0;
+      const f = Math.max(0, Math.min(1, 1 - (y - top - CHIN) / THROAT));
+      // Under the lip as the lip goes; the chin itself comes down broad and round.
+      const round = Math.min(1, (y - top) / CHIN);
+      const goes = Math.max(0, between(inner) - top - LIPS) * (1 - round) + most * Math.sin((Math.PI * s) / (lip.length - 1)) * round;
+      return k * goes * f * f * (3 - 2 * f);
+    };
+  }
+
   /** Every point where the pose puts it. `rest`: how tall she stands on the screen (device px). True: the triangles are new. */
   lay({ kx, ky, ox, oy }: Place, rest: number): boolean {
     const p = this.motor.pose;
@@ -882,12 +973,14 @@ export class Figure {
     if (fresh) this.build(half);
     const v = this.vertices;
     const spine = this.rig.spine.x;
+    const drop = this.chinDrop();
     let i = 0;
     for (const y of this.rows) {
       const c = sectionAt(this.rig, p, y);
       for (const x of this.cols) {
-        if (p.bow) {
-          const at = bendPoint(this.rig, p, x, y);
+        const down = drop?.(x, y) ?? 0;
+        if (p.bow || down) {
+          const at = bendPoint(this.rig, p, x, y + down);
           v[i] = at.x * kx - ox;
           v[i + 1] = at.y * ky - oy;
           i += 4;
@@ -921,11 +1014,36 @@ export class Figure {
         put(e.iris[0] + (x - e.iris[0]) * wide + dx, e.iris[1] + (y - e.iris[1]) * (1 + p.iris) + p.eyeY * this.rig.eyes.l.width);
       }
     }
-    if (this.rig.mouth && this.mouthAt >= 0) {
+    if (this.rig.mouth?.inner && this.mouthAt >= 0) {
+      const { mouth } = this.rig;
+      const { mouth: open } = this.motor;
+      const last = this.jaws.length - 1;
+      const [a, b] = JAW_IN;
+      const inside = this.jaws[last] as Layer;
+      const jaw = this.jaws[Math.round(last * Math.max(0, Math.min(1, (open - a) / (b - a))))] as Layer;
+      i = this.mouthAt;
+      const cols = mouth.lip.map((_, c) => laughRows(mouth, c, open));
+      for (const r of LAUGH_ROWS) {
+        cols.forEach(({ at, from }, c) => {
+          const x = mouthX(mouth, c);
+          [v[i + 2], v[i + 3]] = (r < JAW_ROW ? inside : jaw).uv(x, from[r] as number);
+          put(x, at[r] as number);
+        });
+      }
+    } else if (this.rig.mouth && this.mouthAt >= 0) {
       const { mouth } = this.rig;
       i = this.mouthAt;
       const at = mouth.lip.map((_, c) => mouthRows(mouth, c, this.motor.mouth));
       for (let r = 0; r <= GAPE_ROWS; r++) at.forEach((rows, c) => put(mouthX(mouth, c), rows[r] as number));
+    }
+    if (this.rig.jaw) {
+      const [jx, jy] = this.rig.jaw.at;
+      const a = JAW_DOWN * this.motor.mouth;
+      i = this.hingedAt;
+      for (const [x, y, turn] of this.hinged) {
+        const [cos, sin] = [Math.cos(a * turn), Math.sin(a * turn)];
+        put(jx + (x - jx) * cos - (y - jy) * sin, jy + (x - jx) * sin + (y - jy) * cos);
+      }
     }
     for (const strip of this.strips) {
       const { at, n, uv } = strip;
@@ -991,9 +1109,9 @@ export class Puppet extends Figure {
     return !!this.motor.arm || !!this.rig.nape;
   }
 
-  /** Her other arm is a piece too: she cheers on the bending picture. */
+  /** Her other arm is a piece too, or his jaw is: everything beside a greeting is on the bending picture as well (reactions.ts). */
   get cheers(): boolean {
-    return !!this.motor.other;
+    return !!this.motor.other || !!this.rig.jaw;
   }
 
   /** He is following the child's line right now. */

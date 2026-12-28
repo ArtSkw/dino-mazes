@@ -597,7 +597,7 @@ export class CharacterActor {
     const since = now - this.talkAt;
     const open = this.lips(since) ?? 0;
     this.loud += (open - this.loud) * (1 - Math.exp(-dt / 160));
-    motor.gape = open * this.figure.loudest;
+    motor.gape = (this.figure.heavy ? this.loud : open) * this.figure.loudest;
     motor.act = this.figure.speak(since / 1000, this.loud);
   }
 
@@ -701,10 +701,10 @@ export class CharacterActor {
     }
     if (this.figure) {
       // Still cheering: it goes on. Glad already: the arms go up again from wherever they are.
-      if (this.glad) this.start('celebration');
+      // Giganto stomps once; asked again he only stands there longer.
+      if (this.glad && !this.temper.stomp) this.start('celebration');
       return;
     }
-    // Giganto stomps once; asked again, he only holds his smile longer (cheer() extended it).
     if (this.temper.stomp) return;
     const p = this.playing;
     const holding = p?.clip === 'celebration' && p.steps.every((s) => s.frame === JOY_FRAME);

@@ -6,6 +6,7 @@
  */
 import type { CharacterId } from '../domain/types';
 import type { ArmAim } from './arm';
+import { chartDuration } from './actorTiming';
 import { ASSETS } from './assets';
 import { at, step, type Still } from './greetings';
 import { PUPPET_BLINK, type Act, type Beat } from './puppet';
@@ -21,6 +22,8 @@ export interface Reactions {
   awe(ms: number): Beat[];
   /** How wide a loud word opens the mouth (`Beat.mouth`). */
   loudest: number;
+  /** A jaw too heavy for every syllable: it goes with how strongly he speaks. */
+  heavy?: true;
   /** The body `s` seconds into what she says; `loud`: how strongly, smoothed (0..1). */
   speak(s: number, loud: number): Act;
   /** Beside the treasure board, where nobody cheers and nothing is heard: she looks in, glad; the treasure is home (she still looks at it when this starts); the child touched her. */
@@ -49,16 +52,27 @@ export function babble(ms: number, rand: () => number = Math.random): (since: nu
 }
 
 // ---------------------------------------------------------------------------
-// Dudek: shy. One arm goes up, then, as if it were allowed after all, the other. He laughs with his eyes shut.
+// Dudek: shy. One arm goes up, the other a little later. He laughs with his eyes shut.
 
 const BILL_UP: ArmAim = { up: -112 * DEG, upper: 1.04, fore: 80 * DEG, lower: 1.06, hand: 4 * DEG, shape: 'open', behind: false, quick: 1.3 };
 const BILL_OTHER: ArmAim = { up: 128 * DEG, fore: -88 * DEG, lower: 1.06, hand: -4 * DEG, shape: 'open', behind: false, quick: 1.3 };
-/** Both hands on his chest. */
-const BILL_CHEST = [
-  { up: -12 * DEG, upper: 0.9, fore: 10 * DEG, lower: 1.4, quick: 0.8 },
-  { up: 12 * DEG, upper: 0.9, fore: -6 * DEG, lower: 1.15, quick: 0.8 },
-] as const;
-const swung = (aim: ArmAim, deg: number): ArmAim => ({ ...aim, fore: (aim.fore as number) + deg * DEG, hand: (aim.hand as number) + deg * 1.3 * DEG });
+/** Both hands together, high on his chest (`k`: how high; short of where a hand opens). */
+const chest = (k: number): { arm: ArmAim; other: ArmAim } => ({
+  arm: { up: 27 * k * DEG, fore: 28 * k * DEG, lower: 1 + 0.45 * k, quick: 0.8 },
+  other: { up: -27 * k * DEG, fore: -31 * k * DEG, quick: 0.8 },
+});
+/** The forearm so many degrees to a side, the hand `more` times as far. */
+const swung = (aim: ArmAim, deg: number, more = 1.3): ArmAim => ({ ...aim, fore: (aim.fore as number) + deg * DEG, hand: (aim.hand ?? 0) + deg * more * DEG });
+/** `beats(i)` one after another for about `ms`, as long as there is room for `least` more; then what is left. */
+function filled(ms: number, least: number, beats: (i: number) => Beat[], last: Partial<Beat>): Beat[] {
+  const out: Beat[] = [];
+  let left = ms;
+  for (let i = 0; left > least; i++) {
+    out.push(...beats(i));
+    left = ms - chartDuration(out);
+  }
+  return [...out, step(Math.max(160, left), last)];
+}
 
 const bill: Reactions = {
   cheer(up) {
@@ -66,8 +80,10 @@ const bill: Reactions = {
       // Is it? It is! He gathers, small.
       step(150, { act: at(-1, { wide: 1, stretch: -0.09 }), bob: 0.03, arm: { up: 5 * DEG, fore: -7 * DEG }, other: { up: -4 * DEG, fore: 6 * DEG } }),
       step(80, { act: at(2, { wide: 1, stretch: 0.03 }), arm: { ...BILL_UP, fore: 12 * DEG }, mouth: 0.8 }),
-      step(120, { act: at(3.5, { wide: 1, stretch: 0.06 }), arm: BILL_UP, mouth: 1.5 }),
-      step(40, { eyes: 'idle-03', other: { ...BILL_OTHER, fore: -14 * DEG } }),
+      step(50, { act: at(3.5, { wide: 1, stretch: 0.06 }), arm: BILL_UP, mouth: 1.5 }),
+      // The other a moment later, not as a second thought: both are seen going up.
+      step(80, { other: { ...BILL_OTHER, fore: -14 * DEG } }),
+      step(40, { eyes: 'idle-03', other: BILL_OTHER }),
       step(70, { ...laughing }),
       step(280, { ...laughing, act: at(-2, { stretch: 0.06, tilt: -3 * DEG }), other: BILL_OTHER, mouth: 2, bob: -0.05, accent: 'land' }),
     ];
@@ -89,32 +105,26 @@ const bill: Reactions = {
       step(420, { arm: { quick: 0.75 }, mouth: 0.9 }),
       step(420, { act: at(2, { tilt: 2.5 * DEG }), mouth: 0.6 }),
     ];
-    const out: Beat[] = [];
-    let left = ms - down.reduce((sum, s) => sum + s.ms, 0);
-    for (let i = 0; left > 900; i++) {
-      const side = i % 2 ? 1 : -1;
-      const sway = { act: at(side * 2.4, { tilt: side * 2.5 * DEG, stretch: i % 3 === 1 ? 0.025 : 0.005 }), mouth: i % 3 === 1 ? 0.75 : 0.5 };
-      const beats = i % 2 ? [step(820, sway)] : [step(500, sway), ...blink(1.6)];
-      out.push(...beats);
-      left -= beats.reduce((sum, s) => sum + s.ms, 0);
-    }
-    return [...down, ...out, step(Math.max(160, left), { act: null, mouth: 0 })];
+    return [
+      ...down,
+      ...filled(ms - chartDuration(down), 900, (i) => {
+        const side = i % 2 ? 1 : -1;
+        const sway = { act: at(side * 2.4, { tilt: side * 2.5 * DEG, stretch: i % 3 === 1 ? 0.025 : 0.005 }), mouth: i % 3 === 1 ? 0.75 : 0.5 };
+        return i % 2 ? [step(820, sway)] : [step(500, sway), ...blink(1.6)];
+      }, { act: null, mouth: 0 }),
+    ];
   },
   awe(ms) {
     // Up at it, his hands together on his chest: they rise with the breath he takes.
     const up = (stretch: number, bend = 1): Act => at(bend, { eyeX: -0.02, sky: 0.2, wide: 1, stretch, tilt: -3 * DEG });
-    const lifted = (k: number): Pick<Beat, 'arm' | 'other'> => ({ arm: { ...BILL_CHEST[0], up: BILL_CHEST[0].up * k }, other: { ...BILL_CHEST[1], up: BILL_CHEST[1].up * k } });
-    const inn = [...blink(1.3, { act: up(0.02), ...lifted(0.6), mouth: 0.6 }), step(420, { act: up(0.06), ...lifted(1), mouth: 1.4 })];
-    const out: Beat[] = [];
-    let left = ms - inn.reduce((sum, s) => sum + s.ms, 0) - 420;
-    for (let i = 0; left > 700; i++) {
-      const beats = i % 2 ? [...blink(1.2), step(560, { act: up(0.06, 1.6), ...lifted(1), mouth: 1.4 })] : [step(760, { act: up(0.035, 0.4), ...lifted(0.7), mouth: 1.25 })];
-      out.push(...beats);
-      left -= beats.reduce((sum, s) => sum + s.ms, 0);
-    }
-    return [...inn, ...out, step(Math.max(120, left), {}), step(420, { act: null, arm: { quick: 0.8 }, other: { quick: 0.8 }, mouth: 0 })];
+    const inn = [...blink(1.3, { act: up(0.02), ...chest(0.6), mouth: 0.6 }), step(420, { act: up(0.06), ...chest(1), mouth: 1 })];
+    return [
+      ...inn,
+      ...filled(ms - chartDuration(inn) - 420, 700, (i) => (i % 2 ? [...blink(1.2), step(560, { act: up(0.06, 1.6), ...chest(1), mouth: 1 })] : [step(760, { act: up(0.035, 0.4), ...chest(0.88), mouth: 0.85 })]), {}),
+      step(420, { act: null, arm: { quick: 0.8 }, other: { quick: 0.8 }, mouth: 0 }),
+    ];
   },
-  loudest: 1.5,
+  loudest: 1.15,
   // Not much: the head goes from side to side a little, and the neck rises with what is said louder.
   speak: (s, loud) => at(2.2 * Math.sin((2 * Math.PI * s) / 2.3), { tilt: 3 * DEG * Math.sin((2 * Math.PI * s) / 1.7 + 0.6), stretch: 0.035 * loud - 0.01, wide: 0.3 * loud }),
   board: {
@@ -144,8 +154,8 @@ const bill: Reactions = {
   },
   still: {
     celebration: { arm: BILL_UP, other: BILL_OTHER, mouth: 2, laugh: true },
-    awe: { arm: BILL_CHEST[0], other: BILL_CHEST[1], mouth: 1.35, pose: { eyeX: -0.02, eyeY: -0.2, iris: 0.1, stretch: 0.05 } },
-    talk: { mouth: 1.3 },
+    awe: { ...chest(1), mouth: 1, pose: { eyeX: -0.02, eyeY: -0.2, iris: 0.1, stretch: 0.05 } },
+    talk: { mouth: 1 },
   },
 };
 
@@ -153,9 +163,9 @@ const bill: Reactions = {
 export const REACTIONS: Partial<Record<CharacterId, Reactions>> = { bill };
 
 /**
- * The sheet a friend plays from in the maze. Who does all this has one with both arms (tools/art/arm.py), in place
- * of her painted cheers, smiles, words and awe, which nothing loads or ships any more (vite.config.ts,
- * UNUSED_AT_RUNTIME); with it she needs none of the others there.
+ * The sheet a friend plays from in the maze. Who does all this has one with both arms, or Giganto's with his jaw
+ * (tools/art/arm.py), in place of the painted cheers, smiles, words and awe, which nothing loads or ships any more
+ * (vite.config.ts, UNUSED_AT_RUNTIME); with it nobody needs any of the others there.
  */
-for (const id of Object.keys(REACTIONS) as CharacterId[]) ASSETS.characters[id].atlases.more = `assets/characters/${id}/arm/both.json`;
+for (const id of Object.keys(REACTIONS) as CharacterId[]) ASSETS.characters[id].atlases.more = `assets/characters/${id}/${id === 'giganto' ? 'jaw/jaw' : 'arm/both'}.json`;
 export const mazeSheet = (id: CharacterId): 'idle' | 'more' => (REACTIONS[id] ? 'more' : 'idle');
