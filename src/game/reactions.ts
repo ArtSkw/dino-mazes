@@ -247,8 +247,98 @@ const tiny: Reactions = {
   },
 };
 
+// ---------------------------------------------------------------------------
+// Rudzia: a bird. She has seen it: quite still. Then everything at once, and still again; only the hands say it over and over.
+
+const MAZU_CHEER: ArmAim = { up: -116 * DEG, upper: 0.8, fore: 125 * DEG, lower: 0.82, shape: 'open', behind: false, quick: 1.1 };
+const MAZU_OTHER: ArmAim = { up: 112 * DEG, upper: 0.92, fore: -106 * DEG, lower: 0.82, shape: 'open', behind: false, quick: 1.1 };
+const flicked = (deg: number): { arm: ArmAim; other: ArmAim } => ({
+  arm: { ...swung(MAZU_CHEER, deg * 0.3, 3.4), fingers: deg * 0.6 * DEG },
+  other: { ...swung(MAZU_OTHER, deg * 0.3, 3.4), fingers: deg * 0.6 * DEG },
+});
+/** Her hands on their way to each other on her chest. */
+const held = (k: number): { arm: ArmAim; other: ArmAim } => ({ arm: { up: 12 * k * DEG, fore: 33 * k * DEG, lower: 1 + 0.25 * k, quick: 0.8 }, other: { up: -8 * k * DEG, fore: -33 * k * DEG, quick: 0.8 } });
+/** Her head to one side (1 right), at once. */
+const cocked = (side: number, more?: Partial<Act>): Act => at(side * 3.2, { tilt: side * 7.5 * DEG, ...more });
+
+const mazu: Reactions = {
+  cheer(up) {
+    const rise: Beat[] = [
+      step(200, { act: cocked(-1, { wide: 1, stretch: 0.02 }) }),
+      step(90, { act: at(0, { wide: 1, stretch: -0.1 }), bob: 0.03, arm: { up: 5 * DEG, fore: -8 * DEG }, other: { up: -5 * DEG, fore: 8 * DEG } }),
+      step(50, { act: at(0, { wide: 1, stretch: 0.05 }), arm: { ...MAZU_CHEER, fore: 16 * DEG }, other: { ...MAZU_OTHER, fore: -16 * DEG }, mouth: 1.2 }),
+      step(40, { eyes: 'idle-03', arm: MAZU_CHEER, other: MAZU_OTHER, mouth: 2 }),
+      step(300, { ...laughing, act: at(0, { stretch: 0.05 }), bob: -0.055, accent: 'land' }),
+    ];
+    const again: Beat[] = [
+      step(90, { act: at(0, { stretch: -0.06 }), bob: 0.02, arm: { ...MAZU_CHEER, up: -88 * DEG }, other: { ...MAZU_OTHER, up: 84 * DEG }, mouth: 1.5 }),
+      step(40, { eyes: 'idle-03', arm: MAZU_CHEER, other: MAZU_OTHER }),
+      step(260, { ...laughing, act: at(0, { stretch: 0.05 }), mouth: 2, bob: -0.05, accent: 'pump' }),
+    ];
+    return [
+      ...(up ? again : rise),
+      ...[1, -1, 1, -1].map((side) => step(105, { ...laughing, ...flicked(side * 16), act: cocked(-0.7, { stretch: 0.045 }) })),
+      step(90, { ...laughing, act: cocked(0.8, { stretch: 0.05 }), mouth: 1.8, accent: 'pump' }),
+      ...[1, -1, 1, -1].map((side) => step(105, { ...laughing, ...flicked(side * 16), mouth: 2 })),
+    ];
+  },
+  joy(ms) {
+    const down: Beat[] = [
+      step(240, { ...laughing, arm: MAZU_CHEER, other: MAZU_OTHER, act: cocked(0.6, { stretch: 0.04 }), mouth: 1.8 }),
+      step(PUPPET_BLINK.opening, { eyes: 'idle-05', mouth: 1.4 }),
+      step(190, { act: cocked(-1, { wide: 0.6, stretch: 0.03 }), arm: { quick: 0.7 } }),
+      step(420, { other: { quick: 0.7 }, mouth: 1.1 }),
+    ];
+    return [
+      ...down,
+      // From one still look to the next.
+      ...filled(ms - chartDuration(down), 900, (i) => {
+        const side = i % 2 ? -1 : 1;
+        const look = { act: cocked(side * (i % 3 ? 1 : 0.6), { eyeX: side * 0.03, wide: i % 3 ? 0.2 : 0.7, stretch: 0.02 }), mouth: i % 2 ? 0.7 : 1 };
+        return i % 2 ? [...blink(1, look), step(640, {})] : [step(780, look)];
+      }, { act: null, mouth: 0 }),
+    ];
+  },
+  awe(ms) {
+    const up = (side: number, stretch: number): Act => cocked(side, { eyeX: 0.01, sky: 0.11, wide: 1, stretch });
+    const inn = [...blink(1, { act: up(-0.6, 0.02), ...held(0.7), mouth: 0.5 }), step(420, { act: up(-0.6, 0.05), ...held(1), mouth: 0.9 })];
+    return [
+      ...inn,
+      ...filled(ms - chartDuration(inn) - 300, 800, (i) => [...(i % 2 ? [] : blink(1)), step(i % 2 ? 980 : 760, { act: up(i % 2 ? -0.7 : 0.5, i % 2 ? 0.05 : 0.035), mouth: i % 2 ? 0.9 : 0.6 })], {}),
+      step(300, { act: null, arm: null, other: null, mouth: 0 }),
+    ];
+  },
+  loudest: 1.3,
+  // In darts: a new tilt of the head for every few words, and between them she keeps still.
+  speak: (s, loud) => cocked([-0.6, 0.5, -0.2, 0.75][Math.floor(s / 0.85) % 4] as number, { stretch: 0.03 * loud, wide: 0.5 * loud }),
+  board: {
+    enter: () => [step(320, { act: cocked(-1, { wide: 0.8, stretch: 0.03 }), mouth: 0.5 }), step(620, { act: cocked(0.8, { wide: 0.4 }), mouth: 0.9 }), step(420, { act: cocked(-0.3), mouth: 0.5 }), step(260, { act: null, mouth: 0 })],
+    home: () => [
+      step(260, { mouth: 1.2, ...held(0.8) }),
+      step(40, { eyes: 'idle-03' }),
+      step(520, { ...laughing, act: cocked(-0.8, { stretch: 0.03 }), mouth: 1.5, bob: -0.015 }),
+      step(40, { eyes: 'idle-05', arm: null, other: null }),
+      step(520, { act: cocked(0.9), mouth: 0.9 }),
+      step(280, { act: null, mouth: 0 }),
+    ],
+    // What? She has turned her head before the finger is gone.
+    answer: () => [
+      step(330, { act: cocked(-1.1, { wide: 1, stretch: 0.04 }), mouth: 0.4 }),
+      step(120, { act: cocked(0.9, { wide: 0.6, stretch: 0.03 }), mouth: 1 }),
+      ...blink(1),
+      step(520, { mouth: 1 }),
+      step(260, { act: null, mouth: 0 }),
+    ],
+  },
+  still: {
+    celebration: { arm: MAZU_CHEER, other: MAZU_OTHER, mouth: 2, laugh: true },
+    awe: { ...held(1), mouth: 0.9, pose: { eyeY: -0.11, iris: 0.1, stretch: 0.04 } },
+    talk: { mouth: 1 },
+  },
+};
+
 /** The friends who do all this on the bending picture; the others still have their paintings. */
-export const REACTIONS: Partial<Record<CharacterId, Reactions>> = { bill, tiny };
+export const REACTIONS: Partial<Record<CharacterId, Reactions>> = { bill, tiny, mazu };
 
 /**
  * The sheet a friend plays from in the maze. Who does all this has one with both arms, or Giganto's with his jaw
