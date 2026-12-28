@@ -69,7 +69,7 @@ async function contrasts(page: Page, words: NonNullable<Seen['label']>[]): Promi
   const style = await page.addStyleTag({ content: '#ui button .label { color: transparent !important; text-shadow: none !important; }' });
   const without = await shot();
   await style.evaluate((s) => (s as HTMLElement).remove());
-  return page.evaluate(async ([a, b, list]) => {
+  const found = await page.evaluate(async ([a, b, list]) => {
     const pixels = async (png: string): Promise<ImageData> => {
       const im = await createImageBitmap(await (await fetch(`data:image/png;base64,${png}`)).blob());
       const c = new OffscreenCanvas(im.width, im.height).getContext('2d', { willReadFrequently: true })!;
@@ -99,6 +99,11 @@ async function contrasts(page: Page, words: NonNullable<Seen['label']>[]): Promi
       return [text, found.length < 40 ? 0 : found[Math.floor(found.length / 100)]!];
     });
   }, [withWords, without, words] as const);
+  if (found.some(([, r]) => r < CONTRAST)) {
+    await test.info().attach('with words', { body: Buffer.from(withWords, 'base64'), contentType: 'image/png' });
+    await test.info().attach('without words', { body: Buffer.from(without, 'base64'), contentType: 'image/png' });
+  }
+  return found;
 }
 
 async function check(page: Page, screen: string, expected: RegExp[]): Promise<void> {
@@ -122,9 +127,10 @@ async function check(page: Page, screen: string, expected: RegExp[]): Promise<vo
   }));
   const words = (list: Seen[]): NonNullable<Seen['label']>[] => list.flatMap((b) => (b.label ? [b.label] : []));
   let ratios = await contrasts(page, words(all));
-  // 0 = no letters in the picture (once in some thirty WebKit runs on a loaded machine): look again, and say so.
-  for (let i = 0; i < 2 && ratios.some(([, r]) => r === 0); i++) {
-    test.info().annotations.push({ type: 'no letters', description: `${screen}, picture ${i + 1}` });
+  // On a loaded machine two walks in about a hundred misread one word (0 and 3.6, cause not found; the same
+  // words read 8 and more otherwise). A real flaw is there every time: look again, twice at most, and say so.
+  for (let i = 0; i < 2 && ratios.some(([, r]) => r < CONTRAST); i++) {
+    test.info().annotations.push({ type: 'looked again', description: `${screen}: ${JSON.stringify(ratios.filter(([, r]) => r < CONTRAST))}` });
     await page.waitForTimeout(400);
     ratios = await contrasts(page, words(await seen(page)));
   }
