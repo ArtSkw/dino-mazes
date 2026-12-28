@@ -1257,7 +1257,7 @@ export class Puppet extends Figure {
 }
 
 /** A loaded sheet, as the figure reads it. */
-export const sheetOf = (texture: Phaser.Textures.Texture): Sheet => {
+const sheetOf = (texture: Phaser.Textures.Texture): Sheet => {
   const { width, height } = texture.source[0] as Phaser.Textures.TextureSource;
   return { width, height, part: (name) => (texture.has(name) ? texture.get(name) : null) };
 };

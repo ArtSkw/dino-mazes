@@ -572,7 +572,10 @@ export class CollectionLife {
     this.figure = f && 'rig' in f ? f : null;
     this.frames = f && !('rig' in f) ? f : null;
     this.live = false;
-    if (this.frames) for (const p of POSES) this.friendImgs[p].src = this.frames[p];
+    for (const p of POSES) {
+      if (this.frames) this.friendImgs[p].src = this.frames[p];
+      else this.friendImgs[p].removeAttribute('src');
+    }
   }
 
   private get friendId(): CharacterId | null {
@@ -586,7 +589,10 @@ export class CollectionLife {
   /** The living picture in her place. A browser that gives it no canvas gets her plate, standing still. */
   private bringToLife(figure: FriendFigure, at: Rect): void {
     this.live = this.view.show(figure, at.w, at.h, this.reduced);
-    if (!this.live) this.friendImgs.idle.src = figure.plate();
+    if (!this.live && !this.friendImgs.idle.src) {
+      const plate = figure.plate();
+      for (const p of POSES) this.friendImgs[p].src = plate;
+    }
     this.friend.toggleAttribute('data-live', this.live);
   }
 
