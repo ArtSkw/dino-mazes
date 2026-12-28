@@ -123,6 +123,8 @@ test('offline, Giganto still walks to the next place', async ({ page, context })
       ordinaryCompletionsSinceGiganto: 5, gigantoUnlocked: true, gigantoCompleted: 0, totalCompleted: 5, introDone: true,
     }));
   });
+  // (What counts here is where his pictures come from. A small screen is a third of the work for a machine without a graphics card.)
+  await page.setViewportSize({ width: 720, height: 500 });
   await page.goto('./?test');
   await settled('welcome');
   // Everything is put away before the service worker takes charge.

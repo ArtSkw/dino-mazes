@@ -648,15 +648,19 @@ export function castSlots(vw: number, vh: number, items: Array<{ aspect: number;
   const base = Math.min(vh * (portrait ? 0.27 : 0.4), 340);
   let hs = items.map((it) => base * it.scale);
   let ws = hs.map((h, i) => h * (items[i] as { aspect: number }).aspect);
-  const bleed = (i: number): number => (items[i]?.flushLeft ? (ws[i] as number) * 0.06 : 0);
+  // A phone held upright: they huddle, so that they can be bigger; what overlaps is backs and arms, never faces.
+  const huddle = vw / vh < 0.62;
+  const bleed = (i: number): number => (items[i]?.flushLeft ? (ws[i] as number) * (huddle ? 0.12 : 0.06) : 0);
   // Friends overlap by a quarter of the narrower frame (foliage hides the
   // seams); the flush-left giant keeps his snout clear of his neighbour.
   const overlap = (i: number): number => {
     if (i === 0) return 0;
-    const k = items[i - 1]?.flushLeft ? 0.04 : portrait ? 0.36 : 0.26;
+    const k = items[i - 1]?.flushLeft ? (huddle ? 0.25 : 0.04) : huddle ? 0.455 : portrait ? 0.36 : 0.26;
     return Math.min(ws[i - 1] as number, ws[i] as number) * k;
   };
-  const span = (): number => ws.reduce((a, w, i) => a + w - overlap(i), 0) - bleed(0);
+  // (The last one's back may leave the screen too.)
+  const rim = (): number => (huddle ? (ws[ws.length - 1] ?? 0) * 0.14 : 0);
+  const span = (): number => ws.reduce((a, w, i) => a + w - overlap(i), 0) - bleed(0) - rim();
   if (span() > vw) {
     const k = vw / span();
     hs = hs.map((h) => h * k);

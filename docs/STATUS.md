@@ -1,6 +1,6 @@
 # Dino Mazes — implementation status log
 
-Last updated: 28 December 2026 (round 36, in work). Evidence below was produced on a MacBook (Apple
+Last updated: 28 December 2026 (round 37, small fixes, not live yet). Evidence below was produced on a MacBook (Apple
 silicon, macOS 27) with Node 24.15, Playwright 1.64 (Chromium 1248 headless shell,
 WebKit 2370). Nothing here was measured on an iPad, Android tablet or with children
 yet; those rows are marked **pending**, never passed.
@@ -52,7 +52,24 @@ tests or screenshots; device checks are still pending as before.
 Measured visible-content boxes per character frame are now part of the asset manifest
 (`content`, `contentActive`, written by `tools/art/extract.py`); only JSON changed when re-run.
 
-## Owner review, round 36 (28 December 2026): quieter places, leaves in the jungle. Not live yet
+## Round 37 (28 December 2026): six small things left over from round 36. Not live yet
+
+- **Friends on an upright phone's first screen** are a fifth bigger: they huddle, with backs and arms
+  overlapping and every face free (`castSlots`). Tablets and sideways phones as before.
+- **The opening's sweep on a phone:** the fan stands before the banana leaf, so the cut end of its stalk
+  is never seen; the copper twig grows from behind the fan too.
+- **"Kolejna przygoda":** beside the words is the arrow's place. On a rail too narrow for that it stands above
+  them, as big as the one on "Wróć", which has the same place while drawing.
+- **Settings on an upright phone:** the help text that does not fit fades out at the panel's edge. Sideways a
+  switch stands there, so the edge is only soft and the switch's word keeps its contrast.
+- **A new quest in another place** can be read about 1.8 s after "Graj" (was 2.2): the leaves go at the
+  pace of all the others, the place is empty for 0.4 s (was 0.5) and the card follows the friend by 0.28 s
+  (was 0.4). Giganto's walk keeps its times.
+- **The offline test of Giganto's walk** runs on a small screen (720 x 500). With all
+  drawing done by the processor, as on GitHub, it takes 31 s in all; on 1180 x 820 one of its waits ran into
+  its 30 s limit, the same failure that stopped the release of #7. No limit was raised.
+
+## Owner review, round 36 (28 December 2026): quieter places, leaves in the jungle. Live (#8)
 
 - **The line** (`ribbon.ts`) was drawn anew each frame from up to 40 000 corners, in every place; that,
   not the water, was the slowness. It is now about a quarter of that. Frame with the GPU's work while
@@ -116,10 +133,7 @@ the stage chest could be left out; the friend by the board could stand upside do
 an empty picture after a failed load, or freeze when reduced motion was switched on and off. Tests:
 `tests/domain/firstPlace.test.ts`, `tests/e2e/friend.spec.ts`.
 
-An independent look at the whole said ship. Left for a next round, all small: on an upright phone the friends
-of the first screen are small under a wide pond (the size is as before, the new picture shows it more);
-"Kolejna przygoda" has its arrow beside the words on the board and above them on a narrow rail; the parents'
-help text is cut at the panel's edge on a phone, with no fade to show that it scrolls.
+An independent look at the whole said ship. What it left for later is round 37.
 
 ## Owner review of 2.0, round 35 (27 December 2026): a new opening, greetings, Giganto in full view
 

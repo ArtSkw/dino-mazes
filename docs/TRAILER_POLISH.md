@@ -261,7 +261,8 @@ Owner review of the build, 5–6 December 2026:
     **Pace** (`scene.ts` `QUICK`): the leaves part as soon as they have shut, and nobody comes on after
     them. The friends and the quest card start behind the leaves and are on the last third of their way
     when they are uncovered. What the other side needs is unpacked in a quiet moment before the press.
-    A new quest in another place keeps its first look at the empty place (2.0).
+    A new quest in another place keeps its first look at the empty place (2.0), 0.4 s long,
+    behind leaves as quick as the others.
 25. **The leaf curtain is made of giant leaves** (owner, 28 December 2026: shut, the old one looked like
     the same few leaves copied left and right; chosen from one painting / **giant leaves** / a hanging
     garden). A few huge leaves of different kinds fill the screen: no leaf is there twice, none is mirrored,
