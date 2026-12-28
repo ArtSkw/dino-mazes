@@ -44,6 +44,9 @@ export class Ui implements UiBridge {
   /** Vine-ring loaders: the loading screen and the closed-curtain loader. */
   private spinners = [new VineSpinner(80), new VineSpinner(80, 'curtain-spinner')];
   private shownScreen = '';
+  private renderedLang: Lang | null = null;
+  private parallaxRaf = 0;
+  private parallaxPt = { x: 0, y: 0 };
   private narrateTimer = 0;
   surface!: HTMLDivElement;
 
@@ -1109,11 +1112,20 @@ export class Ui implements UiBridge {
     });
   }
 
-  /** On a desktop the curtain layers follow the mouse a little, each at its own depth. */
+  /** On a desktop the curtain layers follow the mouse a little, each at its own depth (rAF-coalesced). */
   private parallax = (e: PointerEvent): void => {
     if (!this.ctrl.state.awaitingTap || e.pointerType !== 'mouse') return;
-    this.curtains.style.setProperty('--px', ((e.clientX / window.innerWidth) * 2 - 1).toFixed(3));
-    this.curtains.style.setProperty('--py', ((e.clientY / window.innerHeight) * 2 - 1).toFixed(3));
+    this.parallaxPt.x = e.clientX;
+    this.parallaxPt.y = e.clientY;
+    if (this.parallaxRaf) return;
+    this.parallaxRaf = requestAnimationFrame(() => {
+      this.parallaxRaf = 0;
+      if (!this.ctrl.state.awaitingTap) return;
+      this.leaves.setParallax(
+        ((this.parallaxPt.x / window.innerWidth) * 2 - 1).toFixed(3),
+        ((this.parallaxPt.y / window.innerHeight) * 2 - 1).toFixed(3),
+      );
+    });
   };
 
   /** DOM side of the opening (driven by the renderer's timeline). */
@@ -1304,13 +1316,21 @@ export class Ui implements UiBridge {
   render(): void {
     const s = this.ctrl.state;
     const lang = s.settings.lang;
-    document.documentElement.lang = lang;
-    // The tab says "Dino Mazes" in every language (owner, 16 Oct 2026); the sign keeps the local name.
-    document.title = 'Dino Mazes';
-    for (const { el, key, attr } of this.i18n) {
-      const text = this.ctrl.tr(key);
-      if (attr === 'text') el.textContent = text;
-      else el.setAttribute(attr ?? 'aria-label', text);
+    const langChanged = lang !== this.renderedLang;
+    if (langChanged) {
+      this.renderedLang = lang;
+      document.documentElement.lang = lang;
+      // The tab says "Dino Mazes" in every language (owner, 16 Oct 2026); the sign keeps the local name.
+      document.title = 'Dino Mazes';
+      for (const { el, key, attr } of this.i18n) {
+        const text = this.ctrl.tr(key);
+        if (attr === 'text') el.textContent = text;
+        else el.setAttribute(attr ?? 'aria-label', text);
+      }
+      for (const b of this.castLayer.querySelectorAll<HTMLElement>('.cast-btn')) {
+        const id = b.dataset['id'] as CharacterId | undefined;
+        if (id) b.setAttribute('aria-label', CHARACTERS[id].name[lang]);
+      }
     }
     const vw = window.innerWidth;
     const vh = window.innerHeight;
@@ -1400,10 +1420,6 @@ export class Ui implements UiBridge {
     show(this.restartRow, this.ctrl.hasProgress());
     this.root.classList.toggle('reduced-motion', s.reducedMotion);
     this.renderBadge();
-    for (const b of this.castLayer.querySelectorAll<HTMLElement>('.cast-btn')) {
-      const id = b.dataset['id'] as CharacterId | undefined;
-      if (id) b.setAttribute('aria-label', CHARACTERS[id].name[lang]);
-    }
 
     // Overlays
     const collectionShown = s.overlay === 'collection' || this.life.closing;
@@ -1429,20 +1445,23 @@ export class Ui implements UiBridge {
     const session = s.session;
     if (session && (screen === 'intro' || inGame)) {
       this.introPrompt.textContent = this.ctrl.questPrompt();
-      this.introTreasure.src = assetUrl(ASSETS.treasures[session.treasureId]?.image ?? '');
+      const trSrc = assetUrl(ASSETS.treasures[session.treasureId]?.image ?? '');
+      if (this.introTreasure.getAttribute('src') !== trSrc) this.introTreasure.src = trSrc;
       this.introTreasureName.textContent = TREASURES[session.treasureId].name[lang];
       this.introRibbon.hidden = !session.special;
-      const cardEl = this.intro.firstElementChild as HTMLElement;
-      const cardRect = introCardRect(vw, vh, friendFrame(session.characterId));
-      place(cardEl, cardRect);
-      // Never let the treasure, the words or the button stick out of the card (short phones):
-      // grow it around its middle, staying below the top bar and on the screen.
-      const portrait = orientationOf(vw, vh) === 'portrait';
-      const top = portrait ? clusterSpec(vw, vh).rect.y + clusterSpec(vw, vh).rect.h + 8 : 8;
-      const need = Math.min(contentHeight(cardEl), vh - top - 8);
-      if (need > cardRect.h + 1) {
-        const y = Math.max(top, Math.min(cardRect.y - (need - cardRect.h) / 2, vh - need - 8));
-        place(cardEl, { ...cardRect, y, h: need });
+      if (screen === 'intro') {
+        const cardEl = this.intro.firstElementChild as HTMLElement;
+        const cardRect = introCardRect(vw, vh, friendFrame(session.characterId));
+        place(cardEl, cardRect);
+        // Never let the treasure, the words or the button stick out of the card (short phones):
+        // grow it around its middle, staying below the top bar and on the screen.
+        const portrait = orientationOf(vw, vh) === 'portrait';
+        const top = portrait ? clusterSpec(vw, vh).rect.y + clusterSpec(vw, vh).rect.h + 8 : 8;
+        const need = Math.min(contentHeight(cardEl), vh - top - 8);
+        if (need > cardRect.h + 1) {
+          const y = Math.max(top, Math.min(cardRect.y - (need - cardRect.h) / 2, vh - need - 8));
+          place(cardEl, { ...cardRect, y, h: need });
+        }
       }
       this.companionBtn.setAttribute('aria-label', this.ctrl.tr('talkTo', { name: CHARACTERS[session.characterId].name[lang] }));
     }
@@ -1651,11 +1670,18 @@ function fitLabel(btn: HTMLElement, minLeft: number): void {
     btn.classList.add('tight');
     grow();
   }
-  const base = parseFloat(getComputedStyle(btn).fontSize) || 24;
-  let size = base;
   const over = (): boolean => btn.scrollWidth > btn.clientWidth + 1 || label.scrollWidth > label.clientWidth + 1;
-  for (let i = 0; i < 14 && over() && size > 13; i++) {
-    size -= 0.75;
+  if (!over()) return;
+  const base = parseFloat(getComputedStyle(btn).fontSize) || 24;
+  // Jump close to the target size from the measured overflow ratio, then refine in at most a few steps.
+  const ratio = Math.min(
+    btn.clientWidth / Math.max(1, btn.scrollWidth),
+    label.clientWidth / Math.max(1, label.scrollWidth),
+  );
+  let size = Math.max(13, Math.min(base - 0.75, Math.ceil((base * ratio) / 0.75) * 0.75));
+  btn.style.fontSize = `${size}px`;
+  for (let i = 0; i < 6 && over() && size > 13; i++) {
+    size = Math.max(13, size - 0.75);
     btn.style.fontSize = `${size}px`;
   }
 }

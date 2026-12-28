@@ -202,6 +202,8 @@ export class SaveStore {
   private current: SaveV1;
   private storage: StorageLike | null;
   private pending: ReturnType<typeof setTimeout> | null = null;
+  /** Deferred snapshot builder for throttled writes (avoids copying the trail on every pointer move). */
+  private deferred: (() => SaveV1) | null = null;
   status: LoadStatus;
   lastError: string | null = null;
 
@@ -212,7 +214,15 @@ export class SaveStore {
     this.status = status;
   }
 
+  private materialize(): void {
+    if (!this.deferred) return;
+    const build = this.deferred;
+    this.deferred = null;
+    this.current = build();
+  }
+
   get(): SaveV1 {
+    this.materialize();
     return this.current;
   }
 
@@ -223,13 +233,19 @@ export class SaveStore {
 
   /** Replace the save and flush immediately. */
   commit(next: SaveV1): void {
+    this.deferred = null;
     this.current = next;
     this.flush();
   }
 
-  /** Replace the save and flush soon (throttled). */
-  stage(next: SaveV1, delayMs = 800): void {
-    this.current = next;
+  /** Replace the save and flush soon (throttled). Accepts a lazy builder so frequent moves skip allocation. */
+  stage(next: SaveV1 | (() => SaveV1), delayMs = 800): void {
+    if (typeof next === 'function') {
+      this.deferred = next;
+    } else {
+      this.deferred = null;
+      this.current = next;
+    }
     if (this.pending) return;
     this.pending = setTimeout(() => {
       this.pending = null;
@@ -242,6 +258,7 @@ export class SaveStore {
       clearTimeout(this.pending);
       this.pending = null;
     }
+    this.materialize();
     if (!this.storage) return;
     try {
       this.storage.setItem(SAVE_KEY, JSON.stringify(this.current));

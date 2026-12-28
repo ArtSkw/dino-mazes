@@ -110,6 +110,7 @@ class WallLayer {
   /** Pale grains a rocking stone sheds. */
   private readonly dust: Phaser.GameObjects.Particles.ParticleEmitter | null;
   private readonly rings: Array<{ at: Point; t0: number }> = [];
+  private hadRings = false;
   private readonly water: Phaser.GameObjects.Graphics | null = null;
   private readonly lattice: WallLattice | null = null;
   private readonly isWater: ((x: number, y: number) => boolean) | null = null;
@@ -167,7 +168,8 @@ class WallLayer {
         l.flower?.setTint(tint);
         l.bud?.setTint(tint);
       }
-      for (const l of [...this.lizards, ...this.sprigs]) l.tint(tint);
+      for (const l of this.lizards) l.tint(tint);
+      for (const l of this.sprigs) l.tint(tint);
     }
     return true;
   }
@@ -179,7 +181,8 @@ class WallLayer {
     this.water?.setVisible(!still);
     if (still) {
       for (const l of this.stamps) this.poseStamp(l, 0);
-      for (const l of [...this.lizards, ...this.sprigs]) l.rest();
+      for (const l of this.lizards) l.rest();
+      for (const l of this.sprigs) l.rest();
       return;
     }
     const drawing = !!tip && now - tip.movedAt < DRAWING_MS;
@@ -353,8 +356,16 @@ class WallLayer {
       this.lastRingAt = { ...tip };
       this.rings.push({ at: { ...tip }, t0: now });
     }
-    g.clear();
     while (this.rings[0] && now - this.rings[0].t0 > RING_MS) this.rings.shift();
+    if (this.rings.length === 0) {
+      if (this.hadRings) {
+        g.clear();
+        this.hadRings = false;
+      }
+      return;
+    }
+    this.hadRings = true;
+    g.clear();
     for (const [j, r] of this.rings.entries()) {
       const k = (now - r.t0) / RING_MS;
       const radius = ringRadius(now - r.t0);
@@ -518,12 +529,16 @@ class Sprig {
   private readonly touch: { reach: number; degrees: number };
   private readonly leaves: Array<{ img: Phaser.GameObjects.Image; green: number; angle: number; off: number; speed: number; hz: number }> = [];
   private readonly length: number;
+  private readonly midX: number;
+  private readonly midY: number;
   private side = 1;
   private near = false;
 
   constructor(scene: Phaser.Scene, box: Phaser.GameObjects.Container, spot: SprigSpot, touch: { reach: number; degrees: number }, pitch: number) {
     this.spot = spot;
     this.length = Math.min(LEAF.most, Math.max(LEAF.cells, LEAF.px / pitch));
+    this.midX = spot.x + Math.cos(spot.angle) * this.length * 0.6;
+    this.midY = spot.y + Math.sin(spot.angle) * this.length * 0.6;
     this.touch = touch;
     const fan = spot.leaves === 1 ? [0] : spot.leaves === 2 ? [0.42, -0.36] : [0.72, -0.7, 0];
     fan.forEach((turn, i) => {
@@ -548,19 +563,29 @@ class Sprig {
   update(dt: number, tip: Point | null): void {
     const { spot, touch } = this;
     // The middle of the leaf is what the line meets.
-    const mid = { x: spot.x + Math.cos(spot.angle) * this.length * 0.6, y: spot.y + Math.sin(spot.angle) * this.length * 0.6 };
-    const d = tip ? Math.hypot(tip.x - mid.x, tip.y - mid.y) : Infinity;
+    const d = tip ? Math.hypot(tip.x - this.midX, tip.y - this.midY) : Infinity;
     const near = d < touch.reach;
     // It gives way to the side the line does not come from, and stays there while the line passes.
     if (near && !this.near && tip) this.side = Math.cos(spot.angle) * (tip.y - spot.y) - Math.sin(spot.angle) * (tip.x - spot.x) > 0 ? -1 : 1;
     this.near = near;
     const push = near ? this.side * Phaser.Math.DegToRad(touch.degrees) * Math.min(1, 1.5 * (1 - d / touch.reach)) : 0;
+    const steps = Math.ceil(dt / SPRING_STEP);
+    const stepDt = dt / steps;
     for (const l of this.leaves) {
+      if (!near && Math.abs(l.off) < 1e-4 && Math.abs(l.speed) < 1e-4) {
+        if (l.off !== 0 || l.speed !== 0) {
+          l.off = 0;
+          l.speed = 0;
+          l.img.setRotation(l.angle);
+        }
+        continue;
+      }
       const w = TAU * (near ? 3.4 : l.hz);
-      const steps = Math.ceil(dt / SPRING_STEP);
+      const damp = 2 * (near ? 0.8 : 0.32) * w;
+      const w2 = w * w;
       for (let i = 0; i < steps; i++) {
-        l.speed += ((w * w * (push - l.off) - 2 * (near ? 0.8 : 0.32) * w * l.speed) * dt) / steps;
-        l.off += (l.speed * dt) / steps;
+        l.speed += (w2 * (push - l.off) - damp * l.speed) * stepDt;
+        l.off += l.speed * stepDt;
       }
       l.img.setRotation(l.angle + l.off);
     }

@@ -142,6 +142,7 @@ export class GameScene extends Phaser.Scene {
   private boardSerial = 0;
   private repaintTimer: Phaser.Time.TimerEvent | null = null;
   private trailGfx!: Phaser.GameObjects.Graphics;
+  private trailDirty = false;
   private ghostGfx!: Phaser.GameObjects.Graphics;
   private marker!: Phaser.GameObjects.Graphics;
   private markerGlow!: Phaser.GameObjects.Image;
@@ -182,6 +183,7 @@ export class GameScene extends Phaser.Scene {
   private film: PassageScene | null = null;
   private filmOver: Promise<void> | null = null;
   private dropLeavingCast: (() => void) | null = null;
+  private ambientPlants: Phaser.GameObjects.Image[] = [];
   private castPlants: Phaser.GameObjects.Image[] = [];
   /** The friends' gestures on the welcome screen. */
   private gestures: Gestures | null = null;
@@ -347,7 +349,14 @@ export class GameScene extends Phaser.Scene {
         const st = this.ctrl.state;
         return (st.screen === 'play' || st.screen === 'reward') && st.layout ? st.layout.board : null;
       },
-      plants: () => [...this.castPlants, ...this.companionPlants],
+      plants: () => {
+        if (this.companionPlants.length === 0) return this.castPlants;
+        if (this.castPlants.length === 0) return this.companionPlants;
+        this.ambientPlants.length = 0;
+        for (let i = 0; i < this.castPlants.length; i++) this.ambientPlants.push(this.castPlants[i]!);
+        for (let i = 0; i < this.companionPlants.length; i++) this.ambientPlants.push(this.companionPlants[i]!);
+        return this.ambientPlants;
+      },
       treasure: () => (this.treasure && !this.treasureFlown ? this.treasure : null),
       depth: { light: D.ambient - 1, flies: D.ambient, leaves: D.ambient, twinkle: D.treasure + 1 },
       backdrop: this.bg,
@@ -417,7 +426,7 @@ export class GameScene extends Phaser.Scene {
         this.travel();
         break;
       case 'trail':
-        this.drawTrail();
+        this.trailDirty = true;
         this.sandPuff();
         this.life?.line(this.ctrl.engine?.endpoint ?? null, true);
         break;
@@ -1997,6 +2006,7 @@ export class GameScene extends Phaser.Scene {
 
   /** `glow`: true/false, or 0..1 while the solved line's glow eases off. */
   private drawTrail(glow: boolean | number = false): void {
+    this.trailDirty = false;
     const g = this.trailGfx;
     g.clear();
     const pts = this.trailPointsOnScreen();
@@ -3424,6 +3434,8 @@ export class GameScene extends Phaser.Scene {
   // ---------------------------------------------------------------------------
 
   override update(time: number): void {
+    // Coalesce multiple pointermove samples within one frame into a single trail rebuild.
+    if (this.trailDirty) this.drawTrail();
     // Scene clock (not the loop's time): it is the clock the celebration starts on.
     if (this.treasureRig && this.treasure) this.treasureRig.sync(this.treasure, this.time.now);
     this.rigs.sync(this.time.now);
@@ -3435,9 +3447,6 @@ export class GameScene extends Phaser.Scene {
     this.sleepyFriend(time);
     this.gestures?.update();
     this.companion?.watch(() => watchTrail(this.ctrl.engine, this.ctrl.state.layout, this.ctrl.state.screen));
-    this.companion?.update(time);
-    for (const a of this.cast) if (a.sprite.visible) a.update(time);
-    for (const a of this.castLeaving) if (a.sprite.active) a.update(time);
     if (this.ring.visible) {
       const size = (this.ring.getData('size') as number) || 60;
       const phase = (time % 1600) / 1600;

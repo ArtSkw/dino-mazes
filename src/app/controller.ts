@@ -758,18 +758,21 @@ export class Controller {
 
   private persistTrail(immediate: boolean): void {
     const engine = this.engine;
-    const save = this.store.get();
-    if (!engine || !save.activeSession || !this.state.session || save.activeSession.id !== this.state.session.id) return;
-    if (save.activeSession.status === 'solved') return;
-    const session: Session = {
-      ...save.activeSession,
-      trail: engine.points.map((p) => ({ x: Math.round(p.x * 1e4) / 1e4, y: Math.round(p.y * 1e4) / 1e4 })),
-      status: engine.started ? (engine.connected ? 'drawing' : 'paused') : 'ready',
+    const active = this.state.session;
+    if (!engine || !active || active.status === 'solved') return;
+    const build = (): SaveV1 => {
+      const save = this.store.get();
+      if (!save.activeSession || save.activeSession.id !== active.id || save.activeSession.status === 'solved') return save;
+      const session: Session = {
+        ...save.activeSession,
+        trail: engine.points.map((p) => ({ x: Math.round(p.x * 1e4) / 1e4, y: Math.round(p.y * 1e4) / 1e4 })),
+        status: engine.started ? (engine.connected ? 'drawing' : 'paused') : 'ready',
+      };
+      if (this.state.session?.id === active.id) this.state = { ...this.state, session };
+      return { ...save, activeSession: session };
     };
-    const next = { ...save, activeSession: session };
-    if (immediate) this.store.commit(next);
-    else this.store.stage(next);
-    this.state = { ...this.state, session };
+    if (immediate) this.store.commit(build());
+    else this.store.stage(build);
   }
 
   // ---------------------------------------------------------------------------
