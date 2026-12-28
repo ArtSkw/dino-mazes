@@ -380,6 +380,7 @@ export class GameScene extends Phaser.Scene {
         if (!this.companion?.sympathise()) this.companion?.react('encouragement');
         this.clearHint();
         this.drawTrail();
+        this.life?.line(null, false);
         break;
       case 'drawing-start':
         this.companion?.react('drawing');
@@ -614,11 +615,11 @@ export class GameScene extends Phaser.Scene {
       this.ui.travelCurtains('close', shut);
       this.ctrl.sfx('curtains', t.giant ? 1 : 0.6);
       const slow = later(1500, () => this.ui.travelCurtains('wait', 0));
-      // A film that is late is left out. Behind the shut leaves painting the board may take a frame or three.
-      const [art, passage] = await Promise.all([pictures, film && Promise.race([film, wait(shut + 120)]), wait(this.reduced ? shut + 30 : shut * COVERED)]);
+      // A film that is late is left out; one that is here and only not unpacked yet is worth a moment more. Behind the shut leaves painting the board may take a frame or three.
+      const [art, passage] = await Promise.all([pictures, film && Promise.race([film, wait(shut + 120).then(() => (this.kit?.passageHere() ? wait(1500 - shut - 120) : undefined))]), wait(this.reduced ? shut + 30 : shut * COVERED)]);
       window.clearTimeout(slow);
       // From here on only the film itself holds its pictures, and one that is not played none.
-      this.kit?.releasePassages();
+      this.kit?.releasePassages(passage || null);
       const open = Math.max(openAfter - (performance.now() - closing), 120);
       // Without the code (offline before it was cached) the maze is played here: a child never waits for ever.
       try {

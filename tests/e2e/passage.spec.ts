@@ -239,7 +239,11 @@ test.describe('Giganto walks to the next place', () => {
     if (arrival === 'late') await holdBack(page, /jungle-hd/);
     await solved(page, done);
     const contacts = page.waitForFunction(() => (window as unknown as { __dino: Dino }).__dino.game.scene.getScene('passage')?.beats?.contacts, null, { timeout: 40_000 }).then((h) => h.jsonValue() as Promise<number[]>);
-    await goOn(page, arrival);
+    await goOn(page, arrival, async () => {
+      // On the GPU, and nowhere else: the unpacked copies are let go of.
+      const kept = await page.evaluate(() => Object.values(((window as unknown as { __dino: Dino }).__dino.game.scene.getScene('passage') as unknown as { art: { images: Record<string, { width: number }> } }).art.images).filter((p) => p instanceof ImageBitmap && p.width).length);
+      expect(kept).toBe(0);
+    });
     await landed(page, world);
     const s = await seenToTheEnd(page);
     expect(s).toMatchObject({ films: 1, whole: true, buttons: 0, tooSoon: [], board: false, view: ['film', 'place'] });

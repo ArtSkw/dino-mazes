@@ -9,7 +9,7 @@
  */
 import { assetUrl } from './assets';
 import type { ArtImage, BoardImages } from './boardPainter';
-import { loadImage, unpacked } from './worldKit';
+import { letGo, loadImage, unpacked } from './worldKit';
 import { WORLDS, type ArtRole, type Grade, type World, type WorldId } from './worlds';
 
 /** What the scene draws itself. (The jungle's stay images: its board is painted from its textures' own pictures.) */
@@ -35,9 +35,13 @@ export function loadWorldArt(id: WorldId): Promise<BoardImages> {
 /** How many of its pictures are here. */
 export const picturesIn = (art: BoardImages): number => Object.values(art).filter(Boolean).length;
 
-/** Let go of every world's pictures but these. */
+/** Let go of every world's pictures but these. (None of them is a texture any more.) */
 export function releaseWorldArt(keep: readonly WorldId[]): void {
-  for (const id of ready.keys()) if (!keep.includes(id)) ready.delete(id);
+  for (const [id, art] of ready) {
+    if (keep.includes(id)) continue;
+    ready.delete(id);
+    void art.then((all) => Object.values(all).forEach(letGo));
+  }
 }
 
 /** What a picture takes of the world's own hour. The path keeps the day, and what the lantern opens its warm colours. */

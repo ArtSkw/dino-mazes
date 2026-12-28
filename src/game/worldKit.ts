@@ -26,7 +26,7 @@ export function loadImage(src: string): Promise<HTMLImageElement | null> {
 /** How WebGL wants a picture: upside down, its colours already multiplied. A bitmap has to be made that way, the upload turns nothing. */
 const FOR_GL: ImageBitmapOptions = { imageOrientation: 'flipY', premultiplyAlpha: 'premultiply' };
 
-/** An old browser may leave a picture the right way up without a word: tried once, on two pixels. */
+/** An old browser may leave a picture the right way up without a word, or turn it twice: tried once, on two pixels, all the way to the GPU. */
 let turns: Promise<boolean> | null = null;
 const canTurn = (): Promise<boolean> =>
   (turns ??= (async () => {
@@ -34,12 +34,21 @@ const canTurn = (): Promise<boolean> =>
     c.width = 1;
     c.height = 2;
     const g = c.getContext('2d', { willReadFrequently: true });
-    if (!g) return false;
+    const gl = document.createElement('canvas').getContext('webgl');
+    if (!g || !gl) return false;
     g.fillRect(0, 0, 1, 1);
     const turned = await createImageBitmap(c, FOR_GL);
-    g.clearRect(0, 0, 1, 2);
-    g.drawImage(turned, 0, 0);
-    return g.getImageData(0, 1, 1, 1).data[3] === 255 && g.getImageData(0, 0, 1, 1).data[3] === 0;
+    // As Phaser uploads it.
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, turned);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, gl.createFramebuffer());
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, gl.getParameter(gl.TEXTURE_BINDING_2D) as WebGLTexture, 0);
+    const seen = new Uint8Array(8);
+    gl.readPixels(0, 0, 1, 2, gl.RGBA, gl.UNSIGNED_BYTE, seen);
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+    // The picture's top row is the GPU's last.
+    return seen[3] === 0 && seen[7] === 255;
   })().catch(() => false));
 
 /**
@@ -55,6 +64,11 @@ export async function unpacked(img: HTMLImageElement, gl: boolean): Promise<HTML
 export function addPicture(textures: Phaser.Textures.TextureManager, key: string, picture: TexImageSource): void {
   textures.addImage(key, picture as HTMLImageElement);
 }
+
+/** Let go of a bitmap at once: a browser may take its time to clear them away. */
+export const letGo = (picture: unknown): void => {
+  if (typeof ImageBitmap === 'function' && picture instanceof ImageBitmap) picture.close();
+};
 
 /** Null when it does not come; asked for again, it may still. */
 export const importKit = (): Promise<WorldKit | null> =>

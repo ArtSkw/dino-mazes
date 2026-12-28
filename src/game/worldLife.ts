@@ -145,7 +145,7 @@ class WallLayer {
     // One kind after another, and of a kind one picture after another: each change of picture is a draw call.
     const parts = [this.stamps.map((l) => l.img).sort((a, b) => (a.texture.key < b.texture.key ? -1 : 1)), ...(['glow', 'bud', 'flower'] as const).map((k) => this.stamps.map((l) => l[k]))];
     this.box.add(parts.flat().filter((o): o is Phaser.GameObjects.Image => !!o));
-    if (world.life.sprigs && world.touch.kind === 'brush') for (const at of sprigSpots(maze, world.life.sprigs)) this.sprigs.push(new Sprig(s, this.box, at, world.touch));
+    if (world.life.sprigs && world.touch.kind === 'brush') for (const at of sprigSpots(maze, world.life.sprigs)) this.sprigs.push(new Sprig(s, this.box, at, world.touch, host.layout()?.transform.pitch ?? Infinity));
     for (const run of painted.runs) this.lizards.push(new Lizard(s, this.box, run));
     this.sync();
   }
@@ -502,33 +502,43 @@ function creature(scene: Phaser.Scene, key: SpriteKey): string {
   return key;
 }
 
-/** A leaf's length (cells). */
-const LEAF = 0.27;
+/** A leaf's length (cells): on a small screen longer, up to `most`, so that it is still seen (`px`). The middle of the path stays free. */
+const LEAF = { cells: 0.27, most: 0.34, px: 14 } as const;
+/** The leaves of the hedge are not all of one green. */
+const GREENS = [0xffffff, 0xd3e6b4] as const;
+/** The longest step of the spring (s): in longer ones it would swing itself up, a slow tablet draws 20 frames a second. */
+const SPRING_STEP = 1 / 90;
+
+/** Two tints, one over the other. */
+const times = (a: number, b: number): number => [16, 8, 0].reduce((out, s) => out | (Math.round((((a >> s) & 255) * ((b >> s) & 255)) / 255) << s), 0);
 
 /** One to three leaves on one foot. The passing line pushes them aside; let go, they swing back past their place and settle. */
 class Sprig {
   private readonly spot: SprigSpot;
   private readonly touch: { reach: number; degrees: number };
-  private readonly leaves: Array<{ img: Phaser.GameObjects.Image; angle: number; off: number; speed: number; hz: number }> = [];
+  private readonly leaves: Array<{ img: Phaser.GameObjects.Image; green: number; angle: number; off: number; speed: number; hz: number }> = [];
+  private readonly length: number;
   private side = 1;
   private near = false;
 
-  constructor(scene: Phaser.Scene, box: Phaser.GameObjects.Container, spot: SprigSpot, touch: { reach: number; degrees: number }) {
+  constructor(scene: Phaser.Scene, box: Phaser.GameObjects.Container, spot: SprigSpot, touch: { reach: number; degrees: number }, pitch: number) {
     this.spot = spot;
+    this.length = Math.min(LEAF.most, Math.max(LEAF.cells, LEAF.px / pitch));
     this.touch = touch;
     const fan = spot.leaves === 1 ? [0] : spot.leaves === 2 ? [0.42, -0.36] : [0.72, -0.7, 0];
     fan.forEach((turn, i) => {
       const img = scene.add.image(spot.x, spot.y, creature(scene, 'life-leaf')).setOrigin(0.04, 0.5);
-      const size = LEAF * (i === fan.length - 1 ? 1 : 0.8);
+      const size = this.length * (i === fan.length - 1 ? 1 : 0.8);
       img.setScale(size / img.width);
       box.add(img);
-      this.leaves.push({ img, angle: spot.angle + turn, off: 0, speed: 0, hz: 2.1 + 0.35 * i });
+      this.leaves.push({ img, green: GREENS[Math.floor((spot.x + spot.y) * 7 + i) % GREENS.length] as number, angle: spot.angle + turn, off: 0, speed: 0, hz: 2.1 + 0.35 * i });
     });
+    this.tint(0xffffff);
     this.rest();
   }
 
   tint(color: number): void {
-    for (const l of this.leaves) l.img.setTint(color);
+    for (const l of this.leaves) l.img.setTint(times(color, l.green));
   }
 
   rest(): void {
@@ -538,7 +548,7 @@ class Sprig {
   update(dt: number, tip: Point | null): void {
     const { spot, touch } = this;
     // The middle of the leaf is what the line meets.
-    const mid = { x: spot.x + Math.cos(spot.angle) * LEAF * 0.6, y: spot.y + Math.sin(spot.angle) * LEAF * 0.6 };
+    const mid = { x: spot.x + Math.cos(spot.angle) * this.length * 0.6, y: spot.y + Math.sin(spot.angle) * this.length * 0.6 };
     const d = tip ? Math.hypot(tip.x - mid.x, tip.y - mid.y) : Infinity;
     const near = d < touch.reach;
     // It gives way to the side the line does not come from, and stays there while the line passes.
@@ -547,8 +557,11 @@ class Sprig {
     const push = near ? this.side * Phaser.Math.DegToRad(touch.degrees) * Math.min(1, 1.5 * (1 - d / touch.reach)) : 0;
     for (const l of this.leaves) {
       const w = TAU * (near ? 3.4 : l.hz);
-      l.speed += (w * w * (push - l.off) - 2 * (near ? 0.8 : 0.2) * w * l.speed) * dt;
-      l.off += l.speed * dt;
+      const steps = Math.ceil(dt / SPRING_STEP);
+      for (let i = 0; i < steps; i++) {
+        l.speed += ((w * w * (push - l.off) - 2 * (near ? 0.8 : 0.32) * w * l.speed) * dt) / steps;
+        l.off += (l.speed * dt) / steps;
+      }
       l.img.setRotation(l.angle + l.off);
     }
   }

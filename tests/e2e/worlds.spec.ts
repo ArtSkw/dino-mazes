@@ -173,13 +173,25 @@ test.describe('worlds (?world= holds one, dev server only)', () => {
         }
         for (let k = 0; k < 400; k++) tick();
         out.after = Math.max(bent(), life.counts.open);
-        return out;
+        // A slow tablet: 20 frames a second, and the line lingers beside every leaf on the way.
+        const slow = { most: 0 };
+        for (const p of at) {
+          for (let k = 0; k < 20; k++) {
+            life.line({ x: p.x + (k % 2) * 0.1, y: p.y }, true);
+            now += 50;
+            clock.now = now;
+            life.update(now);
+            slow.most = Math.max(slow.most, bent());
+          }
+        }
+        return { ...out, slow: slow.most };
       });
       expect(seen.rest).toBe(0);
       expect(seen.after).toBeLessThan(0.01);
       if (id === 'jungle') {
         expect(seen.most).toBeGreaterThan(0.2);
         expect(seen.most).toBeLessThan(1);
+        expect(seen.slow, 'no leaf swings itself up').toBeLessThan(1.2);
       } else {
         expect(seen.open).toBeGreaterThan(0);
         expect(seen.open).toBeLessThanOrEqual(3);

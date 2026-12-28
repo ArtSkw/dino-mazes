@@ -350,7 +350,6 @@ function bud(): HTMLCanvasElement {
   });
 }
 
-/** Texture keys of the creatures, made once when a world first needs them. */
 /** One leaf of the hedge, its foot on the left. */
 function leaf(): HTMLCanvasElement {
   return sheet(116, 60, (g) => {
@@ -379,7 +378,7 @@ function leaf(): HTMLCanvasElement {
     g.lineTo(111, 60);
     g.lineTo(5, 60);
     g.fill();
-    g.strokeStyle = 'rgba(214, 240, 130, 0.75)';
+    g.strokeStyle = 'rgba(206, 234, 120, 0.42)';
     g.lineWidth = 2;
     for (const x of [28, 46, 64, 81]) {
       for (const up of [-1, 1]) {
@@ -395,13 +394,15 @@ function leaf(): HTMLCanvasElement {
     g.quadraticCurveTo(58, 25, 106, 29);
     g.stroke();
     g.restore();
-    g.strokeStyle = '#1f5a1c';
-    g.lineWidth = 4;
+    // The hedge is painted without outlines: no more than a darker edge.
+    g.strokeStyle = 'rgba(38, 98, 32, 0.6)';
+    g.lineWidth = 2;
     outline();
     g.stroke();
   });
 }
 
+/** Texture keys of the creatures, made once when a world first needs them. */
 export const SPRITES = {
   'life-dragonfly': dragonflyBody,
   'life-dragonfly-wings': dragonflyWings,
