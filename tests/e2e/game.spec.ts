@@ -1467,9 +1467,11 @@ test.describe('the middle row of treasures (9 December 2026)', () => {
   });
 
   test('a late still: the clearing waits empty, then the treasure appears at its own size', async ({ page }) => {
-    // A slow first visit: every treasure still arrives 2.5 s late, after the reveal has started.
+    // A slow first visit: the treasure stills arrive after the reveal has started (they are asked for on the first screen).
+    let arrive = (): void => undefined;
+    const late = new Promise<void>((res) => (arrive = res));
     await page.route('**/assets/treasures/**', async (r) => {
-      await new Promise((res) => setTimeout(res, 2_500));
+      await late;
       await r.continue();
     });
     const errors: string[] = [];
@@ -1480,6 +1482,7 @@ test.describe('the middle row of treasures (9 December 2026)', () => {
       state(page, "(() => { const t = d.game.scene.getScene('game').treasure; return { key: t.texture.key, visible: t.visible, ratio: Math.max(t.displayWidth, t.displayHeight) / c.state.layout.transform.pitch }; })()");
     const before = await look();
     expect(before).toMatchObject({ key: '__DEFAULT', visible: false });
+    arrive();
     await expect.poll(async () => (await look()).key, { timeout: 15_000 }).toMatch(/^tr-/);
     await page.waitForTimeout(1_600);
     const after = await look();
