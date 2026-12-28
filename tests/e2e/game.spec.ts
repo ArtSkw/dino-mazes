@@ -435,6 +435,26 @@ test.describe('special guest and settings', () => {
     expect(await state<number>(page, 's.get().totalCompleted')).toBe(5);
   });
 
+  test('settings say so while saving does not work, and only then', async ({ page }) => {
+    await page.addInitScript(() => {
+      const write = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (key: string, value: string): void {
+        if ((window as never as { full?: boolean }).full) throw new DOMException('full', 'QuotaExceededError');
+        write.call(this, key, value);
+      };
+    });
+    await boot(page);
+    const failed = page.getByText('Postępy teraz się nie zapisują i mogą zniknąć po zamknięciu gry.');
+    const saved = page.getByText('Postępy zapisują się tylko na tym urządzeniu.');
+    for (const full of [true, false]) {
+      await page.evaluate((on) => void ((window as never as { full?: boolean }).full = on), full);
+      await page.getByRole('button', { name: 'Ustawienia' }).click({ force: true });
+      await expect(failed).toBeVisible({ visible: full });
+      await expect(saved).toBeVisible({ visible: !full });
+      await page.keyboard.press('Escape');
+    }
+  });
+
   test('English has full parity on every screen', async ({ page }) => {
     await boot(page);
     await chooseLanguage(page, 'English');

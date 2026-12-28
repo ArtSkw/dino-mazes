@@ -46,7 +46,8 @@ self.addEventListener('fetch', (event) => {
         const hit = await cache.match(req, { ignoreSearch: true, ignoreVary: true });
         if (hit) return hit;
         const res = await fetch(req);
-        if (res.ok) await cache.put(req, res.clone());
+        // No room to keep it: the friend still speaks, and the page finds out when it puts the clip away itself.
+        if (res.ok) await cache.put(req, res.clone()).catch(() => undefined);
         return res;
       })(),
     );

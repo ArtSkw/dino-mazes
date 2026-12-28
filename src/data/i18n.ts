@@ -93,6 +93,10 @@ export const STRINGS = {
     pl: 'Postępy zapisują się tylko na tym urządzeniu.',
     en: 'Progress is saved on this device only.',
   },
+  saveFailed: {
+    pl: 'Postępy teraz się nie zapisują i mogą zniknąć po zamknięciu gry.',
+    en: "Progress isn't being saved right now and may be lost when the game is closed.",
+  },
 } satisfies Record<string, Record<Lang, string>>;
 
 export type StringKey = keyof typeof STRINGS;

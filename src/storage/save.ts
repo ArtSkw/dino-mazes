@@ -163,13 +163,12 @@ function migrate(raw: Record<string, unknown>): { save: SaveV1; recovered: boole
   return { save: salvage.save, recovered: true };
 }
 
+/** Null when storage is out of reach. Full storage still counts: what it holds can be read, and room may come back. */
 export function probeStorage(candidate: () => StorageLike | undefined): StorageLike | null {
   try {
     const s = candidate();
     if (!s) return null;
-    const k = `${SAVE_KEY}:probe`;
-    s.setItem(k, '1');
-    s.removeItem(k);
+    s.getItem(SAVE_KEY);
     return s;
   } catch {
     return null;
@@ -216,6 +215,11 @@ export class SaveStore {
 
   get(): SaveV1 {
     return this.current;
+  }
+
+  /** The progress lives in memory only: there is no storage, or the last write failed (each change tries again). */
+  get failing(): boolean {
+    return !this.storage || this.lastError !== null;
   }
 
   /** Replace the save and flush immediately. */
