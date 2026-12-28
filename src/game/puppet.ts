@@ -389,6 +389,8 @@ export function oneBlink(lead: readonly Step[], lid: Eyes | null, since: number)
   return lead.map((s) => ({ frame: PLATE, ms: s.ms, eyes: shut ? 'idle-04' : undefined }));
 }
 
+/** Shut eyes open in one move: the half-lid is only passed (ms, a frame). Any longer, and right after a laugh she looks sleepy. */
+export const LIDS_PASS = 17;
 /** Lids wait shut at most this long for a move that shuts them itself (ms): longer looks drowsy. */
 const LIDS_WAIT = 320;
 
@@ -398,9 +400,11 @@ const LIDS_WAIT = 320;
  */
 export function oneBlinkFirst(beats: Beat[], lid: Eyes | null, since: number): Beat[] {
   const from = beats.findIndex((s) => s.eyes);
-  const before = stepStart(beats, from);
-  if (from < 0 || before + (lid ? 0 : since) >= BLINK_GAP) return beats;
+  const before = from < 0 ? Infinity : stepStart(beats, from);
   if (lid && before <= LIDS_WAIT) return beats.map((s, i) => (i < from ? { ...s, eyes: 'idle-04' } : s));
+  const [first, ...more] = beats;
+  if (lid === 'idle-04' && first && first.ms > LIDS_PASS) return [{ ...first, ms: LIDS_PASS, eyes: 'idle-05' }, { frame: first.frame, ms: first.ms - LIDS_PASS }, ...oneBlinkFirst(more, null, first.ms)];
+  if (before + (lid ? 0 : since) >= BLINK_GAP) return beats;
   const end = beats.findIndex((s, i) => i > from && !s.eyes);
   const to = end < 0 ? beats.length : end;
   const late = beats.findIndex((s, i) => i > from && i < to && s.laugh && stepStart(beats, i) + (lid ? 0 : since) >= BLINK_GAP);

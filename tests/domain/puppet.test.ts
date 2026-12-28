@@ -745,6 +745,26 @@ describe.each(FIGURED)('a friend who does everything on one picture: %s', (id) =
     }
   });
 
+  // (Giganto does not laugh; he blinks as slowly as ever.)
+  it.skipIf(!ARMED.has(id))('out of a laugh the eyes open in one move and stay open, also when the gift takes over: no heavy lids, no blink on top', () => {
+    for (const gift of [false, true]) {
+      const s = stage();
+      s.actor.cheer(4700);
+      const lids: Array<string | null> = [];
+      for (let i = 0; i < 230; i++) {
+        if (gift && i === 102) s.actor.awe(2100);
+        s.frame();
+        const { lid, laughs } = s.actor['puppet']!;
+        lids.push(lid === 'idle-04' && laughs ? 'laugh' : lid);
+      }
+      const out = lids.lastIndexOf('laugh') + 1;
+      expect(out, 'she laughs').toBeGreaterThan(60);
+      const after = lids.slice(out, out + BLINK_GAP / FRAME);
+      expect(after.filter((l) => l).length, `${gift ? 'at the gift' : 'left alone'}: ${after.slice(0, 40).map((l) => l ?? 'open').join(' ')}`).toBeLessThanOrEqual(2);
+      expect(after.slice(2).every((l) => l === null)).toBe(true);
+    }
+  });
+
   it('speaks with the voice: open where it is loud, shut where it is silent, and not a frame longer', () => {
     const s = stage();
     const from = s.now();

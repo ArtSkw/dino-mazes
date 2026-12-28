@@ -356,7 +356,7 @@ export class CharacterActor {
         this.staticUntil = until;
         return;
       }
-      this.play('awe', this.blinkedOnce(this.figure.awe(holdMs)), () => this.toIdle());
+      this.play('awe', this.blinkedOnce(this.figure.awe(holdMs, this.raised)), () => this.toIdle());
       return;
     }
     // Her awe frames live in `more` (loaded on play): load first, then start with what is left.
@@ -562,7 +562,7 @@ export class CharacterActor {
     const has = (f: string): boolean => this.hasFrame(f);
     const greeting = kind === 'encouragement' && this.puppet?.greets && GREETINGS[this.id];
     if (greeting) return this.blinkedOnce(greeting(!!this.puppet?.motor.arm?.raised, this.leaves?.()));
-    if (this.figure && kind === 'celebration') return this.blinkedOnce(this.figure.cheer(!!this.puppet?.motor.arm?.raised && !!this.puppet.motor.other?.raised));
+    if (this.figure && kind === 'celebration') return this.blinkedOnce(this.figure.cheer(this.raised));
     if (this.figure && kind === 'talk') return this.speaking();
     if (this.tier === 'stage') return kind === 'encouragement' ? this.waveOrGreet(has, 'stage', fromPlate) : [];
     switch (kind) {
@@ -577,6 +577,11 @@ export class CharacterActor {
       default:
         return [];
     }
+  }
+
+  /** Both her arms are up. */
+  private get raised(): boolean {
+    return !!this.puppet?.motor.arm?.raised && !!this.puppet.motor.other?.raised;
   }
 
   /** While she speaks she only blinks by the chart; the rest goes with the voice (`speak`). */
