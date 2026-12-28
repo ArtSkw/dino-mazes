@@ -72,6 +72,17 @@ describe('a value led through its keys', () => {
     }
     expect(track(keys, 400)).toBeCloseTo(5, 9);
   });
+
+  it('stays finite and smooth when two keys share a timestamp', () => {
+    const keys = [[0, 0], [0, 0], [500, 0.55], [1020, 1]] as const;
+    for (let t = 0; t <= 1020; t += 20) {
+      const v = track(keys, t);
+      expect(Number.isFinite(v), `t=${t}`).toBe(true);
+      expect(v, `t=${t}`).toBeGreaterThanOrEqual(-1e-9);
+      expect(v, `t=${t}`).toBeLessThanOrEqual(1 + 1e-9);
+    }
+    expect(track(keys, 250)).toBeGreaterThan(0.1);
+  });
 });
 
 const SCREENS = [[1180, 820], [844, 390], [390, 844], [1366, 1024], [820, 1180]] as const;
@@ -100,6 +111,14 @@ describe.each(['hill', 'hill-return'] as const)('the score of %s', (mode) => {
       // The same painted spot on Giganto, seen by the camera, a frame later.
       expect(apart(spot(s, was, 'giganto', 925, 334), spot(s, now, 'giganto', 925, 334)) / Math.max(vw, vh), `picture ${at}`).toBeLessThan(0.03);
       if (was.fly.shown && now.fly.shown) expect(apart(flyAt(was), flyAt(now)) / Math.max(vw, vh), `butterfly ${at}`).toBeLessThan(0.02);
+      if (mode === 'hill-return' || t < b.wipe) {
+        CURTAIN_LEAVES.forEach((name, i) => {
+          const a = was.leaves[i]!;
+          const c = now.leaves[i]!;
+          expect(Number.isFinite(c.x) && Number.isFinite(c.y) && Number.isFinite(c.r), `${name} finite at ${at}`).toBe(true);
+          expect(apart(a, c) / Math.max(vw, vh), `${name} jump at ${at}`).toBeLessThan(0.04);
+        });
+      }
       was = now;
     }
   });
