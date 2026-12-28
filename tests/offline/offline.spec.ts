@@ -15,7 +15,10 @@ test('after the first visit the game relaunches and plays offline', async ({ pag
   // Give the page a saved session, then go offline and relaunch.
   await page.getByRole('button', { name: 'Graj' }).click({ force: true });
   // (The leaves take the taps until they are away.)
-  await page.waitForFunction("window.__dino.ctrl.state.screen === 'intro' && !window.__dino.ctrl.state.travel");
+  await page.waitForFunction(() => {
+    const { screen, travel } = (window as never as { __dino: { ctrl: { state: { screen: string; travel: unknown } } } }).__dino.ctrl.state;
+    return screen === 'intro' && !travel;
+  });
   await page.getByRole('button', { name: 'Szukajmy!' }).click({ force: true });
   await context.setOffline(true);
   await page.reload();
@@ -63,8 +66,8 @@ test('painted UI surfaces and the welcome/opening art load in the production bui
     };
     return [
       pick('.intro-card', 'border-image-source'),
-      pick('.btn-play', 'border-image-source'),
-      pick('.reset-btn', 'border-image-source'),
+      pick('.btn-play .face', 'background-image', '::before'),
+      pick('.reset-btn .face', 'background-image', '::before'),
       pick('.intro-card', 'background-image', '::after'),
       // DOM art of the welcome screen and the opening.
       ...['.sign-board', '.vine-loop', '.curtain.left .layer-front-top', '.curtain.right .layer-back'].map((sel) => {
