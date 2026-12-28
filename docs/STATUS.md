@@ -74,6 +74,19 @@ Measured visible-content boxes per character frame are now part of the asset man
   The painted reaction sheets left the game: the build is 8.0 MB smaller, the offline download 1.36 MB.
 - **Settings:** "start over" is offered on the first screen too, as soon as there is something to clear.
   The "friend runs the path" trial is gone: it had a picture for one friend only.
+- **The first screen is a place of its own** (TRAILER_POLISH decisions 24 and 25): the waterfall behind the
+  friends, the sign on a mossy branch, a hibiscus and a hummingbird on it and on the start view's leaves.
+  Every way between it and a maze, also in the jungle, goes through the leaf curtains: they are shut after
+  about 0.4 s, part from 0.63 s and are gone at 1.4 s (before, the screens changed at once). The middle of
+  the shut curtains is closed with leaves too, checked at ten sizes from 360 to 1920 px wide.
+  Memory: first screen 51.8 MiB on a tablet and 51.4 on a phone (was 52.7 on both), home again after a
+  maze 57.1 and 56.5 (was 79.1 and 71.0): the ground and the waterfall take turns. The whole first
+  opening stays under 96 MiB: 95.9 at its worst, where the first touch used to reach 101.2. First load
+  +125 KB on a tablet, +108 KB on a phone. Frames on the first screen: 16.7 ms as before.
+- **Little motion, phone:** the title was too small and its vines hung beside the rope loops, because the
+  sign was measured a millisecond before it had its width. Fixed, with a test.
+- **Open:** the test "when its music cannot be fetched the discovery is left bare" waits a fixed time and
+  fails now and then when many tests run at once, on the code before this change too (4 of 6 runs).
 
 Checks of this part: 908 of 908 unit tests; places and walk pass in Chromium and in WebKit (53 of 53
 there); offline 5 of 5 on the release build. **Open:** "tiny greets on one picture" measures 1.015
