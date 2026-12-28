@@ -178,6 +178,16 @@ test('reduced motion: one still picture', async ({ page }) => {
   const top = { x: 0, y: 0, width: 420, height: 400 };
   const [one] = [await page.screenshot({ clip: top }), await page.waitForTimeout(900)];
   expect((await page.screenshot({ clip: top })).equals(one), 'the falls, the flower and the bird do not move').toBe(true);
+
+  // On a phone the sign is set wider than the styles say: the vines still end in its rope loops.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('?test');
+  await settled(page, 'welcome');
+  const [measured, real] = await page.evaluate(() => {
+    const sign = document.querySelector<HTMLElement>('.sign')!;
+    return [Number.parseFloat(sign.style.getPropertyValue('--sign-w')), sign.offsetWidth];
+  });
+  expect(measured, 'measured at the width it has').toBe(real);
 });
 
 test("without the place's picture the old ground stands there, the vines come from above, and the game goes on", async ({ page }) => {

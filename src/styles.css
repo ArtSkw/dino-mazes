@@ -2746,6 +2746,11 @@ button:focus-visible,
   animation: fade 200ms ease both !important;
 }
 
+/* (Its width is set and read in one go, for the vines and the title: not even that millisecond in between.) */
+.reduced-motion .welcome-card {
+  transition-property: none;
+}
+
 .reduced-motion .glyph :is(.door, .cog, .arrow, .x, .tri) {
   transform: none !important;
   animation: none !important;
