@@ -40,8 +40,8 @@ const blink = (slow: number, first: Partial<Beat> = {}): Beat[] => [
 ];
 const laughing = { eyes: 'idle-04', laugh: true } as const;
 /** Both hands together high on the chest, as a child does when something is too good to be true. `k`: how far they are on their way there from rest (their own hands: short of where one opens). */
-const together = (arm: Required<Pick<ArmPose, 'up' | 'upper' | 'fore' | 'lower' | 'hand'>>, other: typeof arm, quick: number) => (k: number): { arm: ArmAim; other: ArmAim } => {
-  const part = (to: typeof arm): ArmAim => ({ up: to.up * k * DEG, upper: 1 + (to.upper - 1) * k, fore: to.fore * k * DEG, lower: 1 + (to.lower - 1) * k, hand: to.hand * k * DEG, quick });
+const together = (arm: Required<Pick<ArmPose, 'up' | 'upper' | 'fore' | 'lower' | 'hand'>>, other: typeof arm) => (k: number): { arm: ArmAim; other: ArmAim } => {
+  const part = (to: typeof arm): ArmAim => ({ up: to.up * k * DEG, upper: 1 + (to.upper - 1) * k, fore: to.fore * k * DEG, lower: 1 + (to.lower - 1) * k, hand: to.hand * k * DEG, quick: 0.95 });
   return { arm: part(arm), other: part(other) };
 };
 /** From laughing eyes to open ones, in one move. */
@@ -81,7 +81,7 @@ export function babble(ms: number, rand: () => number = Math.random): Lips {
 const BILL_UP: ArmAim = { up: -112 * DEG, upper: 1.04, fore: 80 * DEG, lower: 1.06, hand: 4 * DEG, shape: 'open', behind: false, quick: 1.3 };
 const BILL_OTHER: ArmAim = { up: 122 * DEG, fore: -76 * DEG, lower: 1.06, hand: -4 * DEG, shape: 'open', behind: false, quick: 1.3 };
 /** Shy: slowly, and he holds on to them. */
-const chest = together({ up: -62, upper: 0.5, fore: -12, lower: 2.11, hand: 22 }, { up: 27, upper: 0.48, fore: -0.5, lower: 1.18, hand: -22 }, 0.95);
+const chest = together({ up: -62, upper: 0.5, fore: -12, lower: 2.11, hand: 22 }, { up: 27, upper: 0.48, fore: -0.5, lower: 1.18, hand: -22 });
 /** The forearm so many degrees to a side, the hand `more` times as far. */
 const swung = (aim: ArmAim, deg: number, more = 1.3): ArmAim => ({ ...aim, fore: (aim.fore as number) + deg * DEG, hand: (aim.hand ?? 0) + deg * more * DEG });
 /** `beats(i)` one after another for about `ms`, as long as there is room for `least` more; then what is left. */
@@ -193,7 +193,7 @@ const rippled = (deg: number): { arm: ArmAim; other: ArmAim } => ({
   other: { ...swung(TINY_OTHER, deg * (deg > 0 ? 0.1 : 0.4), 2), fingers: deg * (deg > 0 ? 0.3 : 0.8) * DEG },
 });
 /** Under her beak, softly. */
-const folded = together({ up: -6, upper: 0.69, fore: 2, lower: 1.15, hand: 18 }, { up: 9.5, upper: 0.73, fore: -16.5, lower: 2.09, hand: -18 }, 0.95);
+const folded = together({ up: -6, upper: 0.69, fore: 2, lower: 1.15, hand: 18 }, { up: 9.5, upper: 0.73, fore: -16.5, lower: 2.09, hand: -18 });
 
 const tiny: Reactions = {
   cheer(up) {
@@ -289,7 +289,7 @@ const flicked = (deg: number): { arm: ArmAim; other: ArmAim } => ({
   other: { ...swung(MAZU_OTHER, deg * 0.3, 3.4), fingers: deg * 0.6 * DEG },
 });
 /** At once, and tight. */
-const held = together({ up: 19, upper: 0.77, fore: 28.5, lower: 1.28, hand: 24 }, { up: -4.7, upper: 0.69, fore: -14.7, lower: 1.5, hand: -24 }, 0.95);
+const held = together({ up: 19, upper: 0.77, fore: 28.5, lower: 1.28, hand: 24 }, { up: -4.7, upper: 0.69, fore: -14.7, lower: 1.5, hand: -24 });
 /** Her head to one side (1 right), at once. */
 const cocked = (side: number, more?: Partial<Act>): Act => at(side * 3.2, { tilt: side * 7.5 * DEG, ...more });
 
@@ -377,7 +377,7 @@ const ROCKY_OTHER: ArmAim = { up: -96 * DEG, upper: 0.8, fore: 108 * DEG, lower:
 /** The left hand less, and least of all outward: the screen ends there. */
 const flung = (deg: number): { arm: ArmAim; other: ArmAim } => ({ arm: swung(ROCKY_CHEER, deg * (deg < 0 ? 0.2 : 0.55), 1.6), other: swung(ROCKY_OTHER, deg, 1.6) });
 /** Clapped together, up under his chin. */
-const clasped = together({ up: 15, upper: 0.63, fore: -3, lower: 1.65, hand: -22 }, { up: -9, upper: 0.58, fore: 21, lower: 1.67, hand: 22 }, 0.95);
+const clasped = together({ up: 15, upper: 0.63, fore: -3, lower: 1.65, hand: -22 }, { up: -9, upper: 0.58, fore: 21, lower: 1.67, hand: 22 });
 
 const rocky: Reactions = {
   cheer(up) {
