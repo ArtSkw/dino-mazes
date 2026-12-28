@@ -1,4 +1,5 @@
 /** Keeping the game and its voices for offline play (src/platform/offline.ts), with a stand-in for the browser. */
+import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('phaser', () => ({ default: {} }));
@@ -139,5 +140,19 @@ describe('a service worker that cannot be registered', () => {
     await vi.advanceTimersByTimeAsync(60_000 + ROUND);
     expect(register).toHaveBeenCalledTimes(2);
     expect(kept.size).toBe(PL);
+  });
+});
+
+describe('the service worker', () => {
+  it('with no room left, still hands over the voice it fetched', async () => {
+    const on: Record<string, (e: unknown) => void> = {};
+    const self = { location: { origin: 'https://game.test' }, addEventListener: (type: string, fn: (e: unknown) => void) => (on[type] = fn) };
+    const voice = { ok: true, clone: () => voice };
+    const full = { open: async () => ({ match: async () => undefined, put: async () => Promise.reject(new Error('QuotaExceededError')) }) };
+    const source = readFileSync('tools/build/sw-template.js', 'utf8').replace('__PRECACHE__', '[]');
+    new Function('self', 'caches', 'fetch', source)(self, full, async () => voice);
+    let answer: Promise<unknown> | undefined;
+    on.fetch!({ request: { method: 'GET', url: 'https://game.test/assets/audio/voice/pl/hello.m4a' }, respondWith: (p: Promise<unknown>) => (answer = p) });
+    await expect(answer).resolves.toBe(voice);
   });
 });
