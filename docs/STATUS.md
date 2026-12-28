@@ -101,6 +101,21 @@ not cause it; the newer browser is the likely reason, not proven. The limit was 
 One family for every button and switch ([TRAILER_POLISH.md](TRAILER_POLISH.md) decision 23): the painted leaf
 leads, wood is the second choice (and "Kolejna przygoda", where a leaf got lost in the green), tools sit on a maple disc, red wood erases the game. The switches in settings
 are one width and say "Tak" / "Nie". The two old 9-slice pictures are gone.
+On phones the count ("×2") sits on the nest's corner and no longer covers the treasure.
+
+### Before the release (28 December 2026)
+
+Merged with the saving and offline fixes (#6). A code review of the whole round found seven rare faults, all
+fixed: the waterfall went missing when a phone was turned and turned back before the other picture came, or
+came late and was not shown; without WebGL the game did not start (the water's shader); on a very slow network
+the stage chest could be left out; the friend by the board could stand upside down as a still picture, show
+an empty picture after a failed load, or freeze when reduced motion was switched on and off. Tests:
+`tests/domain/firstPlace.test.ts`, `tests/e2e/friend.spec.ts`.
+
+An independent look at the whole said ship. Left for a next round, all small: on an upright phone the friends
+of the first screen are small under a wide pond (the size is as before, the new picture shows it more);
+"Kolejna przygoda" has its arrow beside the words on the board and above them on a narrow rail; the parents'
+help text is cut at the panel's edge on a phone, with no fade to show that it scrolls.
 
 ## Owner review of 2.0, round 35 (27 December 2026): a new opening, greetings, Giganto in full view
 

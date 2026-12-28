@@ -277,7 +277,7 @@ follows the same rule: pilot, then owner review.
 - **Opening: one friend, one sound.** The friend is heard at the bush in the back; the rise in front
   is silent. Order: Czupur toot, Miłka pop, Rudzia hop, Dudek a lower pop (`openingBeats` in
   `src/game/opening.ts`). The short opening has two sounds. Checked in the sound log, not by ear.
-- The welcome screen and the collection stay in the jungle.
+- The collection stays in the jungle; the welcome screen has a place of its own (decision 24).
 
 ---
 
