@@ -227,6 +227,18 @@ Owner review of the build, 5–6 December 2026:
     The first film, jungle to lagoon, is approved (owner, 27 December 2026): the other three routes
     follow it, each with its own scenery and its own landing in place of the wash of water, and his
     last step sounds like the ground it meets (water, grass, stones; at most 300 credits).
+23. **Buttons are leaf and wood** (owner, 28 December 2026, from: leaf and wood / amber and sandstone /
+    water and river stone): one family for the whole game. The main action is a rolled leaf with a
+    soft warm light behind it where the ground is green, the second one is wood, tools are maple
+    discs, deleting is red wood. No stretched veins, no seams.
+24. **The first screen is a waterfall that steps back** (owner, 28 December 2026). Three detailed
+    painted places were beautiful but swallowed the friends and the buttons, so the place is painted
+    in few large soft shapes: friends and "Graj" first, the sign second, the place last. Chosen from:
+    softened trail / quiet clearing / far valley / waterfall / fireflies. A hummingbird visits the
+    hibiscus on the sign.
+25. **The leaf curtains stay as they are and get a small guest** (owner, same day: "the curtains are
+    super"): on the start view the hummingbird drinks from a hibiscus and leaves at the first touch.
+    In the short passages only the flower is there.
 
 Everything else in section 4a (code only) is approved to build. New art in 4b other than A1/A3/A6
 follows the same rule: pilot, then owner review.
