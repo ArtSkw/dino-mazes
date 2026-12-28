@@ -284,6 +284,7 @@ test.describe('phones: the maze follows the screen (owner request, 16 Oct 2026)'
     await page.reload();
     await boot(page);
     await page.getByRole('button', { name: /^(Graj dalej|Continue)$/ }).click({ force: true });
+    await page.waitForFunction("window.__dino.ctrl.state.screen === 'play' && !window.__dino.ctrl.state.travel");
     await page.waitForFunction(() => (window as never as { __dino: { ctrl: { state: { screen: string } } } }).__dino.ctrl.state.screen === 'play');
     expect(await state<string>(page, '`${c.state.maze.width}x${c.state.maze.height}`')).toBe('9x5');
     expect(await state<number>(page, 'c.engine.points.length')).toBe(before.length);
@@ -474,6 +475,7 @@ test.describe('special guest and settings', () => {
     await expect(page.getByRole('heading', { name: 'Dino Mazes' })).toBeVisible();
     await page.getByRole('button', { name: 'Play' }).click({ force: true });
     await expect(page.getByText("Bill can smell a coconut. Let's find it together!")).toBeVisible();
+    await questIsRead(page);
     await page.getByRole('button', { name: "Let's look!" }).click({ force: true });
     await expect(page.getByRole('button', { name: 'Clear the path and go back to the start' })).toBeVisible();
     await expect(page.locator('.reset-btn .label')).toHaveText('Start over');
@@ -877,6 +879,7 @@ test.describe('opening animation and V3 characters (14 October 2026)', () => {
       const allowed = ['char-bill-stage', 'char-bill-stageExtra', 'char-bill-more'];
       return k.includes('char-bill-stage') && k.includes('char-bill-more') && k.every((x) => allowed.includes(x));
     }, null, { timeout: 8_000 });
+    await questIsRead(page);
     await page.getByRole('button', { name: /Szukajmy/ }).click({ force: true });
     // Play: one sheet, his bending picture with both arms; no painting. The stage pose is released after the reveal.
     await page.waitForFunction(() => {
