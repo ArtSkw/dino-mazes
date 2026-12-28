@@ -22,7 +22,7 @@ import type { TrailEngine } from '../domain/trail';
 import type { CharacterId, Point } from '../domain/types';
 import { toScreen, type Layout } from '../platform/layout';
 import { PLATE, type Eyes, type Step, stepStart } from './actorTiming';
-import { across, type ArmAim, ArmMotor, type ArmRig, type ArmTemper, type Hand, handOn, inPicture, layHand, layUpper, type Piece, pieceLength, type Rib, shadeOf } from './arm';
+import { across, type ArmAim, ArmMotor, type ArmRig, type ArmTemper, type Hand, inPicture, layHand, layUpper, type Piece, pieceLength, type Rib, shadeOf } from './arm';
 import { ASSETS } from './assets';
 import { Homing, lag, stepSpring, type Spring } from './spring';
 
@@ -150,6 +150,8 @@ export interface Rig {
   arm?: ArmRig;
   /** The other arm, which goes up only with the first: a cheer (reactions.ts). */
   other?: ArmRig;
+  /** Points of the line where her two palms touch, as painted (`Piece.lay`). */
+  meet?: Array<[number, number]>;
   /** A neck soft enough for a bow (`Nape`). */
   nape?: Nape;
   /**
@@ -935,7 +937,9 @@ export class Figure {
       const w = ARM_COLS + 1;
       const cell = cells(behind);
       const sides = span(-piece.half[0], piece.half[1], ARM_COLS).concat(piece.half[1]);
-      const flat = Array.from({ length: hi - lo + 1 }, (_, i) => sides.map((side) => inPicture(piece, (lo + i) / n, side))).flat();
+      const flat = inPicture(piece, n)
+        .slice(lo, hi + 1)
+        .flatMap((r) => sides.map((side) => across(r, side)));
       const uv = (suffix: string): number[] => flat.flatMap(((l) => (q: Point) => l.uv(q.x, q.y))(layer(`${own}-${name}`, suffix)));
       const small = uv('@2');
       const uvs: [number[], number[]] = [half ? small : uv(''), small];
@@ -952,8 +956,8 @@ export class Figure {
     };
     const hands = Object.entries(rig.hands) as Array<[Hand, Piece]>;
     const split = (p: Piece): number => Math.round(((p.behind ?? 0) + p.out[0]) / ((pieceLength(p) + p.out[0] + p.out[1]) / HAND_RIBS));
-    const on = (name: Hand, behind: boolean) => (): Rib[] | null => (handOn(arm.pose, arm.shape) === name && (arm.behind && name !== 'rest') === behind ? layHand(rig, name, arm.pose, HAND_RIBS) : null);
-    const always = (name: Hand) => (): Rib[] | null => (handOn(arm.pose, arm.shape) === name ? layHand(rig, name, arm.pose, HAND_RIBS) : null);
+    const on = (name: Hand, behind: boolean) => (): Rib[] | null => (arm.hand === name && (arm.behind && name !== 'rest') === behind ? layHand(rig, name, arm.pose, HAND_RIBS) : null);
+    const always = (name: Hand) => (): Rib[] | null => (arm.hand === name ? layHand(rig, name, arm.pose, HAND_RIBS) : null);
     for (const [name, p] of hands) if (p.behind) strip(name, p, HAND_RIBS, split(p), HAND_RIBS, true, on(name, true));
     const upper = (): void => strip('upper', rig.upper, UPPER_RIBS, 0, UPPER_RIBS, !!rig.under, () => layUpper(rig, rig.upper, arm.pose, UPPER_RIBS));
     if (rig.under) upper();

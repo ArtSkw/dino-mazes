@@ -55,7 +55,7 @@ interface Sprite {
   setVisible(on: boolean): Sprite; setScale(k: number): Sprite; setDepth(d: number): Sprite; setRotation(r: number): Sprite;
 }
 interface Frame { name: string; x: number; y: number; cutX: number; cutY: number; cutWidth: number; cutHeight: number; realWidth: number; realHeight: number; source: { image: CanvasImageSource } }
-interface Limb { raised: boolean; pose: object; shape: string }
+interface Limb { raised: boolean; hand: string; pose: object; shape: string }
 /** What this test reaches for inside the game. */
 interface Actor {
   id: string; ready: boolean; sprite: Sprite;
@@ -129,7 +129,7 @@ async function measure(page: Page, armed: Armed, deed: Deed | null = null): Prom
     else if (deed) a.awe(2000);
     else a.react('encouragement', true);
     for (let i = 0; i < (deed?.at ?? greeted); i++) w.__step(1000 / 60);
-    if (deed && !motor.arm ? deed.deed === 'speaks' && motor.mouth < 0.4 : deed ? motor.mouth < 0.5 || (deed.deed === 'cheers' && !(motor.arm?.raised && motor.other?.raised)) : motor.arm ? !motor.arm.raised : motor.pose.bow! < 0.12) throw new Error('this is not the top of the greeting');
+    if (deed && !motor.arm ? deed.deed === 'speaks' && motor.mouth < 0.4 : deed ? motor.mouth < 0.5 || (deed.deed === 'cheers' && !(motor.arm?.raised && motor.other?.raised)) || (deed.deed === 'marvels' && !(motor.arm?.hand === 'palm' && motor.other?.hand === 'palm')) : motor.arm ? !motor.arm.raised : motor.pose.bow! < 0.12) throw new Error('this is not the top of the greeting');
     const top = motor.arm && { ...motor.arm.pose, shape: motor.arm.shape };
     const second = deed && motor.other && { ...motor.other.pose, shape: motor.other.shape };
     const open = deed ? motor.mouth : 1;

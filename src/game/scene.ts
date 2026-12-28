@@ -2335,9 +2335,9 @@ export class GameScene extends Phaser.Scene {
     if (first) {
       later(1700, () => {
         this.revealTreasure();
-        // The gift: she holds her breath with the child until the chest has it (awe, A6;
-        // others hold the content smile).
-        friend?.awe(2100);
+        // The gift: she holds her breath with the child until the chest has it and the treasure board
+        // takes over (awe, A6; others hold the content smile).
+        friend?.awe(3200);
         if (friend) this.friendGlow(friend, 2100);
       });
       later(2200, () => this.ui.celebrationBanner(reward, 1500));

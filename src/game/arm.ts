@@ -4,7 +4,8 @@
  *
  * The plate has no arm there; behind it the body is painted on. The arm is the plate's own upper arm
  * and the plate's own forearm with the resting hand; for a raised arm that forearm gives way to one
- * painted to match, with an open hand (tools/art/arm.py). Each piece lies straight in its picture and
+ * painted to match, with an open hand or, for two palms together, a flat one seen from its side
+ * (tools/art/arm.py). Each piece lies straight in its picture (`Piece.bent`: up to the wrist) and
  * is laid along a curve: the shoulder end never turns, so it stays grown to the body; the elbow is a
  * joint; the hand bends at the wrist and the fingers a little later. At rest every piece lies where it
  * was painted, and the whole is the plate.
@@ -14,7 +15,7 @@
 import type { Point } from '../domain/types';
 import { Homing, lag, stepSpring, type Spring } from './spring';
 
-export type Hand = 'rest' | 'open' | 'scratch';
+export type Hand = 'rest' | 'open' | 'scratch' | 'palm';
 
 /** Where a piece lies in its picture (canvas px of the friend). */
 export interface Piece {
@@ -29,8 +30,14 @@ export interface Piece {
   knuckles?: number;
   /** From here on it can go behind the head (px from the elbow). */
   behind?: number;
-  /** How short it looks at `SWAP`, where the resting forearm it takes over from is itself a short one. */
+  /** How short it looks where it takes over (`swapOf`), for the resting forearm is itself a short one there. */
   short?: number;
+  /** So much further on it has its whole length (rad). */
+  unfolds?: number;
+  /** It is painted with the hand bent so far at the wrist (rad), and lies along that line: with `hand` the same it is as painted. */
+  bent?: number;
+  /** Where that is: its elbow on the painted body, and how the forearm lies there (rad). */
+  lay?: [x: number, y: number, a: number];
 }
 
 /** `arm` in the `rig` block of arm.json. */
@@ -79,13 +86,18 @@ export const pieceLength = (p: Piece): number => Math.hypot(p.to[0] - p.from[0],
 
 /** The resting hand gives way to the other one when the forearm has turned this far (rad): it points at the child there, at its shortest. */
 export const SWAP = 0.62;
+/** A flat hand on the chest: the forearm turns much less for it. */
+const PALM_SWAP = 0.14;
+/** How it comes to rest there (damping of its springs, at least). */
+const MEET = 0.96;
+const swapOf = (name: Hand): number => (name === 'palm' ? PALM_SWAP : SWAP);
 /** How short each of them looks at that moment: about as long as the other, so it is one hand that opens. */
 const SHORT = { rest: 0.88, other: 0.58 } as const;
 
 /** Which forearm is on: a function of the pose alone, so it is right on the way up, down and when dropped. */
-export const handOn = (pose: ArmPose, shape: Hand): Hand => (Math.abs(pose.fore) < SWAP ? 'rest' : shape);
+export const handOn = (pose: ArmPose, shape: Hand): Hand => (Math.abs(pose.fore) < swapOf(shape) ? 'rest' : shape);
 /** A forearm turning toward the child looks shorter, with its hand; past that it unfolds. */
-const foreshortened = (fore: number, name: Hand, short: number = SHORT[name === 'rest' ? 'rest' : 'other']): number => 1 - (1 - short) * (1 - smooth(Math.abs(Math.abs(fore) - SWAP) / SWAP));
+const foreshortened = (fore: number, name: Hand, short: number = SHORT[name === 'rest' ? 'rest' : 'other'], unfolds: number = SWAP): number => 1 - (1 - short) * (1 - smooth(Math.abs(Math.abs(fore) - swapOf(name)) / unfolds));
 
 /** The shadow of the resting arm: all of it at rest; it shrinks away under the hand as that lifts, by turning or by coming nearer (share of its size). */
 export const shadeOf = (pose: ArmPose): number => 1 - smooth((Math.abs(pose.fore) + Math.abs(pose.up) + Math.abs(pose.upper - 1)) / 0.22);
@@ -163,27 +175,29 @@ function withinReach(p: Piece, turn: number, short: number): number {
   return over <= 0 ? turn : Math.sign(turn) * (free + (most - free) * Math.tanh(over / (most - free)));
 }
 
+/** The wrist bends over this stretch (0..1). */
+const atWrist = (t: number, wrist: number): number => smooth((t - wrist + 28) / 56);
+
 /** A forearm with its hand, from the elbow. */
 export function layHand(rig: ArmRig, name: Hand, pose: ArmPose, n: number): Rib[] {
   const p = rig.hands[name] as Piece;
   const L = pieceLength(p);
   const wrist = p.wrist ?? L * 0.4;
-  const short = foreshortened(pose.fore, name, p.short);
+  const short = foreshortened(pose.fore, name, p.short, p.unfolds);
   // A hand bent over at the wrist has its fingers across the line: they would fold, so it has no knuckles.
   const turn = p.knuckles === undefined ? 0 : withinReach(p, pose.fingers, short);
   const fingers = (t: number): number => (p.knuckles === undefined ? 0 : turn * Math.max(0, (t - p.knuckles) / (L - p.knuckles)));
   const base = angle(rig.hands.rest) + pose.fore;
-  const dir = (t: number): number => base + pose.hand * smooth((t - wrist + 28) / 56) + fingers(t);
+  const dir = (t: number): number => base + pose.hand * atWrist(t, wrist) + fingers(t);
   return lay(p, n, elbow(rig, pose), dir, (t) => (t < 0 ? 1 : t < wrist ? pose.lower * short : short));
 }
 
 /** A point of a posed piece: `side` px from its middle line. */
 export const across = (r: Rib, side: number): Point => ({ x: r.x - Math.sin(r.a) * side, y: r.y + Math.cos(r.a) * side });
-/** The same point in the piece's own picture, `u` (0..1) along it. */
-export function inPicture(p: Piece, u: number, side: number): Point {
+/** The same `n` + 1 cross-sections in the piece's own picture. */
+export function inPicture(p: Piece, n: number): Rib[] {
   const a = angle(p);
-  const t = -p.out[0] + u * (pieceLength(p) + p.out[0] + p.out[1]);
-  return { x: p.from[0] + Math.cos(a) * t - Math.sin(a) * side, y: p.from[1] + Math.sin(a) * t + Math.cos(a) * side };
+  return lay(p, n, { x: p.from[0], y: p.from[1] }, (t) => a + (p.bent ? p.bent * atWrist(t, p.wrist as number) : 0), () => 1);
 }
 
 // ---------------------------------------------------------------------------
@@ -226,9 +240,14 @@ export class ArmMotor {
     return KEYS.every((k) => Math.abs(this.pose[k] - ARM_REST[k]) < 1e-3);
   }
 
-  /** The other hand is on: the arm is up. */
+  /** The hand that is on. */
+  get hand(): Hand {
+    return handOn(this.pose, this.shape);
+  }
+
+  /** The arm is up, with another hand than the resting one. */
   get raised(): boolean {
-    return handOn(this.pose, this.shape) !== 'rest';
+    return this.hand !== 'rest' && this.hand !== 'palm';
   }
 
   take(aim: ArmAim | null): void {
@@ -241,7 +260,8 @@ export class ArmMotor {
       for (const k of KEYS) this.s[k] = { x: this.pose[k], v: v[k] };
       this.late = { fore: this.pose.fore, hand: this.pose.fore + this.pose.hand };
     }
-    if (aim.shape && !this.raised) this.shape = aim.shape;
+    // (A flat hand comes out of an open one that is on its way: it turns its edge to the child.)
+    if (aim.shape && (!this.raised || aim.shape === 'palm')) this.shape = aim.shape;
     if (aim.behind !== undefined) this.behind = aim.behind;
   }
 
@@ -282,12 +302,14 @@ export class ArmMotor {
     const { temper: m, s } = this;
     const to = { ...ARM_REST, ...this.aim };
     const quick = this.aim?.quick ?? 1;
-    stepSpring(s.up, to.up, dt, m.up[0], m.up[1] * quick);
+    // Two hands that meet stop there: neither swings on into the other.
+    const [up, fore, hand] = (['up', 'fore', 'hand'] as const).map((k) => (this.hand === 'palm' ? Math.max(m[k][0], MEET) : m[k][0])) as [number, number, number];
+    stepSpring(s.up, to.up, dt, up, m.up[1] * quick);
     stepSpring(s.upper, to.upper, dt, 0.95, m.up[1] * quick);
-    stepSpring(s.fore, to.fore, dt, m.fore[0], m.fore[1] * quick);
+    stepSpring(s.fore, to.fore, dt, fore, m.fore[1] * quick);
     stepSpring(s.lower, to.lower, dt, 0.95, m.fore[1] * quick);
-    stepSpring(s.hand, to.hand, dt, m.hand[0], m.hand[1] * quick);
-    stepSpring(s.fingers, to.fingers, dt, m.hand[0], m.hand[1] * quick);
+    stepSpring(s.hand, to.hand, dt, hand, m.hand[1] * quick);
+    stepSpring(s.fingers, to.fingers, dt, hand, m.hand[1] * quick);
     // What hangs on a turning part comes after it, and swings on when it stops.
     this.late.fore = lag(this.late.fore, s.fore.x, dt, m.trailS[0]);
     p.up = s.up.x;
