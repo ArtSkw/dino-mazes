@@ -637,6 +637,8 @@ const COLS = 8;
 const HEAD_ROWS = 2;
 const NECK_ROWS = 30;
 const CHEST_ROWS = 2;
+/** Between the lip and the chin, where a mouth that laughs lowers the chin (px): over a tall row the nose would stretch with it. */
+const LIP_ROW = 10;
 /** A bow bends the picture across its width too, and across the head's lower edge. */
 const BOW_COLS = 28;
 const BOW_ROWS = 24;
@@ -812,7 +814,8 @@ export class Figure {
     const [x0, y0, x1, y1] = plate.box;
     const { nape } = this.rig;
     this.cols = [...span(x0, x1, nape ? BOW_COLS : COLS), x1];
-    this.rows = [...span(y0, chin, nape ? BOW_ROWS : HEAD_ROWS), ...span(chin, chest, NECK_ROWS), ...span(chest, y1, CHEST_ROWS), y1];
+    const lip = this.rig.mouth?.inner ? Math.min(chin, ...this.rig.mouth.lip) : chin;
+    this.rows = [...span(y0, lip, nape ? BOW_ROWS : HEAD_ROWS), ...span(lip, chin, Math.ceil((chin - lip) / LIP_ROW)), ...span(chin, chest, NECK_ROWS), ...span(chest, y1, CHEST_ROWS), y1];
     for (const y of this.rows) for (const x of this.cols) vertices.push(0, 0, ...plate.uv(x, y));
     const n = this.cols.length;
     for (let r = 0; r + 1 < this.rows.length; r++) for (let c = 0; c + 1 < n; c++) cell(r * n + c, r * n + c + 1, (r + 1) * n + c, (r + 1) * n + c + 1);

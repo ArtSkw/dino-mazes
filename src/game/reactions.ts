@@ -159,8 +159,96 @@ const bill: Reactions = {
   },
 };
 
+// ---------------------------------------------------------------------------
+// Miłka: she floats. Her arms come up like something under water, her eyes close, she beams; long after it she still hums.
+
+const TINY_CHEER: ArmAim = { up: -62 * DEG, upper: 0.8, fore: 100 * DEG, lower: 0.86, shape: 'open', behind: false };
+const TINY_OTHER: ArmAim = { up: 64 * DEG, upper: 0.88, fore: -105 * DEG, lower: 0.86, shape: 'open', behind: false };
+const rippled = (deg: number): { arm: ArmAim; other: ArmAim } => ({
+  arm: { ...swung(TINY_CHEER, deg * 0.45, 2), fingers: deg * 0.8 * DEG },
+  other: { ...swung(TINY_OTHER, deg * 0.45, 2), fingers: deg * 0.8 * DEG },
+});
+/** Her hands folded under her beak (`k`: how high). */
+const folded = (k: number): { arm: ArmAim; other: ArmAim } => ({ arm: { up: 14 * k * DEG, fore: 33 * k * DEG, quick: 0.8 }, other: { up: -16 * k * DEG, fore: -33 * k * DEG, lower: 1 + 0.2 * k, quick: 0.8 } });
+
+const tiny: Reactions = {
+  cheer(up) {
+    const rise: Beat[] = [
+      step(210, { act: at(0.5, { wide: 1, stretch: -0.06 }), bob: 0.02, arm: { up: 4 * DEG, fore: -6 * DEG }, other: { up: -4 * DEG, fore: 6 * DEG } }),
+      step(120, { act: at(-1, { wide: 1, stretch: 0.03 }), arm: { ...TINY_CHEER, fore: 14 * DEG }, mouth: 0.8 }),
+      step(90, { other: { ...TINY_OTHER, fore: -14 * DEG }, mouth: 1.4 }),
+      step(60, { eyes: 'idle-03', arm: TINY_CHEER, other: TINY_OTHER }),
+      step(430, { ...laughing, act: at(-3, { tilt: -5 * DEG, stretch: 0.05 }), mouth: 2, bob: -0.035, accent: 'land' }),
+    ];
+    const again: Beat[] = [
+      step(170, { act: at(0, { stretch: -0.04 }), arm: { ...TINY_CHEER, up: -42 * DEG }, other: { ...TINY_OTHER, up: 44 * DEG }, mouth: 1.4 }),
+      step(60, { eyes: 'idle-03', arm: TINY_CHEER, other: TINY_OTHER }),
+      step(380, { ...laughing, act: at(-2, { stretch: 0.05 }), mouth: 2, bob: -0.03, accent: 'pump' }),
+    ];
+    return [
+      ...(up ? again : rise),
+      ...[1, -1, 1].map((side, i) => step(340, { ...laughing, ...rippled(side * 15), act: at(side * 2.6, { tilt: side * 5 * DEG, stretch: 0.04 }), mouth: i % 2 ? 1.7 : 2, ...(i === 1 ? { accent: 'pump' as const } : {}) })),
+    ];
+  },
+  joy(ms) {
+    const down: Beat[] = [
+      step(260, { ...laughing, ...rippled(-10), act: at(-1, { tilt: -3 * DEG, stretch: 0.03 }), mouth: 1.6 }),
+      step(PUPPET_BLINK.opening * 2.4, { eyes: 'idle-05', mouth: 1.2 }),
+      // Down as they came up: they sink.
+      step(240, { act: at(1.5, { tilt: 3 * DEG, wide: 0.4, stretch: 0.02 }), arm: { quick: 0.62 }, mouth: 1 }),
+      step(560, { other: { quick: 0.62 }, mouth: 0.85 }),
+    ];
+    return [
+      ...down,
+      ...filled(ms - chartDuration(down), 1000, (i) => {
+        const side = i % 2 ? 1 : -1;
+        const hum = { act: at(side * 2.2, { tilt: side * 4.5 * DEG, eyeX: side * 0.05, eyeY: -0.05, stretch: 0.02 }), mouth: i % 2 ? 0.6 : 0.85 };
+        return i % 2 ? [step(620, hum), ...blink(2)] : [step(880, hum)];
+      }, { act: null, mouth: 0 }),
+    ];
+  },
+  awe(ms) {
+    const up = (stretch: number, tilt = -3): Act => at(-1, { eyeX: 0.02, sky: 0.2, wide: 1, stretch, tilt: tilt * DEG });
+    const inn = [...blink(1.5, { act: up(0.02), ...folded(0.6), mouth: 0.4 }), step(560, { act: up(0.05), ...folded(1), mouth: 0.9 })];
+    return [
+      ...inn,
+      ...filled(ms - chartDuration(inn) - 480, 900, (i) => (i % 2 ? [...blink(1.6), step(640, { act: up(0.05, -4.5), ...folded(1), mouth: 0.9 })] : [step(900, { act: up(0.025, -1.5), ...folded(0.9), mouth: 0.6 })]), {}),
+      step(480, { act: null, arm: { quick: 0.7 }, other: { quick: 0.7 }, mouth: 0 }),
+    ];
+  },
+  loudest: 1.2,
+  // As if to a tune: the great head goes from side to side, and the eyes drift.
+  speak: (s, loud) => at(1.8 * Math.sin((2 * Math.PI * s) / 2.9), { tilt: 4 * DEG * Math.sin((2 * Math.PI * s) / 2.9 - 0.5), eyeX: 0.03 * Math.sin((2 * Math.PI * s) / 3.7), eyeY: -0.02, stretch: 0.03 * loud, wide: 0.4 * loud }),
+  board: {
+    enter: () => [step(500, { act: at(-1.5, { tilt: -3 * DEG, wide: 0.6, stretch: 0.03 }), mouth: 0.6 }), step(900, { act: at(1.5, { tilt: 4 * DEG, stretch: 0.01 }), mouth: 0.8 }), step(480, { act: at(0), mouth: 0.4 }), step(300, { act: null, mouth: 0 })],
+    home: () => [
+      step(420, { mouth: 1, ...folded(0.7) }),
+      step(70, { eyes: 'idle-03' }),
+      step(760, { ...laughing, act: at(-2, { tilt: -5 * DEG, stretch: 0.03 }), mouth: 1.4 }),
+      step(80, { eyes: 'idle-05', arm: { quick: 0.7 }, other: { quick: 0.7 } }),
+      step(760, { act: at(1, { tilt: 3 * DEG }), mouth: 0.6 }),
+      step(320, { act: null, mouth: 0 }),
+    ],
+    // Her eyes find the child first, then the head comes over, and she beams.
+    answer: () => [
+      step(220, { act: at(0, { wide: 1 }), mouth: 0.3 }),
+      step(340, { act: at(2, { wide: 0.7, tilt: 6 * DEG, stretch: 0.02 }), mouth: 0.9 }),
+      step(70, { eyes: 'idle-03' }),
+      step(420, { ...laughing, mouth: 1.1 }),
+      step(80, { eyes: 'idle-05', mouth: 0.8 }),
+      step(480, { act: at(-0.5, { tilt: -1 * DEG }), mouth: 0.4 }),
+      step(300, { act: null, mouth: 0 }),
+    ],
+  },
+  still: {
+    celebration: { arm: TINY_CHEER, other: TINY_OTHER, mouth: 2, laugh: true },
+    awe: { ...folded(1), mouth: 0.9, pose: { eyeY: -0.2, iris: 0.1, stretch: 0.04 } },
+    talk: { mouth: 1 },
+  },
+};
+
 /** The friends who do all this on the bending picture; the others still have their paintings. */
-export const REACTIONS: Partial<Record<CharacterId, Reactions>> = { bill };
+export const REACTIONS: Partial<Record<CharacterId, Reactions>> = { bill, tiny };
 
 /**
  * The sheet a friend plays from in the maze. Who does all this has one with both arms, or Giganto's with his jaw
