@@ -95,7 +95,7 @@ import {
 } from './actorTiming';
 import { BLINK_GAP, oneBlink, oneBlinkFirst, press, PUPPET_BLINK, PUPPETS, Puppet, type Beat, type Moves, type Rig, type Watch } from './puppet';
 import { ARM_TEMPERS, GREETINGS, NAPES, STILL_GREETING, type Still } from './greetings';
-import { babble, mazeSheet, REACTIONS, type Reactions } from './reactions';
+import { babble, REACTIONS, type Reactions } from './reactions';
 import { atlasKey, cornerGroupOf, hasAtlas, hasPaintedFrame, stageGroupOf, type CharacterTextures } from './characterTextures';
 
 export type { Reaction };
@@ -198,11 +198,11 @@ export class CharacterActor {
   private wroteScale: { x: number; y: number } | null = null;
   private wroteRotation = 0;
   private phase = Math.random() * 10000;
-  /** Where her resting frames are: in the maze, for who cheers on the bending picture, the sheet with both arms. */
+  /** Where her resting frames are: in the maze the sheet with both arms, or Giganto's with his jaw. */
   private readonly sheet: 'idle' | 'more';
   /** The plate as a living mesh (puppet.ts), for the friends who have one. */
   private readonly puppet: Puppet | null;
-  /** What she does on it beside a greeting: speak, cheer, be glad, look up (reactions.ts); null: her paintings. */
+  /** What she does on it beside a greeting: speak, cheer, be glad, look up (reactions.ts); null: on the welcome and the stage, or without WebGL. */
   private readonly figure: Reactions | null;
   private readonly onPostUpdate = (): void => this.tick();
 
@@ -213,12 +213,12 @@ export class CharacterActor {
     this.textures = textures;
     this.tier = tier;
     this.temper = temperOf(id);
-    this.sheet = textures.has(id, mazeSheet(id)) ? mazeSheet(id) : 'idle';
+    this.sheet = textures.has(id, 'more') ? 'more' : 'idle';
     this.sprite = scene.add.sprite(0, 0, this.keyFor(PLATE), PLATE);
     this.sprite.setOrigin(ASSETS.characters[id].pivot.x, 1);
     // A mesh needs WebGL; without it she stands on her painted plate and blinks.
     this.puppet = PUPPETS.has(id) && textures.has(id, this.sheet) && 'gl' in scene.renderer ? new Puppet(scene, id, this.sprite, atlasKey(id, this.sheet), ARM_TEMPERS[id], NAPES[id]) : null;
-    this.figure = (this.puppet?.cheers && REACTIONS[id]) || null;
+    this.figure = this.puppet?.cheers ? REACTIONS[id] : null;
     this.puppet?.show(null);
     const now = scene.time.now;
     this.lastTick = now;

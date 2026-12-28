@@ -457,13 +457,11 @@ const giganto: Reactions = {
   still: { celebration: { bow: 3 * DEG }, awe: { bow: -3 * DEG, pose: { eyeY: -0.08 } }, talk: { mouth: 0.7 } },
 };
 
-/** The friends who do all this on the bending picture; the others still have their paintings. */
-export const REACTIONS: Partial<Record<CharacterId, Reactions>> = { bill, tiny, mazu, rocky, giganto };
+export const REACTIONS: Record<CharacterId, Reactions> = { bill, tiny, mazu, rocky, giganto };
 
 /**
- * The sheet a friend plays from in the maze. Who does all this has one with both arms, or Giganto's with his jaw
- * (tools/art/arm.py), in place of the painted cheers, smiles, words and awe, which nothing loads or ships any more
- * (vite.config.ts, UNUSED_AT_RUNTIME); with it nobody needs any of the others there.
+ * The sheet a friend plays all of it from in the maze: the one with both arms, or Giganto's with his jaw (tools/art/arm.py).
+ * It took the place of the painted cheers, smiles, words and awe, which nothing loads or ships any more (vite.config.ts,
+ * RETIRED), and nobody needs any of the other sheets there.
  */
 for (const id of Object.keys(REACTIONS) as CharacterId[]) ASSETS.characters[id].atlases.more = `assets/characters/${id}/${id === 'giganto' ? 'jaw/jaw' : 'arm/both'}.json`;
-export const mazeSheet = (id: CharacterId): 'idle' | 'more' => (REACTIONS[id] ? 'more' : 'idle');

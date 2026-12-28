@@ -837,7 +837,7 @@ test.describe('opening animation and V3 characters (14 October 2026)', () => {
     await page.getByRole('button', { name: /^(Graj|Play)$/ }).click({ force: true });
     await page.waitForFunction(() => (window as never as { __dino: { ctrl: { state: { screen: string } } } }).__dino.ctrl.state.screen === 'intro');
     // Quest intro: the host's large stage pose (with its painted breakdowns, once the
-    // pose is on screen) + the sheet he has in the maze only (reactions.ts mazeSheet). The cast keeps its atlases until it has sunk
+    // pose is on screen) + the sheet he has in the maze only (reactions.ts). The cast keeps its atlases until it has sunk
     // away (decision 11, ≈ 0.8 s; game time runs slower in a headless browser).
     await page.waitForFunction(() => {
       const k = (window as never as { __dino: { game: { textures: { getTextureKeys(): string[] } } } }).__dino.game.textures.getTextureKeys().filter((x) => x.startsWith('char-'));
