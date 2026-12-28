@@ -230,23 +230,49 @@ interface Section {
 }
 
 const STEPS = 24;
+/**
+ * The spine of the pose drawn last: where it is at each step, and its pace there. Hundreds of points a frame stand on it
+ * (arms, eyes, lids, mouth), so it is walked once a pose, not once a point.
+ */
+const walked = { spine: null as Rig['spine'] | null, head: 0, low: 0, high: 0, stretch: 0, x: new Float64Array(STEPS + 1), y: new Float64Array(STEPS + 1), dx: new Float64Array(STEPS + 1), dy: new Float64Array(STEPS + 1) };
+function walk({ spine }: Rig, p: Pose): typeof walked {
+  const w = walked;
+  if (w.spine === spine && w.head === p.head && w.low === p.low && w.high === p.high && w.stretch === p.stretch) return w;
+  Object.assign(w, { spine, head: p.head, low: p.low, high: p.high, stretch: p.stretch });
+  const pace = (s: number): [number, number] => {
+    const a = angleAt(p, s);
+    const d = ((spine.chest - spine.chin) * (1 + stretchAt(p, s))) / STEPS;
+    return [Math.sin(a) * d, -Math.cos(a) * d];
+  };
+  let [x, y] = [spine.x, spine.chest];
+  let [dx, dy] = pace(0);
+  for (let i = 0; i <= STEPS; i++) {
+    [w.x[i], w.y[i], w.dx[i], w.dy[i]] = [x, y, dx, dy];
+    if (i === STEPS) break;
+    // Simpson's rule.
+    const [mx, my] = pace((i + 0.5) / STEPS);
+    const [nx, ny] = pace((i + 1) / STEPS);
+    x += (dx + 4 * mx + nx) / 6;
+    y += (dy + 4 * my + ny) / 6;
+    [dx, dy] = [nx, ny];
+  }
+  return w;
+}
+
 export function sectionAt(rig: Rig, p: Pose, y: number): Section {
   const { x, chest, chin } = rig.spine;
   const lift = p.breath * (rig.canvas[1] - Math.max(y, chin));
   if (y >= chest) return { x, y: y - lift, cos: 1, sin: 0, width: 1 };
-  const length = chest - chin;
-  const s = Math.min(1, (chest - y) / length);
-  // Walk up the spine (midpoint rule).
-  let sx = x;
-  let sy = chest;
-  const h = s / STEPS;
-  for (let i = 0; i < STEPS; i++) {
-    const at = (i + 0.5) * h;
-    const a = angleAt(p, at);
-    const d = length * h * (1 + stretchAt(p, at));
-    sx += Math.sin(a) * d;
-    sy -= Math.cos(a) * d;
-  }
+  const s = Math.min(1, (chest - y) / (chest - chin));
+  // Between two steps: the curve that has their places and their paces.
+  const w = walk(rig, p);
+  const i = Math.min(STEPS - 1, Math.floor(s * STEPS));
+  const t = s * STEPS - i;
+  const on = (at: Float64Array, pace: Float64Array): number => {
+    const [from, to, a, b] = [at[i], at[i + 1], pace[i], pace[i + 1]] as [number, number, number, number];
+    return from + t * (a + t * (3 * (to - from) - 2 * a - b + t * (2 * (from - to) + a + b)));
+  };
+  const [sx, sy] = [on(w.x, w.dx), on(w.y, w.dy)];
   const a = y < chin ? p.head : angleAt(p, s);
   const above = Math.max(0, chin - y);
   return {

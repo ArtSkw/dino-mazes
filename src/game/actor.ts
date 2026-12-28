@@ -206,14 +206,15 @@ export class CharacterActor {
   private readonly figure: Reactions | null;
   private readonly onPostUpdate = (): void => this.tick();
 
-  constructor(scene: Phaser.Scene, id: CharacterId, reduced: boolean, textures: CharacterTextures, tier: Tier = 'corner') {
+  /** `sheet`: the welcome's friends say 'idle'; the maze's sheet may still be loaded when they come, and they would keep it. */
+  constructor(scene: Phaser.Scene, id: CharacterId, reduced: boolean, textures: CharacterTextures, tier: Tier = 'corner', sheet: 'idle' | 'more' = 'more') {
     this.scene = scene;
     this.id = id;
     this.reduced = reduced;
     this.textures = textures;
     this.tier = tier;
     this.temper = temperOf(id);
-    this.sheet = textures.has(id, 'more') ? 'more' : 'idle';
+    this.sheet = textures.has(id, sheet) ? sheet : 'idle';
     this.sprite = scene.add.sprite(0, 0, this.keyFor(PLATE), PLATE);
     this.sprite.setOrigin(ASSETS.characters[id].pivot.x, 1);
     // A mesh needs WebGL; without it she stands on her painted plate and blinks.

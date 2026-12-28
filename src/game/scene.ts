@@ -1564,7 +1564,7 @@ export class GameScene extends Phaser.Scene {
 
   private createCast(): void {
     for (const id of CAST_ORDER) {
-      const a = new CharacterActor(this, id, this.reduced, this.chars);
+      const a = new CharacterActor(this, id, this.reduced, this.chars, 'corner', 'idle');
       a.sprite.setDepth(D.companion);
       a.onPuff = (share) => !this.reduced && stir(this, this.castPlants, a.sprite, share);
       a.leaves = () => leavesBeside(a.sprite, this.castPlants);
