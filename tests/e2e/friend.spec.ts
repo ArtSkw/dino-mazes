@@ -85,6 +85,8 @@ for (const [with_, blocked, how] of [
     }
     const errors = await intoMaze(page);
     await page.evaluate(() => (window as never as Game).__dino.ctrl.goHome());
+    // The way home goes through the leaves, and they let no tap through.
+    await page.waitForFunction("window.__dino.ctrl.state.screen === 'welcome' && !window.__dino.ctrl.state.travel");
     // The maze's sheet is really gone: this is what the board must do without.
     await page.waitForFunction(() => !(window as never as Game).__dino.game.textures.getTextureKeys().some((k) => /^char-.*-more$/.test(k)), null, { timeout: 8_000 });
     expect(await open(page)).toBe(how);

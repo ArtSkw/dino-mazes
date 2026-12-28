@@ -209,7 +209,11 @@ for (const lang of ['pl', 'en'] as const) {
       }
       // The lower half of the panel, where the screen is too low for all of it.
       await page.locator('.settings-body').evaluate((e) => e.querySelector('.link-danger')!.scrollIntoView({ block: 'center' }));
-      await check(page, 'settings, lower half', [pl ? /Zacznij grę od nowa/ : /Start the game over/, pl ? /Łatwiejszy labirynt/ : /Easier maze/]);
+      // (A phone's mazes are capped: Giganto's has no easier one there, so none is offered.)
+      const easier = pl ? /Łatwiejszy labirynt/ : /Easier maze/;
+      const tablet = name.startsWith('tablet');
+      await check(page, 'settings, lower half', [pl ? /Zacznij grę od nowa/ : /Start the game over/, ...(tablet ? [easier] : [])]);
+      if (!tablet) await expect(page.getByRole('button', { name: easier })).toHaveCount(0);
       await page.locator('.link-danger').click({ force: true });
       await page.waitForTimeout(500);
       await check(page, 'start over?', [pl ? /Anuluj/ : /Cancel/, pl ? /Tak, od nowa/ : /Yes, start over/]);
