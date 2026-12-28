@@ -19,6 +19,7 @@ export const STRINGS = {
   sound: { pl: 'Dźwięki', en: 'Sounds' },
   music: { pl: 'Muzyka', en: 'Music' },
   voices: { pl: 'Głosy', en: 'Voices' },
+  // Yes and no agree with whatever they switch.
   on: { pl: 'Tak', en: 'On' },
   off: { pl: 'Nie', en: 'Off' },
   settings: { pl: 'Ustawienia', en: 'Settings' },
@@ -91,7 +92,7 @@ export const STRINGS = {
     en: 'Progress is saved on this device only.',
   },
   saveFailed: {
-    pl: 'Postępy teraz się nie zapisują i mogą zniknąć po zamknięciu gry.',
+    pl: 'Postępy teraz się nie zapisują i\u00a0mogą zniknąć po zamknięciu gry.',
     en: "Progress isn't being saved right now and may be lost when the game is closed.",
   },
 } satisfies Record<string, Record<Lang, string>>;
