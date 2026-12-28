@@ -17,7 +17,6 @@
  * Never mix in another icon family on the same surface.
  */
 import arrowCounterClockwise from '@phosphor-icons/core/assets/bold/arrow-counter-clockwise-bold.svg?raw';
-import pawPrint from '@phosphor-icons/core/assets/bold/paw-print-bold.svg?raw';
 import musicNotes from '@phosphor-icons/core/assets/bold/music-notes-bold.svg?raw';
 import userSound from '@phosphor-icons/core/assets/bold/user-sound-bold.svg?raw';
 import sparkle from '@phosphor-icons/core/assets/bold/sparkle-bold.svg?raw';
@@ -75,7 +74,6 @@ export const ICONS = {
   /** "Zacznij grę od nowa" (whole game, not the maze path). */
   newGame: decorative(arrowCounterClockwise),
   /** The parents' trial switch: the friend runs the solved path. */
-  pawPrint: decorative(pawPrint),
 } as const;
 
 export type IconName = keyof typeof ICONS;

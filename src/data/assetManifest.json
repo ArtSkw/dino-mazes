@@ -2243,14 +2243,6 @@
    "height": 128,
    "bytes": 6578
   },
-  "minis": {
-   "tiny": {
-    "image": "assets/trailer/mini-tiny.webp",
-    "width": 124,
-    "height": 192,
-    "bytes": 9900
-   }
-  },
   "nests": {
    "empty": {
     "image": "assets/trailer/nest-empty.webp",

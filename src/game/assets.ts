@@ -95,12 +95,11 @@ export interface IntroAssets {
   vine: ItemAsset & { bottomX: number; stem: ItemAsset };
 }
 
-/** docs/TRAILER_POLISH.md §4b: A3 paw print and mini friends from above, A7 collection nests. */
+/** docs/TRAILER_POLISH.md §4b: A3 paw print, A7 collection nests. */
 export interface TrailerAssets {
   /** Painted sand paw print (toes up), ≈ 128 px, alpha. */
   paw?: ItemAsset;
   /** A friend seen from above, head up, ≈ 192 px, alpha (pilot: Tiny only). */
-  minis?: Partial<Record<CharacterId, ItemAsset>>;
   /** ≈ 256 px, alpha. `empty` and `gold` share one canvas (they swap in place); `goldLarge` is Giganto's three. */
   nests?: { empty: ItemAsset; gold: ItemAsset; goldLarge: ItemAsset };
 }

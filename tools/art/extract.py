@@ -338,7 +338,6 @@ TRAILER_SRC = os.path.join(SRC, "trailer")
 HD_QUALITIES = (82, 80, 78, 76, 74, 72, 70)
 HD_BUDGET = 450 * 1024
 PAW_SIDE = 128
-MINI_SIDE = 192
 NEST_SIDE = 256
 
 
@@ -392,25 +391,18 @@ def export_trailer(manifest: dict, report: dict) -> None:
     paw = os.path.join(TRAILER_SRC, "paw-print.png")
     if os.path.exists(paw):
         trailer["paw"] = export_still(paw, "assets/trailer/paw.webp", PAW_SIDE)
-    minis = {}
-    for cid in v3.CHAR_IDS:
-        path = os.path.join(TRAILER_SRC, cid, "mini-top.png")
-        if os.path.exists(path):
-            minis[cid] = export_still(path, f"assets/trailer/mini-{cid}.webp", MINI_SIDE)
-    if minis:
-        trailer["minis"] = minis
     nests = {k: os.path.join(TRAILER_SRC, "nests", f"{n}.png") for k, n in (("empty", "nest-empty"), ("gold", "nest-gold"), ("goldLarge", "nest-gold-large"))}
     if all(os.path.exists(p) for p in nests.values()):
         empty, gold = export_registered([nests["empty"], nests["gold"]], ["assets/trailer/nest-empty.webp", "assets/trailer/nest-gold.webp"], NEST_SIDE, report)
         large = export_still(nests["goldLarge"], "assets/trailer/nest-gold-large.webp", NEST_SIDE)
         trailer["nests"] = {"empty": empty, "gold": gold, "goldLarge": large}
-    for v in [trailer.get("paw"), *minis.values(), *(trailer.get("nests") or {}).values()]:
+    for v in [trailer.get("paw"), *(trailer.get("nests") or {}).values()]:
         if v:
             v.pop("sourceSha256", None)
     if trailer:
         manifest["trailer"] = trailer
     report["trailer"] = trailer
-    print("trailer:", ", ".join(f"{k} {v['bytes'] / 1024:.0f} KB" for k, v in manifest["backgrounds"].items() if k.endswith("Hd")), "| paw, minis, nests", sum(v["bytes"] for v in [trailer.get("paw"), *minis.values(), *(trailer.get("nests") or {}).values()] if v) // 1024, "KB")
+    print("trailer:", ", ".join(f"{k} {v['bytes'] / 1024:.0f} KB" for k, v in manifest["backgrounds"].items() if k.endswith("Hd")), "| paw, nests", sum(v["bytes"] for v in [trailer.get("paw"), *(trailer.get("nests") or {}).values()] if v) // 1024, "KB")
 
 
 def main() -> int:
@@ -467,7 +459,7 @@ def main() -> int:
                 total += v.get("bytes", 0)
     total += manifest["entry"]["bytes"]
     trailer = manifest.get("trailer", {})
-    total += sum(v.get("bytes", 0) for v in [trailer.get("paw"), *trailer.get("minis", {}).values(), *trailer.get("nests", {}).values()] if v)
+    total += sum(v.get("bytes", 0) for v in [trailer.get("paw"), *trailer.get("nests", {}).values()] if v)
     manifest["totalBytes"] = total
     with open(os.path.join(OUT, "manifest.json"), "w") as fh:
         json.dump(manifest, fh, indent=1)

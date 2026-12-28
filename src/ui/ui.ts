@@ -109,7 +109,6 @@ export class Ui implements UiBridge {
   private settingsMusic!: HTMLButtonElement[];
   private settingsVoices!: HTMLButtonElement[];
   private settingsMotion!: HTMLButtonElement[];
-  private settingsFriendRuns!: HTMLButtonElement[];
   private easierRow!: HTMLElement;
   private restartRow!: HTMLElement;
   private confirm!: HTMLElement;
@@ -497,10 +496,6 @@ export class Ui implements UiBridge {
       ['motionSystem', () => c.setMotion('system')],
       ['motionReduced', () => c.setMotion('reduced')],
     ]);
-    this.settingsFriendRuns = seg([
-      ['on', toggle(() => c.setFriendRuns(true))],
-      ['off', toggle(() => c.setFriendRuns(false))],
-    ]);
     const group = (label: StringKey, buttons: HTMLButtonElement[]): HTMLElement => {
       const g = h('div', { class: 'segmented', role: 'group' }, ...buttons);
       this.tr(g, label, 'aria-label');
@@ -516,7 +511,7 @@ export class Ui implements UiBridge {
     const easierBtn = this.tr(this.button('btn btn-wood small', () => c.easierMaze()), 'easierMaze');
     this.easierRow = h('div', { class: 'setting-row easier', hidden: true }, easierBtn, this.tr(h('p', { class: 'note' }), 'easierMazeNote'));
     const restartBtn = this.button('link-danger', () => this.openConfirm(), this.icon('newGame'), this.tr(h('span'), 'restartGame'));
-    // Only offered while a maze adventure is open (not from the welcome screen).
+    // On every screen (author, 28 December 2026), as soon as there is something to start over from.
     this.restartRow = h('div', { class: 'setting-row actions' }, restartBtn);
     const closeSettings = this.button('btn-round small close-btn', () => this.closeOverlay(), this.icon('close'));
     this.tr(closeSettings, 'close', 'aria-label');
@@ -535,7 +530,6 @@ export class Ui implements UiBridge {
           row('music', 'music', group('music', this.settingsMusic)),
           row('voices', 'voices', group('voices', this.settingsVoices)),
           row('motion', 'motion', group('motion', this.settingsMotion)),
-          row('pawPrint', 'friendRuns', group('friendRuns', this.settingsFriendRuns)),
           this.easierRow,
           this.restartRow,
           this.tr(h('p', { class: 'note' }), 'parentHelp'),
@@ -1400,9 +1394,8 @@ export class Ui implements UiBridge {
     pressed(this.settingsMusic, s.settings.music ? 0 : 1);
     pressed(this.settingsVoices, s.settings.voices ? 0 : 1);
     pressed(this.settingsMotion, s.settings.motion === 'system' ? 0 : 1);
-    pressed(this.settingsFriendRuns, s.settings.friendRuns ? 0 : 1);
     show(this.easierRow, this.ctrl.canUseEasierMaze());
-    show(this.restartRow, (screen === 'intro' || screen === 'play' || screen === 'reward') && !!s.session);
+    show(this.restartRow, this.ctrl.hasProgress());
     this.root.classList.toggle('reduced-motion', s.reducedMotion);
     this.renderBadge();
     for (const b of this.castLayer.querySelectorAll<HTMLElement>('.cast-btn')) {

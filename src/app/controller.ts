@@ -80,11 +80,6 @@ export interface AppState {
   /** Drawing is connected right now (finger/mouse down and following). */
   drawing: boolean;
   loadError: boolean;
-  /**
-   * Parents' trial switch (TRAILER_POLISH A3, default off): after a solve the
-   * mini friend runs the child's path instead of the light. Read by the scene.
-   */
-  friendRuns: boolean;
   /** The world on screen. The welcome screen is always the jungle; it changes only behind closed curtains. */
   world: WorldId;
   /** On the way to another world: the leaf curtains are shut or closing, input rests. `giant`: Giganto's maze ended the last one. */
@@ -177,7 +172,6 @@ export class Controller {
       awaitingTap: false,
       drawing: false,
       loadError: false,
-      friendRuns: save.settings.friendRuns,
       world: 'jungle',
       travel: null,
     };
@@ -816,7 +810,7 @@ export class Controller {
     const settings = { ...save.settings, ...patch };
     this.store.commit({ ...save, ...extra, settings });
     this.sound.setChannels(channels(settings));
-    this.set({ settings, reducedMotion: settings.motion === 'reduced' || this.systemReducedMotion, friendRuns: settings.friendRuns });
+    this.set({ settings, reducedMotion: settings.motion === 'reduced' || this.systemReducedMotion });
   }
 
   setLang(lang: Lang): void {
@@ -846,10 +840,6 @@ export class Controller {
     this.saveSettings({ motion });
   }
 
-  setFriendRuns(on: boolean): void {
-    if (on !== this.state.settings.friendRuns) this.saveSettings({ friendRuns: on });
-  }
-
   /** Giganto's special quest may restart at the current normal level, no penalty. */
   canUseEasierMaze(): boolean {
     const s = this.state.session;
@@ -864,8 +854,14 @@ export class Controller {
     this.emit({ type: 'trail-reset' });
   }
 
+  /** There is something to start over from: a maze begun, one finished, or a treasure. */
+  hasProgress(): boolean {
+    const save = this.store.get();
+    return !!this.state.session || !!save.activeSession || save.totalCompleted > 0 || Object.keys(save.collection).length > 0;
+  }
+
   /**
-   * "Zacznij grę od nowa" (parents' settings, maze screens only): treasures,
+   * "Zacznij grę od nowa" (parents' settings): treasures,
    * the current maze and all progress start over; settings stay. Back to the
    * welcome screen, where "Graj" begins with the tutorial maze again.
    */

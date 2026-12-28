@@ -568,9 +568,9 @@ test.describe('owner review fixes (13 October 2026)', () => {
     await expect(page.getByRole('button', { name: 'Graj dalej' })).toBeVisible();
   });
 
-  test('"Zacznij grę od nowa" (maze screens only) clears treasures and mazes and starts at the tutorial again', async ({ page }) => {
+  test('"Zacznij grę od nowa" clears treasures and mazes and starts at the tutorial again', async ({ page }) => {
     await boot(page);
-    // Not offered from the welcome screen.
+    // Nothing to start over yet.
     await page.getByRole('button', { name: 'Ustawienia' }).click({ force: true });
     await expect(page.getByRole('button', { name: 'Zacznij grę od nowa' })).toBeHidden();
     await expect(page.getByText('Trudność labiryntu')).toHaveCount(0);
@@ -1255,17 +1255,34 @@ test.describe('the reward journey (5 December 2026)', () => {
     expect(await state<number>(page, `s.get().collection['${treasure}'].count`)).toBe(2);
   });
 
-  test("the parents' trial switch: the friend runs the path, off by default, kept", async ({ page }) => {
+  test("the parents' trial switch is gone, and the reset is in the settings of the first screen too", async ({ page }) => {
+    await page.addInitScript(() => {
+      if (sessionStorage.getItem('seeded')) return;
+      sessionStorage.setItem('seeded', '1');
+      localStorage.setItem('dino-mazes:save', JSON.stringify({
+        schemaVersion: 1, settings: { lang: 'pl', muted: true, music: false, voices: false, motion: 'system', friendRuns: true }, langChosen: true,
+        collection: { coconut: { count: 2, firstFoundAt: '2026-12-01T10:00:00.000Z' } }, recentQuestIds: [], recentLayoutHashes: [], questBag: [], completedOrdinaryMazes: 3,
+        ordinaryCompletionsSinceGiganto: 3, gigantoUnlocked: false, gigantoCompleted: 0, totalCompleted: 3, introDone: true,
+      }));
+    });
     await boot(page);
-    expect(await state<boolean>(page, 'c.state.friendRuns')).toBe(false);
     await page.getByRole('button', { name: 'Ustawienia' }).click({ force: true });
-    const group = page.getByRole('group', { name: 'Przyjaciel biegnie po ścieżce (próba)' });
-    await expect(group).toBeVisible();
-    await group.getByRole('button', { name: 'Włączony' }).click();
-    expect(await state<boolean>(page, 'c.state.friendRuns')).toBe(true);
-    await page.reload();
-    await page.waitForFunction(() => (window as never as { __dino?: { ctrl: { state: { screen: string } } } }).__dino?.ctrl.state.screen === 'welcome', null, { timeout: 30_000 });
-    expect(await state<boolean>(page, 'c.state.friendRuns')).toBe(true);
+    await expect(page.locator('.settings .segmented')).toHaveCount(5);
+    await page.getByRole('button', { name: 'Zacznij grę od nowa' }).click({ force: true });
+    await page.getByRole('button', { name: 'Anuluj' }).click({ force: true });
+    expect(await state<number>(page, 's.get().totalCompleted')).toBe(3);
+    await page.getByRole('button', { name: 'Zacznij grę od nowa' }).click({ force: true });
+    await page.getByRole('button', { name: 'Tak, od nowa' }).click({ force: true });
+    await page.waitForFunction(() => {
+      const { state } = (window as never as { __dino: { ctrl: { state: { screen: string; overlay: string | null; travel: unknown } } } }).__dino.ctrl;
+      return state.screen === 'welcome' && !state.overlay && !state.travel;
+    });
+    expect(await state<number>(page, 's.get().totalCompleted')).toBe(0);
+    expect(await state<number>(page, 'Object.keys(s.get().collection).length')).toBe(0);
+    // Settings stay as the parent left them, and with nothing to clear nothing is offered.
+    expect(await state<boolean>(page, 's.get().settings.voices')).toBe(false);
+    await page.getByRole('button', { name: 'Ustawienia' }).click({ force: true });
+    await expect(page.getByRole('button', { name: 'Zacznij grę od nowa' })).toBeHidden();
   });
 
   test('Giganto does not cheer: he looks over the board and stomps once, and the ground answers', async ({ page }) => {
