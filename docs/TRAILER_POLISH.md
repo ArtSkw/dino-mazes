@@ -196,7 +196,9 @@ Owner review of the build, 5–6 December 2026:
     beside the old motion. Tempers differ in kind: Miłka's eyes go first and her head floats after
     them; Rudzia darts, cocks her head and holds still; Czupur swings past once; Giganto hardly
     moves (decision 9) and stomps on his old beat. At "Wróć" they dip their heads instead of waving,
-    and the expression changes only at the find. The painted wave, cheer, awe and stomp stay.
+    and the expression changes only at the find. The painted wave, cheer, awe and stomp stayed
+    at first; the owner saw their colours blink in play, so since 28 December 2026 those are the
+    same bending picture too, also by the treasure board (decision 20).
     At least 600 ms between two blinks.
 19. **Version 2.0 goes out as a whole** (owner, 27 December 2026): the opening (one friend, one
     sound), the worlds and the friends' new motion.
@@ -465,6 +467,9 @@ glow off in one frame at `finishCelebration`; `buildMaze` clears trail and print
 
 **Pick: B, with A as the version that ships if the art is not approved.** Both use the same slot in
 the beat sheet (§3, beat 2), so A can go in first and B replace the light later.
+
+*Taken out on 28 December 2026 (owner): B was only ever a trial switch in the settings, painted for
+Miłka alone, and nobody saw it. The light along the line (A) stays.*
 
 *B in detail.*
 - The corner bust ducks first (200 ms), so there are never two of her. The mini appears at the maze

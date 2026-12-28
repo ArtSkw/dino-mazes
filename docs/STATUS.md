@@ -68,7 +68,12 @@ Measured visible-content boxes per character frame are now part of the asset man
   itself up without end; it now takes short steps whatever the frame, and a test plays a slow tablet)
   and smaller ones, fixed: softer leaves in two greens, longer on phones; unpacked pictures are let go of
   once they are on the GPU; a film that is fetched but not unpacked is waited for up to 1.5 s.
-- **Friends' reactions** on the one bending figure: in work on a branch of their own.
+- **Friends' reactions:** talking, cheering, marvelling and standing by the treasure board are now done by
+  the same bending figure that greets, for all five. No painted reaction frame is drawn any more, and a
+  test fails if one is. Giganto got a jaw of his own cut from his plate, and he uses it only to speak.
+  The painted reaction sheets left the game: the build is 8.0 MB smaller, the offline download 1.36 MB.
+- **Settings:** "start over" is offered on the first screen too, as soon as there is something to clear.
+  The "friend runs the path" trial is gone: it had a picture for one friend only.
 
 Checks of this part: 908 of 908 unit tests; places and walk pass in Chromium and in WebKit (53 of 53
 there); offline 5 of 5 on the release build. **Open:** "tiny greets on one picture" measures 1.015

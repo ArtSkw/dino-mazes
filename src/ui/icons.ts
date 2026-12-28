@@ -73,7 +73,6 @@ export const ICONS = {
   motion: decorative(sparkle),
   /** "Zacznij grę od nowa" (whole game, not the maze path). */
   newGame: decorative(arrowCounterClockwise),
-  /** The parents' trial switch: the friend runs the solved path. */
 } as const;
 
 export type IconName = keyof typeof ICONS;
