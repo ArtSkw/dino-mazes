@@ -91,6 +91,10 @@ interface Hill {
 }
 
 const url = (src: string): string => `${import.meta.env.BASE_URL}${src}`;
+const fetchBytes = (src: string): Promise<ArrayBuffer> =>
+  fetch(url(src)).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))));
+/** What the buttons sound like (ui.ts `button`). */
+const TAPS: readonly Sfx[] = ['ui-leaf', 'ui-wood'];
 
 export class SoundBoard {
   private ctx: AudioContext | null = null;
@@ -106,6 +110,8 @@ export class SoundBoard {
   private moving: Promise<void> | null = null;
   private buffers = new Map<string, Promise<AudioBuffer | null>>();
   private ready = new Map<string, AudioBuffer>();
+  /** Fetched before the first tap (`fetchTaps`), to be decoded with it. */
+  private early = new Map<string, Promise<ArrayBuffer>>();
   private music: { id: MusicId; loop: boolean; node: AudioBufferSourceNode | null; gain: GainNode | null; token: number; at: number; hill?: Hill } | null = null;
   private ambience: { node: AudioBufferSourceNode | null; gain: GainNode | null; token: number } | null = null;
   private ambienceLevel = 0;
@@ -130,6 +136,20 @@ export class SoundBoard {
   /** Effects off or on (the first switch; kept for the existing setting). */
   setMuted(muted: boolean): void {
     this.setChannels({ ...this.channels, effects: !muted });
+  }
+
+  /**
+   * Fetches the buttons' own sounds ahead: decoding waits for the first tap (no sound may be set up
+   * before it), and that tap is on a button already.
+   */
+  fetchTaps(): void {
+    for (const id of TAPS) {
+      const { src } = manifest.fx[id];
+      const bytes = fetchBytes(src);
+      // (Not to be had now: it is asked for again at the tap.)
+      bytes.catch(() => this.early.delete(src));
+      this.early.set(src, bytes);
+    }
   }
 
   /** Call from a user gesture. Safe to call repeatedly. */
@@ -245,8 +265,7 @@ export class SoundBoard {
     if (!ctx) return Promise.resolve(null);
     let p = this.buffers.get(src);
     if (!p) {
-      p = fetch(url(src))
-        .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
+      p = (this.early.get(src) ?? fetchBytes(src))
         .then((data) => ctx.decodeAudioData(data))
         .then((buf) => {
           this.ready.set(src, buf);
@@ -257,6 +276,8 @@ export class SoundBoard {
           this.buffers.delete(src);
           return null;
         });
+      // (Decoding takes the bytes away: a second try fetches them anew.)
+      this.early.delete(src);
       this.buffers.set(src, p);
     }
     return p;
@@ -277,7 +298,7 @@ export class SoundBoard {
     return { node, gain: g };
   }
 
-  /** An effect (`pan` −1 left … 1 right, `rate` higher or lower on top of the small variation). A missing or not-yet-decoded file falls back to a synthesised stand-in. */
+  /** An effect (`pan` −1 left … 1 right, `rate` higher or lower on top of the small variation). A missing or not-yet-decoded file falls back to a synthesised stand-in; a button waits for its own sound, so that the first one tapped sounds like all the others. */
   play(id: Sfx, gain = 1, pan = 0, rate = 1, asked = performance.now()): void {
     if (!this.channels.effects || !this.fxBus) return;
     // The first tap's sound may wait for the browser; what is long past is left out.
@@ -289,7 +310,8 @@ export class SoundBoard {
       this.source(buf, this.fxBus, gain, rate * (0.97 + Math.random() * 0.06), pan).node.start();
       return;
     }
-    if (clip) void this.load(clip.src);
+    const own = clip && this.load(clip.src);
+    if (own && TAPS.includes(id)) return void own.then((b) => (b ? this.play(id, gain, pan, rate, asked) : this.synth(id)));
     this.synth(id);
   }
 

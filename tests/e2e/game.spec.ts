@@ -300,16 +300,41 @@ test.describe('phones: the maze follows the screen (owner request, 16 Oct 2026)'
     const pts = await solutionPoints(page);
     await drag(page, pts.slice(3));
     await page.waitForFunction(() => (window as never as { __dino: { ctrl: { state: { celebrating: boolean; screen: string } } } }).__dino.ctrl.state.celebrating || (window as never as { __dino: { ctrl: { state: { screen: string } } } }).__dino.ctrl.state.screen === 'reward');
-    // "Nowy skarb" sits centred on the board (in the middle of a portrait phone), clear of the round buttons.
+    // "Nowy skarb" sits in the middle of the screen, clear of the round buttons.
     const banner = page.locator('.banner');
     await expect(banner).toBeVisible();
     const bb = (await banner.boundingBox())!;
-    const board = await state<{ x: number; w: number }>(page, 'c.state.layout.board');
-    expect(Math.abs(bb.x + bb.width / 2 - (board.x + board.w / 2))).toBeLessThan(2);
+    expect(Math.abs(bb.x + bb.width / 2 - 393 / 2)).toBeLessThan(2);
     for (const sel of ['.cluster', '.home-btn']) expect(boxesOverlap(bb, (await page.locator(sel).boundingBox())!), sel).toBe(false);
     // No rotate suggestion on phones: their mazes follow the screen.
     await expect(page.locator('.toast.rotate')).toBeHidden();
   });
+});
+
+test('a leaf button sounds like a leaf, every other one like wood', async ({ page }) => {
+  await boot(page);
+  await page.evaluate(() => {
+    const w = window as never as { __taps: string[]; __dino: { ctrl: { sfx(n: string, ...rest: number[]): void } } };
+    const sfx = w.__dino.ctrl.sfx.bind(w.__dino.ctrl);
+    w.__taps = [];
+    w.__dino.ctrl.sfx = (n, ...rest) => {
+      if (n.startsWith('ui-')) w.__taps.push(n);
+      sfx(n, ...rest);
+    };
+  });
+  const tap = async (sel: string, sound: string): Promise<void> => {
+    await page.locator(sel).click({ force: true });
+    expect(await page.evaluate(() => (window as never as { __taps: string[] }).__taps.splice(0)), sel).toEqual([sound]);
+  };
+  await tap('.settings-btn', 'ui-wood');
+  const segs = page.locator('.settings .seg');
+  for (let i = 0; i < (await segs.count()); i++) await tap(`.settings .seg >> nth=${i}`, 'ui-leaf');
+  await tap('.settings .close-btn', 'ui-wood');
+  await tap('.btn-play', 'ui-leaf');
+  await page.waitForFunction("window.__dino.ctrl.state.screen === 'intro' && !window.__dino.ctrl.state.travel");
+  await tap('.btn-go', 'ui-leaf');
+  await page.waitForFunction("window.__dino.ctrl.state.screen === 'play'");
+  await tap('.home-btn', 'ui-wood');
 });
 
 test.describe('storage', () => {

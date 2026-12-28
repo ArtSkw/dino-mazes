@@ -400,15 +400,17 @@ export function computeLayout(input: LayoutInput): Layout {
 }
 
 /**
- * The "Nowy skarb" banner (TRAILER_POLISH addendum §4): centred on the board,
- * not the screen, kept 12 px from the screen edges. Fully above the board when
- * there is room clear of the round buttons; otherwise it straddles the board's
- * top edge over the outer hedge frame, never down to the first row's
- * corridors (it gets shorter, 40 px at least, rather than cover one).
+ * The "Nowy skarb" banner: at the top, centred on the screen, not on the board
+ * (author, 28 December 2026: beside a friend the board stands off the middle, and
+ * the banner looked shifted with it). Fully above the board when there is room
+ * clear of the round buttons; otherwise it straddles the board's top edge over
+ * the outer hedge frame, never down to the first row's corridors (it gets
+ * shorter, 40 px at least, rather than cover one).
  */
 export function bannerRect(L: Pick<Layout, 'vw' | 'board' | 'transform' | 'clusterRect' | 'home'>): Rect {
+  const mid = L.vw / 2;
   const w = Math.max(160, Math.min(340, L.board.w - 16, L.vw - 24));
-  const x = Math.min(L.vw - 12 - w, Math.max(12, L.board.x + L.board.w / 2 - w / 2));
+  const x = mid - w / 2;
   const h = 64;
   const above: Rect = { x, y: L.board.y - h - 8, w, h };
   if (above.y >= 8 && !overlapsRect(above, L.clusterRect) && !overlapsRect(above, L.home)) return above;
@@ -419,11 +421,13 @@ export function bannerRect(L: Pick<Layout, 'vw' | 'board' | 'transform' | 'clust
   const controls = [L.clusterRect, L.home].filter((r) => overlapsRect(straddle, r));
   if (!controls.length) return straddle;
   // A short phone: the board starts just under the round buttons. Slide down
-  // clear of them (still over the frame) or, failing that, end before them.
+  // clear of them (still over the frame) or, failing that, end before them on both sides.
   const below = Math.max(...controls.map((r) => r.y + r.h)) + 6;
   if (floor - below >= 40) return { x, y: below, w, h: Math.min(h, floor - below) };
-  const right = Math.min(...controls.map((r) => r.x)) - 8;
-  return { ...straddle, w: Math.max(0, right - x) };
+  const half = Math.max(0, Math.min(...controls.map((r) => (r.x + r.w / 2 > mid ? r.x - mid : mid - r.x - r.w))) - 8);
+  // The smallest phones have the buttons in the middle too: under them, over a little of the solved maze.
+  if (2 * half < 160) return { x, y: below, w, h: 40 };
+  return { ...straddle, x: mid - half, w: 2 * half };
 }
 
 /** Where the friend and the open collection sit when the collection fills the screen. */

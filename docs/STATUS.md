@@ -1,6 +1,6 @@
 # Dino Mazes — implementation status log
 
-Last updated: 28 December 2026 (round 37, small fixes, not live yet). Evidence below was produced on a MacBook (Apple
+Last updated: 28 December 2026 (round 38, the solved message and the buttons' sounds). Evidence below was produced on a MacBook (Apple
 silicon, macOS 27) with Node 24.15, Playwright 1.64 (Chromium 1248 headless shell,
 WebKit 2370). Nothing here was measured on an iPad, Android tablet or with children
 yet; those rows are marked **pending**, never passed.
@@ -52,7 +52,23 @@ tests or screenshots; device checks are still pending as before.
 Measured visible-content boxes per character frame are now part of the asset manifest
 (`content`, `contentActive`, written by `tools/art/extract.py`); only JSON changed when re-run.
 
-## Round 37 (28 December 2026): six small things left over from round 36. Not live yet
+## Owner review, round 38 (28 December 2026): the solved message, the sound of buttons
+
+Two remarks after playing the live version ([TRAILER_POLISH.md](TRAILER_POLISH.md) decision 26).
+
+- **"Nowy skarb: …!" is centred on the screen** (`layout.ts` `bannerRect`), not on the board, which stands
+  off the middle beside a friend. It still keeps clear of the round buttons and of the first row's
+  corridors; only on a 320 px phone it covers a little of the solved maze (it had no room there before).
+- **Two button sounds, by what a button is made of** (`ui.ts` `button`): a leaf rustles, all others click.
+  Buttons that were silent (the confirm dialog, "easier maze", start over, the motion switch) follow it too.
+- **The first tap of a visit beeped:** the recording was not decoded yet and a synthesised stand-in played.
+  The two button sounds are fetched ahead and the first tap waits for its own. Measured on a new visit:
+  the leaf 56 ms after the tap, where the version before played the beep at 57 ms.
+
+Tests: `tests/domain/buttonSound.test.ts`, layout tests, e2e "a leaf button sounds like a leaf". Not
+checked: by ear, on a real iPad or phone.
+
+## Round 37 (28 December 2026): six small things left over from round 36. Live (#9)
 
 - **Friends on an upright phone's first screen** are a fifth bigger: they huddle, with backs and arms
   overlapping and every face free (`castSlots`). Tablets and sideways phones as before.

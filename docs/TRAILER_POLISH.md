@@ -275,6 +275,13 @@ Owner review of the build, 5–6 December 2026:
     other shape gets a mix of the two by its proportions. Each leaf turns about its own hinge and goes to
     its own edge at its own moment, the front ones first. The shadows are painted into the pictures. The
     first opening leads the same leaves: aside, over the foot of an upright screen, and all in one sweep.
+26. **A button sounds like what it is made of; the solved message stands in the middle of the screen**
+    (owner, 28 December 2026, after playing the live version). A leaf (start, "Graj", "Szukajmy!", the
+    halves of a switch) rustles, `ui-leaf`; every other button clicks, `ui-wood`, always at one loudness.
+    The rule lives in one place (`ui.ts` `button`), so no button has a sound of its own. The first button
+    of a visit used to beep: its recording was not decoded yet and a stand-in played. It is fetched
+    ahead now and waited for. "Nowy skarb: …!" is centred on the screen, not on the board (this
+    replaces the addendum's §4).
 
 Everything else in section 4a (code only) is approved to build. New art in 4b other than A1/A3/A6
 follows the same rule: pilot, then owner review.
@@ -1014,7 +1021,7 @@ at DPR 2. With the chest centre stage during the ceremony, the lid no longer has
 size; at rest it only has to be recognisable as the same chest. While the chest is away, the disc
 stays, empty, with a soft inner shadow.
 
-**Banner.** Centred on the *board*, not the screen: `x = board.x + board.w / 2 − bw / 2`, clamped
+**Banner.** *(Replaced by decision 26: centred on the screen.)* Centred on the *board*, not the screen: `x = board.x + board.w / 2 − bw / 2`, clamped
 to 12 px from the screen edges. This replaces the 16 Oct rule (top middle of the screen), which is
 what puts it over the maze's corner when the board leans away from the friend.
 - Width `min(340, board.w − 16)`, height 64 (74 today; the treasure icon inside it goes, the real

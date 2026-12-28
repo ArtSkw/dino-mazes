@@ -147,7 +147,10 @@ export class Ui implements UiBridge {
         // A chest tap still waiting for the board's art is called off.
         this.opening = false;
         if (!this.confirm.hidden) this.closeConfirm();
-        else if (this.ctrl.state.overlay) this.closeOverlay();
+        else if (this.ctrl.state.overlay) {
+          this.ctrl.sfx('ui-wood');
+          this.closeOverlay();
+        }
       }
     });
     this.render();
@@ -161,10 +164,18 @@ export class Ui implements UiBridge {
     return el;
   }
 
+  /**
+   * A button sounds like what it is made of (author, 28 December 2026): a leaf rustles, all the
+   * others click like wood. Only here, so no button gets a sound of its own again. What is no
+   * button to the eye (a friend, a treasure, "tap to skip") has none from here.
+   */
   private button(cls: string, onClick: () => void, ...children: Array<Node | string>): HTMLButtonElement {
     const b = h('button', { class: cls, type: 'button' }, cls.startsWith('btn') && face(), ...children);
     // One gesture per tap (styles.css, navigation glyphs): restarted on a quick second tap.
     let tap = 0;
+    // (The two halves of a switch: a leaf moves to the chosen one.)
+    const half = cls === 'seg';
+    const sound = half || cls.includes('btn-leaf') ? 'ui-leaf' : cls.startsWith('btn') || cls === 'link-danger' ? 'ui-wood' : null;
     b.addEventListener('click', () => {
       if (b.querySelector('.glyph')) {
         b.classList.remove('tapped');
@@ -174,7 +185,10 @@ export class Ui implements UiBridge {
         tap = window.setTimeout(() => b.classList.remove('tapped'), 600);
       }
       this.ctrl.gesture();
+      if (sound && !half) this.ctrl.sfx(sound);
       onClick();
+      // After it: turning the sound on is heard, turning it off is not.
+      if (sound && half) this.ctrl.sfx(sound);
     });
     return b;
   }
@@ -220,10 +234,7 @@ export class Ui implements UiBridge {
 
     // Welcome
     this.playLabel = h('span', { class: 'label' });
-    this.playBtn = this.button('btn btn-leaf btn-play', () => {
-      c.sfx('ui-leaf');
-      c.play();
-    }, this.icon('play'), this.playLabel);
+    this.playBtn = this.button('btn btn-leaf btn-play', () => c.play(), this.icon('play'), this.playLabel);
     this.castLayer = h('div', { class: 'cast-layer' });
     // Title on a wooden sign hanging from two vines (live, localized text),
     // "Graj" below it; in the opening the button opens like a leaf.
@@ -291,7 +302,6 @@ export class Ui implements UiBridge {
     this.introTreasure = h('img', { class: 'intro-treasure', alt: '' });
     this.introTreasureName = h('p', { class: 'intro-treasure-name' });
     this.goBtn = this.button('btn btn-leaf btn-go', () => {
-      c.sfx('ui-leaf');
       this.questTreasureRect = this.introTreasure.getBoundingClientRect();
       c.reveal();
       window.setTimeout(() => this.surface.focus({ preventScroll: true }), 50);
@@ -341,7 +351,6 @@ export class Ui implements UiBridge {
         if (c.state.overlay) return;
       }
       if (this.opening) return;
-      c.sfx('ui-wood');
       // The board never opens without its frame and scene: the lid lifts at once, and the
       // collection grows out of it when they are decoded: at once when the welcome screen or
       // the maze has fetched them; on a very first launch's first seconds, as they arrive.
@@ -364,31 +373,19 @@ export class Ui implements UiBridge {
       });
     }, this.chestOrIcon(), this.badge);
     this.tr(this.collectionBtn, 'myTreasures', 'aria-label');
-    this.settingsBtn = this.button('btn-round settings-btn', () => {
-      c.sfx('ui-wood');
-      this.openOverlay('settings');
-    }, this.icon('gear'));
+    this.settingsBtn = this.button('btn-round settings-btn', () => this.openOverlay('settings'), this.icon('gear'));
     this.tr(this.settingsBtn, 'settings', 'aria-label');
     this.cluster = h('div', { class: 'cluster' }, this.collectionBtn, this.settingsBtn);
     // Back to the welcome screen: beside the cluster on maze screens only
     // (never inside settings, never on the welcome screen itself).
-    this.homeBtn = this.button('btn-round home-btn', () => {
-      c.sfx('ui-wood');
-      c.goHome();
-    }, this.icon('home'));
+    this.homeBtn = this.button('btn-round home-btn', () => c.goHome(), this.icon('home'));
     this.tr(this.homeBtn, 'home', 'aria-label');
 
-    this.resetBtn = this.button('btn btn-wood reset-btn', () => {
-      c.sfx('ui-wood');
-      c.resetTrail();
-    }, this.icon('restart'), this.label('startOver'));
+    this.resetBtn = this.button('btn btn-wood reset-btn', () => c.resetTrail(), this.icon('restart'), this.label('startOver'));
     this.tr(this.resetBtn, 'startOverA11y', 'aria-label');
     this.hintBtn = this.button('btn-round hint-btn', () => c.hint(), h('img', { src: assetUrl(ASSETS.foliage['butterfly']?.image ?? ''), alt: '' }));
     this.tr(this.hintBtn, 'hint', 'aria-label');
-    this.nextBtn = this.button('btn btn-wood next-btn', () => {
-      c.sfx('ui-wood');
-      c.next();
-    }, this.label('next'), this.icon('next'));
+    this.nextBtn = this.button('btn btn-wood next-btn', () => c.next(), this.label('next'), this.icon('next'));
     this.skipLayer = this.button('skip-layer', () => c.skipCelebration());
     this.tr(this.skipLayer, 'skip', 'aria-label');
     this.banner = h('div', { class: 'banner', hidden: true, 'aria-hidden': 'true' });
@@ -433,7 +430,6 @@ export class Ui implements UiBridge {
     this.tr(closeCollection, 'close', 'aria-label');
     // The reward journey's way on: the same wooden button, size and corner as on the solved maze.
     this.collectionNext = this.button('btn btn-wood next-btn collection-next', () => {
-      c.sfx('ui-wood');
       this.life.close(this.chestPoint(), () => c.next());
     }, this.label('next'), this.icon('next'));
     this.collectionNext.hidden = true;
@@ -469,24 +465,20 @@ export class Ui implements UiBridge {
     // difficulty and motion; nothing is duplicated on the play screens.
     const seg = (items: Array<[StringKey, () => void]>): HTMLButtonElement[] => items.map(([key, fn]) => this.button('seg', fn, this.label(key)));
     this.settingsLang = seg([
-      ['polish', () => this.setLang('pl')],
-      ['english', () => this.setLang('en')],
+      ['polish', () => c.setLang('pl')],
+      ['english', () => c.setLang('en')],
     ]);
     this.settingsSound = seg([
       ['on', () => c.setMuted(false)],
       ['off', () => c.setMuted(true)],
     ]);
-    const toggle = (fn: () => void): (() => void) => () => {
-      c.sfx('ui-wood', 0.7);
-      fn();
-    };
     this.settingsMusic = seg([
-      ['on', toggle(() => c.setMusic(true))],
-      ['off', toggle(() => c.setMusic(false))],
+      ['on', () => c.setMusic(true)],
+      ['off', () => c.setMusic(false)],
     ]);
     this.settingsVoices = seg([
-      ['on', toggle(() => c.setVoices(true))],
-      ['off', toggle(() => c.setVoices(false))],
+      ['on', () => c.setVoices(true)],
+      ['off', () => c.setVoices(false)],
     ]);
     this.settingsMotion = seg([
       ['motionSystem', () => c.setMotion('system')],
@@ -579,11 +571,6 @@ export class Ui implements UiBridge {
   // ---------------------------------------------------------------------------
   // Commands
 
-  private setLang(lang: Lang): void {
-    this.ctrl.sfx('ui-wood', 0.7);
-    this.ctrl.setLang(lang);
-  }
-
   private openOverlay(o: 'collection' | 'settings'): void {
     this.lastFocus = document.activeElement as HTMLElement | null;
     this.ctrl.openOverlay(o);
@@ -595,7 +582,6 @@ export class Ui implements UiBridge {
   }
 
   private closeOverlay(): void {
-    this.ctrl.sfx('ui-wood');
     // The collection folds back into the chest on its button (240 ms), leaving the maze as it was.
     if (this.ctrl.state.overlay === 'collection') this.life.close(this.chestPoint());
     else this.ctrl.closeOverlay();

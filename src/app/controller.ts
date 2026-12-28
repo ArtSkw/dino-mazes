@@ -862,7 +862,6 @@ export class Controller {
   setMuted(muted: boolean): void {
     if (muted === this.state.settings.muted) return;
     this.saveSettings({ muted });
-    if (!muted) this.sfx('ui-wood', 0.7);
   }
 
   setMusic(music: boolean): void {
