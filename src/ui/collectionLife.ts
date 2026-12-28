@@ -18,8 +18,10 @@ import type { Controller } from '../app/controller';
 import type { CharacterId, TreasureId } from '../domain/types';
 import { passageOf, SINK_SETTLE, temperOf } from '../game/actorTiming';
 import { ASSETS, assetUrl, faceRect, friendFrame, type ItemAsset } from '../game/assets';
+import { REACTIONS } from '../game/reactions';
 import { plantClearOfFace, type FriendFrame, type Rect } from '../platform/layout';
 import { h, place } from './dom';
+import { FigureView, type FriendFigure } from './figureView';
 
 export type ArtRef = ItemAsset;
 /** Trailer art (painted nests, HD backdrop): optional, loaded lazily after first play. */
@@ -92,6 +94,12 @@ export class CollectionLife {
 
   // Friend
   private frames: FriendFrames | null = null;
+  /** The same friend as in the maze, alive (figureView.ts), instead of painted frames. */
+  private figure: FriendFigure | null = null;
+  private view = new FigureView(h('canvas', { class: 'cfriend-live' }));
+  private live = false;
+  private answeredAt = -Infinity;
+  private lookTimer = 0;
   private friend: HTMLElement;
   private friendBody: HTMLElement;
   private friendImgs: Record<Pose, HTMLImageElement>;
@@ -107,7 +115,7 @@ export class CollectionLife {
     this.rim = h('div', { class: 'iris-rim', 'aria-hidden': 'true', hidden: true });
     d.root.append(this.rim);
     this.friendImgs = Object.fromEntries(POSES.map((p) => [p, h('img', { class: `f-${p}`, alt: '', draggable: 'false' })])) as Record<Pose, HTMLImageElement>;
-    this.friendBody = h('div', { class: 'cfriend-body' }, h('div', { class: 'cfriend-breath' }, ...POSES.map((p) => this.friendImgs[p])));
+    this.friendBody = h('div', { class: 'cfriend-body' }, h('div', { class: 'cfriend-breath' }, ...POSES.map((p) => this.friendImgs[p])), this.view.canvas);
     this.friend = h('div', { class: 'cfriend', 'aria-hidden': 'true', hidden: true, 'data-pose': 'idle' }, this.friendBody);
     const fol = (id: string, cls: string): HTMLImageElement => h('img', { class: cls, 'data-src': assetUrl(ASSETS.foliage[id]?.image ?? ''), alt: '', draggable: 'false', 'aria-hidden': 'true', hidden: true });
     this.fern = fol('fern', 'cbush cbush-fern');
@@ -222,9 +230,9 @@ export class CollectionLife {
     const lifted = { ...start, y: start.y - 24 };
     this.later(450, () => {
       this.play(art, [{ transform: start.css }, { transform: lifted.css }], { duration: 280, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)', fill: 'forwards' });
-      this.enterFriend('pop', 'content');
+      this.enterFriend('pop', 'content', () => rectCentre(art));
     });
-    // 650: its nest answers before it leaves; the friend turns to look (awe; the content smile until A6).
+    // 650: its nest answers before it leaves; the friend looks at the treasure all the way.
     this.later(650, () => {
       if (nest) {
         this.play(nest, [{ rotate: '0deg', filter: 'brightness(1)' }, { rotate: '-4deg', filter: 'brightness(1.12)', offset: 0.3 }, { rotate: '4deg', filter: 'brightness(1.12)', offset: 0.65 }, { rotate: '0deg', filter: 'brightness(1.06)' }], { duration: 200, easing: 'ease-in-out', fill: 'forwards' });
@@ -280,7 +288,11 @@ export class CollectionLife {
         this.play(n, [{ translate: '0 0' }, { translate: `${dx}px ${dy}px`, offset: 0.35 }, { translate: '0 0' }], { duration: 300, easing: 'ease-out' });
       }
     });
-    // The landing is the treasure's moment; she already cheered at the solve.
+    // The landing is the treasure's moment; she already cheered at the solve. She is glad, and turns to the child.
+    if (this.live) {
+      this.perform('home');
+      this.later(430, () => this.view.watch(null));
+    }
   }
 
   /** The journey's finished state: treasure home, name shown, friend content, the button there. */
@@ -310,6 +322,7 @@ export class CollectionLife {
     if (!j.landed) this.d.ctrl.sfx('badge');
     j.landed = true;
     this.friend.classList.remove('waiting');
+    this.view.watch(null);
     if (this.friendState !== 'up') this.enterFriend('static', 'content');
     else this.setPose('content');
     this.complete();
@@ -380,6 +393,7 @@ export class CollectionLife {
     this.friendState = 'none';
     this.friend.classList.remove('waiting');
     this.d.overlay.style.clipPath = '';
+    this.view.hide();
   }
 
   private reset(): void {
@@ -554,27 +568,43 @@ export class CollectionLife {
   // ---------------------------------------------------------------------------
   // The friend
 
-  setFriend(f: FriendFrames | null): void {
-    this.frames = f;
-    if (f) for (const p of POSES) this.friendImgs[p].src = f[p];
+  setFriend(f: FriendFrames | FriendFigure | null): void {
+    this.figure = f && 'rig' in f ? f : null;
+    this.frames = f && !('rig' in f) ? f : null;
+    this.live = false;
+    if (this.frames) for (const p of POSES) this.friendImgs[p].src = this.frames[p];
+  }
+
+  private get friendId(): CharacterId | null {
+    return this.figure?.id ?? this.frames?.id ?? null;
   }
 
   friendFrame(): FriendFrame | null {
-    return this.frames ? friendFrame(this.frames.id) : null;
+    return this.friendId && friendFrame(this.friendId);
+  }
+
+  /** The living picture in her place. A browser that gives it no canvas gets her plate, standing still. */
+  private bringToLife(figure: FriendFigure, at: Rect): void {
+    this.live = this.view.show(figure, at.w, at.h, this.reduced);
+    if (!this.live) this.friendImgs.idle.src = figure.plate();
+    this.friend.toggleAttribute('data-live', this.live);
   }
 
   /** The friend's frame rect (lower left, base below the edge) and her bush; null: no friend. */
   placeFriend(frame: Rect | null): void {
     this.shown = true;
-    const on = !!frame && !!this.frames;
+    const id = this.friendId;
+    const on = !!frame && !!id;
     this.friend.hidden = !on;
     this.fern.hidden = !on;
     this.leaf.hidden = !on;
-    if (!on || !frame || !this.frames) return;
-    const cut = ASSETS.characters[this.frames.id].cutFade ?? 0;
+    if (!frame || !id) return;
+    const cut = ASSETS.characters[id].cutFade ?? 0;
     const at = { ...frame, y: frame.y + Math.ceil(frame.h * cut) + 2 };
     place(this.friend, at);
-    const face = faceRect(this.frames.id, at);
+    if (this.figure) this.bringToLife(this.figure, at);
+    else this.friend.removeAttribute('data-live');
+    const face = faceRect(id, at);
     // Her bush, as on the maze: the fern at the screen's edge, the monstera leaf in front of her base.
     const vh = window.innerHeight;
     const fw = Math.max(70, frame.w * 0.5);
@@ -592,15 +622,20 @@ export class CollectionLife {
     if (this.friendState === 'none') this.enterFriend('static', this.base);
   }
 
-  private enterFriend(how: 'pop' | 'static', pose: Pose): void {
+  /** `watching`: the treasure on its way home. */
+  private enterFriend(how: 'pop' | 'static', pose: Pose, watching: (() => Pt) | null = null): void {
     this.friendState = 'up';
     this.friend.classList.remove('waiting');
-    this.setPose(pose);
-    this.scheduleBlink();
+    this.setPose(this.figure ? 'idle' : pose);
+    if (this.live) {
+      this.view.watch(watching);
+      if (how === 'pop' && !watching) this.perform('enter');
+      this.scheduleLook();
+    } else this.scheduleBlink();
     if (how === 'pop' && !this.reduced) {
       // She rises through her bush (decision 11): a long ease-out, then one 1.5 %
       // stretch settling at the top; Giganto slower and without the stretch.
-      const giant = !!this.frames && !!temperOf(this.frames.id).greet;
+      const giant = !!this.friendId && !!temperOf(this.friendId).greet;
       const rise = 'cubic-bezier(0.22, 0.9, 0.3, 1)';
       const frames: Keyframe[] = giant
         ? [{ transform: 'translateY(105%)', easing: rise }, { transform: 'none' }]
@@ -611,9 +646,10 @@ export class CollectionLife {
 
   /** She sinks into her bush (closing): returns how long it takes, 0 when she is not up. */
   private sinkFriend(): number {
-    if (this.friendState !== 'up' || this.friend.hidden || !this.frames || this.reduced) return 0;
+    if (this.friendState !== 'up' || this.friend.hidden || !this.friendId || this.reduced) return 0;
     window.clearTimeout(this.blinkTimer);
-    const ms = SINK_SETTLE.ms + passageOf(this.frames.id).sinkMs;
+    window.clearTimeout(this.lookTimer);
+    const ms = SINK_SETTLE.ms + passageOf(this.friendId).sinkMs;
     const d = SINK_SETTLE.depth;
     this.friendBody.getAnimations().forEach((a) => a.cancel());
     this.play(
@@ -636,8 +672,40 @@ export class CollectionLife {
     this.friend.dataset['pose'] = p;
   }
 
-  /** A tapped friend in the collection only blinks at the child (no cheer, no sound to repeat). */
+  private perform(what: 'enter' | 'home' | 'answer'): void {
+    const own = this.figure && REACTIONS[this.figure.id];
+    if (own) this.view.play(own.board[what]());
+  }
+
+  /** Now and then she looks over at one of the treasures that are home, and back. */
+  private scheduleLook(): void {
+    window.clearTimeout(this.lookTimer);
+    this.lookTimer = window.setTimeout(() => {
+      if (this.friendState !== 'up' || !this.live || this.reduced) return;
+      const home = this.d.slots.filter((s) => s.btn.classList.contains('found'));
+      const slot = home[Math.floor(Math.random() * home.length)];
+      if (slot && !(this.j && !this.j.done)) {
+        this.view.watch(() => rectCentre(slot.art), false);
+        this.lookTimer = window.setTimeout(() => {
+          this.view.watch(null);
+          this.scheduleLook();
+        }, rand(1100, 1800));
+      } else this.scheduleLook();
+    }, rand(5000, 9000));
+  }
+
+  /** A tapped friend in the collection answers the child, and no more: no cheer, no sound to repeat. */
   private tapFriend(): void {
+    if (this.live) {
+      const now = performance.now();
+      if (this.friendState !== 'up' || now - this.answeredAt < 900 || (this.j && !this.j.landed)) return;
+      this.answeredAt = now;
+      if (this.reduced) return this.view.wink();
+      this.view.watch(null);
+      this.scheduleLook();
+      this.perform('answer');
+      return;
+    }
     if (this.friendState !== 'up' || this.friend.dataset['pose'] === 'blink') return;
     for (const t of this.poseTimers) window.clearTimeout(t);
     this.poseTimers = [];
@@ -667,6 +735,8 @@ export class CollectionLife {
 
   private stopFriend(): void {
     window.clearTimeout(this.blinkTimer);
+    window.clearTimeout(this.lookTimer);
+    this.view.watch(null);
     for (const t of this.poseTimers) window.clearTimeout(t);
     this.poseTimers = [];
     this.friendBody.getAnimations().forEach((a) => a.cancel());

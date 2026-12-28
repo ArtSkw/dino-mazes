@@ -3,7 +3,7 @@
  * in the atlas it is looked up in, atlases respect the 2048 px edge, and the
  * per-screen GPU memory estimate stays within PRD §9 (96 MiB).
  */
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import manifest from '../../src/data/assetManifest.json';
@@ -253,5 +253,16 @@ describe('GPU memory per screen (PRD §9: ≤ 96 MiB)', () => {
   it('play and reward (full corner set), worst friend', () => {
     const worst = Math.max(...ids.map((id) => sum(id, ['idle', 'wave', 'more'])));
     expect((baseline + inMaze + BOARD + worst) / MiB).toBeLessThanOrEqual(96);
+  });
+
+  // (Who has one: by the file. The game's own list would change the manifest these tests read.)
+  const mazeSheet = (id: string): string | undefined => ['arm/both', 'jaw/jaw'].map((f) => `assets/characters/${id}/${f}.json`).find((f) => existsSync(resolve(ROOT, 'public', f)));
+  it.each(ids.filter(mazeSheet))('the solve, and the treasure board with %s beside it on a canvas of its own', (id) => {
+    const { size } = atlas(mazeSheet(id)!).textures[0]!;
+    const picture = size.w * size.h * 4;
+    // (Her picture in the maze is a second time on the GPU for the board's canvas, which is at most this large: ui/figureView.ts.)
+    const canvas = 2 * 1024 * 1024 * 4;
+    expect((baseline + inMaze + BOARD + 2 * picture + canvas) / MiB).toBeLessThanOrEqual(96);
+    expect(2 * picture).toBeLessThan(sum(id, ['more']));
   });
 });

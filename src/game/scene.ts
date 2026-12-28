@@ -11,12 +11,12 @@ import type { Hint } from '../domain/trail';
 import type { CharacterId, Point, TreasureId } from '../domain/types';
 import { castSlots, introCharacterRect, plantClearOfFace, toScreen, type Rect } from '../platform/layout';
 import { CharacterActor } from './actor';
-import { watchTrail } from './puppet';
+import { sheetOf, watchTrail } from './puppet';
 import { BUSH_LEAD, PASSAGE_PACE, passageOf, SINK_SETTLE, temperOf, WAVE_AFTER_ARRIVAL, type Temperament } from './actorTiming';
 import { ASSETS, CAST_SCALE, assetUrl, baseHidden, faceRect, friendFrame, rigFor, grainTexture, handTexture, pawTexture, ringTexture, sparkTexture, starTexture } from './assets';
 import { AmbientWorld } from './ambient';
 import { footprint, paintBoard, type ArtImage, type BoardImages, type PaintedBoard } from './boardPainter';
-import { atlasKey, CharacterTextures, cornerGroupOf, type AtlasRef } from './characterTextures';
+import { atlasKey, CharacterTextures, type AtlasRef } from './characterTextures';
 import { pinnedPopUp, popUp, spring } from './motion';
 import { PartRig, RIG_ATLAS_KEY, RigFollowers } from './rig';
 import { corners, thin } from './ribbon';
@@ -27,6 +27,7 @@ import { FadeOpening, type OpeningHost, type OpeningStep } from './opening';
 import { CLOSE, HillOpening, preloadHill, type LeafPose } from './openingHill';
 import { Gestures } from './gestures';
 import { leavesBeside, stir } from './greetings';
+import type { FriendFigure } from '../ui/figureView';
 import type { WorldLife } from './worldLife';
 import { addPicture, importKit, loadImage, type WorldKit } from './worldKit';
 import type { PassageArt, PassageScene } from './giantPassage';
@@ -42,8 +43,8 @@ export interface UiBridge {
   setChestAway(away: boolean): void;
   /** Act 2 of a new treasure: the collection opens out of the stage chest at `from`. */
   rewardJourney(j: { treasureId: TreasureId; from: { x: number; y: number; size: number } }): void;
-  /** The host's painted frames as data URLs, for the friend in the collection. */
-  setFriendFrames(f: { id: CharacterId; idle: string; blink: string; cheer: string; cheer2: string; content: string } | null): void;
+  /** The host for the collection: her living picture, or her painted frames as data URLs. */
+  setFriendFrames(f: { id: CharacterId; idle: string; blink: string; cheer: string; cheer2: string; content: string } | FriendFigure | null): void;
   /** The arriving butterfly has landed beside the friend: reveal the hint button. */
   hintLanded(): void;
   /** Screen rect of the corner companion's frame (null while it is not on the board). */
@@ -402,7 +403,7 @@ export class GameScene extends Phaser.Scene {
         break;
       case 'talk':
         this.boop(this.companion?.sprite);
-        this.companion?.talk(e.ms);
+        this.companion?.talk(e.ms, e.lips);
         break;
       case 'wave': {
         const actor = this.cast.find((a) => a.id === e.characterId) ?? (this.companion?.id === e.characterId ? this.companion : null);
@@ -1579,7 +1580,7 @@ export class GameScene extends Phaser.Scene {
 
   private createCast(): void {
     for (const id of CAST_ORDER) {
-      const a = new CharacterActor(this, id, this.reduced, this.chars);
+      const a = new CharacterActor(this, id, this.reduced, this.chars, 'corner', 'idle');
       a.sprite.setDepth(D.companion);
       a.onPuff = (share) => !this.reduced && stir(this, this.castPlants, a.sprite, share);
       a.leaves = () => leavesBeside(a.sprite, this.castPlants);
@@ -1694,8 +1695,8 @@ export class GameScene extends Phaser.Scene {
     const leaving = this.castLeaving.flatMap((a) => [[a.id, 'idle'], [a.id, 'wave']] as AtlasRef[]);
     if (!session) return leaving;
     const id = session.characterId;
-    if (screen === 'intro') return [[id, 'stage'], [id, 'idle'], ...leaving];
-    return [[id, 'idle'], [id, 'wave'], [id, 'more'], ...leaving];
+    if (screen === 'intro') return [[id, 'stage'], [id, 'more'], ...leaving];
+    return [[id, 'more'], ...leaving];
   }
 
   private scheduleRelease(ms: number): void {
@@ -1706,8 +1707,8 @@ export class GameScene extends Phaser.Scene {
   /** Load the host's atlases for the current screen, then put the friend on stage. */
   private loadCompanion(id: CharacterId): void {
     const serial = ++this.companionSerial;
-    const refs = this.wantedAtlases().filter(([cid, g]) => cid === id && (g === 'stage' || g === 'idle'));
-    void (this.filmOver ?? Promise.resolve()).then(() => this.chars.ensure(refs.length ? refs : [[id, 'idle']])).then(() => {
+    const refs = this.wantedAtlases().filter(([cid, g]) => cid === id && (g === 'stage' || g === 'more'));
+    void (this.filmOver ?? Promise.resolve()).then(() => this.chars.ensure(refs.length ? refs : [[id, 'more']])).then(() => {
       if (serial !== this.companionSerial || this.companion) return;
       const screen = this.ctrl.state.screen;
       const tier = screen === 'intro' && this.chars.has(id, 'stage') ? 'stage' : 'corner';
@@ -1777,58 +1778,45 @@ export class GameScene extends Phaser.Scene {
     s.setX(left + s.originX * s.displayWidth);
   }
 
-  /** Corner reactions (wave, drawing, celebration, talk) for the play screens. */
+  /** What the friend plays from in the maze (reactions.ts). */
   private ensureCompanionCorner(): void {
     const id = this.ctrl.state.session?.characterId;
     if (!id) return;
-    void this.chars.ensure([[id, 'idle'], [id, 'wave'], [id, 'more']]).then(() => {
+    void this.chars.ensure([[id, 'more']]).then(() => {
       this.scheduleRelease(900);
       this.sendFriendFrames(id);
     });
   }
 
-  /** The host's painted poses as data URLs, so she can celebrate inside the collection (act 2). */
+  /** The host for the treasure board (ui/figureView.ts): what she bends from; without WebGL her plate, still. */
   private friendFramesFor: CharacterId | null = null;
   private sendFriendFrames(id: CharacterId): void {
-    if (this.friendFramesFor === id) return;
-    const url = (frame: string): string | null => {
-      const key = atlasKey(id, cornerGroupOf(frame));
-      if (!this.textures.exists(key) || !this.textures.get(key).has(frame)) return null;
-      // The whole untrimmed frame, so every pose keeps the same canvas and proportions in the HTML.
-      const f = this.textures.getFrame(key, frame);
-      const src = f?.source.image as CanvasImageSource | undefined;
-      if (!f || !src) return null;
-      const canvas = document.createElement('canvas');
-      canvas.width = f.realWidth;
-      canvas.height = f.realHeight;
-      const g = canvas.getContext('2d');
-      if (!g) return null;
-      g.drawImage(src, f.cutX, f.cutY, f.cutWidth, f.cutHeight, f.x, f.y, f.cutWidth, f.cutHeight);
+    // (Asked once more when she is on the stage.)
+    if (this.friendFramesFor === id || this.companion?.id !== id) return;
+    const sheet = this.textures.get(atlasKey(id, 'more'));
+    // The whole untrimmed frame, for the same proportions in the HTML.
+    const plate = (): string => {
+      const f = sheet.get('idle-00');
+      const canvas = Object.assign(document.createElement('canvas'), { width: f.realWidth, height: f.realHeight });
+      canvas.getContext('2d')?.drawImage(f.source.image as CanvasImageSource, f.cutX, f.cutY, f.cutWidth, f.cutHeight, f.x, f.y, f.cutWidth, f.cutHeight);
       return canvas.toDataURL('image/webp', 0.9);
     };
-    // The collection only shows her resting face, her blink and her content smile (she never
-    // cheers there). One encode per idle moment, never in the maze's reveal frame.
     this.friendFramesFor = id;
-    const names = ['idle-00', 'idle-04', 'celebration-31'];
-    const urls: (string | null)[] = [];
-    const idle = (fn: () => void): void => {
-      const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number };
-      if (w.requestIdleCallback) w.requestIdleCallback(fn, { timeout: 1500 });
-      else window.setTimeout(fn, 200);
-    };
-    const step = (): void => {
-      if (this.friendFramesFor !== id || this.companion?.id !== id) return;
-      urls.push(url(names[urls.length] as string));
-      if (urls.length < names.length) return idle(step);
-      const [rest, blink, content] = urls;
-      if (!rest || !blink) {
-        this.friendFramesFor = null;
-        return;
-      }
-      const smile = content ?? rest;
-      this.ui.setFriendFrames({ id, idle: rest, blink, cheer: smile, cheer2: smile, content: smile });
-    };
-    this.time.delayedCall(1200, () => idle(step));
+    const { rig } = this.companion;
+    if (!rig) {
+      const still = plate();
+      return this.ui.setFriendFrames({ id, idle: still, blink: still, cheer: still, cheer2: still, content: still });
+    }
+    const page = sheet.source[0] as Phaser.Textures.TextureSource;
+    const { part } = sheetOf(sheet);
+    this.ui.setFriendFrames({
+      id,
+      rig,
+      image: page.image as HTMLImageElement,
+      size: [page.width, page.height],
+      parts: new Map(sheet.getFrameNames().flatMap((name) => { const p = part(name); return p ? [[name, p] as const] : []; })),
+      plate,
+    });
   }
 
   private setOriginKeepingPlace(sprite: Phaser.GameObjects.Sprite, originX: number): void {

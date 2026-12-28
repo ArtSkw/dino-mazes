@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { CharacterId } from '../../src/domain/types';
 import { across, ARM_REST, ArmMotor, elbow, handOn, inPicture, layHand, layUpper, pieceLength, SWAP, type ArmAim, type ArmPose, type ArmRig, type Hand, type Rib } from '../../src/game/arm';
 import { ARM_TEMPERS, billArm, blown } from '../../src/game/greetings';
+import { REACTIONS } from '../../src/game/reactions';
 
 const rigOf = (id: string): ArmRig => (JSON.parse(readFileSync(`public/assets/characters/${id}/arm/arm.json`, 'utf8')) as { textures: [{ rig: { arm: ArmRig } }] }).textures[0].rig.arm;
 const dist = (a: { x: number; y: number }, b: { x: number; y: number }): number => Math.hypot(a.x - b.x, a.y - b.y);
@@ -127,4 +128,37 @@ it("Dudek's whole hand looks out over the leaves beside him, however high they r
     expect(out, `${leaves}`).toBeLessThan(0.11 * H);
     expect(end(slip, 'rest').y).toBeGreaterThan(top);
   }
+});
+
+describe.each((Object.keys(REACTIONS) as CharacterId[]).filter((id) => id !== 'giganto'))('both arms of %s, for a cheer', (id) => {
+  const N = 12;
+  const { arm, other } = (JSON.parse(readFileSync(`public/assets/characters/${id}/arm/both.json`, 'utf8')) as { textures: [{ rig: { arm: ArmRig; other: ArmRig } }] }).textures[0].rig;
+
+  it('at rest every piece lies where it was painted', () => {
+    for (const rig of [arm, other]) {
+      layUpper(rig, rig.upper, ARM_REST, N).forEach((r, i) => {
+        for (const side of [-rig.upper.half[0], 0, rig.upper.half[1]]) expect(dist(across(r, side), inPicture(rig.upper, i / N, side))).toBeLessThan(0.2);
+      });
+      expect(dist(elbow(rig, ARM_REST), { x: rig.hands.rest.from[0], y: rig.hands.rest.from[1] })).toBeLessThan(0.2);
+    }
+  });
+
+  it('up to where a greeting raises it, the first arm goes as it does with one arm', () => {
+    const one = rigOf(id);
+    for (let up = 0; up < 1.05; up += 0.1) {
+      const pose = { ...ARM_REST, up: -up };
+      layUpper(arm, arm.upper, pose, N).forEach((r, i) => expect(dist(r, layUpper(one, one.upper, pose, N)[i]!)).toBeLessThan(0.2));
+    }
+  });
+
+  it('on the way up over the head the arm never jumps and never shrinks', () => {
+    for (const rig of [arm, other]) {
+      let was = elbow(rig, ARM_REST);
+      for (let up = 0; up < 2.3; up += 0.02) {
+        const is = elbow(rig, { ...ARM_REST, up: rig === arm ? -up : up });
+        expect(dist(is, was), `${up.toFixed(2)}`).toBeLessThan(12);
+        was = is;
+      }
+    }
+  });
 });

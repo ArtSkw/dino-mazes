@@ -837,20 +837,20 @@ test.describe('opening animation and V3 characters (14 October 2026)', () => {
     await page.getByRole('button', { name: /^(Graj|Play)$/ }).click({ force: true });
     await page.waitForFunction(() => (window as never as { __dino: { ctrl: { state: { screen: string } } } }).__dino.ctrl.state.screen === 'intro');
     // Quest intro: the host's large stage pose (with its painted breakdowns, once the
-    // pose is on screen) + corner idle only. The cast keeps its atlases until it has sunk
+    // pose is on screen) + the sheet he has in the maze only (reactions.ts). The cast keeps its atlases until it has sunk
     // away (decision 11, ≈ 0.8 s; game time runs slower in a headless browser).
     await page.waitForFunction(() => {
       const k = (window as never as { __dino: { game: { textures: { getTextureKeys(): string[] } } } }).__dino.game.textures.getTextureKeys().filter((x) => x.startsWith('char-'));
-      const allowed = ['char-bill-stage', 'char-bill-stageExtra', 'char-bill-idle'];
-      return k.includes('char-bill-stage') && k.includes('char-bill-idle') && k.every((x) => allowed.includes(x));
+      const allowed = ['char-bill-stage', 'char-bill-stageExtra', 'char-bill-more'];
+      return k.includes('char-bill-stage') && k.includes('char-bill-more') && k.every((x) => allowed.includes(x));
     }, null, { timeout: 8_000 });
     await page.getByRole('button', { name: /Szukajmy/ }).click({ force: true });
-    // Play: the corner set; the stage pose is released after the reveal.
+    // Play: one sheet, his bending picture with both arms; no painting. The stage pose is released after the reveal.
     await page.waitForFunction(() => {
       const k = (window as never as { __dino: { game: { textures: { getTextureKeys(): string[] } } } }).__dino.game.textures.getTextureKeys().filter((x) => x.startsWith('char-')).sort().join(',');
-      return k === 'char-bill-idle,char-bill-more,char-bill-wave';
+      return k === 'char-bill-more';
     }, null, { timeout: 5_000 });
-    // Tapping the friend plays the talking mouth poses.
+    // Tapping the friend, he speaks on that picture.
     await page.getByRole('button', { name: /Dotknij, żeby porozmawiać/ }).click();
     await page.waitForFunction(() => {
       // The actor plays its own timing charts (actorTiming.ts), not Phaser animations.
@@ -1292,13 +1292,13 @@ test.describe('the reward journey (5 December 2026)', () => {
       const c = (window as never as { __dino: { ctrl: { state: { session: object }; newSession(o: object): void } } }).__dino.ctrl;
       c.newSession({ keepQuestOf: { ...c.state.session, characterId: 'giganto', questId: 'giganto-gigaflower', treasureId: 'gigaflower', intro: false, special: true }, difficultyOverride: 'easy' });
     });
-    // His corner set is loaded (the look frames live in `more`).
+    // His sheet for the maze is loaded.
     await page.waitForFunction(() => {
       const d = (window as never as { __dino: { game: { textures: { exists(k: string): boolean }; scene: { getScene(k: string): { companion: { id: string } | null } } } } }).__dino;
       return d.game.scene.getScene('game').companion?.id === 'giganto' && d.game.textures.exists('char-giganto-more');
     }, null, { timeout: 10_000 });
     await page.evaluate(() => {
-      const d = (window as never as { __dino: { ctrl: { sfx(n: string): void }; game: { scene: { getScene(k: string): { cameras: { main: { shake(...a: unknown[]): unknown } }; companion: { sprite: { frame: { name: string } } } | null; events: { on(e: string, f: () => void): void } } } } } }).__dino;
+      const d = (window as never as { __dino: { ctrl: { sfx(n: string): void }; game: { scene: { getScene(k: string): { cameras: { main: { shake(...a: unknown[]): unknown } }; companion: { sprite: { frame: { name: string } }; puppet: { motor: { pose: { eyeX: number }; mouth: number } } } | null; events: { on(e: string, f: () => void): void } } } } } }).__dino;
       const log: string[] = [];
       (window as never as { __stompLog: string[] }).__stompLog = log;
       const scene = d.game.scene.getScene('game');
@@ -1314,18 +1314,23 @@ test.describe('the reward journey (5 December 2026)', () => {
         return shake(...a);
       };
       scene.events.on('postupdate', () => {
-        const f = scene.companion?.sprite.frame.name;
-        if (f && log.at(-1) !== `frame:${f}`) log.push(`frame:${f}`);
+        const him = scene.companion;
+        if (!him) return;
+        const f = him.sprite.frame.name;
+        if (!log.includes(`frame:${f}`)) log.push(`frame:${f}`);
+        const { pose, mouth } = him.puppet.motor;
+        if (pose.eyeX > 0.06 && !log.includes('looks')) log.push('looks');
+        if (mouth > 0) log.push('mouth');
       });
     });
     await solveByKeyboard(page);
     await page.waitForFunction(() => (window as never as { __stompLog: string[] }).__stompLog.includes('sfx:bum'), null, { timeout: 4_000 });
     const log = await page.evaluate(() => (window as never as { __stompLog: string[] }).__stompLog);
-    const frames = log.filter((x) => x.startsWith('frame:')).map((x) => x.slice(6));
-    // He studies the board, then holds his closed smile; the arms never go up.
-    expect(frames).toContain('drawing-10');
-    expect(frames).toContain('celebration-31');
-    expect(frames.some((f) => /^celebration-2[4-9]$/.test(f))).toBe(false);
+    // He studies the board, then puts his foot down: all on one picture, with his mouth shut, and nothing goes up.
+    expect(log.filter((x) => x.startsWith('frame:'))).toEqual(['frame:idle-00']);
+    expect(log).not.toContain('mouth');
+    expect(log).toContain('looks');
+    expect(log.indexOf('looks')).toBeLessThan(log.indexOf('sfx:bum'));
     // One stomp: the near "bum" and a shake, once each, the shake right with the sound.
     expect(log.filter((x) => x === 'sfx:bum')).toHaveLength(1);
     expect(log.filter((x) => x === 'shake')).toHaveLength(1);
@@ -1512,7 +1517,7 @@ test.describe('the middle row of treasures (9 December 2026)', () => {
     // Once her frames are there, the collection opens with the same board.
     await page.locator('.collection-inner .close-btn').click({ force: true });
     await page.waitForFunction(() => (window as never as { __dino: { ctrl: { state: { overlay: string | null } } } }).__dino.ctrl.state.overlay === null);
-    await expect(page.locator('.cfriend img').first()).toHaveAttribute('src', /^data:/, { timeout: 15_000 });
+    await page.waitForFunction(() => document.querySelector('.cfriend')!.hasAttribute('data-live') || !!document.querySelector<HTMLImageElement>('.cfriend img')!.src.startsWith('data:'), null, { timeout: 15_000 });
     await page.waitForTimeout(1_200);
     await page.locator('.cluster .collection-btn').click({ force: true });
     await page.waitForFunction(() => (window as never as { __dino: { ctrl: { state: { overlay: string | null } } } }).__dino.ctrl.state.overlay === 'collection');

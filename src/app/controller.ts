@@ -101,7 +101,7 @@ export type GameEvent =
   | { type: 'skip-celebration' }
   | { type: 'hint'; hint: Hint }
   | { type: 'hint-ready' }
-  | { type: 'talk'; characterId: string; ms: number }
+  | { type: 'talk'; characterId: string; ms: number; /** How far the voice opens the mouth now; absent when nothing is said aloud. */ lips?: () => number | null }
   | { type: 'opening-skip' }
   | { type: 'wave'; characterId: string }
   | { type: 'treasure-tap'; treasureId: TreasureId }
@@ -917,8 +917,18 @@ export class Controller {
     // The voice is the answer to the tap; the little pop plays only when nothing is said.
     if (spoken === 0) this.sfx('friend-tap', 0.5);
     this.talkMs = spoken;
-    this.emit({ type: 'talk', characterId: session.characterId, ms: spoken > 0 ? spoken : Math.min(3200, Math.max(1200, 600 + text.length * 40)) });
+    this.emit({ type: 'talk', characterId: session.characterId, ms: spoken > 0 ? spoken : Math.min(3200, Math.max(1200, 600 + text.length * 40)), ...(spoken > 0 ? { lips: this.lips() } : {}) });
     return text;
+  }
+
+  /** The mouth of the line that was just asked for, read off its recording while that is heard. */
+  private lips(): () => number | null {
+    const line = this.sound.line();
+    let says: ReturnType<typeof mouthOf> | null = null;
+    return () => {
+      const heard = line();
+      return heard && (says ??= mouthOf(heard.recording.getChannelData(0), heard.recording.sampleRate))(heard.since);
+    };
   }
 
   private askLine(session: Session): string {

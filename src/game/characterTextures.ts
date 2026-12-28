@@ -3,8 +3,8 @@
  * §4), so GPU memory stays within PRD §9's 96 MiB:
  *
  *   welcome  every friend's corner `idle` (a tap adds that friend's `wave`)
- *   intro    the host's `stage` key poses + corner `idle` (for the reveal)
- *   play     the host's corner `idle`, `wave` and `more`
+ *   intro    the host's `stage` + `more` (for the reveal)
+ *   play     the host's `more`: all she does there bends from it (reactions.ts)
  *
  * A friend with painted stage breakdowns also has `stageExtra`, which the
  * actor fetches once the quest pose is on screen; it is kept and released

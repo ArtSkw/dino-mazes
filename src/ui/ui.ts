@@ -14,6 +14,7 @@ import type { LeafPose } from '../game/openingHill';
 import { bannerRect, bubbleSpot, clusterSpec, collectionFrame, introCardRect, isPhone, orientationOf, toScreen, type Layout, type Rect } from '../platform/layout';
 import { flash, h, place, show } from './dom';
 import { CollectionLife, TRAILER_ART, type ArtRef, type FriendFrames } from './collectionLife';
+import type { FriendFigure } from './figureView';
 import { ICONS, type IconName } from './icons';
 import { VineSpinner } from './vineSpinner';
 
@@ -1255,8 +1256,8 @@ export class Ui implements UiBridge {
     window.setTimeout(() => this.collection.querySelector<HTMLElement>('.close-btn')?.focus({ preventScroll: true }), 30);
   }
 
-  /** The host's painted frames (data URLs) for the friend in the collection; null: no friend there. */
-  setFriendFrames(f: FriendFrames | null): void {
+  /** The host for the collection: her living picture, or her painted frames (data URLs); null: no friend there. */
+  setFriendFrames(f: FriendFrames | FriendFigure | null): void {
     this.life.setFriend(f);
     if (this.ctrl.state.overlay === 'collection') this.renderCollection();
   }
