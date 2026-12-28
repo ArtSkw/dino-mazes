@@ -63,7 +63,8 @@ export interface FallsLifeHost {
 }
 
 export class FallsLife {
-  private readonly water: Phaser.GameObjects.Shader;
+  /** Null without WebGL: the painted falls stand still. */
+  private readonly water: Phaser.GameObjects.Shader | null;
   private readonly mist: Phaser.GameObjects.Image[];
   private readonly glint: Phaser.GameObjects.Image;
   private art: FallsPicture | null = null;
@@ -78,7 +79,7 @@ export class FallsLife {
   ) {
     const { scene } = host;
     const depth = picture.depth + 0.05;
-    this.water = scene.add
+    this.water = !('gl' in scene.renderer) ? null : scene.add
       .shader({ name: 'FallingWater', fragmentSource: FALLING, setupUniforms: (set: (name: string, value: unknown) => void) => {
         const art = this.art as FallsPicture;
         set('uPicture', 0);
@@ -105,14 +106,14 @@ export class FallsLife {
     }
     const [x, y, w, h] = art.water;
     const [l, r, t, b] = [x / art.width, (x + w) / art.width, 1 - y / art.height, 1 - (y + h) / art.height];
-    this.water.setTextures([this.picture.texture]);
-    this.water.setTextureCoordinates(l, t, r, t, l, b, r, b).setSize(w, h).updateDisplayOrigin();
+    this.water?.setTextures([this.picture.texture]);
+    this.water?.setTextureCoordinates(l, t, r, t, l, b, r, b).setSize(w, h).updateDisplayOrigin();
     // (The scene's own small pictures are painted after this was made.)
     for (const o of [...this.mist, this.glint]) o.setTexture('spark');
   }
 
   private still(): void {
-    this.water.setVisible(false);
+    this.water?.setVisible(false);
     for (const m of this.mist) m.setVisible(false);
     this.glint.setVisible(false);
   }
@@ -130,7 +131,7 @@ export class FallsLife {
     const s = picture.scaleX;
     const at = (x: number, y: number): [number, number] => [picture.x + (x - art.width / 2) * s, picture.y + (y - art.height / 2) * s];
     const [x, y, w, h] = art.water;
-    this.water.setPosition(...at(x + w / 2, y + h / 2)).setScale(s).setVisible(true);
+    this.water?.setPosition(...at(x + w / 2, y + h / 2)).setScale(s).setVisible(true);
     // The spray at the foot breathes: each puff swells, drifts a little and thins out again.
     this.mist.forEach((m, i) => {
       const u = (now / (6800 + i * 900) + i * 0.27) % 1;

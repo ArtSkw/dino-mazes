@@ -10,12 +10,14 @@ interface Game { __dino: { ctrl: { state: { screen: string; overlay: string | nu
 const SAVE = { schemaVersion: 1, settings: { lang: 'pl', muted: true, difficulty: 'easy', motion: 'system' }, langChosen: true, collection: {}, recentQuestIds: [], recentLayoutHashes: [], questBag: [], completedOrdinaryMazes: 5, ordinaryCompletionsSinceGiganto: 1, gigantoUnlocked: true, gigantoCompleted: 0, totalCompleted: 5, introDone: true };
 
 /** Into a maze, and long enough there that the board has been given the friend. */
-async function intoMaze(page: Page): Promise<string[]> {
+async function intoMaze(page: Page, first = 0): Promise<string[]> {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.addInitScript((save) => localStorage.setItem('dino-mazes:save', JSON.stringify(save)), SAVE);
   await page.goto('?test&opening=off');
   await page.waitForFunction(() => (window as never as Partial<Game>).__dino?.ctrl.state.screen === 'welcome', null, { timeout: 30_000 });
+  // A child who looks around first: her sheet is unpacked by then.
+  await page.waitForTimeout(first);
   await page.getByRole('button', { name: 'Graj', exact: true }).click({ force: true });
   await page.waitForFunction("window.__dino.ctrl.state.screen === 'intro' && !window.__dino.ctrl.state.travel");
   await page.getByRole('button', { name: /Szukajmy/ }).click({ force: true });
@@ -83,7 +85,7 @@ for (const [with_, blocked, how] of [
         } as never;
       }, blocked);
     }
-    const errors = await intoMaze(page);
+    const errors = await intoMaze(page, blocked ? 5_000 : 0);
     await page.evaluate(() => (window as never as Game).__dino.ctrl.goHome());
     // The way home goes through the leaves, and they let no tap through.
     await page.waitForFunction("window.__dino.ctrl.state.screen === 'welcome' && !window.__dino.ctrl.state.travel");
@@ -91,6 +93,15 @@ for (const [with_, blocked, how] of [
     await page.waitForFunction(() => !(window as never as Game).__dino.game.textures.getTextureKeys().some((k) => /^char-.*-more$/.test(k)), null, { timeout: 8_000 });
     expect(await open(page)).toBe(how);
     if (how === 'alive') expect(await drawn(page)).toBe(true);
+    else {
+      // The right way up: she stands on the bottom edge, and over her head there is air.
+      const [top, bottom] = await page.locator('.cfriend img').first().evaluate((i: HTMLImageElement) => {
+        const g = Object.assign(document.createElement('canvas'), { width: 60, height: 60 }).getContext('2d')!;
+        g.drawImage(i, 0, 0, 60, 60);
+        return [0, 58].map((y) => g.getImageData(0, y, 60, 2).data.filter((v, k) => k % 4 === 3 && v > 200).length);
+      });
+      expect(bottom).toBeGreaterThan(top! + 10);
+    }
     await shut(page);
     expect(await open(page)).toBe(how);
     expect(errors).toEqual([]);

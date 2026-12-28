@@ -1908,6 +1908,8 @@ export class GameScene extends Phaser.Scene {
     // (Asked once more when she is on the stage.)
     if (this.friendFramesFor === id || this.companion?.id !== id) return;
     const sheet = this.textures.get(atlasKey(id, 'more'));
+    // It did not come: asked for again with the next maze.
+    if (!this.textures.exists(atlasKey(id, 'more')) || !sheet.has('idle-00')) return;
     // Numbers and the picture itself, nothing of the game's: at home she is still by the board, and this sheet is gone.
     const plain = (name: string): Part & { realHeight: number } => {
       const { x, y, cutX, cutY, cutWidth, cutHeight, realWidth, realHeight } = sheet.get(name);
@@ -1918,7 +1920,12 @@ export class GameScene extends Phaser.Scene {
     // The whole untrimmed frame, for the same proportions in the HTML.
     const plate = (): string => {
       const canvas = Object.assign(document.createElement('canvas'), { width: f.realWidth, height: f.realHeight });
-      canvas.getContext('2d')?.drawImage(image as CanvasImageSource, f.cutX, f.cutY, f.cutWidth, f.cutHeight, f.x, f.y, f.cutWidth, f.cutHeight);
+      const g = canvas.getContext('2d');
+      // A sheet unpacked for the GPU lies upside down (worldKit.ts): it is turned back here.
+      const turned = typeof ImageBitmap === 'function' && (image as unknown) instanceof ImageBitmap;
+      if (turned) g?.setTransform(1, 0, 0, -1, 0, f.realHeight);
+      const [from, to] = turned ? [height - f.cutY - f.cutHeight, f.realHeight - f.y - f.cutHeight] : [f.cutY, f.y];
+      g?.drawImage(image as CanvasImageSource, f.cutX, from, f.cutWidth, f.cutHeight, f.x, to, f.cutWidth, f.cutHeight);
       return canvas.toDataURL('image/webp', 0.9);
     };
     this.friendFramesFor = id;
@@ -2460,8 +2467,14 @@ export class GameScene extends Phaser.Scene {
    */
   private loadStageChest(): void {
     // Asked for on the reward screen before: nothing of it is needed under the film, and the next maze asks again.
-    // (Nor behind the leaves, if the child was quick to go home and back: this maze has a timer of its own.)
-    if (this.film || this.ctrl.state.travel || this.load.isLoading()) return;
+    if (this.film) return;
+    // Nor behind the leaves; on a slow network they may stay shut past this maze's timer, so it asks again.
+    if (this.ctrl.state.travel || this.load.isLoading()) {
+      this.time.delayedCall(500, () => {
+        if (this.ctrl.state.screen === 'play') this.loadStageChest();
+      });
+      return;
+    }
     const want = (key: string, url: string | undefined): void => {
       if (url && !this.textures.exists(key)) this.load.image(key, assetUrl(url));
     };

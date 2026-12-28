@@ -142,6 +142,10 @@ export class FigureView {
       this.chart = null;
       this.blinkAt = performance.now() + 1500 + Math.random() * 1500;
     }
+    if (still) {
+      cancelAnimationFrame(this.frame);
+      this.frame = 0;
+    }
     if (still || !this.frame) this.step(performance.now());
     return true;
   }

@@ -37,6 +37,8 @@ export class FirstPlace {
   private wanted: FallsPicture | null = null;
   /** What is up: the falls, the mazes' ground, or neither (the opening's own jungle covers it all). */
   private up: 'falls' | 'ground' | 'nothing' = 'ground';
+  /** What should be up: the falls may still be on their way. */
+  private asked: 'falls' | 'ground' | 'nothing' = 'ground';
 
   constructor(host: PlaceHost, depth: number) {
     this.host = host;
@@ -51,18 +53,21 @@ export class FirstPlace {
     const art = this.host.vw() / this.host.vh() > 0.62 ? wide : tall;
     if (art === this.wanted) return;
     this.wanted = art;
+    // Turned and turned back before the other one came: this one is still here.
+    if (art === this.picture?.art) return;
     const loaded = await loadImage(assetUrl(art.image));
     if (loaded) this.host.seen(loaded);
     // Unpacked for good: it goes to the GPU in the middle of the opening.
     const img = loaded && (await unpacked(loaded, true));
-    if (!img || this.wanted !== art) {
-      if (this.wanted === art) this.wanted = null;
+    // (Asked for twice on the way, it comes twice.)
+    if (!img || this.wanted !== art || this.picture?.art === art) {
+      if (!img && this.wanted === art) this.wanted = null;
       letGo(img);
       return;
     }
     const last = this.picture;
     this.picture = { art, key: art === wide ? 'falls-wide' : 'falls-tall', img };
-    if (this.up === 'falls') this.put('falls');
+    if (this.asked === 'falls') this.put('falls');
     if (last) {
       this.drop(last);
       letGo(last.img);
@@ -87,6 +92,7 @@ export class FirstPlace {
   }
 
   put(what: 'falls' | 'ground' | 'nothing'): void {
+    this.asked = what;
     this.up = what === 'falls' && !this.picture ? 'ground' : what;
     const { image, picture } = this;
     const ground = this.host.ground();
@@ -131,7 +137,8 @@ export class FirstPlace {
 /** Puts a picture on the GPU or takes it off: the picture itself stays at hand, so it is back at once. */
 export function toGpu(scene: Phaser.Scene, texture: Phaser.Textures.Texture, on: boolean, page = 0): void {
   const source = texture.source[page];
-  if (!source || !!source.glTexture === on || texture.key.startsWith('__')) return;
+  // (Without WebGL there is no GPU to put it on.)
+  if (!('gl' in scene.game.renderer) || !source || !!source.glTexture === on || texture.key.startsWith('__')) return;
   if (on) source.init(scene.game);
   else {
     (scene.game.renderer as Phaser.Renderer.WebGL.WebGLRenderer).deleteTexture(source.glTexture as Phaser.Renderer.WebGL.Wrappers.WebGLTextureWrapper);
