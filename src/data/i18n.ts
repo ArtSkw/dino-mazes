@@ -21,8 +21,11 @@ export const STRINGS = {
   voices: { pl: 'Głosy', en: 'Voices' },
   soundOn: { pl: 'Dźwięk włączony', en: 'Sound on' },
   soundOff: { pl: 'Dźwięk wyłączony', en: 'Sound off' },
-  on: { pl: 'Włączony', en: 'On' },
-  off: { pl: 'Wyłączony', en: 'Off' },
+  // Polish switches agree with what they switch: sounds, voices ("Włączone"), music ("Włączona").
+  on: { pl: 'Włączone', en: 'On' },
+  off: { pl: 'Wyłączone', en: 'Off' },
+  musicOn: { pl: 'Włączona', en: 'On' },
+  musicOff: { pl: 'Wyłączona', en: 'Off' },
   settings: { pl: 'Ustawienia', en: 'Settings' },
   forParents: { pl: 'Dla rodziców', en: 'For parents' },
   language: { pl: 'Język', en: 'Language' },
@@ -94,7 +97,7 @@ export const STRINGS = {
     en: 'Progress is saved on this device only.',
   },
   saveFailed: {
-    pl: 'Postępy teraz się nie zapisują i mogą zniknąć po zamknięciu gry.',
+    pl: 'Postępy teraz się nie zapisują i\u00a0mogą zniknąć po zamknięciu gry.',
     en: "Progress isn't being saved right now and may be lost when the game is closed.",
   },
 } satisfies Record<string, Record<Lang, string>>;

@@ -620,18 +620,18 @@ test.describe('owner review fixes (13 October 2026)', () => {
     await boot(page);
     await expect(page.locator('.cluster button')).toHaveCount(2);
     await page.getByRole('button', { name: 'Ustawienia' }).click({ force: true });
-    const off = page.getByRole('group', { name: 'Dźwięki' }).getByRole('button', { name: 'Wyłączony' });
+    const off = page.getByRole('group', { name: 'Dźwięki' }).getByRole('button', { name: 'Wyłączone' });
     await off.click();
     expect(await state<boolean>(page, 's.get().settings.muted')).toBe(true);
     await expect(off).toHaveAttribute('aria-pressed', 'true');
-    await page.getByRole('group', { name: 'Dźwięki' }).getByRole('button', { name: 'Włączony' }).click();
+    await page.getByRole('group', { name: 'Dźwięki' }).getByRole('button', { name: 'Włączone' }).click();
     expect(await state<boolean>(page, 's.get().settings.muted')).toBe(false);
-    for (const [group, key] of [['Muzyka', 'music'], ['Głosy', 'voices']] as const) {
+    for (const [group, key, on, off] of [['Muzyka', 'music', 'Włączona', 'Wyłączona'], ['Głosy', 'voices', 'Włączone', 'Wyłączone']] as const) {
       const g = page.getByRole('group', { name: group });
-      await g.getByRole('button', { name: 'Wyłączony' }).click();
+      await g.getByRole('button', { name: off }).click();
       expect(await state<boolean>(page, `s.get().settings.${key}`)).toBe(false);
-      await expect(g.getByRole('button', { name: 'Wyłączony' })).toHaveAttribute('aria-pressed', 'true');
-      await g.getByRole('button', { name: 'Włączony' }).click();
+      await expect(g.getByRole('button', { name: off })).toHaveAttribute('aria-pressed', 'true');
+      await g.getByRole('button', { name: on }).click();
       expect(await state<boolean>(page, `s.get().settings.${key}`)).toBe(true);
     }
   });
@@ -1281,7 +1281,7 @@ test.describe('the reward journey (5 December 2026)', () => {
     await page.getByRole('button', { name: 'Ustawienia' }).click({ force: true });
     const group = page.getByRole('group', { name: 'Przyjaciel biegnie po ścieżce (próba)' });
     await expect(group).toBeVisible();
-    await group.getByRole('button', { name: 'Włączony' }).click();
+    await group.getByRole('button', { name: 'Włączone' }).click();
     expect(await state<boolean>(page, 'c.state.friendRuns')).toBe(true);
     await page.reload();
     await page.waitForFunction(() => (window as never as { __dino?: { ctrl: { state: { screen: string } } } }).__dino?.ctrl.state.screen === 'welcome', null, { timeout: 30_000 });
