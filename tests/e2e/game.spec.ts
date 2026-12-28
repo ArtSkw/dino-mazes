@@ -23,8 +23,14 @@ async function state<T>(page: Page, fn: string): Promise<T> {
 }
 
 async function startQuest(page: Page): Promise<void> {
+  // (Home from a maze, the leaves are still shut when the first screen is there.)
+  await page.waitForFunction(() => !(window as never as { __dino: { ctrl: { state: { travel: unknown } } } }).__dino.ctrl.state.travel);
   await page.getByRole('button', { name: /^(Graj|Play|Graj dalej|Continue)$/ }).click({ force: true });
-  await page.waitForFunction(() => ['intro', 'play', 'reward'].includes((window as never as { __dino: { ctrl: { state: { screen: string } } } }).__dino.ctrl.state.screen));
+  // Through the leaves: the maze is another place than the first screen.
+  await page.waitForFunction(() => {
+    const { screen, travel } = (window as never as { __dino: { ctrl: { state: { screen: string; travel: unknown } } } }).__dino.ctrl.state;
+    return ['intro', 'play', 'reward'].includes(screen) && !travel;
+  });
   if ((await state<string>(page, 'c.state.screen')) === 'intro') {
     await page.getByRole('button', { name: /Szukajmy|Let's look/ }).click({ force: true });
   }
@@ -125,7 +131,11 @@ test.describe('drawing contract', () => {
     expect(await state<number>(page, 's.get().collection.coconut.count')).toBe(1);
     expect(await state<number>(page, 's.get().totalCompleted')).toBe(1);
     await page.getByRole('button', { name: 'Graj dalej' }).click({ force: true });
-    await page.waitForFunction(() => (window as never as { __dino: { ctrl: { state: { screen: string } } } }).__dino.ctrl.state.screen === 'reward');
+    // (There, and the leaves on their way out: from then on the button answers.)
+    await page.waitForFunction(() => {
+      const { state } = (window as never as { __dino: { ctrl: { state: { screen: string; travel: unknown } } } }).__dino.ctrl;
+      return state.screen === 'reward' && !state.travel;
+    });
     expect(await state<number>(page, 's.get().collection.coconut.count')).toBe(1);
     // Repeated taps on "Next" create exactly one new session.
     await expect(page.getByRole('button', { name: 'Kolejna przygoda' })).toBeVisible();
@@ -564,7 +574,7 @@ test.describe('owner review fixes (13 October 2026)', () => {
     const chest = (await page.locator('.cluster .collection-btn').boundingBox())!;
     expect(hb.width).toBeCloseTo(chest.width, 0);
     await home.click();
-    expect(await state<string>(page, 'c.state.screen')).toBe('welcome');
+    await page.waitForFunction(() => (window as never as { __dino: { ctrl: { state: { screen: string } } } }).__dino.ctrl.state.screen === 'welcome');
     await expect(page.getByRole('button', { name: 'Graj dalej' })).toBeVisible();
   });
 
@@ -977,8 +987,13 @@ test.describe('living treasures (14 October 2026)', () => {
     expect(errors).toEqual([]);
   });
 
-  test('butterflies flap real wings; the collection button is a painted chest', async ({ page }) => {
+  test('butterflies flap real wings in the jungle, and leave the first screen to the hummingbird; the collection button is a painted chest', async ({ page }) => {
     await boot(page);
+    await expect(page.locator('.sign-bird .wings')).toBeVisible();
+    const drawn = (): Promise<number> => state<number>(page, "(() => { const g = d.game.scene.getScene('game'); return g.rigs.list.filter((x) => x.stand.texture.key === 'fol-butterfly' && x.rig.container.visible).length; })()");
+    expect(await drawn()).toBe(0);
+    await startQuest(page);
+    await expect.poll(drawn, { timeout: 20_000 }).toBeGreaterThan(0);
     await page.waitForFunction(() => (window as never as { __dino: { game: { scene: { getScene(k: string): { rigs: { size: number } } } } } }).__dino.game.scene.getScene('game').rigs.size >= 3);
     const flies = await state<{ rigs: number; wings: number }>(
       page,

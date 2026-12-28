@@ -17,6 +17,7 @@ import Phaser from 'phaser';
 import type { CharacterActor } from './actor';
 import type { Eyes } from './actorTiming';
 import { ASSETS, assetUrl } from './assets';
+import { toGpu } from './firstPlace';
 import { spring } from './motion';
 import type { OpeningHost } from './opening';
 import type { Hello } from './openingVoices';
@@ -34,8 +35,11 @@ export interface LeafPose {
 }
 
 export interface HillHost extends OpeningHost {
-  /** The welcome screen's backdrop. */
+  /** The welcome screen's backdrop, and where it rests. */
   backdrop(): Phaser.GameObjects.Image;
+  rest(): { x: number; y: number; scale: number };
+  /** It is wanted on the GPU and on screen from now on (the first opening begins without it: the close-up needs the room). */
+  bring(): void;
   /** The leaf curtain's eight layers: back, mid, front-top, front-bottom, left then right; null puts it away. `held`: how much of the sway from before the tap is still in them; `joint`: where the two sides meet as they cross the screen. */
   leaves(poses: readonly LeafPose[] | null, held?: number, joint?: number): void;
   /** The jungle, 0..1 of its usual level, reached in about `ms`. */
@@ -174,8 +178,8 @@ export interface Shot {
 
 /** The moments everything hangs on (ms from the tap). */
 export const BEATS = {
-  hill: { lands: 760, lidUp: 2260, lidOpen: 2570, breath: 3207, leaves: 3690, crest: 5310, off: 5880, wipe: 5900, clear: 6900, sign: 6540, signMs: 760, leaf: 7090, leafMs: 490, hello: 7560, end: 8000 },
-  'hill-return': { lands: -1000, lidUp: -500, lidOpen: -200, breath: 510, leaves: 670, crest: 1580, off: 1760, wipe: 0, clear: 0, sign: 1220, signMs: 760, leaf: 1760, leafMs: 420, hello: 2180, end: 2520 },
+  hill: { lands: 760, lidUp: 2260, lidOpen: 2570, breath: 3207, leaves: 3690, crest: 5310, off: 5880, wipe: 5900, clear: 6900, sign: 6540, signMs: 760, bird: 6880, birdMs: 660, leaf: 7090, leafMs: 490, hello: 7560, end: 8000 },
+  'hill-return': { lands: -1000, lidUp: -500, lidOpen: -200, breath: 510, leaves: 670, crest: 1580, off: 1760, wipe: 0, clear: 0, sign: 1220, signMs: 760, bird: 1540, birdMs: 620, leaf: 1760, leafMs: 420, hello: 2180, end: 2520 },
 } as const;
 
 /**
@@ -183,7 +187,7 @@ export const BEATS = {
  * butterfly has left, and the butterfly leaves to the open side, over Giganto.
  */
 const isLow = (vw: number, vh: number): boolean => isPhone(vw, vh) && vw > vh;
-const LOW_RETURN = { sign: 1800, signMs: 700, leaf: 2060, leafMs: 420 } as const;
+const LOW_RETURN = { sign: 1800, signMs: 700, bird: 1980, birdMs: 540, leaf: 2060, leafMs: 420 } as const;
 
 /** The curtain layers in the order they are drawn. */
 const LAYERS = ['back', 'mid', 'front-top', 'front-bottom'] as const;
@@ -441,32 +445,13 @@ export const SWEPT = 480;
 /** A sound this late (ms) has missed its moment. */
 const LATE = 500;
 const CANOPY = 'intro-canopy';
-/** The welcome screen's sand (scene.ts). */
-const SAND = 'bg-jungle';
 /** Over the welcome screen's backdrop, behind everybody. */
 const CANOPY_DEPTH = 0.5;
 /** The far wings are in the shade of the near ones. */
 const SHADE = 0xb98a62;
 
-/**
- * The jungle covers the sand until the leaves have passed, and the close-up needs the room: until
- * then the sand is off the GPU. Its picture stays at hand, so it is back at once.
- */
-function putSandAway(scene: Phaser.Scene): void {
-  const sand = scene.textures.get(SAND).source[0];
-  if (!sand?.glTexture) return;
-  (scene.game.renderer as Phaser.Renderer.WebGL.WebGLRenderer).deleteTexture(sand.glTexture);
-  sand.glTexture = null;
-}
-
-function bringSand(scene: Phaser.Scene, backdrop: Phaser.GameObjects.Image): void {
-  const sand = scene.textures.exists(SAND) ? scene.textures.get(SAND).source[0] : null;
-  if (sand && !sand.glTexture) sand.init(scene.game);
-  backdrop.setVisible(true);
-}
-
 /** Queue the opening's own pictures in the boot preload. */
-export function preloadHill(scene: Phaser.Scene, mode: HillMode, backdrop: () => Phaser.GameObjects.Image): void {
+export function preloadHill(scene: Phaser.Scene, mode: HillMode): void {
   const sheet = (key: string, name: string): void => void scene.load.multiatlas(key, assetUrl(`assets/intro/${name}.json`), assetUrl('assets/intro/'));
   sheet(SHEET, 'hill');
   if (mode !== 'hill') return;
@@ -474,10 +459,14 @@ export function preloadHill(scene: Phaser.Scene, mode: HillMode, backdrop: () =>
   const px = window.innerWidth * Math.min(2, window.devicePixelRatio || 1);
   sheet(CLOSE, px < 1100 ? 'hill-close-s' : 'hill-close');
   scene.load.image(CANOPY, assetUrl(ASSETS.entry.backing.image));
-  scene.load.once(`filecomplete-image-${SAND}`, () => putSandAway(scene));
   scene.events.once(Phaser.Scenes.Events.CREATE, () => {
     hangCanopy(scene);
-    backdrop().setVisible(false);
+    // The friends' painted frames for the picture book go as soon as the figures stand (puppet.ts). Here
+    // that is the tap itself, the moment with the most on the GPU: they need not wait for it.
+    for (const key of scene.textures.getTextureKeys()) {
+      const friend = scene.textures.get(key);
+      if ((friend.customData as { rig?: Rig } | undefined)?.rig) friend.source.forEach((_, i) => i && toGpu(scene, friend, false, i));
+    }
   });
 }
 
@@ -733,8 +722,7 @@ export class HillOpening {
           { at: 2640, run: () => h.ambience(0.5, 460) },
           heard(b.breath, () => h.rumble(0.8)),
           // While Czupur keeps still nobody would see a frame come late; by the sweep it has to be there.
-          { at: 5500, run: () => this.unpackSand() },
-          { at: b.wipe, run: () => bringSand(this.scene, h.backdrop()) },
+          { at: 5500, run: () => h.bring() },
           { at: b.wipe, run: () => h.ambience(0.625, 1100) },
           { at: 6037, run: () => h.bed(1950) },
         ]
@@ -748,17 +736,11 @@ export class HillOpening {
       ...cues,
       { at: 0, run: () => h.music(this.t) },
       { at: board.sign, run: () => h.step('sign', board.signMs) },
+      { at: board.bird, run: () => h.step('bird', board.birdMs) },
       { at: board.leaf, run: () => h.step('leaf', board.leafMs) },
       heard(b.hello, () => void (this.hello = h.hello())),
       { at: b.end, run: () => this.finish() },
     ].sort((x, y) => x.at - y.at);
-  }
-
-  /** The picture is unpacked away from the drawing, then goes back to the GPU. */
-  private unpackSand(): void {
-    const { scene } = this;
-    const image = scene.textures.get(SAND).source[0]?.image as HTMLImageElement | undefined;
-    void image?.decode?.().catch(() => undefined).then(() => this.finished || bringSand(scene, this.host.backdrop()));
   }
 
   private get scene(): Phaser.Scene {
@@ -833,7 +815,8 @@ export class HillOpening {
     const bg = this.host.backdrop();
     // Far away: it moves and grows less than the friends. In the return its leafy border stays in the frame.
     const near = view.zoom ** (this.mode === 'hill' ? 0.4 : 0.12);
-    pin(bg, vw / 2 - view.x * near * 0.6, vh / 2 - view.y * near * 0.25, Math.max(vw / bg.width, vh / bg.height) * near);
+    const rest = this.host.rest();
+    pin(bg, rest.x - view.x * near * 0.6, rest.y * near - view.y * near * 0.25, rest.scale * near);
     const far = this.canopy;
     if (far) {
       far.setVisible(!!canopy);
@@ -921,17 +904,16 @@ export class HillOpening {
       p.motor.wake();
     }
     this.goOnGreeting();
-    const { vw, vh } = { vw: this.host.vw(), vh: this.host.vh() };
     const cam = scene.cameras.main;
-    cam.setZoom(cam.width / vw).setScroll(0, 0);
-    const bg = this.host.backdrop();
-    bg.setPosition(vw / 2, vh / 2).setScale(Math.max(vw / bg.width, vh / bg.height));
+    cam.setZoom(cam.width / this.host.vw()).setScroll(0, 0);
+    this.host.bring();
+    const { x, y, scale } = this.host.rest();
+    this.host.backdrop().setPosition(x, y).setScale(scale);
     for (const p of this.host.plants()) p.setData('baseAngle', (p.getData('restAngle') as number | undefined) ?? 0);
     const rocky = this.host.cast().find((a) => a.id === 'rocky');
     const slot = this.host.castSlots()[this.host.cast().findIndex((a) => a.id === 'rocky')];
     if (rocky && slot) rocky.sprite.setX(slot.x);
     this.letGo();
-    bringSand(scene, bg);
     for (const o of this.objects) o.destroy();
     this.objects = [];
     for (const key of [SHEET, CANOPY, CLOSE]) if (scene.textures.exists(key)) scene.textures.remove(key);

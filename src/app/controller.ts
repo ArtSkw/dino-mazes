@@ -368,9 +368,12 @@ export class Controller {
   // ---------------------------------------------------------------------------
   // Worlds
 
-  /** Run `go` in the world `to`: at once when it is the one on screen, otherwise behind the leaf curtains. */
-  private enter(to: WorldId, go: () => void, giant = false): void {
-    if (to === this.state.world) {
+  /**
+   * Run `go` in the world `to`: at once when that is the place on screen, otherwise behind the leaf
+   * curtains. The first screen (`home`) is a place of its own, in the jungle's world.
+   */
+  private enter(to: WorldId, home: boolean, go: () => void, giant = false): void {
+    if (to === this.state.world && home === (this.state.screen === 'welcome')) {
       go();
       return;
     }
@@ -416,7 +419,7 @@ export class Controller {
     if (this.state.screen !== 'welcome' || this.state.travel) return;
     const save = this.store.get();
     const active = save.activeSession;
-    this.enter(worldFor(this.worlds, save, active), () => {
+    this.enter(worldFor(this.worlds, save, active), false, () => {
       if (active && this.restoreSession(active)) {
         this.announce(this.tr('srObjective'));
         return;
@@ -789,7 +792,7 @@ export class Controller {
   next(): void {
     const { screen, celebrating, travel, session } = this.state;
     if (screen !== 'reward' || celebrating || travel) return;
-    this.enter(worldFor(this.worlds, this.store.get()), () => this.newSession(), session?.special === true);
+    this.enter(worldFor(this.worlds, this.store.get()), false, () => this.newSession(), session?.special === true);
   }
 
   // ---------------------------------------------------------------------------
@@ -871,7 +874,7 @@ export class Controller {
     window.clearTimeout(this.celebrationGuard);
     this.store.commit(restartedSave(this.store.get()));
     this.store.flush();
-    this.enter('jungle', () => {
+    this.enter('jungle', true, () => {
       this.engine = null;
       this.set({ screen: 'welcome', overlay: null, session: null, maze: null, celebrating: false, reward: null, drawing: false, canContinue: false, showHandDemo: false });
     });
@@ -945,7 +948,7 @@ export class Controller {
     if (this.state.travel) return;
     if (this.engine?.connected) this.pointerUp();
     this.persistTrail(true);
-    this.enter('jungle', () => this.set({ screen: 'welcome', overlay: null, canContinue: this.isResumable(this.store.get()), celebrating: false }));
+    this.enter('jungle', true, () => this.set({ screen: 'welcome', overlay: null, canContinue: this.isResumable(this.store.get()), celebrating: false }));
   }
 
   // ---------------------------------------------------------------------------
