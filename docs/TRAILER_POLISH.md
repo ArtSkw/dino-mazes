@@ -263,8 +263,8 @@ Owner review of the build, 5–6 December 2026:
     when they are uncovered. What the other side needs is unpacked in a quiet moment before the press.
     A new quest in another place keeps its first look at the empty place (2.0).
 25. **The leaf curtain is made of giant leaves** (owner, 28 December 2026: shut, the old one looked like
-    the same few leaves copied left and right; chosen from thick jungle / **giant leaves** / a parting
-    bush). A few huge leaves of different kinds fill the screen: no leaf is there twice, none is mirrored,
+    the same few leaves copied left and right; chosen from one painting / **giant leaves** / a hanging
+    garden). A few huge leaves of different kinds fill the screen: no leaf is there twice, none is mirrored,
     the light comes from the upper left. The guests stay: on the start view the hummingbird drinks from a
     hibiscus and leaves at the first touch; in the short passages only the flower is there, on the banana
     leaf, and it moves with it.

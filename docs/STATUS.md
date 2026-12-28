@@ -76,7 +76,7 @@ Measured visible-content boxes per character frame are now part of the asset man
   The "friend runs the path" trial is gone: it had a picture for one friend only.
 - **The first screen is a place of its own** (TRAILER_POLISH decisions 24 and 25): the waterfall behind the
   friends, the sign on a mossy branch, a hibiscus and a hummingbird on it and on the start view's leaves.
-  Every way between it and a maze, also in the jungle, goes through the leaf curtains, shut for 0.2 to 0.3 s
+  Every way between it and a maze, also in the jungle, goes through the leaf curtains, shut for 0.18 to 0.26 s
   (0.6 to 0.7 s at first, which felt like waiting). The friends and the quest card come up behind them:
   after "Graj" the quest can be read and pressed at 0.8 to 1 s (was 2.2 to 2.4 s), at home everybody is
   there at 0.7 s (was 2.1 s). `tests/e2e/pace.spec.ts` holds this on a stepped clock. A new quest in
