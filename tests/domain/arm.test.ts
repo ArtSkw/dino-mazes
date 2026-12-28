@@ -23,7 +23,7 @@ describe.each(Object.keys(ARM_TEMPERS) as CharacterId[])('the arm of %s', (id) =
   it('at rest every piece lies where it was painted', () => {
     for (const [piece, ribs] of [rig.upper, ...(rig.core ? [rig.core] : [])].map((p) => [p, layUpper(rig, p, ARM_REST, N)] as const)) {
       ribs.forEach((r, i) => {
-        for (const side of [-piece.half[0], 0, piece.half[1]]) expect(dist(across(r, side), inPicture(piece, i / N, side))).toBeLessThan(0.2);
+        for (const side of [-piece.half[0], 0, piece.half[1]]) expect(dist(across(r, side), across(inPicture(piece, N)[i]!, side))).toBeLessThan(0.2);
       });
     }
     // The forearm turns about the elbow; there its picture and its place are the same too.
@@ -137,7 +137,7 @@ describe.each((Object.keys(REACTIONS) as CharacterId[]).filter((id) => id !== 'g
   it('at rest every piece lies where it was painted', () => {
     for (const rig of [arm, other]) {
       layUpper(rig, rig.upper, ARM_REST, N).forEach((r, i) => {
-        for (const side of [-rig.upper.half[0], 0, rig.upper.half[1]]) expect(dist(across(r, side), inPicture(rig.upper, i / N, side))).toBeLessThan(0.2);
+        for (const side of [-rig.upper.half[0], 0, rig.upper.half[1]]) expect(dist(across(r, side), across(inPicture(rig.upper, N)[i]!, side))).toBeLessThan(0.2);
       });
       expect(dist(elbow(rig, ARM_REST), { x: rig.hands.rest.from[0], y: rig.hands.rest.from[1] })).toBeLessThan(0.2);
     }

@@ -7,8 +7,9 @@ edits of the plate): the body behind the arm, the upper arm's end that the forea
 hand, one with a scratching hand, the open mouth, lids that laugh. At rest the pieces lie where they were, and the
 whole is the plate.
 
-A friend who also cheers has a second sheet, with the other arm in pieces too (`other`) and a mouth that laughs. It is
-for the one in the maze: all five on the welcome screen with two loose arms each would not fit on the GPU.
+A friend who also cheers has a second sheet, with the other arm in pieces too (`other`), a mouth that laughs, and both
+forearms with the palms together (`PALMS`: one painting of the pair, where it lies on the chest, cut along the line they
+touch). It is for the one in the maze: all five on the welcome screen with two loose arms each would not fit on the GPU.
 Giganto moves no arm: his sheet for the maze has a jaw that comes down when he speaks (`JAWS`), jaw/jaw.json.
 
   python3 tools/art/arm.py <art/source> [review folder] [rocky|tiny|mazu|bill|giganto] [one: the sheet with one arm, for who has both]
@@ -188,7 +189,7 @@ ARMS = {
             ("ink", [(895, 1131), (905, 1138), (915, 1149), (921, 1160)]),
             ("free", [(927, 1166), (945, 1170), (965, 1185), (950, 1235), (880, 1235), (845, 1206), (835, 1187)]),
         ],
-        "fit": [((770, 990), (768, 1011)), ((880, 1145), (886, 1162)), ((805.9, 964.5), (796.5, 988.2)), ((920.8, 1116), (914.9, 1138.9))],
+        "fit": [((770, 990), (768, 1011)), ((880, 1145), (886, 1162)), ((805.9, 964.5), (799.5, 985.9)), ((920.8, 1116), (918.7, 1136))],
         "belly": [(866, 735.5), (882, 738.5), (900, 743), (940, 749), (970, 756), (1000, 763), (1030, 773), (1055, 782), (1080, 790.5), (1100, 796.5), (1120, 802), (1150, 809.5), (1185, 816), (1220, 824), (1252, 828)],
         "back": [(866, 738.5), (882, 741.5), (900, 746), (920, 749.5), (960, 758.5), (1000, 771), (1030, 783.5), (1060, 796), (1090, 806.5), (1120, 816), (1150, 826), (1190, 838), (1200, 842), (1220, 849), (1252, 858)],
         "lit": (60, 20, "grey"),
@@ -242,6 +243,21 @@ MOUTHS = {
     "bill": {"lip": [(653, 514), (665, 525), (677, 532), (690, 538), (702, 542), (715, 544.5), (728, 545.5), (740, 545), (753, 541.5), (765, 537)], "bottom": 572, "jaw": [(648, 505), (780, 505), (772, 540), (762, 554), (742, 566), (704, 568), (672, 550)]},
 }
 
+# Both forearms with the palms together, painted where they lie (greeting/<id>/palms/pair.png, twice the size). `at`: where that picture lies;
+# `line`: where the palms touch, from the fingertips down. `arm`, `other`: as the hands above; `bent`: how far the hand is bent at the wrist (degrees);
+# `joint`, where the elbow does not simply lie over the upper arm: the skin of the bend, inside its outline (from palms/on.png, the same painted on her body with both upper arms).
+PALMS = {
+    "bill": {
+        "at": (390, 627), "line": [(705.5, 827), (705.5, 867), (705.5, 922), (704.5, 957), (703, 992), (703, 1077)],
+        "arm": {"from": (836.7, 1125.1), "to": (642, 893), "out": (57, 16), "half": (48, 48), "wrist": 161, "bent": 36, "short": 0.8, "unfolds": 0.14},
+        "other": {"from": (556.1, 1125.9), "to": (751.5, 893), "out": (56, 16), "half": (48, 48), "wrist": 162, "bent": -36, "short": 0.8, "unfolds": 0.3},
+    },
+    "mazu": {
+        "at": (425, 500), "line": [(770, 600), (770.2, 640), (770.2, 700), (770, 760), (769.5, 800), (769, 1000)],
+        "arm": {"from": (995, 921), "to": (702.4, 671.1), "out": (60, 24), "half": (70, 66), "wrist": 218, "bent": 40, "short": 0.8, "unfolds": 0.5, "joint": [("ink", [(992.5, 831), (996.5, 840), (1003.5, 852.5), (1010, 865), (1017, 876), (1025, 888), (1031, 898.5), (1035, 910), (1038.5, 920), (1040.5, 931), (1039, 942.5)]), ("free", [(1032.5, 942.5), (1020, 930), (1012.5, 910), (1007.5, 895), (1000, 882.5), (995, 872.5), (986, 859), (977, 848.5), (974, 832.5)])], "grows": (50, 78)},
+        "other": {"from": (542.5, 927.5), "to": (835.1, 677.6), "out": (56, 24), "half": (72, 70), "wrist": 218, "bent": -40, "short": 0.8, "unfolds": 0.5, "joint": [("ink", [(520, 960), (512.5, 952.5), (505, 944), (497.5, 931), (490, 918), (482.5, 904), (475, 890), (467.5, 875.5), (460, 861), (452.5, 845)]), ("free", [(455, 835), (515, 820), (519, 830), (530, 850), (544, 874), (536, 884), (528, 896), (527.5, 910), (530, 932), (525, 950)])], "grows": (45, 72)},
+    },
+}
 
 # Who speaks with a jaw of his own (Giganto): where it turns, from where to where (x) it goes with that turn, more and
 # more, and the upper teeth that lie over it, clockwise.
@@ -487,6 +503,81 @@ def _hand(im: np.ndarray, p: dict, size: tuple[int, int], arm: np.ndarray, lit: 
     return hand
 
 
+def palms(cid: str, folder: str, limbs: dict, lit: dict[str, tuple]) -> tuple[dict[str, np.ndarray], dict]:
+    """The two forearms with the palms together, each in the colour of its own arm: the line where they touch is the outline of both (`meet`: points of it)."""
+    spec = PALMS[cid]
+    H, W = limbs["arm-upper"].shape[:2]
+
+    def load(name: str) -> np.ndarray:
+        im = Image.fromarray(np.clip(_floor_alpha(np.array(Image.open(os.path.join(folder, "palms", f"{name}.png")).convert("RGBA"))), 0, 255).astype(np.uint8)).convert("RGBa")
+        page = Image.new("RGBa", (W, H), (0, 0, 0, 0))
+        page.paste(im.resize((im.width // 2, im.height // 2), Image.LANCZOS), spec["at"])
+        return np.array(page.convert("RGBA")).astype(np.float32)
+
+    pair, on = load("pair"), load("on")
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    line = np.interp(np.arange(H), *zip(*[(y, x) for x, y in _curve(spec["line"])]))[:, None]
+    # Each has the line whole, but nothing of the other's round ends.
+    touch = pair[np.arange(H), np.rint(line[:, 0]).astype(int), 3] > 200
+    both = 2 * np.min([np.roll(touch, k) for k in range(-6, 7)], axis=0)[:, None]
+    rows = np.nonzero(both[:, 0])[0]
+    out, rig = {}, {"meet": [(float(line[y, 0]), int(y)) for y in np.linspace(rows[0], rows[-1], 5).astype(int)]}
+    for own in ("arm", "other"):
+        p = spec[own]
+        way = 1 if p["from"][0] > line.mean() else -1
+        hand = _with(pair, np.clip((xx - line) * way + both + 0.5, 0, 1))
+        if "joint" in p:
+            # No line across the elbow: there it is painted as one arm, and goes over into the skin of the upper one (`grows`: from here to here from the elbow).
+            (x0, y0), (x1, y1) = p["from"], ARMS[cid]["upper"]["from"] if own == "arm" else ARMS[cid]["other"]["upper"]["from"]
+            s = ((xx - x0) * (x1 - x0) + (yy - y0) * (y1 - y0)) / np.hypot(x1 - x0, y1 - y0)
+            up = np.clip((s - p["grows"][0]) / (p["grows"][1] - p["grows"][0]), 0, 1)
+            # (Nothing of the closed end she has without it looks out beside the bend.)
+            bend = np.array(_outline(p["joint"][:1], on))
+            d = np.gradient(bend, axis=0)
+            aside = bend + 14 * np.stack([d[:, 1], -d[:, 0]], axis=1) / np.maximum(np.hypot(d[:, 0], d[:, 1]), 1e-6)[:, None]
+            hand = _with(hand, 1 - _fill([tuple(v) for v in (*bend, *aside[::-1])], (W, H)))
+            hand = _mix(hand, _with(on, 1 - up * up * (3 - 2 * up)), _soft(_fill(_outline(p["joint"], on), (W, H)), 0, 0.7))
+        for _ in range(4):
+            hand[..., :3] = np.clip(hand[..., :3] + _lit(np.vstack([limbs[f"{own}-upper"], limbs[f"{own}-rest"]]), lit[own]) - _lit(hand, lit[own]), 0, 255)
+        out[f"{own}-palm"], rig[own] = _turned(hand, {**{k: v for k, v in p.items() if k not in ("joint", "grows")}, "bent": round(float(np.radians(p["bent"])), 4)})
+    return out, rig
+
+
+def _turned(im: np.ndarray, piece: dict) -> tuple[np.ndarray, dict]:
+    """A bent piece lies so that the box round its strip is smallest: across the page it was mostly air."""
+    H, W = im.shape[:2]
+    x0, y0, x1, y1 = _cell(piece)
+    mx, my = (x0 + x1) / 2, (y0 + y1) / 2
+
+    def by(deg: int) -> dict:
+        c, s = np.cos(np.radians(deg)), np.sin(np.radians(deg))
+        return {**piece, **{k: (float(mx + (piece[k][0] - mx) * c - (piece[k][1] - my) * s), float(my + (piece[k][0] - mx) * s + (piece[k][1] - my) * c)) for k in ("from", "to")}}
+
+    def room(deg: int) -> float:
+        a, b, c, d = _cell(by(deg))
+        return (c - a) * (d - b)
+
+    deg = min(range(-90, 90), key=room)
+    (x0, y0), (x1, y1) = piece["from"], piece["to"]
+    c, s = np.cos(np.radians(deg)), np.sin(np.radians(deg))
+    page = Image.fromarray(np.clip(np.rint(im), 0, 255).astype(np.uint8)).convert("RGBa")
+    page = page.transform((W, H), Image.AFFINE, (c, s, mx - mx * c - my * s, -s, c, my + mx * s - my * c), Image.BICUBIC)
+    return np.array(page.convert("RGBA")).astype(np.float32), {**by(deg), "lay": (x0, y0, round(float(np.arctan2(y1 - y0, x1 - x0)), 4))}
+
+
+def _bent(piece: dict) -> list[tuple[float, float]]:
+    """The edges of a piece's strip, along its line: as `inPicture` (arm.ts)."""
+    (x, y), (x1, y1) = piece["from"], piece["to"]
+    L, a = float(np.hypot(x1 - x, y1 - y)), float(np.arctan2(y1 - y, x1 - x))
+    at = lambda t: a + piece["bent"] * (lambda u: u * u * (3 - 2 * u))(min(1.0, max(0.0, (t - piece["wrist"] + 28) / 56)))
+    pts, (x, y) = [], (x - np.cos(a) * piece["out"][0], y - np.sin(a) * piece["out"][0])
+    for t in np.arange(-piece["out"][0], L + piece["out"][1] + 1):
+        d = at(t)
+        pts += [(x + np.sin(d) * piece["half"][0], y - np.cos(d) * piece["half"][0]), (x - np.sin(d) * piece["half"][1], y + np.cos(d) * piece["half"][1])]
+        x, y = x + np.cos(d), y + np.sin(d)
+    return pts
+
+
 def _spots(hand: np.ndarray, spec: dict, plate: np.ndarray) -> None:
     """The upper arm's light spots run out over the forearm, smaller and fainter, as they do on the resting one: no line at the elbow."""
     x, y = spec["like"]
@@ -551,6 +642,9 @@ def painted(plate: np.ndarray, spec: dict, folder: str, grows: tuple | None = No
     rest = _with(plate, fore)
     whole = _fitted(load("upper"), spec["fit"])
     whole = _match(whole, plate, 1 - _soft(arm, -6, 0.1), spec["lit"][2])
+    if spec.get("under"):
+        # It never reaches out past the plate's own outline.
+        whole[..., 3] = np.minimum(whole[..., 3], plate[..., 3])
     t, _, L = _along(spec["upper"], xx, yy)
     # What is seen of it stays the plate's; not the forearm's own outline, which the plate paints on it.
     seen = arm * (1 - _soft(fore, 3, 1))
@@ -787,6 +881,9 @@ def hinged(cid: str, plate: np.ndarray, folder: str) -> tuple[dict[str, np.ndarr
 
 def _cell(piece: dict) -> tuple[float, float, float, float]:
     """The upright box round a piece's strip."""
+    if "bent" in piece:
+        pts = _bent(piece)
+        return min(p[0] for p in pts), min(p[1] for p in pts), max(p[0] for p in pts), max(p[1] for p in pts)
     (x0, y0), (x1, y1) = piece["from"], piece["to"]
     L = float(np.hypot(x1 - x0, y1 - y0))
     c, s = (x1 - x0) / L, (y1 - y0) / L
@@ -829,6 +926,10 @@ def build(cid: str, src_root: str, public_root: str, review: str | None, two: bo
         arm["high"] = True
         if second.get("under"):
             second["high"] = True
+        if cid in PALMS:
+            flat, hands = palms(cid, folder, limbs, {"arm": ARMS[cid].get("lit", (150, 90, "red")), "other": (60, 20, "slate") if "back" in spec else spec["lit"]})
+            limbs |= flat
+            arm["hands"]["palm"], second["hands"]["palm"] = hands["arm"], hands["other"]
     lips, gape = mouth(cid, body, src_root, spec.get("mouth", {})) if not jaw else ({}, {})
     # The full-size layers are as large as on the plain puppet (puppet.py): four of these sheets, Giganto's and the
     # opening's close-up are on the GPU together.
@@ -841,11 +942,14 @@ def build(cid: str, src_root: str, public_root: str, review: str | None, two: bo
         if r:
             boxes |= {f"{own}-upper": _cell(r["upper"]), **({f"{own}-core": _cell(r["core"])} if "core" in r else {}), **({f"{own}-shade": r["shade"]} if "shade" in r else {}), **{f"{own}-{k}": _cell(v) for k, v in r["hands"].items()}}
     for name, arr in {**limbs, **lips}.items():
-        items += _loose(name, arr, boxes[name], canvas, (ux0, uy0), full)
+        # (The palms have one picture for every screen, about as large as the largest shows them; below it has both names.)
+        palm = name.endswith("-palm")
+        items += _loose(name, arr, boxes[name], canvas, (ux0, uy0), 0.7 if palm else full)[: 1 if palm else 2]
     # The painted corner frames others read are never drawn beside the mesh: a page of their own stays off the GPU (puppet.ts).
     page, frames = _pack([i for i in items if i[0] not in CORNER])
+    frames += [{**f, "filename": f"{f['filename']}@2"} for f in frames if f["filename"].endswith("-palm")]
     painted_page, painted_frames = _pack([i for i in items if i[0] in CORNER])
-    move = lambda p: {k: ([round(v[0] - ux0, 1), round(v[1] - uy0, 1)] if k in ("from", "to") else list(v) if isinstance(v, tuple) else v) for k, v in p.items()}
+    move = lambda p: {k: ([round(v[0] - ux0, 1), round(v[1] - uy0, 1), *v[2:]] if k in ("from", "to", "lay") else list(v) if isinstance(v, tuple) else v) for k, v in p.items()}
     sp = RIGS[cid]["spine"]
     limb = lambda r: {"upper": move(r["upper"]), **({"core": move(r["core"])} if "core" in r else {}), "hands": {k: move(v) for k, v in r["hands"].items()}, **{k: True for k in ("under", "turns", "high") if r.get(k)}, **({"shade": [r["shade"][0] - ux0, r["shade"][1] - uy0, r["shade"][2] - ux0, r["shade"][3] - uy0]} if "shade" in r else {})}
     rig = {
@@ -856,6 +960,7 @@ def build(cid: str, src_root: str, public_root: str, review: str | None, two: bo
         **({"arm": limb(arm)} if arm else {}),
         **({"jaw": {"at": [jaw["at"][0] - ux0, jaw["at"][1] - uy0], "back": [v - ux0 for v in jaw["back"]]}} if jaw else {}),
         **({"other": limb(second)} if second else {}),
+        **({"meet": [[round(x - ux0, 1), round(y - uy0, 1)] for x, y in hands["meet"]]} if two and cid in PALMS else {}),
         **({} if jaw else {"mouth": {"x": [v - ux0 for v in gape["x"]], "lip": [round(v - uy0, 1) for v in gape["lip"]], "bottom": gape["bottom"] - uy0, **({"inner": [round(v - uy0, 1) for v in gape["inner"]]} if "inner" in gape else {}), **{k: gape[k] for k in ("ajar", "speaks") if k in gape}}}),
         "decodedBytes": page.width * page.height * 4,
     }

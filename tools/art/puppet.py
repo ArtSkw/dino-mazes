@@ -379,24 +379,28 @@ def _over(top: np.ndarray, under: np.ndarray) -> np.ndarray:
 
 
 def _pack(items: list[tuple[str, Image.Image, tuple[int, int, int, int], tuple[int, int]]]) -> tuple[Image.Image, list[dict]]:
-    """Every layer at the lowest free place along a skyline, on the page width that wastes least."""
+    """Every layer at the highest free place, holes too, on the page width and in the order that waste least."""
 
-    def lay(width: int) -> tuple[int, list[tuple[int, int]]]:
-        top = np.zeros(width, int)
+    def lay(order: list, width: int) -> tuple[int, list[tuple[int, int]]]:
+        free = [(PAD, PAD, width, 1 << 20)]
         at = []
-        for it in order:
-            w, h = it[1].width + PAD, it[1].height + PAD
-            spans = np.lib.stride_tricks.sliding_window_view(top[PAD:], w).max(axis=1)
-            x = int(spans.argmin()) + PAD
-            y = max(PAD, int(spans[x - PAD]))
-            top[x : x + w] = y + h
+        for _, im, _, _ in order:
+            w, h = im.width + PAD, im.height + PAD
+            y, x = min((y, x) for x, y, x1, y1 in free if x1 - x >= w and y1 - y >= h)
             at.append((x, y))
-        return int(top.max()), at
+            cut = set()
+            for a, b, c, d in free:
+                if x >= c or x + w <= a or y >= d or y + h <= b:
+                    cut.add((a, b, c, d))
+                else:
+                    cut |= {r for r in ((a, b, x, d), (x + w, b, c, d), (a, b, c, y), (a, y + h, c, d)) if r[2] > r[0] and r[3] > r[1]}
+            free = [r for r in cut if not any(q != r and q[0] <= r[0] and q[1] <= r[1] and q[2] >= r[2] and q[3] >= r[3] for q in cut)]
+        return max(y + im.height + PAD for (_, im, _, _), (_, y) in zip(order, at)), at
 
-    order = sorted(items, key=lambda i: (-i[1].height, -i[1].width))
+    orders = [sorted(items, key=key) for key in (lambda i: (-i[1].height, -i[1].width), lambda i: -i[1].height - i[1].width)]
     widest = max(i[1].width for i in items) + PAD * 2
-    pages = [(lay(w), w) for w in range(widest, 2049, 8)]
-    (height, at), width = min((p for p in pages if p[0][0] <= 2048), key=lambda p: p[0][0] * p[1])
+    pages = [(*lay(order, w), w, order) for order in orders for w in range(widest, 2049, 8)]
+    height, at, width, order = min((p for p in pages if p[0] <= 2048), key=lambda p: p[0] * p[2])
     page = Image.new("RGBA", (width, height), (0, 0, 0, 0))
     frames = []
     for (name, im, (sx, sy, sw, sh), src), (px, py) in zip(order, at):
