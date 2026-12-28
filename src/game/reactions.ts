@@ -146,7 +146,7 @@ const bill: Reactions = {
   },
   awe(ms, raised) {
     // Up at it, his palms together on his chest: they rise with the breath he takes.
-    const up = (stretch: number, bend = 1): Act => at(bend, { eyeX: -0.02, sky: 0.2, wide: 1, stretch, tilt: -3 * DEG });
+    const up = (stretch: number, bend = 1): Act => at(bend, { eyeX: 0.05, sky: 0.18, wide: 1, stretch, tilt: -3 * DEG });
     const inn = [step(140, { act: up(0.02), ...chest(0, raised ? 'open' : 'apart'), mouth: 0.6 }), step(430, { act: up(0.06), ...chest(1), mouth: 1 })];
     return [
       ...inn,
@@ -188,7 +188,7 @@ const bill: Reactions = {
   },
   still: {
     celebration: { arm: BILL_UP, other: BILL_OTHER, mouth: 2, laugh: true },
-    awe: { ...chest(), mouth: 1, pose: { eyeX: -0.02, eyeY: -0.2, iris: 0.1, stretch: 0.05 } },
+    awe: { ...chest(), mouth: 1, pose: { eyeX: 0.05, eyeY: -0.18, iris: 0.1, stretch: 0.05 } },
     talk: { mouth: 1 },
   },
 };
@@ -247,7 +247,7 @@ const tiny: Reactions = {
     ];
   },
   awe(ms, raised) {
-    const up = (stretch: number, tilt = -3): Act => at(-1, { eyeX: 0.02, sky: 0.2, wide: 1, stretch, tilt: tilt * DEG });
+    const up = (stretch: number, tilt = -3): Act => at(-1, { eyeX: 0.08, sky: 0.2, wide: 1, stretch, tilt: tilt * DEG });
     const inn = [
       ...(raised
         ? [step(115, { act: up(0.03, 3), arm: folded(0, 'open').arm, other: TINY_PAST, mouth: 0.9 }), step(70, { arm: folded().arm, other: folded(0, 'apart').other })]
@@ -290,7 +290,7 @@ const tiny: Reactions = {
   },
   still: {
     celebration: { arm: TINY_CHEER, other: TINY_OTHER, mouth: 2, laugh: true },
-    awe: { ...folded(), mouth: 0.9, pose: { eyeY: -0.2, iris: 0.1, stretch: 0.04 } },
+    awe: { ...folded(), mouth: 0.9, pose: { eyeX: 0.08, eyeY: -0.2, iris: 0.1, stretch: 0.04 } },
     talk: { mouth: 1 },
   },
 };
@@ -435,7 +435,7 @@ const rocky: Reactions = {
     ];
   },
   awe(ms, raised) {
-    const up = (bend: number, stretch: number): Act => at(bend, { eyeX: 0.02, sky: 0.26, wide: 1, stretch, tilt: -2.5 * DEG });
+    const up = (bend: number, stretch: number): Act => at(bend, { eyeX: 0.07, sky: 0.25, wide: 1, stretch, tilt: -2.5 * DEG });
     // Out of the cheer his long arms come fast: aimed wide first, the palms meet and do not run into each other.
     // One is on its way down by then and turns at once; the other, still up, gathers speed first.
     const wide = clasped(0, 'apart');
@@ -478,7 +478,7 @@ const rocky: Reactions = {
   },
   still: {
     celebration: { arm: ROCKY_CHEER, other: ROCKY_OTHER, mouth: 2, laugh: true },
-    awe: { ...clasped(), mouth: 1, pose: { eyeX: 0.02, eyeY: -0.26, iris: 0.1, stretch: 0.05 } },
+    awe: { ...clasped(), mouth: 1, pose: { eyeX: 0.07, eyeY: -0.25, iris: 0.1, stretch: 0.05 } },
     talk: { mouth: 1 },
   },
 };

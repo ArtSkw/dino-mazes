@@ -52,7 +52,7 @@ RIGS = {
     # The neck bends (its centre measured every 40 px: 650-668).
     "bill": {
         "eyes": {"l": {"box": (480, 240, 660, 430), "seeds": [(530, 330)]}, "r": {"box": (800, 265, 905, 445), "seeds": [(872, 350)]}},
-        "iris": "teal", "ring": 2.2, "clear": 9, "hidden": 4, "reach": 14, "lid": 6, "skin": (5, 16), "lash": 0, "look": False, "cut": 0, "tilted": False, "front": None,
+        "iris": "teal", "ring": 2.2, "clear": 9, "hidden": 4, "reach": 23, "lid": 6, "skin": (5, 16), "lash": 0, "look": False, "cut": 0, "tilted": False, "front": None,
         "spine": {"x": 662, "chest": 1010, "chin": 592},
     },
     # No neck to speak of: the whole upper body leans from the bottom edge and carries the head and
