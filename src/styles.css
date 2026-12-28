@@ -1629,7 +1629,7 @@ button:focus-visible,
 .next-btn.tight {
   flex-direction: column-reverse;
   gap: 0;
-  padding: 0 10px 14px;
+  padding: 0 max(10px, 0.7em) 14px;
 }
 
 .next-btn.tight .icon {
@@ -2422,9 +2422,9 @@ button:focus-visible,
 .settings-body {
   overflow: auto;
   overscroll-behavior: contain;
-  /* Room for focus rings inside the scroll box. */
-  padding: 4px 6px 6px;
-  margin: 0 -6px;
+  /* Room for focus rings inside the scroll box, also around "start over", which hangs 12 px out. */
+  padding: 4px 18px 6px;
+  margin: 0 -18px;
 }
 
 .setting-row {
@@ -2685,9 +2685,14 @@ button:focus-visible,
     border-image-width: 22px;
   }
 
-  /* The corner leaf would sit over the close button on a full-screen panel. */
+  /* The corner leaf would sit over the close button on a full-screen panel. Without it that
+     button stands on the switches' right edge. */
   .settings-panel::after {
     display: none;
+  }
+
+  .panel-head {
+    padding-right: 0;
   }
 
   .settings-body {
@@ -2707,11 +2712,6 @@ button:focus-visible,
   .setting-control {
     margin: 0;
     width: 100%;
-  }
-
-  /* No leaf on this panel's corner: the close button stands on the switches' right edge. */
-  .panel-head {
-    padding-right: 0;
   }
 
   .setting-row.actions {

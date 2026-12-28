@@ -120,8 +120,15 @@ async function check(page: Page, screen: string, expected: RegExp[]): Promise<vo
     const over = Math.min(Math.min(a.box[2], b.box[2]) - Math.max(a.box[0], b.box[0]), Math.min(a.box[3], b.box[3]) - Math.max(a.box[1], b.box[1]));
     expect(over, `${screen}: ${a.name} over ${b.name}`).toBeLessThan(0.5);
   }));
-  const words = all.flatMap((b) => (b.label ? [b.label] : []));
-  for (const [text, ratio] of await contrasts(page, words)) {
+  const words = (list: Seen[]): NonNullable<Seen['label']>[] => list.flatMap((b) => (b.label ? [b.label] : []));
+  let ratios = await contrasts(page, words(all));
+  // 0 = no letters in the picture (once in some thirty WebKit runs on a loaded machine): look again, and say so.
+  for (let i = 0; i < 2 && ratios.some(([, r]) => r === 0); i++) {
+    test.info().annotations.push({ type: 'no letters', description: `${screen}, picture ${i + 1}` });
+    await page.waitForTimeout(400);
+    ratios = await contrasts(page, words(await seen(page)));
+  }
+  for (const [text, ratio] of ratios) {
     test.info().annotations.push({ type: 'contrast', description: `${ratio.toFixed(2)} ${text} (${screen})` });
     expect(ratio, `${screen}: contrast of "${text}"`).toBeGreaterThanOrEqual(CONTRAST);
   }
