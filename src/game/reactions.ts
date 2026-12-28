@@ -210,8 +210,8 @@ const rippled = (deg: number): { arm: ArmAim; other: ArmAim } => ({
   // (Hardly at all toward the beak.)
   other: { ...swung(TINY_OTHER, deg * (deg > 0 ? 0.1 : 0.4), 2), fingers: deg * (deg > 0 ? 0.3 : 0.8) * DEG },
 });
-/** Under her beak, softly. */
-const folded = together({ up: -6, upper: 0.69, fore: 2, lower: 1.15, hand: 18 }, { up: 9.5, upper: 0.73, fore: -16.5, lower: 2.09, hand: -18 });
+/** Under her beak, softly, the fingers laced. */
+const folded = palms({ up: 29.7, upper: 0.762, fore: 28.6, hand: 30 }, { up: -14.8, upper: 0.772, fore: -34.7, hand: -30 }, 1.15);
 
 const tiny: Reactions = {
   cheer(up) {
@@ -253,17 +253,17 @@ const tiny: Reactions = {
   },
   awe(ms, raised) {
     const up = (stretch: number, tilt = -3): Act => at(-1, { eyeX: 0.02, sky: 0.2, wide: 1, stretch, tilt: tilt * DEG });
-    const [low, high] = [folded(0.6), folded(1)];
     const inn = [
       ...(raised
-        ? [step(190, { act: up(0.03, 3), arm: low.arm, other: TINY_PAST, mouth: 0.9 }), step(130, { other: { ...TINY_PAST, fore: -22 * DEG } }), step(60, { other: low.other })]
-        : [step(180, { act: up(0.02), ...low, mouth: 0.4 })]),
-      step(560, { act: up(0.05), ...high, mouth: 0.9 }),
+        ? [step(115, { act: up(0.03, 3), arm: folded(0, 'open').arm, other: TINY_PAST, mouth: 0.9 }), step(70, { arm: folded().arm, other: folded(0, 'apart').other })]
+        : [step(130, { act: up(0.02), ...folded(0, 'apart'), mouth: 0.4 })]),
+      step(560, { act: up(0.05), ...folded(1), mouth: 0.9 }),
     ];
     return [
       ...inn,
-      ...filled(ms - chartDuration(inn) - 480, 900, (i) => (i % 2 ? [...blink(1.6), step(640, { act: up(0.05, -4.5), ...folded(1), mouth: 0.9 })] : [step(900, { act: up(0.025, -1.5), ...folded(0.9), mouth: 0.6 })]), {}),
-      step(480, { act: null, arm: { quick: 0.7 }, other: { quick: 0.7 }, mouth: 0 }),
+      ...filled(ms - chartDuration(inn) - 540, 900, (i) => (i % 2 ? [...blink(1.6), step(640, { act: up(0.05, -4.5), ...folded(1), mouth: 0.9 })] : [step(900, { act: up(0.025, -1.5), ...folded(), mouth: 0.6 })]), {}),
+      step(150, { act: null, ...folded(0, 'apart') }),
+      step(390, { arm: null, other: null, mouth: 0 }),
     ];
   },
   loudest: 1.2,
@@ -272,11 +272,14 @@ const tiny: Reactions = {
   board: {
     enter: () => [step(500, { act: at(-1.5, { tilt: -3 * DEG, wide: 0.6, stretch: 0.03 }), mouth: 0.6 }), step(900, { act: at(1.5, { tilt: 4 * DEG, stretch: 0.01 }), mouth: 0.8 }), step(480, { act: at(0), mouth: 0.4 }), step(300, { act: null, mouth: 0 })],
     home: () => [
-      step(420, { mouth: 1, ...folded(0.7) }),
+      step(150, { mouth: 0.7, ...folded(0, 'apart') }),
+      step(380, { mouth: 1, ...folded() }),
       step(70, { eyes: 'idle-03' }),
       step(760, { ...laughing, act: at(-2, { tilt: -5 * DEG, stretch: 0.03 }), mouth: 1.4 }),
-      opened({ arm: { quick: 0.7 }, other: { quick: 0.7 } }),
-      step(760, { act: at(1, { tilt: 3 * DEG }), mouth: 0.6 }),
+      opened(),
+      step(460, { act: at(-1, { tilt: -3 * DEG, stretch: 0.03 }), ...folded(1), mouth: 1 }),
+      step(150, { act: at(1, { tilt: 3 * DEG }), ...folded(0, 'apart'), mouth: 0.8 }),
+      step(610, { arm: null, other: null, mouth: 0.6 }),
       step(320, { act: null, mouth: 0 }),
     ],
     // Her eyes find the child first, then the head comes over, and she beams.
@@ -292,7 +295,7 @@ const tiny: Reactions = {
   },
   still: {
     celebration: { arm: TINY_CHEER, other: TINY_OTHER, mouth: 2, laugh: true },
-    awe: { ...folded(1), mouth: 0.9, pose: { eyeY: -0.2, iris: 0.1, stretch: 0.04 } },
+    awe: { ...folded(), mouth: 0.9, pose: { eyeY: -0.2, iris: 0.1, stretch: 0.04 } },
     talk: { mouth: 1 },
   },
 };

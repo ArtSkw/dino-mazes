@@ -244,13 +244,20 @@ MOUTHS = {
 }
 
 # Both forearms with the palms together, painted where they lie (greeting/<id>/palms/pair.png, twice the size). `at`: where that picture lies;
-# `line`: where the palms touch, from the fingertips down. `arm`, `other`: as the hands above; `bent`: how far the hand is bent at the wrist (degrees);
+# `line`: where the palms touch, from the fingertips down (`laced`: the way between the fingers of both, where they are). `arm`, `other`: as the hands above; `bent`: how far the hand is bent at the wrist (degrees);
 # `joint`, where the elbow does not simply lie over the upper arm: the skin of the bend, inside its outline (from palms/on.png, the same painted on her body with both upper arms).
 PALMS = {
     "bill": {
         "at": (390, 627), "line": [(705.5, 827), (705.5, 867), (705.5, 922), (704.5, 957), (703, 992), (703, 1077)],
         "arm": {"from": (836.7, 1125.1), "to": (642, 893), "out": (57, 16), "half": (48, 48), "wrist": 161, "bent": 36, "short": 0.65, "unfolds": 0.14},
         "other": {"from": (556.1, 1125.9), "to": (751.5, 893), "out": (56, 16), "half": (48, 48), "wrist": 162, "bent": -36, "short": 0.65, "unfolds": 0.3},
+    },
+    "tiny": {
+        # Her fingers are laced: each hand keeps its own three claws.
+        "at": (265, 627), "line": [(582, 897), (582, 947), (582, 997), (575, 1017), (575, 1077)],
+        "laced": [(603, 897), (602.5, 920), (599, 922), (590, 922), (580, 924), (571, 928), (565, 932), (575, 933), (585, 936), (593, 941), (599, 946), (602.5, 948.5), (592.5, 949), (582.5, 951), (572.5, 955), (565, 960), (561.5, 962), (571, 963), (581, 965), (590, 969), (597, 974.5), (601.5, 979), (592.5, 980.5), (582.5, 983), (572.5, 987), (566, 993), (562.5, 1000), (565, 1004), (571, 1006), (575, 1008), (575, 1022), (575, 1077)],
+        "arm": {"from": (723.8, 1113.6), "to": (532.8, 941.7), "out": (66, 20), "half": (62, 62), "wrist": 153, "bent": 30, "short": 0.7, "unfolds": 0.3},
+        "other": {"from": (425.7, 1109.6), "to": (612.2, 941.7), "out": (72, 20), "half": (62, 62), "wrist": 147, "bent": -30, "short": 0.7, "unfolds": 0.3},
     },
     "mazu": {
         "at": (425, 500), "line": [(770, 600), (770.2, 640), (770.2, 700), (770, 760), (769.5, 800), (769, 1000)],
@@ -525,7 +532,12 @@ def palms(cid: str, folder: str, limbs: dict, lit: dict[str, tuple]) -> tuple[di
     for own in ("arm", "other"):
         p = spec[own]
         way = 1 if p["from"][0] > line.mean() else -1
-        hand = _with(pair, np.clip((xx - line) * way + both + 0.5, 0, 1))
+        if "laced" in spec:
+            way_in, way_out = (spec["laced"][0][0], 0), (spec["laced"][-1][0], H)
+            mine = _fill([way_in, *spec["laced"], way_out, (0 if way < 0 else W, H), (0 if way < 0 else W, 0)], (W, H))
+            hand = _with(pair, _soft(mine, 1, 0.6))
+        else:
+            hand = _with(pair, np.clip((xx - line) * way + both + 0.5, 0, 1))
         if "joint" in p:
             # No line across the elbow: there it is painted as one arm, and goes over into the skin of the upper one (`grows`: from here to here from the elbow).
             (x0, y0), (x1, y1) = p["from"], ARMS[cid]["upper"]["from"] if own == "arm" else ARMS[cid]["other"]["upper"]["from"]
