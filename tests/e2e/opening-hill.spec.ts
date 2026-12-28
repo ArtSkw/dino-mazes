@@ -228,7 +228,7 @@ test.describe('the hill blinks', () => {
     await over(page, 6_000);
     expect(await music(page)).toMatchObject({ id: 'theme-hill-return' });
     await page.getByRole('button', { name: 'Graj', exact: true }).click({ force: true });
-    await page.waitForFunction("window.__dino.ctrl.state.screen === 'intro'");
+    await page.waitForFunction("window.__dino.ctrl.state.screen === 'intro' && !window.__dino.ctrl.state.travel");
     await page.getByRole('button', { name: 'Szukajmy!' }).click({ force: true });
     await page.waitForFunction("window.__dino.ctrl.state.screen === 'play'");
     expect(await music(page)).toBeNull();

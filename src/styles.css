@@ -1167,7 +1167,7 @@ button:focus-visible,
   display: block;
   transition-property: transform;
   transition-duration: var(--ms);
-  transition-delay: calc(var(--ms) * 0.16);
+  transition-delay: calc(var(--ms) * 2 * var(--beat, 0.08));
   transition-timing-function: cubic-bezier(0.55, 0, 0.3, 1);
 }
 
@@ -1220,12 +1220,13 @@ button:focus-visible,
 
 /* Parting: the front leaves first, the middle a beat later, the far ones last. */
 .curtain .layer-mid {
-  transition-delay: calc(var(--ms) * 0.08), 0ms;
+  transition-delay: calc(var(--ms) * var(--beat, 0.08)), 0ms;
 }
 
 .curtain .layer-back {
-  transition-delay: calc(var(--ms) * 0.16), 0ms;
+  transition-delay: calc(var(--ms) * 2 * var(--beat, 0.08)), 0ms;
 }
+
 
 .curtains.open .curtain.left .layer {
   transform: translateX(-112%);
@@ -1515,6 +1516,25 @@ button:focus-visible,
 .curtains.travel.open,
 .curtains.travel.fade {
   pointer-events: none;
+}
+
+/* Between the first screen and a maze: closer behind each other, so that they are shut only for a moment.
+   The next screen is live behind them already: a second tap on "Graj" must not press what it does not see. */
+.curtains.travel.quick {
+  --beat: 0.05;
+  pointer-events: auto;
+}
+
+@media (orientation: portrait) {
+  .curtains.travel.quick {
+    --beat: 0.03;
+  }
+}
+
+/* (Quick, and only in the last narrow gap: it must not dim the view. All there at 0.7, before scene.ts `covered`.) */
+.curtains.quick.closing .curtain-backing {
+  transition-duration: calc(var(--ms) * 0.16);
+  transition-delay: calc(var(--ms) * 0.54);
 }
 
 .curtains.travel:not(.fade) {

@@ -12,7 +12,7 @@ import { CHARACTERS, GIGANTO_GENERIC, INTRO_PROMPT, TREASURE_OBJECT, TREASURES, 
 import type { HillMusicMode } from '../data/hillMusic';
 import { t, type StringKey } from '../data/i18n';
 import { GENERATOR_VERSION, generateMaze, introMaze, profileFor, rebuildMaze, turnMaze, turnPoint } from '../domain/maze';
-import { PHONE_LEVEL, award, capDifficulty, levelFor, selectNextQuest, specialDifficulty } from '../domain/progress';
+import { PHONE_LEVEL, award, capDifficulty, levelFor, selectNextQuest, specialDifficulty, type Selection } from '../domain/progress';
 import { createRng, freshSeed } from '../domain/rng';
 import { TrailEngine, computeHint, type Dir, type Hint } from '../domain/trail';
 import type { CharacterId, Difficulty, Lang, Localized, Maze, Point, SaveV1, Session, Settings, TreasureId } from '../domain/types';
@@ -82,8 +82,11 @@ export interface AppState {
   loadError: boolean;
   /** The world on screen. The welcome screen is always the jungle; it changes only behind closed curtains. */
   world: WorldId;
-  /** On the way to another world: the leaf curtains are shut or closing, input rests. `giant`: Giganto's maze ended the last one. */
-  travel: { to: WorldId; giant: boolean; arriving?: true } | null;
+  /**
+   * On the way to another place: the leaf curtains are shut or closing, input rests. `giant`: Giganto's maze ended the last one.
+   * `quick`: between the first screen and a place the child knows, everybody is there as the leaves part.
+   */
+  travel: { to: WorldId; giant: boolean; quick: boolean; arriving?: true } | null;
 }
 
 export type GameEvent =
@@ -372,14 +375,14 @@ export class Controller {
    * Run `go` in the world `to`: at once when that is the place on screen, otherwise behind the leaf
    * curtains. The first screen (`home`) is a place of its own, in the jungle's world.
    */
-  private enter(to: WorldId, home: boolean, go: () => void, giant = false): void {
+  private enter(to: WorldId, home: boolean, go: () => void, { giant = false, quick = home } = {}): void {
     if (to === this.state.world && home === (this.state.screen === 'welcome')) {
       go();
       return;
     }
     this.onArrival = go;
     // An overlay would also keep the renderer asleep (main.ts), and nobody would close the curtains.
-    this.set({ travel: { to, giant }, overlay: null });
+    this.set({ travel: { to, giant, quick }, overlay: null });
     this.emit({ type: 'travel' });
   }
 
@@ -391,6 +394,13 @@ export class Controller {
     this.onArrival = null;
     this.state = { ...this.state, world: there ? travel.to : this.state.world, travel: { ...travel, arriving: true } };
     go();
+  }
+
+  /** A quick way: the leaves part on it, and the quest card comes with them. Input is back once they are out of the way. */
+  unveil(): void {
+    if (!this.state.travel) return;
+    const { to, giant, quick } = this.state.travel;
+    this.set({ travel: { to, giant, quick } });
   }
 
   /** Arrived: input is back, and with it the quest card (it stays away while `travel.arriving`). */
@@ -425,7 +435,24 @@ export class Controller {
         return;
       }
       this.newSession();
-    });
+      // (A new quest in another world: the child looks at the place first.)
+    }, { quick: !!active || worldFor(this.worlds, save, active) === this.state.world });
+  }
+
+  /** Who waits in the maze behind "Graj", and with what: chosen before it is pressed, so that the pictures are at hand. */
+  questAhead(): { characterId: CharacterId; treasureId: TreasureId; resumes: boolean } {
+    const save = this.store.get();
+    if (save.activeSession && this.isResumable(save)) return { ...save.activeSession, resumes: true };
+    return { ...this.nextQuest(save).choice, resumes: false };
+  }
+
+  private chosen: { save: SaveV1; next: Selection } | null = null;
+
+  /** Drawn once for a save, however often it is asked for (the settings do not count). */
+  private nextQuest(save: SaveV1): Selection {
+    const was = this.chosen?.save;
+    if (!this.chosen || !(Object.keys(save) as Array<keyof SaveV1>).every((k) => k === 'settings' || was?.[k] === save[k])) this.chosen = { save, next: selectNextQuest(save, this.rng, save.questBag) };
+    return this.chosen.next;
   }
 
   private restoreSession(s: Session): boolean {
@@ -525,7 +552,7 @@ export class Controller {
       maze = this.freshMaze(eff, fit.grid, save);
       session = { ...withTurned(prev, false), id: freshSeed(), seed: maze.seed, effectiveDifficulty: eff, difficulty: prev.difficulty, grid: { cols: maze.width, rows: maze.height }, trail: [], status: 'ready', hintUsed: false, resets: 0, layoutHash: maze.layoutHash };
     } else {
-      const sel = selectNextQuest(save, this.rng, save.questBag);
+      const sel = this.nextQuest(save);
       const choice = sel.choice;
       save = { ...save, questBag: sel.questBag };
       const eff = this.screenCap(choice.special ? specialDifficulty(difficulty) : difficulty);
@@ -792,7 +819,7 @@ export class Controller {
   next(): void {
     const { screen, celebrating, travel, session } = this.state;
     if (screen !== 'reward' || celebrating || travel) return;
-    this.enter(worldFor(this.worlds, this.store.get()), false, () => this.newSession(), session?.special === true);
+    this.enter(worldFor(this.worlds, this.store.get()), false, () => this.newSession(), { giant: session?.special === true });
   }
 
   // ---------------------------------------------------------------------------

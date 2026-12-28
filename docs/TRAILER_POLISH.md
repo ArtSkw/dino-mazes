@@ -258,6 +258,10 @@ Owner review of the build, 5–6 December 2026:
     butterflies and falling leaves stay in the mazes. The first screen is a place of its own, so every
     way between it and a maze goes through the leaf curtains, also in the jungle; the ground and the
     waterfall take turns on the GPU behind them.
+    **Pace** (`scene.ts` `QUICK`): the leaves part as soon as they have shut, and nobody comes on after
+    them. The friends and the quest card start behind the leaves and are on the last third of their way
+    when they are uncovered. What the other side needs is unpacked in a quiet moment before the press.
+    A new quest in another place keeps its first look at the empty place (2.0).
 25. **The leaf curtains stay as they are and get a small guest** (owner, same day: "the curtains are
     super"): on the start view the hummingbird drinks from a hibiscus and leaves at the first touch.
     In the short passages only the flower is there.

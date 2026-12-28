@@ -305,11 +305,11 @@ test.describe('worlds (?world= holds one, dev server only)', () => {
       ctrl.play();
       const seen = new Set<boolean>();
       const from = performance.now();
-      // Past the moment the last curtains are put away.
-      while (performance.now() - from < 1000) {
+      // Until the next place is there (from the first screen back to a maze it takes under a second).
+      while (performance.now() - from < 1000 && ctrl.state.travel) {
         await frame();
         // The next ones come with the first frames.
-        if (performance.now() - from > 450) seen.add(!document.querySelector<HTMLElement>('.curtains')!.hidden);
+        if (performance.now() - from > 450 && ctrl.state.travel) seen.add(!document.querySelector<HTMLElement>('.curtains')!.hidden);
       }
       return [...seen];
     });

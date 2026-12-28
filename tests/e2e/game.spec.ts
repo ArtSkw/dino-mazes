@@ -22,6 +22,9 @@ async function state<T>(page: Page, fn: string): Promise<T> {
   return page.evaluate(`(() => { const d = window.__dino; const c = d.ctrl; const s = d.store; return ${fn}; })()`) as Promise<T>;
 }
 
+/** The quest card is up and the leaves are away: they take the taps until then. */
+const questIsRead = (page: Page): Promise<unknown> => page.waitForFunction("window.__dino.ctrl.state.screen === 'intro' && !window.__dino.ctrl.state.travel");
+
 async function startQuest(page: Page): Promise<void> {
   // (Home from a maze, the leaves are still shut when the first screen is there.)
   await page.waitForFunction(() => !(window as never as { __dino: { ctrl: { state: { travel: unknown } } } }).__dino.ctrl.state.travel);
@@ -146,7 +149,7 @@ test.describe('drawing contract', () => {
       b.click();
       b.click();
     });
-    await page.waitForFunction(() => (window as never as { __dino: { ctrl: { state: { screen: string } } } }).__dino.ctrl.state.screen === 'intro');
+    await questIsRead(page);
     const id1 = await state<string>(page, 'c.state.session.id');
     expect(id1).not.toBe(id0);
     expect(await state<number>(page, 's.get().totalCompleted')).toBe(1);
@@ -327,7 +330,7 @@ test.describe('reliability', () => {
     await page.getByRole('button', { name: 'Graj' }).click({ force: true });
     const specials: number[] = [];
     for (let i = 1; i <= 20; i++) {
-      await page.waitForFunction(() => (window as never as { __dino: { ctrl: { state: { screen: string } } } }).__dino.ctrl.state.screen === 'intro');
+      await questIsRead(page);
       if (await state<boolean>(page, 'c.state.session.special')) specials.push(i);
       await page.getByRole('button', { name: 'Szukajmy!' }).click({ force: true });
       await page.waitForFunction(() => (window as never as { __dino: { ctrl: { state: { screen: string } } } }).__dino.ctrl.state.screen === 'play');
@@ -544,7 +547,7 @@ test.describe('owner review fixes (13 October 2026)', () => {
     expect(welcome[0]!.y).toBeCloseTo(welcome[1]!.y, 0);
     expect(welcome[1]!.x).toBeGreaterThan(welcome[0]!.x + welcome[0]!.width);
     await page.getByRole('button', { name: /^(Graj|Play|Graj dalej|Continue)$/ }).click({ force: true });
-    await page.waitForFunction(() => (window as never as { __dino: { ctrl: { state: { screen: string } } } }).__dino.ctrl.state.screen === 'intro');
+    await questIsRead(page);
     const intro = await boxes();
     await page.getByRole('button', { name: /Szukajmy|Let's look/ }).click({ force: true });
     await page.waitForTimeout(300);
@@ -590,7 +593,7 @@ test.describe('owner review fixes (13 October 2026)', () => {
     await page.getByRole('button', { name: 'Pomiń' }).click({ force: true });
     await expect(page.getByRole('button', { name: 'Kolejna przygoda' })).toBeVisible({ timeout: 10_000 });
     await page.getByRole('button', { name: 'Kolejna przygoda' }).click({ force: true });
-    await page.waitForFunction(() => (window as never as { __dino: { ctrl: { state: { screen: string } } } }).__dino.ctrl.state.screen === 'intro');
+    await questIsRead(page);
     expect(await state<number>(page, 's.get().totalCompleted')).toBe(1);
     await page.getByRole('button', { name: 'Ustawienia' }).click({ force: true });
     await page.getByRole('button', { name: 'Zacznij grę od nowa' }).click({ force: true });
@@ -845,7 +848,7 @@ test.describe('opening animation and V3 characters (14 October 2026)', () => {
     await page.waitForTimeout(300);
     expect(await textures(page)).toEqual(['char-bill-idle', 'char-giganto-idle', 'char-mazu-idle', 'char-rocky-idle', 'char-tiny-idle']);
     await page.getByRole('button', { name: /^(Graj|Play)$/ }).click({ force: true });
-    await page.waitForFunction(() => (window as never as { __dino: { ctrl: { state: { screen: string } } } }).__dino.ctrl.state.screen === 'intro');
+    await questIsRead(page);
     // Quest intro: the host's large stage pose (with its painted breakdowns, once the
     // pose is on screen) + the sheet he has in the maze only (reactions.ts). The cast keeps its atlases until it has sunk
     // away (decision 11, ≈ 0.8 s; game time runs slower in a headless browser).
@@ -933,7 +936,7 @@ test.describe('living treasures (14 October 2026)', () => {
     await solveByKeyboard(page);
     await performs();
     await page.getByRole('button', { name: 'Kolejna przygoda' }).click({ force: true, timeout: 15_000 });
-    await page.waitForFunction(() => (window as never as { __dino: { ctrl: { state: { screen: string } } } }).__dino.ctrl.state.screen === 'intro');
+    await questIsRead(page);
     await page.getByRole('button', { name: /Szukajmy/ }).click({ force: true });
     await page.waitForFunction(() => (window as never as { __dino: { ctrl: { state: { screen: string } } } }).__dino.ctrl.state.screen === 'play');
     await page.reload();
@@ -1183,7 +1186,7 @@ test.describe('the reward journey (5 December 2026)', () => {
     });
     // The button breathes for as long as it waits, so it is never "stable" (as "Graj").
     await next.click({ force: true });
-    await page.waitForFunction(() => (window as never as { __dino: { ctrl: { state: { screen: string } } } }).__dino.ctrl.state.screen === 'intro');
+    await questIsRead(page);
     expect(await state<string>(page, 'c.state.session.id')).not.toBe(id0);
     expect(await state<string | null>(page, 'c.state.overlay')).toBeNull();
     // The circle folds back into the chest, then the collection is gone.

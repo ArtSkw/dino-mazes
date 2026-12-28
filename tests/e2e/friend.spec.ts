@@ -17,7 +17,7 @@ async function intoMaze(page: Page): Promise<string[]> {
   await page.goto('?test&opening=off');
   await page.waitForFunction(() => (window as never as Partial<Game>).__dino?.ctrl.state.screen === 'welcome', null, { timeout: 30_000 });
   await page.getByRole('button', { name: 'Graj', exact: true }).click({ force: true });
-  await page.waitForFunction(() => (window as never as Game).__dino.ctrl.state.screen === 'intro');
+  await page.waitForFunction("window.__dino.ctrl.state.screen === 'intro' && !window.__dino.ctrl.state.travel");
   await page.getByRole('button', { name: /Szukajmy/ }).click({ force: true });
   await page.waitForFunction(() => (window as never as Game).__dino.ctrl.state.screen === 'play');
   await page.waitForTimeout(3_000);

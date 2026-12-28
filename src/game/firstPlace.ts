@@ -103,6 +103,13 @@ export class FirstPlace {
     this.fit();
   }
 
+  /** The mazes' ground, off the GPU while the falls are up, is unpacked for the way back. */
+  async unpackGround(): Promise<void> {
+    const source = this.host.ground().texture.source[0];
+    if (!source || this.up !== 'falls' || !(source.image instanceof HTMLImageElement)) return;
+    source.source = source.image = (await unpacked(source.image, true)) as HTMLImageElement;
+  }
+
   fit(): void {
     const { x, y, scale } = this.rest;
     this.backdrop.setPosition(x, y).setScale(scale);
