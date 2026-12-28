@@ -784,6 +784,30 @@ describe.each(FIGURED)('a friend who does everything on one picture: %s', (id) =
     expect(s.now() - from).toBeLessThan(1700);
   });
 
+  it.skipIf(ARMED.has(id))('Giganto puts his weight on one word of a line: there the jaw opens half as far again, and nowhere else', () => {
+    const words = [[200, 0.55], [700, 0.8], [1300, 0.65]] as const;
+    const line = (since: number, ahead = 0): number => words.reduce((open, [at, how]) => Math.max(open, how * Math.max(0, 1 - ((since + ahead - at) / 170) ** 2)), 0);
+    const widest = (lips: (since: number, ahead?: number) => number): number[] => {
+      const s = stage();
+      const from = s.now();
+      s.actor.talk(1600, lips);
+      const most = words.map(() => 0);
+      while (s.now() - from < 1600) {
+        s.frame();
+        const k = [450, 1000, 1600].findIndex((end) => s.now() - from <= end);
+        if (k >= 0) most[k] = Math.max(most[k]!, body(s).mouth!);
+      }
+      return most;
+    };
+    // (Told nothing of what comes, he puts it where he starts: on none of them.)
+    const even = widest((since) => line(since));
+    const [first, loud, last] = widest(line).map((v, i) => v / even[i]!) as [number, number, number];
+    expect(loud).toBeGreaterThan(1.4);
+    expect(loud).toBeLessThan(1.55);
+    expect(last).toBeCloseTo(1, 1);
+    expect(first).toBeLessThan(1.02);
+  });
+
   it.skipIf(!ARMED.has(id))('at the gift both hands are together high on the chest, their own hands, wide-eyed, for a second at least', () => {
     const s = stage();
     s.actor.cheer(4700);

@@ -22,8 +22,8 @@ export interface Reactions {
   awe(ms: number, raised?: boolean): Beat[];
   /** How wide a loud word opens the mouth (`Beat.mouth`). */
   loudest: number;
-  /** A jaw too heavy for every syllable: it goes with how strongly he speaks. */
-  heavy?: true;
+  /** A jaw too heavy for every syllable: it goes with how strongly he speaks. Only the loudest word of a line opens it `further` (share), for about `ms` before and after, and never more than `most`. */
+  heavy?: { further: number; ms: number; most: number };
   /** The body `s` seconds into what she says; `loud`: how strongly, smoothed (0..1). */
   speak(s: number, loud: number): Act;
   /** Beside the treasure board, where nobody cheers and nothing is heard: she looks in, glad; the treasure is home (she still looks at it when this starts); the child touched her. */
@@ -47,15 +47,32 @@ const together = (arm: Required<Pick<ArmPose, 'up' | 'upper' | 'fore' | 'lower' 
 /** From laughing eyes to open ones, in one move. */
 const opened = (first: Partial<Beat> = {}): Beat => step(LIDS_PASS, { ...first, eyes: 'idle-05' });
 
+/** How far a mouth is open `since` the start of what is said, or `ahead` of that (ms); null: nothing is heard there. */
+export type Lips = (since: number, ahead?: number) => number | null;
+/** How strongly she speaks is the mouth, smoothed: it follows by this (ms). */
+export const LOUD_MS = 160;
+/** How long from now (ms) until the loudest word of a line, for who puts his weight on it. */
+export function loudestIn(lips: Lips, since: number, ms: number): number {
+  let [loud, most, at] = [0, 0, 0];
+  for (let t = 0; t <= ms; t += 1000 / 60) {
+    loud += ((lips(since, t) ?? 0) - loud) * (1 - Math.exp(-1000 / 60 / LOUD_MS));
+    if (loud > most) [most, at] = [loud, t];
+  }
+  return at;
+}
+
 /** What a mouth says when no voice is heard (sound off): syllables, now and then a gap between two words. */
-export function babble(ms: number, rand: () => number = Math.random): (since: number) => number | null {
+export function babble(ms: number, rand: () => number = Math.random): Lips {
   const said: Array<[at: number, ms: number, open: number]> = [];
   for (let t = 60; t < ms - 160; ) {
     const long = 130 + rand() * 90;
     said.push([t, long, 0.5 + rand() * 0.5]);
     t += long * 0.9 + (rand() < 0.25 ? 170 : 0);
   }
-  return (since) => (since > ms ? null : said.reduce((open, [from, long, how]) => (since > from && since < from + long ? Math.max(open, how * Math.sin((Math.PI * (since - from)) / long)) : open), 0));
+  return (since, ahead = 0) => {
+    const t = since + ahead;
+    return t > ms ? null : said.reduce((open, [from, long, how]) => (t > from && t < from + long ? Math.max(open, how * Math.sin((Math.PI * (t - from)) / long)) : open), 0);
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -463,7 +480,8 @@ const giganto: Reactions = {
     return [...inn, ...filled(ms - chartDuration(inn) - 700, 1700, (i) => [...heavyBlink(), step(1400, { act: up(i % 2 ? -3.4 : -2.6, i % 2 ? 1 : 0.35) })], {}), step(700, { act: null })];
   },
   loudest: 0.9,
-  heavy: true,
+  // Seen on a phone; wider than this it is a roar, and he stays grave.
+  heavy: { further: 0.5, ms: 300, most: 1.1 },
   speak: (s, loud) => at(0.7 * Math.sin((2 * Math.PI * s) / 4.3), { ...CHILD, bow: (1.6 * loud + 0.7 * Math.sin((2 * Math.PI * s) / 3.1)) * DEG, air: 0.25 + 0.35 * loud }),
   board: {
     enter: () => [step(1100, { act: at(1, MAZE) }), step(900, { act: at(-0.4, CHILD) }), ...heavyBlink(), step(500, { act: null })],

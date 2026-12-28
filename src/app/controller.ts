@@ -101,7 +101,7 @@ export type GameEvent =
   | { type: 'skip-celebration' }
   | { type: 'hint'; hint: Hint }
   | { type: 'hint-ready' }
-  | { type: 'talk'; characterId: string; ms: number; /** How far the voice opens the mouth now; absent when nothing is said aloud. */ lips?: () => number | null }
+  | { type: 'talk'; characterId: string; ms: number; /** How far the voice opens the mouth now; absent when nothing is said aloud. */ lips?: (since: number, ahead?: number) => number | null }
   | { type: 'opening-skip' }
   | { type: 'wave'; characterId: string }
   | { type: 'treasure-tap'; treasureId: TreasureId }
@@ -922,12 +922,12 @@ export class Controller {
   }
 
   /** The mouth of the line that was just asked for, read off its recording while that is heard. */
-  private lips(): () => number | null {
+  private lips(): (since: number, ahead?: number) => number | null {
     const line = this.sound.line();
     let says: ReturnType<typeof mouthOf> | null = null;
-    return () => {
+    return (_since, ahead = 0) => {
       const heard = line();
-      return heard && (says ??= mouthOf(heard.recording.getChannelData(0), heard.recording.sampleRate))(heard.since);
+      return heard && (says ??= mouthOf(heard.recording.getChannelData(0), heard.recording.sampleRate))(heard.since + ahead);
     };
   }
 
