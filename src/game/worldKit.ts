@@ -55,7 +55,7 @@ const canTurn = (): Promise<boolean> =>
  * The same picture unpacked for good, so that nothing is left to do when it is first drawn (an image is unpacked
  * anew each time it goes to the GPU, 200 ms for a film behind shut leaves). `gl`: it becomes a texture; else a board is painted from it.
  */
-export async function unpacked(img: HTMLImageElement, gl: boolean): Promise<HTMLImageElement | ImageBitmap> {
+export async function unpacked<T extends HTMLImageElement | HTMLCanvasElement>(img: T, gl: boolean): Promise<T | ImageBitmap> {
   if (typeof createImageBitmap !== 'function' || (gl && !(await canTurn()))) return img;
   return createImageBitmap(img, gl ? FOR_GL : {}).catch(() => img);
 }

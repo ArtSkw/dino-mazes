@@ -298,6 +298,24 @@ export function bowAt({ band }: Nape, x: number, y: number): number {
   return smooth((bottom - y) / (bottom - top));
 }
 
+/** Write a bent point directly into a vertex buffer (zero object allocation on the hot path). */
+function bendInto(rig: Rig, p: Pose, x: number, y: number, v: number[], i: number, kx: number, ky: number, ox: number, oy: number): void {
+  if (p.bow && rig.nape) {
+    const [nx, ny] = rig.nape.at;
+    const a = p.bow * bowAt(rig.nape, x, y);
+    const cos = Math.cos(a);
+    const sin = Math.sin(a);
+    const rx = x - nx;
+    const ry = y - ny;
+    x = nx + rx * cos - ry * sin;
+    y = ny + rx * sin + ry * cos;
+  }
+  const c = sectionAt(rig, p, y);
+  const d = (x - rig.spine.x) * c.width;
+  v[i] = (c.x + d * c.cos) * kx - ox;
+  v[i + 1] = (c.y + d * c.sin) * ky - oy;
+}
+
 /** Where a pose puts a point of the plate (canvas px). */
 export function bendPoint(rig: Rig, p: Pose, x: number, y: number): Point {
   if (p.bow && rig.nape) {
@@ -943,10 +961,36 @@ export class Figure {
       const uv = (suffix: string): number[] => flat.flatMap(((l) => (q: Point) => l.uv(q.x, q.y))(layer(`${own}-${name}`, suffix)));
       const small = uv('@2');
       const uvs: [number[], number[]] = [half ? small : uv(''), small];
+      // Cache posed strip points across frames while the arm pose is unchanged (zero allocations at rest).
+      let lHand: Hand | null = null;
+      let lBehind = false;
+      let lUp = NaN;
+      let lUpper = NaN;
+      let lFore = NaN;
+      let lLower = NaN;
+      let lHandA = NaN;
+      let lFingers = NaN;
+      let cached: Point[] | null = null;
       this.strips.push({
         at: vertices.length,
         n: flat.length,
-        points: () => ribs()?.slice(lo, hi + 1).flatMap((r) => sides.map((side) => across(r, side))) ?? null,
+        points: () => {
+          const ap = arm.pose;
+          const h = arm.hand;
+          const b = arm.behind;
+          if (h === lHand && b === lBehind && ap.up === lUp && ap.upper === lUpper && ap.fore === lFore && ap.lower === lLower && ap.hand === lHandA && ap.fingers === lFingers) return cached;
+          lHand = h;
+          lBehind = b;
+          lUp = ap.up;
+          lUpper = ap.upper;
+          lFore = ap.fore;
+          lLower = ap.lower;
+          lHandA = ap.hand;
+          lFingers = ap.fingers;
+          const laid = ribs();
+          cached = laid ? laid.slice(lo, hi + 1).flatMap((r) => sides.map((side) => across(r, side))) : null;
+          return cached;
+        },
         uv: uvs,
         half,
         span: ((pieceLength(piece) + piece.out[0] + piece.out[1]) * (hi - lo)) / n,
@@ -968,12 +1012,17 @@ export class Figure {
       const { from, to } = rig.hands.rest;
       const mid = { x: (from[0] + to[0]) / 2, y: (from[1] + to[1]) / 2 };
       const at = Array.from({ length: SHADE_ROWS + 1 }, (_, i) => b + ((d - b) * i) / SHADE_ROWS).flatMap((y) => [{ x: a, y }, { x: c, y }]);
+      let lastK = -1;
+      let cachedShade: Point[] | null = null;
       this.strips.push({
         at: vertices.length,
         n: at.length,
         points: () => {
           const k = shadeOf(arm.pose);
-          return k > 0 ? at.map((q) => ({ x: mid.x + (q.x - mid.x) * k, y: mid.y + (q.y - mid.y) * k })) : null;
+          if (k === lastK) return cachedShade;
+          lastK = k;
+          cachedShade = k > 0 ? at.map((q) => ({ x: mid.x + (q.x - mid.x) * k, y: mid.y + (q.y - mid.y) * k })) : null;
+          return cachedShade;
         },
       });
       for (const q of at) vertices.push(0, 0, ...l.uv(q.x, q.y));
@@ -1028,9 +1077,7 @@ export class Figure {
       for (const x of this.cols) {
         const down = drop?.(x, y) ?? 0;
         if (p.bow || down) {
-          const at = bendPoint(this.rig, p, x, y + down);
-          v[i] = at.x * kx - ox;
-          v[i + 1] = at.y * ky - oy;
+          bendInto(this.rig, p, x, y + down, v, i, kx, ky, ox, oy);
           i += 4;
           continue;
         }
@@ -1041,26 +1088,29 @@ export class Figure {
       }
     }
     const put = (x: number, y: number): void => {
-      const at = bendPoint(this.rig, p, x, y);
-      v[i] = at.x * kx - ox;
-      v[i + 1] = at.y * ky - oy;
+      bendInto(this.rig, p, x, y, v, i, kx, ky, ox, oy);
       i += 4;
     };
     const lid = this.lid === 'idle-04' && this.laughs && this.canLaugh ? 'laugh' : this.lid;
+    const eyeW = this.rig.eyes.l.width;
+    const putQuadCorner = (q: Quad, x: number, y: number, folded: boolean): void => {
+      if (!q.iris) {
+        put(folded ? q.box[0] : x, folded ? q.box[1] : y);
+        return;
+      }
+      const e = q.eye;
+      // Both eyes turn by the same distance, or he would squint; at the edge of the ball an iris narrows.
+      const dx = p.eyeX * eyeW;
+      const wide = e.edge ? Math.min(1 + p.iris, (e.edge[1] - dx) / e.edge[0]) : 1 + p.iris;
+      put(e.iris[0] + (x - e.iris[0]) * wide + dx, e.iris[1] + (y - e.iris[1]) * (1 + p.iris) + p.eyeY * eyeW);
+    };
     for (const q of this.quads) {
       const [a, b, c, d] = q.box;
       const folded = q.lid !== null && q.lid !== lid;
-      const e = q.eye;
-      for (const [x, y] of [[a, b], [c, b], [a, d], [c, d]] as const) {
-        if (!q.iris) {
-          put(folded ? a : x, folded ? b : y);
-          continue;
-        }
-        // Both eyes turn by the same distance, or he would squint; at the edge of the ball an iris narrows.
-        const dx = p.eyeX * this.rig.eyes.l.width;
-        const wide = e.edge ? Math.min(1 + p.iris, (e.edge[1] - dx) / e.edge[0]) : 1 + p.iris;
-        put(e.iris[0] + (x - e.iris[0]) * wide + dx, e.iris[1] + (y - e.iris[1]) * (1 + p.iris) + p.eyeY * this.rig.eyes.l.width);
-      }
+      putQuadCorner(q, a, b, folded);
+      putQuadCorner(q, c, b, folded);
+      putQuadCorner(q, a, d, folded);
+      putQuadCorner(q, c, d, folded);
     }
     if (this.rig.mouth?.inner && this.mouthAt >= 0) {
       const { mouth } = this.rig;
@@ -1105,8 +1155,14 @@ export class Figure {
       for (const q of line) put(q.x, q.y);
       if (!uv) continue;
       // Turned toward the child a hand is a short one, and its full-size picture would lose lines between the pixels.
-      const mid = line.filter((_, k) => k % (ARM_COLS + 1) === ARM_COLS / 2);
-      const long = mid.reduce((sum, q, k) => (k ? sum + Math.hypot(q.x - (mid[k - 1] as Point).x, q.y - (mid[k - 1] as Point).y) : 0), 0);
+      const stride = ARM_COLS + 1;
+      let long = 0;
+      let prev: Point | null = null;
+      for (let k = ARM_COLS / 2; k < line.length; k += stride) {
+        const cur = line[k] as Point;
+        if (prev) long += Math.hypot(cur.x - prev.x, cur.y - prev.y);
+        prev = cur;
+      }
       const small = half || (rest / ch) * (long / (strip.span as number)) < HALF_BELOW;
       if (small === strip.half) continue;
       strip.half = small;

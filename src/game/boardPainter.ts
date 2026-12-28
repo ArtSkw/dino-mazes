@@ -133,11 +133,85 @@ export function footprint(g: CanvasRenderingContext2D, x: number, y: number, siz
   g.restore();
 }
 
+interface CorridorSeg {
+  ax: number;
+  ay: number;
+  bx: number;
+  by: number;
+}
+
+interface SpatialCorridors {
+  cols: number;
+  rows: number;
+  buckets: CorridorSeg[][];
+  all: CorridorSeg[];
+}
+
+const spatialCache = new WeakMap<Maze, SpatialCorridors>();
+
+function spatialOf(maze: Maze): SpatialCorridors {
+  let sp = spatialCache.get(maze);
+  if (sp) return sp;
+  const cols = maze.width + 2;
+  const rows = maze.height + 2;
+  const buckets: CorridorSeg[][] = Array.from({ length: cols * rows }, () => []);
+  const all: CorridorSeg[] = [];
+  for (const c of maze.corridors) {
+    const a = nodePos(maze, c.from);
+    const b = nodePos(maze, c.to);
+    const seg: CorridorSeg = { ax: a.x, ay: a.y, bx: b.x, by: b.y };
+    all.push(seg);
+    const x0 = Math.max(0, Math.floor(Math.min(a.x, b.x)) + 1 - 1);
+    const x1 = Math.min(cols - 1, Math.floor(Math.max(a.x, b.x)) + 1 + 1);
+    const y0 = Math.max(0, Math.floor(Math.min(a.y, b.y)) + 1 - 1);
+    const y1 = Math.min(rows - 1, Math.floor(Math.max(a.y, b.y)) + 1 + 1);
+    for (let y = y0; y <= y1; y++) {
+      const row = y * cols;
+      for (let x = x0; x <= x1; x++) buckets[row + x]!.push(seg);
+    }
+  }
+  sp = { cols, rows, buckets, all };
+  spatialCache.set(maze, sp);
+  return sp;
+}
+
+function distSegScalar(px: number, py: number, ax: number, ay: number, bx: number, by: number): number {
+  const vx = bx - ax;
+  const vy = by - ay;
+  const len2 = vx * vx + vy * vy;
+  if (len2 === 0) return Math.hypot(px - ax, py - ay);
+  let t = ((px - ax) * vx + (py - ay) * vy) / len2;
+  if (t < 0) t = 0;
+  else if (t > 1) t = 1;
+  return Math.hypot(px - (ax + t * vx), py - (ay + t * vy));
+}
+
+function wallRoomXY(maze: Maze, px: number, py: number): number {
+  const sp = spatialOf(maze);
+  let d = Math.hypot(px - maze.goal.center.x, py - maze.goal.center.y) - CLEARING_RADIUS;
+  const ix = Math.max(0, Math.min(sp.cols - 1, Math.floor(px) + 1));
+  const iy = Math.max(0, Math.min(sp.rows - 1, Math.floor(py) + 1));
+  const list = sp.buckets[iy * sp.cols + ix]!;
+  for (let i = 0; i < list.length; i++) {
+    const s = list[i]!;
+    const v = distSegScalar(px, py, s.ax, s.ay, s.bx, s.by) - CORRIDOR_RADIUS;
+    if (v < d) d = v;
+  }
+  const edge = Math.min(px + FRAME_MARGIN, py + FRAME_MARGIN, maze.width + FRAME_MARGIN - px, maze.height + FRAME_MARGIN - py);
+  if (d < edge && d > 1 - CORRIDOR_RADIUS) {
+    // Fallback if a point lies far from any local corridor bucket (keeps result 100% exact).
+    for (let i = 0; i < sp.all.length; i++) {
+      const s = sp.all[i]!;
+      const v = distSegScalar(px, py, s.ax, s.ay, s.bx, s.by) - CORRIDOR_RADIUS;
+      if (v < d) d = v;
+    }
+  }
+  return d < edge ? d : edge;
+}
+
 /** Room around a point on the wall: how far it is from the nearest path and from the block's edge (cells). */
 export function wallRoom(maze: Maze, p: Point): number {
-  let d = Math.hypot(p.x - maze.goal.center.x, p.y - maze.goal.center.y) - CLEARING_RADIUS;
-  for (const c of maze.corridors) d = Math.min(d, distToSegment(p, nodePos(maze, c.from), nodePos(maze, c.to)) - CORRIDOR_RADIUS);
-  return Math.min(d, p.x + FRAME_MARGIN, p.y + FRAME_MARGIN, maze.width + FRAME_MARGIN - p.x, maze.height + FRAME_MARGIN - p.y);
+  return wallRoomXY(maze, p.x, p.y);
 }
 
 /** A sprig's foot, from the middle of the path. */
@@ -565,22 +639,39 @@ export function fitAccents(maze: Maze, look: BoardLook, images: BoardImages, rng
     const turn = rng.range(0, 1);
     if (!rule || runs.some((r) => distToSegment(spot, r.from, r.to) < 0.42) || taken.some((q) => Math.hypot(q.x - spot.x, q.y - spot.y) < fit.apart)) continue;
     const img = images[rule.art];
-    const size = roomFor(maze, spot, Math.min(rule.size[0] + want * (rule.size[1] - rule.size[0]), fit.share * 2 * wallRoom(maze, spot) * (img ? Math.max(1, img.width / img.height) : 1)), img ? img.height / img.width : 1, fit.shore);
-    if (size < rule.size[0] * 0.8) continue;
+    const minW = rule.size[0] * 0.8;
+    const size = roomFor(maze, spot, Math.min(rule.size[0] + want * (rule.size[1] - rule.size[0]), fit.share * 2 * wallRoomXY(maze, spot.x, spot.y) * (img ? Math.max(1, img.width / img.height) : 1)), img ? img.height / img.width : 1, fit.shore, minW);
+    if (size < minW) continue;
     taken.push(spot);
     put(rule, spot, size, rule.turn[0] + turn * (rule.turn[1] - rule.turn[0]));
   }
 }
 
+const ELLIPSE_16: ReadonlyArray<readonly [number, number]> = Array.from({ length: 16 }, (_, i) => {
+  const t = (i / 16) * Math.PI * 2;
+  return [Math.cos(t) * 0.5, Math.sin(t) * 0.5] as const;
+});
+
+function ellipseClear(maze: Maze, ax: number, ay: number, w: number, aspect: number, shore: number): boolean {
+  const h = w * aspect;
+  for (let i = 0; i < 16; i++) {
+    const [cx, cy] = ELLIPSE_16[i]!;
+    if (wallRoomXY(maze, ax + cx * w, ay + cy * h) < shore) return false;
+  }
+  return true;
+}
+
 /** The widest a stamp can be here, up to `want` cells, with its whole outline (an ellipse, `aspect` = height / width) on the wall. */
-function roomFor(maze: Maze, at: Point, want: number, aspect: number, shore: number): number {
-  for (let w = want; w > 0.1; w -= 0.02) {
-    let clear = true;
-    for (let i = 0; i < 16 && clear; i++) {
-      const t = (i / 16) * Math.PI * 2;
-      clear = wallRoom(maze, { x: at.x + (Math.cos(t) * w) / 2, y: at.y + (Math.sin(t) * w * aspect) / 2 }) >= shore;
-    }
-    if (clear) return w;
+function roomFor(maze: Maze, at: Point, want: number, aspect: number, shore: number, minW = 0.1): number {
+  const floor = Math.max(0.1, minW);
+  if (want < floor) return 0;
+  if (ellipseClear(maze, at.x, at.y, want, aspect, shore)) return want;
+  // Early-out: if even the smallest acceptable width does not fit, skip the linear descent.
+  const steps = Math.floor((want - floor) / 0.02);
+  if (steps <= 0 || !ellipseClear(maze, at.x, at.y, want - steps * 0.02, aspect, shore)) return 0;
+  for (let k = 1; k <= steps; k++) {
+    const w = want - k * 0.02;
+    if (ellipseClear(maze, at.x, at.y, w, aspect, shore)) return w;
   }
   return 0;
 }
@@ -670,19 +761,26 @@ function dabFrame(g: CanvasRenderingContext2D, dabs: NonNullable<BoardLook['dabs
   const box = { x: frame.x + inset, y: frame.y + inset, w: frame.w - 2 * inset, h: frame.h - 2 * inset };
   const r = u(0.42) - inset;
   const total = 2 * (box.w + box.h - 4 * r) + 2 * Math.PI * r;
+  const step = u(dabStep(dabs, more));
+  const invU = 1 / u(1);
   g.fillStyle = color;
   g.beginPath();
-  for (let d = 0; d < total; d += u(dabs.step)) {
+  for (let d = 0; d < total; d += step) {
     const p = roundRectPoint(box, r, d);
-    dab(g, p, u(foam(dabs, wave(d / u(1))) + more));
+    dabXY(g, p.x, p.y, u(foam(dabs, wave(d * invU)) + more));
   }
   g.fill();
 }
 
+/** Wider bands (`more` > 0) overlap heavily: a slightly wider step draws half as many arcs with the same silhouette. */
+function dabStep(dabs: NonNullable<BoardLook['dabs']>, more: number): number {
+  return more > 0 ? Math.max(dabs.step, Math.min(0.045, (dabs.size[0] + more) * 1.4)) : Math.max(dabs.step, 0.032);
+}
+
 /** One dab of a line that is filled as a whole (thousands of single fills took 200 ms). */
-function dab(g: CanvasRenderingContext2D, p: Point, r: number): void {
-  g.moveTo(p.x + r, p.y);
-  g.arc(p.x, p.y, r, 0, Math.PI * 2);
+function dabXY(g: CanvasRenderingContext2D, x: number, y: number, r: number): void {
+  g.moveTo(x + r, y);
+  g.arc(x, y, r, 0, Math.PI * 2);
 }
 
 /** Foam's width where the wave stands at `v` (−1..1). */
@@ -721,34 +819,51 @@ function roundRectPoint(f: { x: number; y: number; w: number; h: number }, r: nu
 /** An uneven line of dabs along both sides of every path (what falls on a path is cut away after). */
 function paintDabs(g: CanvasRenderingContext2D, maze: Maze, dabs: NonNullable<BoardLook['dabs']>, toPx: (p: Point) => Point, u: (v: number) => number, wave: (d: number) => number, color = dabs.color, more = 0): void {
   g.fillStyle = color;
+  const ox = toPx({ x: 0, y: 0 });
+  const scale = u(1);
+  const step = dabStep(dabs, more);
   // The wave is read from the place, so two paths that meet share one line of foam.
-  const put = (p: Point): void => dab(g, toPx(p), u(foam(dabs, wave(p.x * 1.3 + p.y * 1.7)) + more));
+  const put = (px: number, py: number): void => dabXY(g, ox.x + px * scale, ox.y + py * scale, (foam(dabs, wave(px * 1.3 + py * 1.7)) + more) * scale);
   g.beginPath();
   const r = CORRIDOR_RADIUS + dabs.grow;
   for (const c of maze.corridors) {
     const a = nodePos(maze, c.from);
     const b = nodePos(maze, c.to);
     const len = Math.hypot(b.x - a.x, b.y - a.y);
-    const e = { x: (b.x - a.x) / len, y: (b.y - a.y) / len };
-    for (let d = 0; d <= len; d += dabs.step) for (const side of [-1, 1]) put({ x: a.x + e.x * d - e.y * side * r, y: a.y + e.y * d + e.x * side * r });
+    const ex = (b.x - a.x) / len;
+    const ey = (b.y - a.y) / len;
+    const nx = -ey * r;
+    const ny = ex * r;
+    for (let d = 0; d <= len; d += step) {
+      const mx = a.x + ex * d;
+      const my = a.y + ey * d;
+      put(mx + nx, my + ny);
+      put(mx - nx, my - ny);
+    }
   }
   // Round the ends of the paths and the clearing.
-  const ring = (c: Point, radius: number): void => {
-    const n = Math.round((2 * Math.PI * radius) / dabs.step);
-    for (let i = 0; i < n; i++) put({ x: c.x + Math.cos((i / n) * 2 * Math.PI) * radius, y: c.y + Math.sin((i / n) * 2 * Math.PI) * radius });
+  const ring = (cx: number, cy: number, radius: number): void => {
+    const n = Math.round((2 * Math.PI * radius) / step);
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * 2 * Math.PI;
+      put(cx + Math.cos(a) * radius, cy + Math.sin(a) * radius);
+    }
   };
   // Rounded corners of the wall: the same line, WALL_ROUNDING around their own centre.
   for (const { node, a, b } of innerCorners(maze)) {
     const o = CORRIDOR_RADIUS + WALL_ROUNDING;
-    const c = { x: node.x + o * (a.x + b.x), y: node.y + o * (a.y + b.y) };
-    const n = Math.ceil(((Math.PI / 2) * WALL_ROUNDING) / dabs.step);
+    const cx = node.x + o * (a.x + b.x);
+    const cy = node.y + o * (a.y + b.y);
+    const n = Math.ceil(((Math.PI / 2) * WALL_ROUNDING) / step);
+    const k = WALL_ROUNDING - dabs.grow;
     for (let i = 0; i <= n; i++) {
       const t = (i / n) * (Math.PI / 2);
-      const k = WALL_ROUNDING - dabs.grow;
-      put({ x: c.x - k * (Math.cos(t) * a.x + Math.sin(t) * b.x), y: c.y - k * (Math.cos(t) * a.y + Math.sin(t) * b.y) });
+      const cos = Math.cos(t);
+      const sin = Math.sin(t);
+      put(cx - k * (cos * a.x + sin * b.x), cy - k * (cos * a.y + sin * b.y));
     }
   }
-  for (const cell of maze.cells) if (cell.neighbors.length === 1) ring({ x: cell.x + 0.5, y: cell.y + 0.5 }, r);
-  ring(maze.goal.center, CLEARING_RADIUS + dabs.grow);
+  for (const cell of maze.cells) if (cell.neighbors.length === 1) ring(cell.x + 0.5, cell.y + 0.5, r);
+  ring(maze.goal.center.x, maze.goal.center.y, CLEARING_RADIUS + dabs.grow);
   g.fill();
 }

@@ -30,7 +30,9 @@ const FRAGMENT = 'precision mediump float;varying vec2 t;uniform sampler2D i;voi
 class Pen {
   private readonly gl: WebGLRenderingContext;
   private readonly program: WebGLProgram;
+  private readonly sizeLoc: WebGLUniformLocation | null;
   private readonly buffers: [WebGLBuffer, WebGLBuffer];
+  private vertBuf: Float32Array | null = null;
   private texture: WebGLTexture | null = null;
   private count = 0;
 
@@ -45,6 +47,7 @@ class Pen {
     }
     gl.bindAttribLocation(this.program, 0, 'p');
     gl.linkProgram(this.program);
+    this.sizeLoc = gl.getUniformLocation(this.program, 's');
     this.buffers = [gl.createBuffer(), gl.createBuffer()];
   }
 
@@ -69,11 +72,17 @@ class Pen {
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.useProgram(this.program);
-    gl.uniform2f(gl.getUniformLocation(this.program, 's'), w, h);
+    gl.uniform2f(this.sizeLoc, w, h);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.buffers[0]);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(vertices), gl.DYNAMIC_DRAW);
+    if (!this.vertBuf || this.vertBuf.length !== vertices.length) {
+      this.vertBuf = new Float32Array(vertices);
+      gl.bufferData(gl.ARRAY_BUFFER, this.vertBuf, gl.DYNAMIC_DRAW);
+    } else {
+      this.vertBuf.set(vertices);
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.vertBuf);
+    }
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.buffers[1]);
     if (indices) {
       // The game's mesh names a page after every three corners.
@@ -93,6 +102,7 @@ export class FigureView {
   private data: FriendFigure | null = null;
   private figure: Figure | null = null;
   private box = { w: 0, h: 0 };
+  private rect: DOMRect | null = null;
   private frame = 0;
   private last = 0;
   private still = false;
@@ -125,6 +135,7 @@ export class FigureView {
     const [cw, ch] = [Math.round(w * (1 + 2 * ROOM.side) * dpr), Math.round(h * (1 + ROOM.top) * dpr)];
     if (this.canvas.width !== cw || this.canvas.height !== ch) Object.assign(this.canvas, { width: cw, height: ch });
     Object.assign(this.canvas.style, { left: `${-ROOM.side * 100}%`, top: `${-ROOM.top * 100}%`, width: `${(1 + 2 * ROOM.side) * 100}%`, height: `${(1 + ROOM.top) * 100}%` });
+    this.rect = null;
     const fresh = news || !this.pen;
     if (!this.pen) {
       const gl = this.canvas.getContext('webgl', { alpha: true, antialias: false, depth: false, premultipliedAlpha: true });
@@ -157,6 +168,7 @@ export class FigureView {
     this.last = 0;
     this.chart = null;
     this.target = null;
+    this.rect = null;
     this.figure = null;
     this.pen?.take(null);
     Object.assign(this.canvas, { width: 1, height: 1 });
@@ -226,7 +238,8 @@ export class FigureView {
 
   private lookingAt(motor: Motor, at: Point): ReturnType<typeof lookAt> {
     const { rig } = this.data as FriendFigure;
-    const r = this.canvas.getBoundingClientRect();
+    // Measure the un-animated outer frame (.cfriend) once per layout so pop-up transforms and per-frame reads don't skew or thrash.
+    const r = (this.rect ??= (this.canvas.closest('.cfriend') ?? this.canvas).getBoundingClientRect());
     const head = { x: r.left + r.width / 2 + (rig.spine.x / rig.canvas[0] - 0.5) * this.box.w, y: r.bottom - this.box.h * (1 - rig.eyes.l.iris[1] / rig.canvas[1]) };
     return lookAt(motor.moves, head, at, { w: window.innerWidth, h: window.innerHeight });
   }

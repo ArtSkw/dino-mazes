@@ -129,27 +129,41 @@ export class FallsLife {
     }
     const now = this.host.scene.time.now;
     const s = picture.scaleX;
-    const at = (x: number, y: number): [number, number] => [picture.x + (x - art.width / 2) * s, picture.y + (y - art.height / 2) * s];
+    const ox = picture.x - (art.width / 2) * s;
+    const oy = picture.y - (art.height / 2) * s;
     const [x, y, w, h] = art.water;
-    this.water?.setPosition(...at(x + w / 2, y + h / 2)).setScale(s).setVisible(true);
+    const wx = ox + (x + w / 2) * s;
+    const wy = oy + (y + h / 2) * s;
+    if (this.water) {
+      if (!this.water.visible || this.water.x !== wx || this.water.y !== wy || this.water.scaleX !== s) {
+        this.water.setPosition(wx, wy).setScale(s).setVisible(true);
+      }
+    }
     // The spray at the foot breathes: each puff swells, drifts a little and thins out again.
-    this.mist.forEach((m, i) => {
+    for (let i = 0; i < this.mist.length; i++) {
+      const m = this.mist[i]!;
       const u = (now / (6800 + i * 900) + i * 0.27) % 1;
       const size = w * (0.42 + 0.16 * u) * s;
-      m.setPosition(...at(x + w * (0.4 + i * 0.17 + 0.05 * u), y + h * (0.955 - 0.05 * u)))
+      const sin = Math.sin(Math.PI * u);
+      m.setPosition(ox + (x + w * (0.4 + i * 0.17 + 0.05 * u)) * s, oy + (y + h * (0.955 - 0.05 * u)) * s)
         .setDisplaySize(size, size * 0.42)
-        .setAlpha(Math.sin(Math.PI * u) ** 2 * 0.34)
+        .setAlpha(sin * sin * 0.34)
         .setVisible(true);
-    });
+    }
     if (this.shine) {
       const u = (now - this.shine.t0) / GLINT_MS;
       if (u >= 1) this.shine = null;
       else {
-        const k = Math.sin(Math.PI * u) ** 2;
-        this.glint.setPosition(...at(this.shine.x + 10 * u, this.shine.y)).setDisplaySize(this.shine.w * s * (0.5 + 0.5 * k), 9 * s).setAlpha(0.9 * k).setVisible(true);
+        const sin = Math.sin(Math.PI * u);
+        const k = sin * sin;
+        this.glint
+          .setPosition(ox + (this.shine.x + 10 * u) * s, oy + this.shine.y * s)
+          .setDisplaySize(this.shine.w * s * (0.5 + 0.5 * k), 9 * s)
+          .setAlpha(0.9 * k)
+          .setVisible(true);
       }
-    } else this.glint.setVisible(false);
-    this.oneSmallThing(now, at, s);
+    } else if (this.glint.visible) this.glint.setVisible(false);
+    this.oneSmallThing(now, (px, py) => [ox + px * s, oy + py * s], s);
   }
 
   private oneSmallThing(now: number, at: (x: number, y: number) => [number, number], s: number): void {

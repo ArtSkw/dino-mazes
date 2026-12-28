@@ -56,6 +56,14 @@ export class CurtainLeaves {
     this.guest.sit(state, vw, vh);
   }
 
+  /** Apply mouse parallax directly on the leaf elements (avoids invalidating inherited variables on motes/spinner). */
+  setParallax(px: string, py: string): void {
+    for (const { el } of this.leaves) {
+      el.style.setProperty('--px', px);
+      el.style.setProperty('--py', py);
+    }
+  }
+
   /** The opening takes them over where they are, and there they stand until it leads them. */
   hold(): void {
     this.held = this.leaves.map(({ el }) => {

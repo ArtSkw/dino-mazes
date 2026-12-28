@@ -67,8 +67,6 @@ interface Journey {
 
 type Pt = { x: number; y: number };
 
-const easeOutCubic = (t: number): number => 1 - (1 - t) ** 3;
-const easeInCubic = (t: number): number => t ** 3;
 const sineInOut = (t: number): number => -(Math.cos(Math.PI * t) - 1) / 2;
 const rand = (a: number, b: number): number => a + Math.random() * (b - a);
 /** A soft settle (ζ ≈ 0.7) for things that land in place. */
@@ -82,7 +80,6 @@ export class CollectionLife {
 
   private d: Deps;
   private rim: HTMLElement;
-  private irisFrame = 0;
   private irisDone: (() => void) | null = null;
   private j: Journey | null = null;
   private timers: number[] = [];
@@ -437,36 +434,32 @@ export class CollectionLife {
     this.finishIris();
     const o = this.d.overlay;
     const R = this.irisRadius(at);
-    const ease = mode === 'open' ? easeOutCubic : easeInCubic;
-    const t0 = performance.now() + delay;
-    const set = (r: number): void => {
-      o.style.clipPath = `circle(${r.toFixed(1)}px at ${at.x.toFixed(1)}px ${at.y.toFixed(1)}px)`;
-      if (rim) place(this.rim, { x: at.x - r, y: at.y - r, w: 2 * r, h: 2 * r });
-    };
+    const cx = at.x.toFixed(1);
+    const cy = at.y.toFixed(1);
+    const openClip = `circle(${R.toFixed(1)}px at ${cx}px ${cy}px)`;
+    const shutClip = `circle(0px at ${cx}px ${cy}px)`;
+    const easing = mode === 'open' ? 'cubic-bezier(0.215, 0.61, 0.355, 1)' : 'cubic-bezier(0.55, 0.055, 0.675, 0.19)';
+    const opts: KeyframeAnimationOptions = { duration: ms, delay, easing, fill: 'both' };
+    const clipAnim = o.animate([{ clipPath: mode === 'open' ? shutClip : openClip }, { clipPath: mode === 'open' ? openClip : shutClip }], opts);
+    const anims: Animation[] = [clipAnim];
     this.rim.hidden = !rim;
-    set(mode === 'open' ? 0 : R);
+    if (rim) {
+      // Size once at full radius and animate composite-only scale instead of left/top/width/height per frame.
+      place(this.rim, { x: at.x - R, y: at.y - R, w: 2 * R, h: 2 * R });
+      anims.push(this.rim.animate([{ transform: mode === 'open' ? 'scale(0)' : 'scale(1)' }, { transform: mode === 'open' ? 'scale(1)' : 'scale(0)' }], opts));
+    }
+    let ended = false;
     const finish = (): void => {
-      cancelAnimationFrame(this.irisFrame);
-      this.irisFrame = 0;
+      if (ended) return;
+      ended = true;
       this.irisDone = null;
+      for (const a of anims) a.cancel();
       this.rim.hidden = true;
-      if (mode === 'open') o.style.clipPath = '';
+      o.style.clipPath = mode === 'open' ? '' : shutClip;
       onDone?.();
     };
     this.irisDone = finish;
-    const step = (now: number): void => {
-      // While it waits (delay), the circle is already set: no style writes.
-      if (now < t0) {
-        this.irisFrame = requestAnimationFrame(step);
-        return;
-      }
-      const t = Math.min(1, (now - t0) / ms);
-      const e = ease(t);
-      set(mode === 'open' ? R * e : R * (1 - e));
-      if (t < 1) this.irisFrame = requestAnimationFrame(step);
-      else finish();
-    };
-    this.irisFrame = requestAnimationFrame(step);
+    clipAnim.onfinish = finish;
   }
 
   /** The circle's full radius around `at`: just past the farthest screen corner. */

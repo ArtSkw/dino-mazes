@@ -208,6 +208,35 @@ describe('save loading', () => {
     expect(again.get().activeSession?.status).toBe('paused');
   });
 
+  it('defers lazy stage builders until flush or read, and cancels them on commit', () => {
+    const s = new MemStorage();
+    const store = new SaveStore(s);
+    let calls = 0;
+    store.stage(() => {
+      calls++;
+      return { ...store.get(), totalCompleted: 4 };
+    }, 5000);
+    store.stage(() => {
+      calls++;
+      return { ...store.get(), totalCompleted: 5 };
+    }, 5000);
+    expect(calls).toBe(0);
+    expect(store.get().totalCompleted).toBe(5);
+    expect(calls).toBe(1);
+    store.flush();
+    expect(loadSave(s).save.totalCompleted).toBe(5);
+    // A subsequent commit supersedes any queued deferred builder.
+    const base = store.get();
+    let staleCalled = false;
+    store.stage(() => {
+      staleCalled = true;
+      return { ...base, totalCompleted: 99 };
+    }, 5000);
+    store.commit({ ...base, totalCompleted: 6 });
+    expect(staleCalled).toBe(false);
+    expect(loadSave(s).save.totalCompleted).toBe(6);
+  });
+
   it('rejects malicious or garbage fields', () => {
     const r = validateSave({ ...defaultSave(), collection: { gold: { count: 99 }, nut: { count: -3 } }, recentQuestIds: ['bogus', 'tiny-shell'] })!;
     expect(Object.keys(r.save.collection)).toEqual([]);
