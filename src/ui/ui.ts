@@ -1340,7 +1340,7 @@ export class Ui implements UiBridge {
     this.root.classList.toggle('opening', !!s.opening);
     show(this.welcome, screen === 'welcome');
     this.playLabel.textContent = this.ctrl.tr(s.canContinue ? 'continue' : 'play');
-    // The card sinks away (180 ms) as its treasure hops into the maze; it never just blinks out.
+    // The card sinks away (320 ms) as its treasure hops into the maze; it never just blinks out.
     // On the way to another world the quest waits until the child has seen the place.
     const arriving = !!s.travel?.arriving;
     if (screen === 'intro' && !arriving) {
@@ -1354,7 +1354,7 @@ export class Ui implements UiBridge {
         this.introLeaving = 0;
         this.intro.classList.remove('leaving');
         show(this.intro, this.ctrl.state.screen === 'intro');
-      }, 200);
+      }, 340);
     } else if (!this.introLeaving) show(this.intro, false);
     const inGame = screen === 'play' || screen === 'reward';
     // The nests come with the first maze, or with the collection when a child opens it first.

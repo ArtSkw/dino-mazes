@@ -86,7 +86,10 @@ export function track(keys: Keys, t: number): number {
   let i = 0;
   while (t > (keys[i + 1] as readonly [number, number])[0]) i++;
   const at = (k: number): readonly [number, number] => keys[k] as readonly [number, number];
-  const slope = (k: number): number => (at(k + 1)[1] - at(k)[1]) / (at(k + 1)[0] - at(k)[0]);
+  const slope = (k: number): number => {
+    const dx = at(k + 1)[0] - at(k)[0];
+    return dx > 0 ? (at(k + 1)[1] - at(k)[1]) / dx : 0;
+  };
   // Fritsch-Carlson: the harmonic mean of the slopes on both sides, none at an end or a turn.
   const speed = (k: number): number => {
     if (k === 0 || k === n - 1) return 0;
@@ -97,6 +100,7 @@ export function track(keys: Keys, t: number): number {
   const [t0, v0] = at(i);
   const [t1, v1] = at(i + 1);
   const h = t1 - t0;
+  if (h <= 0) return v1;
   const u = (t - t0) / h;
   const u2 = u * u;
   const u3 = u2 * u;
@@ -384,10 +388,14 @@ export function hillShot(mode: HillMode, s: Stage, t: number): Shot {
     const off = 130 * late(name);
     // How far it is on its way out: the big ones stay at the edges of the first picture, the others go; in the short one all do, the front ones first.
     const o: Keys = !first
-      ? [[0, 0], [off, 0], [500 + off, 0.55], [(tall ? 860 : 1020) + off, 1]]
+      ? off > 0
+        ? [[0, 0], [off, 0], [560 + off, 0.52], [(tall ? 960 : 1140) + off, 1]]
+        : [[0, 0], [560, 0.52], [tall ? 960 : 1140, 1]]
       : stays && !tall
         ? [[0, 0], [760, 0.24], [2030, stays[0]], [3600, stays[0]], [4560, stays[1]], [b.off, stays[1]]]
-        : [[0, 0], [off, 0.02], [760 + off, 1]];
+        : off > 0
+          ? [[0, 0], [off, 0.02], [760 + off, 1]]
+          : [[0, 0], [760, 1]];
     const k = track(o, t);
     const sway = Math.sin(t / 900 + i * 1.7) * (stays ? 0.6 : 0.3) * part(t, 0, 700);
     const at = (p: LeafPose, q: LeafPose, u: number): LeafPose => ({ x: mix(p.x, q.x, u), y: mix(p.y, q.y, u), r: mix(p.r, q.r, u) });
