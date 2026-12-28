@@ -55,7 +55,7 @@ export function babble(ms: number, rand: () => number = Math.random): (since: nu
 // Dudek: shy. One arm goes up, the other a little later. He laughs with his eyes shut.
 
 const BILL_UP: ArmAim = { up: -112 * DEG, upper: 1.04, fore: 80 * DEG, lower: 1.06, hand: 4 * DEG, shape: 'open', behind: false, quick: 1.3 };
-const BILL_OTHER: ArmAim = { up: 128 * DEG, fore: -88 * DEG, lower: 1.06, hand: -4 * DEG, shape: 'open', behind: false, quick: 1.3 };
+const BILL_OTHER: ArmAim = { up: 122 * DEG, fore: -76 * DEG, lower: 1.06, hand: -4 * DEG, shape: 'open', behind: false, quick: 1.3 };
 /** Both hands together, high on his chest (`k`: how high; short of where a hand opens). */
 const chest = (k: number): { arm: ArmAim; other: ArmAim } => ({
   arm: { up: 27 * k * DEG, fore: 28 * k * DEG, lower: 1 + 0.45 * k, quick: 0.8 },
@@ -163,7 +163,7 @@ const bill: Reactions = {
 // Miłka: she floats. Her arms come up like something under water, her eyes close, she beams; long after it she still hums.
 
 const TINY_CHEER: ArmAim = { up: -62 * DEG, upper: 0.8, fore: 100 * DEG, lower: 0.86, shape: 'open', behind: false };
-const TINY_OTHER: ArmAim = { up: 64 * DEG, upper: 0.88, fore: -105 * DEG, lower: 0.86, shape: 'open', behind: false };
+const TINY_OTHER: ArmAim = { up: 34 * DEG, upper: 0.9, fore: -86 * DEG, lower: 0.84, shape: 'open', behind: false };
 const rippled = (deg: number): { arm: ArmAim; other: ArmAim } => ({
   arm: { ...swung(TINY_CHEER, deg * 0.45, 2), fingers: deg * 0.8 * DEG },
   other: { ...swung(TINY_OTHER, deg * 0.45, 2), fingers: deg * 0.8 * DEG },
@@ -250,7 +250,7 @@ const tiny: Reactions = {
 // ---------------------------------------------------------------------------
 // Rudzia: a bird. She has seen it: quite still. Then everything at once, and still again; only the hands say it over and over.
 
-const MAZU_CHEER: ArmAim = { up: -116 * DEG, upper: 0.8, fore: 125 * DEG, lower: 0.82, shape: 'open', behind: false, quick: 1.1 };
+const MAZU_CHEER: ArmAim = { up: -98 * DEG, upper: 0.84, fore: 128 * DEG, lower: 0.82, shape: 'open', behind: false, quick: 1.1 };
 const MAZU_OTHER: ArmAim = { up: 112 * DEG, upper: 0.92, fore: -106 * DEG, lower: 0.82, shape: 'open', behind: false, quick: 1.1 };
 const flicked = (deg: number): { arm: ArmAim; other: ArmAim } => ({
   arm: { ...swung(MAZU_CHEER, deg * 0.3, 3.4), fingers: deg * 0.6 * DEG },
@@ -340,21 +340,22 @@ const mazu: Reactions = {
 // ---------------------------------------------------------------------------
 // Czupur: all of him at once, more than he meant to. Deep down first, up off his feet, and everything flaps after him.
 
-const ROCKY_CHEER: ArmAim = { up: 88 * DEG, upper: 0.8, fore: -94 * DEG, lower: 0.86, shape: 'open', behind: false, quick: 1.05 };
+const ROCKY_CHEER: ArmAim = { up: 74 * DEG, upper: 0.62, fore: -70 * DEG, lower: 0.86, shape: 'open', behind: false, quick: 1.05 };
 const ROCKY_OTHER: ArmAim = { up: -96 * DEG, upper: 0.8, fore: 108 * DEG, lower: 0.86, shape: 'open', behind: false, quick: 1 };
-const flung = (deg: number): { arm: ArmAim; other: ArmAim } => ({ arm: swung(ROCKY_CHEER, deg, 1.6), other: swung(ROCKY_OTHER, deg, 1.6) });
+/** The left hand less, and least of all outward: the screen ends there. */
+const flung = (deg: number): { arm: ArmAim; other: ArmAim } => ({ arm: swung(ROCKY_CHEER, deg * (deg < 0 ? 0.2 : 0.55), 1.6), other: swung(ROCKY_OTHER, deg, 1.6) });
 const clasped = (k: number): { arm: ArmAim; other: ArmAim } => ({ arm: { up: -14 * k * DEG, fore: -33 * k * DEG }, other: { up: 14 * k * DEG, fore: 33 * k * DEG } });
 
 const rocky: Reactions = {
   cheer(up) {
     const rise: Beat[] = [
       step(190, { act: at(-2, { wide: 1, stretch: -0.12 }), bob: 0.05, arm: { up: -9 * DEG, fore: 14 * DEG }, other: { up: 9 * DEG, fore: -14 * DEG } }),
-      step(60, { act: at(2, { wide: 1, stretch: 0.05 }), arm: { ...ROCKY_CHEER, fore: 4 * DEG }, other: { ...ROCKY_OTHER, fore: 4 * DEG }, mouth: 1.2 }),
+      step(60, { act: at(2, { wide: 1, stretch: 0.05 }), arm: { ...ROCKY_CHEER, upper: 0.5, fore: 4 * DEG }, other: { ...ROCKY_OTHER, fore: 4 * DEG }, mouth: 1.2 }),
       step(50, { eyes: 'idle-03', arm: ROCKY_CHEER, other: ROCKY_OTHER, mouth: 2 }),
       step(300, { ...laughing, act: at(4, { stretch: 0.06 }), bob: -0.08, accent: 'land' }),
     ];
     const again: Beat[] = [
-      step(120, { act: at(-2, { stretch: -0.08 }), bob: 0.035, arm: { ...ROCKY_CHEER, up: 62 * DEG, fore: -76 * DEG }, other: { ...ROCKY_OTHER, up: -70 * DEG, fore: 90 * DEG }, mouth: 1.6 }),
+      step(120, { act: at(-2, { stretch: -0.08 }), bob: 0.035, arm: { ...ROCKY_CHEER, up: 56 * DEG, fore: -65 * DEG }, other: { ...ROCKY_OTHER, up: -70 * DEG, fore: 90 * DEG }, mouth: 1.6 }),
       step(40, { eyes: 'idle-03', arm: ROCKY_CHEER, other: ROCKY_OTHER }),
       step(280, { ...laughing, act: at(3, { stretch: 0.06 }), mouth: 2, bob: -0.07, accent: 'pump' }),
     ];
