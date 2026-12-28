@@ -64,6 +64,10 @@ Measured visible-content boxes per character frame are now part of the asset man
 - **The leaves before Giganto's walk** stood shut for 0.8 to 0.9 s, now 0.1 to 0.3 s. His pictures are
   unpacked before they are needed, and the work begins as soon as the leaves hide the screen. Memory at
   the worst moment stays at 87.7 MiB (limit 96).
+- **Independent review** of this part: one must-fix (below 21 frames a second the leaves' spring swung
+  itself up without end; it now takes short steps whatever the frame, and a test plays a slow tablet)
+  and smaller ones, fixed: softer leaves in two greens, longer on phones; unpacked pictures are let go of
+  once they are on the GPU; a film that is fetched but not unpacked is waited for up to 1.5 s.
 - **Friends' reactions** on the one bending figure: in work on a branch of their own.
 
 Checks of this part: 908 of 908 unit tests; places and walk pass in Chromium and in WebKit (53 of 53
