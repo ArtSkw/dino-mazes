@@ -96,7 +96,9 @@ export class CollectionLife {
   private frames: FriendFrames | null = null;
   /** The same friend as in the maze, alive (figureView.ts), instead of painted frames. */
   private figure: FriendFigure | null = null;
-  private view = new FigureView(h('canvas', { class: 'cfriend-live' }));
+  private view = new FigureView(h('canvas', { class: 'cfriend-live' }), () => this.shown && !this.friend.hidden && this.figure && this.bringToLife(this.figure));
+  /** Her place on the open board (CSS px). */
+  private place = { w: 0, h: 0 };
   private live = false;
   private answeredAt = -Infinity;
   private lookTimer = 0;
@@ -587,13 +589,16 @@ export class CollectionLife {
   }
 
   /** The living picture in her place. A browser that gives it no canvas gets her plate, standing still. */
-  private bringToLife(figure: FriendFigure, at: Rect): void {
-    this.live = this.view.show(figure, at.w, at.h, this.reduced);
+  private bringToLife(figure: FriendFigure): void {
+    const was = this.live;
+    this.live = this.view.show(figure, this.place.w, this.place.h, this.reduced);
     if (!this.live && !this.friendImgs.idle.src) {
       const plate = figure.plate();
       for (const p of POSES) this.friendImgs[p].src = plate;
     }
     this.friend.toggleAttribute('data-live', this.live);
+    // (Her canvas came back while she stands there.)
+    if (this.live && !was && this.friendState === 'up') this.scheduleLook();
   }
 
   /** The friend's frame rect (lower left, base below the edge) and her bush; null: no friend. */
@@ -608,7 +613,8 @@ export class CollectionLife {
     const cut = ASSETS.characters[id].cutFade ?? 0;
     const at = { ...frame, y: frame.y + Math.ceil(frame.h * cut) + 2 };
     place(this.friend, at);
-    if (this.figure) this.bringToLife(this.figure, at);
+    this.place = at;
+    if (this.figure) this.bringToLife(this.figure);
     else this.friend.removeAttribute('data-live');
     const face = faceRect(id, at);
     // Her bush, as on the maze: the fern at the screen's edge, the monstera leaf in front of her base.

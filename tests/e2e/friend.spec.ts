@@ -94,3 +94,46 @@ for (const [with_, blocked, how] of [
     expect(errors).toEqual([]);
   });
 }
+
+test('her canvas loses the graphics card and gets it back, with the board open or shut', async ({ page }) => {
+  const errors = await intoMaze(page);
+  expect(await open(page)).toBe('alive');
+  const card = (what: 'loseContext' | 'restoreContext'): Promise<void> =>
+    page.evaluate((what) => {
+      const w = window as never as Game & { __card?: WEBGL_lose_context };
+      w.__card ??= w.__dino.ui.life.view.canvas.getContext('webgl')!.getExtension('WEBGL_lose_context')!;
+      w.__card[what]();
+    }, what);
+  const running = (): Promise<boolean> => page.evaluate(() => (window as never as Game).__dino.ui.life.view.frame !== 0);
+  const alive = (): Promise<boolean> => page.locator('.cfriend').evaluate((f) => f.hasAttribute('data-live'));
+
+  // Open: her plate stands in for her, and she comes back.
+  await card('loseContext');
+  await expect.poll(alive).toBe(false);
+  expect(await running()).toBe(false);
+  expect(await page.locator('.cfriend img').first().evaluate((i: HTMLImageElement) => i.src.startsWith('data:image') && getComputedStyle(i).visibility)).toBe('visible');
+  await card('restoreContext');
+  await expect.poll(alive).toBe(true);
+  expect(await running()).toBe(true);
+  expect(await drawn(page)).toBe(true);
+
+  // Shut: nothing runs, before and after.
+  await shut(page);
+  await card('loseContext');
+  await page.waitForTimeout(300);
+  await card('restoreContext');
+  await page.waitForTimeout(500);
+  expect(await running()).toBe(false);
+  expect(await page.evaluate(() => (window as never as Game).__dino.ui.life.view.canvas.width)).toBe(1);
+
+  // Opened while it is lost: the board is whole, and she comes to life when it is back.
+  await card('loseContext');
+  await page.waitForTimeout(300);
+  expect(await open(page)).toBe('plate');
+  await card('restoreContext');
+  await expect.poll(alive).toBe(true);
+  expect(await drawn(page)).toBe(true);
+  await shut(page);
+  expect(await running()).toBe(false);
+  expect(errors).toEqual([]);
+});
