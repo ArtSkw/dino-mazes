@@ -1187,6 +1187,11 @@ button:focus-visible,
   will-change: translate, rotate;
 }
 
+/* All in one sweep, the fan stands before the banana leaf: the cut end of its stalk is behind it. */
+.curtains.playing .leaf-fan {
+  z-index: 1;
+}
+
 .curtains.led .curtain-spinner {
   display: none;
 }
@@ -1782,8 +1787,9 @@ button:focus-visible,
 }
 
 .next-btn.tight .icon {
-  width: 1.7em;
-  height: 1.7em;
+  /* As big as the one on "Wróć", which stood here a moment ago. */
+  width: 32px;
+  height: 32px;
 }
 
 .next-btn.tight .label {
@@ -2889,13 +2895,24 @@ button:focus-visible,
     padding-right: 0;
   }
 
+  /* What does not fit fades out at the edge: there is more below. The last line stops above it.
+     Sideways a switch stands at that edge, half of it showing: hint enough, and its word stays readable. */
   .settings-body {
+    --fade-top: 4px;
+    --fade: 8px;
     flex: 1;
+    padding-block: var(--fade-top) var(--fade);
+    mask-image: linear-gradient(transparent, #000 var(--fade-top), #000 calc(100% - var(--fade)), transparent);
   }
 }
 
 /* Portrait phones: each setting is its label over a full-width switch. */
 @media (max-width: 600px) and (orientation: portrait) {
+  .settings-body {
+    --fade-top: 12px;
+    --fade: 40px;
+  }
+
   .setting-row {
     flex-direction: column;
     align-items: stretch;

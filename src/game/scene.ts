@@ -656,7 +656,7 @@ export class GameScene extends Phaser.Scene {
     const pictures = t.to === from ? null : this.loadKit().then((kit) => kit?.loadWorldArt(t.to));
     const film = t.giant && this.kit ? this.kit.loadPassage(from, t.to) : null;
     const quick = t.quick && !this.reduced;
-    const [shut, openAfter, part, hold, gap] = this.reduced ? [200, 260, 300, 500, 200] : quick ? [QUICK.shut, 0, QUICK.part, 0, 0] : [450, 620, 700, 500, 400];
+    const [shut, openAfter, part, hold, gap] = this.reduced ? [200, 260, 300, 500, 200] : quick ? [QUICK.shut, 0, QUICK.part, 0, 0] : t.giant ? [450, 620, 700, 500, 400] : [QUICK.shut, 460, QUICK.part, 400, 280];
     // On the real clock, like the curtains (CSS): the scene's own falls behind in the frame that paints the board.
     const later = (ms: number, fn: () => void): number => window.setTimeout(fn, ms);
     const wait = (ms: number): Promise<void> => new Promise((resolve) => later(ms, resolve));
