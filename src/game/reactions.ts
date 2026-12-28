@@ -39,11 +39,6 @@ const blink = (slow: number, first: Partial<Beat> = {}): Beat[] => [
   step(PUPPET_BLINK.opening * slow, { eyes: 'idle-05' }),
 ];
 const laughing = { eyes: 'idle-04', laugh: true } as const;
-/** Both hands together high on the chest, as a child does when something is too good to be true. `k`: how far they are on their way there from rest (their own hands: short of where one opens). */
-const together = (arm: Required<Pick<ArmPose, 'up' | 'upper' | 'fore' | 'lower' | 'hand'>>, other: typeof arm) => (k: number): { arm: ArmAim; other: ArmAim } => {
-  const part = (to: typeof arm): ArmAim => ({ up: to.up * k * DEG, upper: 1 + (to.upper - 1) * k, fore: to.fore * k * DEG, lower: 1 + (to.lower - 1) * k, hand: to.hand * k * DEG, quick: 0.95 });
-  return { arm: part(arm), other: part(other) };
-};
 type Palm = Required<Pick<ArmPose, 'up' | 'upper' | 'fore' | 'hand'>>;
 /**
  * Her palms together high on her chest, elbows down, as a child does when something is too good to be true.
@@ -51,7 +46,7 @@ type Palm = Required<Pick<ArmPose, 'up' | 'upper' | 'fore' | 'hand'>>;
  * them. `open`: still the hands of the cheer, on their way down; they turn their edges to the child in passing.
  * `apart`: from rest and back to it they go round the outside, or they would pass through each other.
  */
-const palms = (arm: Palm, other: Palm, quick: number) => (breath = 0, how?: 'open' | 'apart' | false): { arm: ArmAim; other: ArmAim } => {
+const palms = (arm: Palm, other: Palm, quick: number) => (breath = 0, how?: 'open' | 'apart'): { arm: ArmAim; other: ArmAim } => {
   const one = (p: Palm): ArmAim => {
     const out = how === 'apart' ? 18 * Math.sign(p.fore) : 0;
     return { up: (p.up - out) * DEG, upper: p.upper - 0.03 * breath, fore: (p.fore + out * 0.4) * DEG, hand: p.hand * DEG, quick, ...(how === 'open' ? {} : { shape: 'palm' }) };
@@ -401,8 +396,8 @@ const ROCKY_CHEER: ArmAim = { up: 74 * DEG, upper: 0.62, fore: -70 * DEG, lower:
 const ROCKY_OTHER: ArmAim = { up: -96 * DEG, upper: 0.8, fore: 108 * DEG, lower: 0.86, shape: 'open', behind: false, quick: 1 };
 /** The left hand less, and least of all outward: the screen ends there. */
 const flung = (deg: number): { arm: ArmAim; other: ArmAim } => ({ arm: swung(ROCKY_CHEER, deg * (deg < 0 ? 0.2 : 0.55), 1.6), other: swung(ROCKY_OTHER, deg, 1.6) });
-/** Clapped together, up under his chin. */
-const clasped = together({ up: 15, upper: 0.63, fore: -3, lower: 1.65, hand: -22 }, { up: -9, upper: 0.58, fore: 21, lower: 1.67, hand: 22 });
+/** Palms together, up under his chin. */
+const clasped = palms({ up: -25.3, upper: 0.598, fore: -26.5, hand: -46 }, { up: 24.1, upper: 0.658, fore: 41.9, hand: 46 }, 0.95);
 
 const rocky: Reactions = {
   cheer(up) {
@@ -439,13 +434,21 @@ const rocky: Reactions = {
       }, { act: null, mouth: 0 }),
     ];
   },
-  awe(ms) {
-    const up = (bend: number, stretch: number): Act => at(bend, { eyeX: 0.01, sky: 0.17, wide: 1, stretch, tilt: -2.5 * DEG });
-    const inn = [step(130, { act: up(-2, -0.02), ...clasped(0.6), mouth: 0.8 }), step(460, { act: up(1, 0.06), ...clasped(1), mouth: 1.1 })];
+  awe(ms, raised) {
+    const up = (bend: number, stretch: number): Act => at(bend, { eyeX: 0.02, sky: 0.26, wide: 1, stretch, tilt: -2.5 * DEG });
+    // Out of the cheer his long arms come fast: aimed wide first, the palms meet and do not run into each other.
+    // One is on its way down by then and turns at once; the other, still up, gathers speed first.
+    const wide = clasped(0, 'apart');
+    const inn = [
+      ...(raised ? [step(65, { act: up(-2, -0.02), arm: wide.arm, other: { ...ROCKY_OTHER, up: wide.other.up }, mouth: 1.2 })] : []),
+      step(raised ? 95 : 130, { act: up(-2, -0.02), ...wide, mouth: 0.8 }),
+      step(420, { act: up(1, 0.06), ...clasped(1), mouth: 1.1 }),
+    ];
     return [
       ...inn,
-      ...filled(ms - chartDuration(inn) - 360, 760, (i) => (i % 2 ? [...(i % 4 === 3 ? blink(1.1) : []), step(560, { act: up(1.5, 0.06), ...clasped(1), mouth: 1.1 })] : [step(720, { act: up(-1, 0.03), ...clasped(0.85), mouth: 0.8 })]), {}),
-      step(360, { act: null, arm: null, other: null, mouth: 0 }),
+      ...filled(ms - chartDuration(inn) - 410, 760, (i) => (i % 2 ? [...(i % 4 === 3 ? blink(1.1) : []), step(560, { act: up(1.5, 0.06), ...clasped(1), mouth: 1.1 })] : [step(720, { act: up(-1, 0.03), ...clasped(), mouth: 0.8 })]), {}),
+      step(110, { act: null, ...clasped(0, 'apart') }),
+      step(300, { arm: null, other: null, mouth: 0 }),
     ];
   },
   loudest: 1.25,
@@ -454,11 +457,14 @@ const rocky: Reactions = {
   board: {
     enter: () => [step(340, { act: at(-3, { wide: 1, stretch: 0.05 }), mouth: 0.8, bob: -0.02 }), step(760, { act: at(3, { stretch: 0.02 }), mouth: 1 }), step(420, { act: at(-1), mouth: 0.5 }), step(280, { act: null, mouth: 0 })],
     home: () => [
-      step(260, { mouth: 1.4, ...clasped(0.8), bob: -0.02 }),
+      step(110, { mouth: 0.8, ...clasped(0, 'apart') }),
+      step(330, { mouth: 1.4, ...clasped(), bob: -0.02 }),
       step(50, { eyes: 'idle-03' }),
       step(560, { ...laughing, act: at(3, { stretch: 0.04 }), mouth: 1.7, bob: -0.025 }),
-      opened({ arm: null, other: null }),
-      step(620, { act: at(-3), mouth: 0.8 }),
+      opened(),
+      step(440, { act: at(-3, { stretch: 0.03 }), ...clasped(1), mouth: 1 }),
+      step(110, { act: at(2), ...clasped(0, 'apart'), mouth: 0.9 }),
+      step(420, { arm: null, other: null, mouth: 0.8 }),
       step(300, { act: null, mouth: 0 }),
     ],
     // Me! He shoots up, and the neck swings on.
@@ -472,7 +478,7 @@ const rocky: Reactions = {
   },
   still: {
     celebration: { arm: ROCKY_CHEER, other: ROCKY_OTHER, mouth: 2, laugh: true },
-    awe: { ...clasped(1), mouth: 1, pose: { eyeY: -0.17, iris: 0.1, stretch: 0.05 } },
+    awe: { ...clasped(), mouth: 1, pose: { eyeX: 0.02, eyeY: -0.26, iris: 0.1, stretch: 0.05 } },
     talk: { mouth: 1 },
   },
 };

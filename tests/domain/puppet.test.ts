@@ -5,7 +5,7 @@ import { TrailEngine } from '../../src/domain/trail';
 import type { CharacterId } from '../../src/domain/types';
 import { CharacterActor } from '../../src/game/actor';
 import { chartDuration, LEAD_IN } from '../../src/game/actorTiming';
-import { layHand } from '../../src/game/arm';
+import { across, elbow, inPicture, layHand, pieceLength } from '../../src/game/arm';
 import { ASSETS } from '../../src/game/assets';
 import { CharacterTextures } from '../../src/game/characterTextures';
 import { GESTURES, type Spots } from '../../src/game/gestures';
@@ -808,25 +808,85 @@ describe.each(FIGURED)('a friend who does everything on one picture: %s', (id) =
     expect(first).toBeLessThan(1.02);
   });
 
-  it.skipIf(!ARMED.has(id))('at the gift both hands are together high on the chest, their own hands, wide-eyed, for a second at least', () => {
-    const s = stage();
-    s.actor.cheer(4700);
-    for (let i = 0; i < 102; i++) s.frame();
-    s.actor.awe(2100);
+  /** How far the hold of her palms is from what was painted as one picture with her body (px of it), or null: another hand is on. */
+  const praying = (s: ReturnType<typeof stage>): { elbows: number; gap: number; over: number; aside: number; arms: number } | null => {
     const { motor, rig } = s.actor['puppet']!;
-    const hands = [[motor.arm!, rig.arm!], [motor.other!, rig.other!]] as const;
-    const rest = hands.map(([, own]) => own.hands.rest.to);
-    const apart = Math.abs(rest[0]![0] - rest[1]![0]);
-    let held = 0;
-    for (let i = 0; i < 126; i++) {
-      s.frame();
-      if (hands.some(([a]) => a.raised)) continue;
-      const tips = hands.map(([a, own]) => layHand({ ...own, hands: { rest: { ...own.hands.rest, out: [0, 0] } } }, 'rest', a.pose, 20)[20]!);
-      const near = Math.abs(tips[0]!.x - tips[1]!.x) < apart * 0.7;
-      const high = tips.every((p, k) => rest[k]![1] - p.y > rig.spine.chest * 0.08);
-      if (near && high && s.actor['puppet']!.lid === null && motor.pose.iris > 0.02) held++;
+    const both = [[motor.arm!, rig.arm!], [motor.other!, rig.other!]] as const;
+    if (both.some(([m]) => m.hand !== 'palm')) return null;
+    const N = 200;
+    const at = both.map(([, own]) => own.hands.palm!.lay!);
+    // Each point of the line where they touch, carried by this hand and by that one.
+    const touch = both.map(([{ pose }, own], k) => {
+      const palm = own.hands.palm!;
+      const [x, y, a] = at[k]!;
+      const L = pieceLength(palm);
+      const painted = inPicture({ ...palm, from: [x, y], to: [x + Math.cos(a) * L, y + Math.sin(a) * L] }, N);
+      const laid = layHand(own, 'palm', pose, N);
+      return rig.meet!.map(([mx, my]) => {
+        const far = painted.map((r) => dist(r, { x: mx, y: my }));
+        const i = far.indexOf(Math.min(...far));
+        const r = painted[i]!;
+        return across(laid[i]!, (my - r.y) * Math.cos(r.a) - (mx - r.x) * Math.sin(r.a));
+      });
+    });
+    const [right, left] = [at[0]![0], at[1]![0]];
+    const gaps = touch[0]!.map((p, i) => (p.x - touch[1]![i]!.x) * Math.sign(right - left));
+    return {
+      // Each upper arm ends in the elbow it was painted with, and the forearm starts there: no gap, and nothing hangs beside her.
+      elbows: Math.max(...both.map(([{ pose }, own], k) => dist(elbow(own, pose), { x: at[k]![0], y: at[k]![1] }))),
+      gap: Math.max(...gaps),
+      over: -Math.min(...gaps),
+      aside: Math.max(...touch.flat().map((p) => Math.abs(p.x - (left + right) / 2))) / Math.abs(right - left),
+      arms: Math.min(...both.map(([m]) => m.pose.upper)),
+    };
+  };
+  const joined = (p: ReturnType<typeof praying>): boolean => !!p && p.elbows < 9 && p.gap < 4 && p.over < 6 && p.aside < 0.12 && p.arms > 0.55;
+
+  it.skipIf(!ARMED.has(id))('at the gift her palms meet on the middle of her chest, each forearm joined to its body, wide-eyed, for two seconds and more; the hand changes in one frame on the way', () => {
+    for (const cheering of [true, false]) {
+      const s = stage();
+      if (cheering) s.actor.cheer(4700);
+      for (let i = 0; i < 102; i++) s.frame();
+      const { motor, rig } = s.actor['puppet']!;
+      expect(rig.meet!.every(([, y]) => y > rig.spine.chin && y < rig.spine.chest * 1.05), 'high on the chest').toBe(true);
+      const arms = [motor.arm!, motor.other!];
+      // As they were before it: a hand may change in the very first frame.
+      const shapes = arms.map((a) => [a.hand]);
+      s.actor.awe(3200);
+      const met: boolean[] = [];
+      let still = 0;
+      for (let i = 0; i < 192; i++) {
+        const before = arms.map((a) => ({ ...a.pose }));
+        s.frame();
+        arms.forEach((a, k) => {
+          if (a.hand === shapes[k]!.at(-1)) return;
+          shapes[k]!.push(a.hand);
+          // It never changes on a hand that stands still.
+          expect(Math.abs(a.pose.fore - before[k]!.fore) + Math.abs(a.pose.up - before[k]!.up), `${a.hand} at ${i}`).toBeGreaterThan(0.02);
+        });
+        const p = praying(s);
+        met.push(joined(p));
+        if (joined(p) && s.actor['puppet']!.lid === null && motor.pose.iris > 0.02) still++;
+      }
+      for (const seen of shapes) expect(seen.join(' ')).toMatch(cheering ? /^open palm( rest)?$/ : /^rest palm( rest)?$/);
+      const [from, to] = [met.indexOf(true), met.lastIndexOf(true)];
+      expect(from * FRAME, 'soon there').toBeLessThan(600);
+      expect(met.slice(from, to).every(Boolean), 'and does not come apart').toBe(true);
+      expect((to - from) * FRAME, 'the hold').toBeGreaterThan(2000);
+      // (She may blink once in a while.)
+      expect(still * FRAME).toBeGreaterThan(1800);
     }
-    expect((held * FRAME) / 1000).toBeGreaterThan(1);
+  });
+
+  it.skipIf(!ARMED.has(id))('the same palms by the board, when the treasure is home, and in the still picture of reduced motion', () => {
+    const s = stage();
+    s.actor.setReduced(true);
+    s.frame();
+    s.actor.awe(2000);
+    s.frame();
+    expect(joined(praying(s)), JSON.stringify(praying(s))).toBe(true);
+    const home = REACTIONS[id]!.board.home();
+    expect(home.some((b) => b.arm?.shape === 'palm' && b.other?.shape === 'palm')).toBe(true);
   });
 
   it('reduced motion: one still pose each, on the same picture, then the plate', () => {
