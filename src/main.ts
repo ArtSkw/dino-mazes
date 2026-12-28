@@ -31,6 +31,7 @@ rootStyle.setProperty('--img-collection-portrait', cssImage((ASSETS.backgrounds.
 const storage = probeStorage(() => window.localStorage);
 const store = new SaveStore(storage);
 const sound = new SoundBoard();
+sound.fetchTaps();
 const ctrl = new Controller(store, sound, { width: () => window.innerWidth, height: () => window.innerHeight });
 
 const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');

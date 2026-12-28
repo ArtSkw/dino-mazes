@@ -364,7 +364,7 @@ describe('the reward journey (TRAILER_POLISH addendum §4)', () => {
     }
   });
 
-  it('the banner sits on the board, clear of the round buttons and of every corridor', () => {
+  it('the banner sits at the top in the middle of the screen, clear of the round buttons and of every corridor', () => {
     for (const [vw, vh] of ALL) {
       for (const id of FRIENDS) {
         for (const { grid, side } of cases(vw, vh)) {
@@ -374,8 +374,9 @@ describe('the reward journey (TRAILER_POLISH addendum §4)', () => {
           expect(inside(b, vw, vh), tag).toBe(true);
           expect(b.x, tag).toBeGreaterThanOrEqual(12);
           expect(b.h, tag).toBeGreaterThanOrEqual(40);
-          // Centred on the board (unless the screen edge holds it in).
-          if (b.x > 12 && b.x + b.w < vw - 12) expect(b.x + b.w / 2, tag).toBeCloseTo(L.board.x + L.board.w / 2, 5);
+          // Centred on the screen, wherever the board stands, and wide enough for its words.
+          expect(b.x + b.w / 2, tag).toBeCloseTo(vw / 2, 5);
+          expect(b.w, tag).toBeGreaterThanOrEqual(160);
           expect(overlaps(b, L.clusterRect), tag).toBe(false);
           expect(overlaps(b, L.home), tag).toBe(false);
           // Never down to the first row's corridors.
@@ -384,6 +385,16 @@ describe('the reward journey (TRAILER_POLISH addendum §4)', () => {
         }
       }
     }
+  });
+
+  it('on the smallest phone the banner keeps its words and the middle, under the round buttons', () => {
+    const f = friendFrame('bill');
+    const { grid } = fitGrid('medium', 320, 568, f);
+    const L = computeLayout({ vw: 320, vh: 568, grid, entranceSide: 'bottom', friend: f });
+    const b = bannerRect(L);
+    expect(b.x + b.w / 2).toBeCloseTo(160, 5);
+    expect(b.w).toBeGreaterThanOrEqual(160);
+    for (const r of [L.clusterRect, L.home]) expect(overlaps(b, r)).toBe(false);
   });
 
   it('the open collection leaves the friend and "Kolejna przygoda" their corners', () => {
