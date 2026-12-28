@@ -363,14 +363,25 @@ export function oneBlink(lead: readonly Step[], lid: Eyes | null, since: number)
   return lead.map((s) => ({ frame: PLATE, ms: s.ms, eyes: shut ? 'idle-04' : undefined }));
 }
 
-/** The same for a greeting on the bending picture that soon shuts the eyes: lids that are down stay down until then; soon after a blink the eyes stay open. */
+/** Lids wait shut at most this long for a move that shuts them itself (ms): longer looks drowsy. */
+const LIDS_WAIT = 320;
+
+/**
+ * The same for a move on the bending picture that soon shuts the eyes: lids that are down stay shut until then, unless
+ * it is long. Else they open, and stay open until `BLINK_GAP` is over: a blink is left out, a laugh only comes later.
+ */
 export function oneBlinkFirst(beats: Beat[], lid: Eyes | null, since: number): Beat[] {
   const from = beats.findIndex((s) => s.eyes);
   const before = stepStart(beats, from);
   if (from < 0 || before + (lid ? 0 : since) >= BLINK_GAP) return beats;
-  if (lid) return beats.map((s, i) => (i < from ? { ...s, eyes: lid } : s));
-  const to = beats.findIndex((s, i) => i > from && !s.eyes);
-  return beats.map((s, i) => (i < to ? { ...s, eyes: undefined } : s));
+  if (lid && before <= LIDS_WAIT) return beats.map((s, i) => (i < from ? { ...s, eyes: 'idle-04' } : s));
+  const end = beats.findIndex((s, i) => i > from && !s.eyes);
+  const to = end < 0 ? beats.length : end;
+  const late = beats.findIndex((s, i) => i > from && i < to && s.laugh && stepStart(beats, i) + (lid ? 0 : since) >= BLINK_GAP);
+  return beats.flatMap((s, i) => {
+    if (i < from || i >= (late < 0 ? to : late)) return i === late && s.ms > 100 ? [{ frame: s.frame, ms: 50, eyes: 'idle-03' as const }, { ...s, ms: s.ms - 50 }] : [s];
+    return [{ ...s, eyes: undefined, laugh: undefined }];
+  });
 }
 
 const KEYS = Object.keys(REST) as Array<keyof Pose>;
