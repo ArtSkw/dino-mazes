@@ -19,8 +19,9 @@ const rootStyle = document.documentElement.style;
 // produced assets/assets/... 404s on GitHub Pages.
 const cssImage = (path: string | undefined): string => `url("${new URL(assetUrl(path ?? ''), document.baseURI).href}")`;
 rootStyle.setProperty('--img-panel', cssImage(ASSETS.ui['cream-panel']?.image));
-rootStyle.setProperty('--img-wood', cssImage(ASSETS.ui['wood-button']?.image));
-rootStyle.setProperty('--img-leaf', cssImage(ASSETS.ui['leaf-button']?.image));
+rootStyle.setProperty('--img-leaf', cssImage(ASSETS.ui['button-leaf']?.image));
+rootStyle.setProperty('--img-wood', cssImage(ASSETS.ui['button-wood']?.image));
+rootStyle.setProperty('--img-disc', cssImage(ASSETS.ui['button-disc']?.image));
 rootStyle.setProperty('--img-leaf-deco', cssImage(ASSETS.ui['panel-leaf']?.image));
 // The collection's board and its scene (fetched only when the collection is first shown).
 rootStyle.setProperty('--img-board', cssImage(ASSETS.ui['collection-board']?.image));

@@ -15,13 +15,13 @@ import { beatsFor, cameraFor, eyeTime, FIGURE, framing, groundAt, groundDepth, H
 import { chance, GiantStep } from './giantStep';
 import { along, gaitFor, type Gait, type GiantPose } from './giantWalk';
 import { clamp, GiantWash } from './giantWash';
-import { inTime, loadImage } from './worldKit';
+import { addPicture, inTime, letGo, loadImage, unpacked } from './worldKit';
 import type { WorldId } from './worlds';
 
 export interface PassageArt {
   route: Route;
   skin: GiantSkin;
-  images: Record<string, HTMLImageElement>;
+  images: Record<string, HTMLImageElement | ImageBitmap>;
 }
 
 export interface PassageCues {
@@ -53,6 +53,8 @@ function loadSkin(): Promise<GiantSkin | null> {
 interface Way {
   route: Route;
   art: Promise<PassageArt | null>;
+  /** All of it is fetched; what is left is to unpack it. */
+  here: boolean;
 }
 
 /** The one way whose pictures are kept: asking for another lets go of these. */
@@ -63,21 +65,33 @@ export function loadPassage(from: WorldId, to: WorldId): Promise<PassageArt | nu
   const route = routeFor(from, to);
   if (!route) return Promise.resolve(null);
   if (kept?.route !== route) {
-    const images = Promise.all(Object.entries(route.images).map(async ([name, path]) => [name, await loadImage(assetUrl(path))] as const));
+    const files = Object.entries(route.images).map(([name, path]) => [name, loadImage(assetUrl(path))] as const);
+    const images = Promise.all(files.map(async ([name, file]) => [name, await file.then((img) => img && unpacked(img, true))] as const));
     const way: Way = {
       route,
+      here: false,
       art: Promise.all([loadSkin(), images]).then(([skin, all]) => {
         if (skin && all.every(([, img]) => img)) return { route, skin, images: Object.fromEntries(all) as PassageArt['images'] };
         if (kept === way) kept = null;
+        for (const [, img] of all) letGo(img);
         return null;
       }),
     };
+    void Promise.all([loadSkin(), ...files.map(([, file]) => file)]).then((all) => void (way.here = all.every(Boolean)));
+    releasePassages();
     kept = way;
   }
   return kept.art;
 }
 
-export const releasePassages = (): void => void (kept = null);
+/** The way asked for last is fetched, unpacked or not. */
+export const passageHere = (): boolean => !!kept?.here;
+
+/** Let go of the way that is kept; `playing`: these pictures belong to a film now. */
+export function releasePassages(playing: PassageArt | null = null): void {
+  void kept?.art.then((art) => art && art !== playing && Object.values(art.images).forEach(letGo));
+  kept = null;
+}
 
 const KEY = 'passage-';
 const mix = (a: number, b: number, u: number): number => {
@@ -165,7 +179,7 @@ export class PassageScene extends Phaser.Scene {
     // Before the first of them: whatever fails from here on, none stays on the GPU.
     this.events.once('destroy', () => this.forget([...Object.keys(images), ...Object.keys(DRAWN)]));
     for (const [name, img] of Object.entries(images)) this.keep(name, img);
-    for (const [name, draw] of Object.entries(DRAWN)) this.textures.addCanvas(KEY + name, draw());
+    for (const [name, draw] of Object.entries(DRAWN)) addPicture(this.textures, KEY + name, draw());
     this.gait = gaitFor(rig);
     this.beats = beatsFor(this.gait);
 
@@ -199,8 +213,10 @@ export class PassageScene extends Phaser.Scene {
     this.draw();
   }
 
-  private keep(name: string, img: HTMLImageElement): void {
-    if (!this.textures.exists(KEY + name)) this.textures.addImage(KEY + name, img);
+  private keep(name: string, img: TexImageSource): void {
+    if (!this.textures.exists(KEY + name)) addPicture(this.textures, KEY + name, img);
+    // It is on the GPU now, and once is enough: the film is over in seconds.
+    letGo(img);
   }
 
   private forget(names: string[]): void {

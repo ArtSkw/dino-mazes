@@ -14,6 +14,11 @@ test('after the first visit the game relaunches and plays offline', async ({ pag
   }), { timeout: 60_000, intervals: [500] }).toBeGreaterThanOrEqual(35);
   // Give the page a saved session, then go offline and relaunch.
   await page.getByRole('button', { name: 'Graj' }).click({ force: true });
+  // (The leaves take the taps until they are away.)
+  await page.waitForFunction(() => {
+    const { screen, travel } = (window as never as { __dino: { ctrl: { state: { screen: string; travel: unknown } } } }).__dino.ctrl.state;
+    return screen === 'intro' && !travel;
+  });
   await page.getByRole('button', { name: 'Szukajmy!' }).click({ force: true });
   await context.setOffline(true);
   await page.reload();
@@ -21,7 +26,11 @@ test('after the first visit the game relaunches and plays offline', async ({ pag
   expect(await page.evaluate(() => (window as never as { __dino: { ctrl: { state: { loadError: boolean } } } }).__dino.ctrl.state.loadError)).toBe(false);
   await expect(page.getByRole('button', { name: 'Graj dalej' })).toBeVisible();
   await page.getByRole('button', { name: 'Graj dalej' }).click({ force: true });
-  await page.waitForFunction(() => (window as never as { __dino: { ctrl: { state: { screen: string } } } }).__dino.ctrl.state.screen === 'play');
+  // Through the leaves: the maze is another place than the first screen.
+  await page.waitForFunction(() => {
+    const { screen, travel } = (window as never as { __dino: { ctrl: { state: { screen: string; travel: unknown } } } }).__dino.ctrl.state;
+    return screen === 'play' && !travel;
+  });
   // A brand-new maze can be generated without network.
   await page.evaluate(() => {
     const d = (window as never as { __dino: { ctrl: { key(d: string): void; state: { maze: { metrics: { solution: number[] }; entranceNode: number; width: number; entrance: { outside: { x: number; y: number } } } } } } }).__dino;
@@ -57,11 +66,11 @@ test('painted UI surfaces and the welcome/opening art load in the production bui
     };
     return [
       pick('.intro-card', 'border-image-source'),
-      pick('.btn-play', 'border-image-source'),
-      pick('.reset-btn', 'border-image-source'),
+      pick('.btn-play .face', 'background-image', '::before'),
+      pick('.reset-btn .face', 'background-image', '::before'),
       pick('.intro-card', 'background-image', '::after'),
       // DOM art of the welcome screen and the opening.
-      ...['.sign-board', '.vine-loop', '.curtain.left .layer-front-top', '.curtain.right .layer-back'].map((sel) => {
+      ...['.sign-board', '.vine-loop', '.leaf-banana', '.leaf-bank'].map((sel) => {
         const img = document.querySelector<HTMLImageElement>(sel);
         return img ? `url("${img.src}")` : 'none';
       }),

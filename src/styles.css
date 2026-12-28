@@ -6,11 +6,15 @@
 
 :root {
   --cream: #fbf1d7;
-  --cream-2: #f4e3b5;
   --ink: #3a240f;
   --ink-soft: #6a4a26;
-  --leaf-ink: #10300a;
-  --wood-ink: #2e1a08;
+  /* Buttons (direction A, leaf and wood): one ink and one side colour per material. */
+  --leaf-ink: #142e0b;
+  --leaf-side: #546917;
+  --leaf-light: rgba(222, 238, 62, 0.62);
+  --wood-ink: #2e1707;
+  --wood-side: #79502a;
+  --off-ink: #423f34;
   --rim: #5a9a2c;
   /* Navigation glyphs, direction A (owner, 7 Dec 2026): stamped wood. */
   --glyph-ink: #643714;
@@ -18,8 +22,11 @@
   --glyph-glow: #ffc35a;
   --glyph-hl: rgba(255, 228, 180, 0.55);
   --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
-  --focus: #ffd43b;
-  --danger: #a2321e;
+  /* Keyboard focus is two rings, light then dark: seen on leaf, wood, paper and hedge alike. */
+  --focus-in: #fff8c6;
+  --focus-out: #123b35;
+  --danger-ink: #922e1a;
+  --danger-side: #611d10;
   /* Layered elevation: tight contact shadow + soft lift + ambient depth. */
   --shadow: 0 1px 2px rgba(40, 30, 5, 0.22), 0 4px 10px rgba(40, 30, 5, 0.16), 0 10px 24px rgba(40, 30, 5, 0.12);
   --shadow-lift: 0 2px 3px rgba(40, 30, 5, 0.22), 0 8px 16px rgba(40, 30, 5, 0.18), 0 18px 36px rgba(40, 30, 5, 0.14);
@@ -105,9 +112,16 @@ button {
 
 button:focus-visible,
 .play-surface:focus-visible {
-  outline: 4px solid var(--focus);
+  outline: 3px solid var(--focus-out);
   outline-offset: 3px;
-  box-shadow: 0 0 0 7px rgba(58, 36, 15, 0.55);
+  box-shadow: 0 0 0 3px var(--focus-in);
+}
+
+/* A layer over the whole screen shows its focus inside the edges. */
+.opening-skip:focus-visible,
+.skip-layer:focus-visible {
+  outline-offset: -8px;
+  box-shadow: none;
 }
 
 .sr-only {
@@ -156,97 +170,243 @@ button:focus-visible,
   pointer-events: none;
 }
 
-.btn {
-  border: none;
-  background: none;
+/* ---------- Buttons: one family, leaf and wood ----------
+   (author, 28 December 2026, direction A of three; docs/TRAILER_POLISH.md decision 23)
+     .btn-leaf     the way forward: start, play, look, try again
+     .btn-wood     the quieter second choice: back, easier maze, cancel; and "next", which stands
+                   among leaves and hedges, where a green leaf gets lost
+     .btn-danger   the same plank in red: it erases the game
+     .btn-round    a tool on a cut disc: chest, settings, home, butterfly, close
+     .segmented    a sunk track with one leaf that moves to the chosen half
+     .link-danger  a quiet underlined word
+   Each painted one carries a .face (ui.ts `button`). The hit box never moves: the
+   face goes down onto its own side, and the words and the glyph go with it. */
+
+.btn,
+.btn-round,
+.thumb {
+  --paint: var(--img-wood);
+  --side: var(--wood-side);
+  /* How thick the button is, and how far it is pressed. */
+  --depth: 4px;
+  --drop: 0px;
+}
+
+.btn,
+.btn-round {
+  position: relative;
+  isolation: isolate;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.45em;
-  min-height: 56px;
   min-width: 56px;
-  padding: 0 1.1em;
+  min-height: 56px;
+  border: none;
+  background: none;
+}
+
+.btn {
+  gap: 0.32em;
+  padding: 0 1.1em var(--depth);
   font-weight: var(--fw-label);
   font-size: 1.35rem;
   line-height: 1.1;
-  border-style: solid;
-  border-width: 20px 40px;
-  transition-property: scale, filter;
-  transition-duration: 150ms;
-  transition-timing-function: ease-out;
 }
 
-.btn:active {
-  scale: 0.96;
-  filter: brightness(0.96);
-}
-
-.btn-wood {
-  color: var(--wood-ink);
-  border-image: var(--img-wood) 100 160 fill / 20px 40px / 0 stretch;
-  text-shadow: 0 1px 0 rgba(255, 235, 190, 0.6);
+.btn-leaf,
+.thumb {
+  --paint: var(--img-leaf);
+  --side: var(--leaf-side);
 }
 
 .btn-leaf {
   color: var(--leaf-ink);
-  border-image: var(--img-leaf) 100 170 fill / 22px 46px / 0 stretch;
-  text-shadow: 0 1px 0 rgba(230, 255, 190, 0.7);
+  padding-inline: 1.7em;
+  font-weight: var(--fw-title);
+  text-shadow: 0 1px 0 rgba(255, 249, 210, 0.56);
+}
+
+.btn-wood {
+  color: var(--wood-ink);
+  text-shadow: 0 1px 0 rgba(255, 249, 210, 0.5);
 }
 
 .btn-danger {
+  --side: var(--danger-side);
+  --tint: grayscale(1) brightness(0.3) sepia(1) hue-rotate(-44deg) saturate(6.25);
   color: #fff;
-  background: var(--danger);
-  border: 3px solid #6e1d10;
-  border-radius: 999px;
-  padding: 0 1.2em;
 }
 
 .btn.small {
-  font-size: 1.05rem;
-  min-height: 56px;
-  border-width: 14px 28px;
+  font-size: 1.1rem;
 }
 
-/* The danger pill is a plain surface, not a 9-slice: keep its thin rim. */
-.btn.btn-danger {
-  border: none;
-  border-image: none;
-  min-height: 56px;
-  padding: 0 1.4em;
-  box-shadow: 0 0 0 3px #6e1d10, var(--shadow);
+.face {
+  position: absolute;
+  inset: 0 0 var(--depth);
+  z-index: -1;
+  pointer-events: none;
+  /* 1cqh is a hundredth of the face's height: the paint keeps its scale at any width. */
+  container-type: size;
+  --blend: 22cqh;
+  filter: var(--tint, brightness(1)) drop-shadow(0 calc(var(--depth) - var(--drop)) 0 var(--side)) drop-shadow(0 calc(3px - var(--drop)) 3px rgba(40, 23, 5, 0.45));
+}
+
+/* The painting's right half runs from the right, its left half from the left, both at one scale;
+   the left one melts into the right one in the middle, and the right one begins softly under it.
+   Both outlines run level there (tools/art/buttons.py): nothing is stretched, and nothing meets at a line. */
+.face::before,
+.face::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: var(--paint) 100% 0 / auto 100% no-repeat;
+}
+
+.face::before {
+  left: calc(50% - 2 * var(--blend));
+  right: 0;
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--blend));
+  mask-image: linear-gradient(to right, transparent, #000 var(--blend));
+}
+
+.face::after {
+  left: 0;
+  right: calc(50% - var(--blend));
+  background-position: 0 0;
+  -webkit-mask-image: linear-gradient(to left, transparent, #000 calc(2 * var(--blend)));
+  mask-image: linear-gradient(to left, transparent, #000 calc(2 * var(--blend)));
+}
+
+/* The leaf is bright and quiet under its words, wherever on it they reach: no vein runs through a letter.
+   It is a shadow, so it does not count as the label's width (fitLabel). */
+.btn-leaf > .label::before,
+.seg[aria-pressed='true'] .label::before {
+  content: '';
+  position: absolute;
+  inset: 0.2em 0.1em;
+  z-index: -1;
+  border-radius: 1em;
+  background: var(--leaf-light);
+  box-shadow: 0 0 0.45em 0.4em var(--leaf-light);
+}
+
+.btn-leaf > .icon {
+  z-index: 1;
+}
+
+/* Down fast, back with a small spring; the side and the shadow give way as the face comes down. */
+.btn > *,
+.btn-round > *,
+.thumb > * {
+  translate: 0 var(--drop);
+  transition: translate 240ms var(--spring), filter 240ms var(--ease-out);
+}
+
+.btn:active,
+.tap-start:active .btn {
+  --drop: 3px;
+}
+
+.btn-round:active,
+.seg[aria-pressed='true']:active ~ .thumb {
+  --drop: 2px;
+}
+
+.btn:active > *,
+.btn-round:active > *,
+.tap-start:active .btn > *,
+.seg:active ~ .thumb > * {
+  transition-duration: 90ms;
+  transition-timing-function: ease-out;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  :is(.btn, .btn-round):hover:not(:active, :disabled),
+  .tap-start:hover:not(:active) .btn {
+    --drop: -1px;
+  }
+
+  :is(.btn, .btn-round):hover:not(:active, :disabled) > .face,
+  .tap-start:hover:not(:active) .face {
+    filter: var(--tint, brightness(1)) brightness(1.05) drop-shadow(0 calc(var(--depth) - var(--drop)) 0 var(--side)) drop-shadow(0 calc(3px - var(--drop)) 3px rgba(40, 23, 5, 0.45));
+  }
+}
+
+/* Focus follows the painted outline, tips and all. The clear outline is for high-contrast modes. */
+.btn:focus-visible,
+.btn-round:focus-visible,
+.seg[aria-pressed='true']:focus-visible,
+.tap-start:focus-visible {
+  outline: 3px solid transparent;
+  box-shadow: none;
+}
+
+:is(.btn, .btn-round):focus-visible > .face,
+.seg[aria-pressed='true']:focus-visible ~ .thumb > .face,
+.tap-start:focus-visible .face {
+  filter: var(--tint, brightness(1)) drop-shadow(0 calc(var(--depth) - var(--drop)) 0 var(--side))
+    drop-shadow(2px 0 0 var(--focus-in)) drop-shadow(-2px 0 0 var(--focus-in)) drop-shadow(0 2px 0 var(--focus-in)) drop-shadow(0 -2px 0 var(--focus-in))
+    drop-shadow(2px 0 0 var(--focus-out)) drop-shadow(-2px 0 0 var(--focus-out)) drop-shadow(0 2px 0 var(--focus-out)) drop-shadow(0 -2px 0 var(--focus-out));
+}
+
+:is(.btn, .btn-round, .seg, .link-danger):disabled,
+.seg:disabled ~ .thumb {
+  --drop: var(--depth);
+  --tint: grayscale(1) contrast(0.5) brightness(1.28) sepia(0.22);
+  color: var(--off-ink);
+  text-shadow: none;
+  cursor: default;
+}
+
+/* Over the closed leaves a green leaf needs its own light: a warm one behind it. */
+.start-pill::before {
+  content: '';
+  position: absolute;
+  inset: 8% 4% 12%;
+  z-index: -2;
+  border-radius: 999px;
+  box-shadow: 0 0 9px 7px rgba(255, 252, 224, 0.92), 0 0 36px 24px rgba(255, 231, 138, 0.78);
+  pointer-events: none;
 }
 
 .btn-round {
+  --depth: 3px;
   width: var(--btn);
   height: var(--btn);
-  min-width: 56px;
-  min-height: 56px;
   border-radius: 50%;
-  border: 4px solid var(--rim);
-  background: radial-gradient(circle at 35% 30%, #fffaf0, var(--cream) 55%, var(--cream-2));
-  box-shadow: var(--shadow), inset 0 -3px 0 rgba(120, 80, 20, 0.15);
   color: var(--glyph-ink);
-  padding: calc(var(--btn) * 0.12);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  position: relative;
-  transition-property: scale, translate;
-  transition-duration: 320ms;
-  transition-timing-function: var(--spring);
+  padding: calc(var(--btn) * 0.18);
+}
+
+.btn-round > .face {
+  inset: 0;
+}
+
+.btn-round > .face::before {
+  inset: 0;
+  -webkit-mask-image: none;
+  mask-image: none;
+  background: var(--img-disc) center / 100% 100% no-repeat;
+}
+
+.btn-round > .face::after {
+  display: none;
+}
+
+.btn-round:disabled > :is(.chest, img, .badge) {
+  filter: grayscale(1);
+}
+
+.btn:disabled::before,
+:is(.btn, .seg):disabled > .label::before {
+  content: none;
 }
 
 .btn-round .icon {
   width: 100%;
   height: 100%;
-}
-
-/* Pressed: a quick squeeze; released, it springs back (the transition above). */
-.btn-round:active {
-  scale: 0.92;
-  translate: 0 0;
-  transition-duration: 90ms;
-  transition-timing-function: ease-out;
 }
 
 /* ---------- Navigation glyphs: each has one small gesture (direction A) ----------
@@ -298,14 +458,14 @@ button:focus-visible,
 }
 
 /* Rule (owner, 7 Dec 2026): a glyph beside a label is the label's ink, never
-   its own colour; on wood it takes the label's light emboss too. Checked for
+   its own colour; an arrow takes the label's light emboss too. Checked for
    every labelled button by tests/e2e/game.spec.ts ("glyph ink matches its label"). */
 .inlay {
   stroke: currentColor;
 }
 
 .inlay-edge {
-  stroke: rgba(255, 235, 190, 0.6);
+  stroke: rgba(255, 249, 210, 0.5);
   translate: 0 1px;
 }
 
@@ -356,7 +516,8 @@ button:focus-visible,
   transition-duration: 90ms;
 }
 
-.btn-leaf:active .tri {
+.btn-leaf:active .tri,
+.tap-start:active .tri {
   transform: scale(0.86);
   transition-duration: 90ms;
 }
@@ -380,11 +541,6 @@ button:focus-visible,
 
 /* Hover gives way to the press (:active) and to the tap gesture (.tapped). */
 @media (hover: hover) and (pointer: fine) {
-  .btn-round:hover:not(:active) {
-    scale: 1.06;
-    translate: 0 -2px;
-  }
-
   .home-btn:hover:not(:active, .tapped) .door {
     transform: scaleX(0.55);
   }
@@ -415,7 +571,8 @@ button:focus-visible,
     transform: rotate(90deg);
   }
 
-  .btn-leaf:hover:not(:active) .tri {
+  .btn-leaf:hover:not(:active) .tri,
+  .tap-start:hover:not(:active) .tri {
     transform: scale(1.12);
   }
 }
@@ -425,54 +582,69 @@ button:focus-visible,
   to { transform: rotate(67deg); }
 }
 
+/* A sunk track, two halves, one leaf that moves to the chosen one. */
 .segmented {
-  display: inline-flex;
-  padding: 5px;
-  gap: 4px;
-  border-radius: 999px;
-  background: var(--cream);
-  border: 4px solid var(--rim);
-  box-shadow: var(--shadow);
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  width: 100%;
+  padding: 4px;
+  border-radius: 23px;
+  background: linear-gradient(#dcba7b, #f3d9a8 22%, #ffefcc);
+  box-shadow: inset 0 0 0 1.5px var(--wood-side);
+}
+
+.thumb {
+  --depth: 3px;
+  position: absolute;
+  z-index: -1;
+  inset: 4px 50% 4px 4px;
+  transition: translate 170ms var(--ease-out);
+}
+
+.seg:last-of-type[aria-pressed='true'] ~ .thumb {
+  translate: 100% 0;
 }
 
 .seg {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.35em;
+  display: grid;
+  place-items: center;
   min-width: 56px;
-  min-height: 46px;
-  padding: 0 0.85em;
-  border-radius: 999px;
+  min-height: 56px;
+  padding: 0 4px;
   border: none;
-  background: transparent;
+  border-radius: 19px;
+  background: none;
   font-weight: var(--fw-label);
-  font-size: 1.1rem;
-  color: var(--ink-soft);
+  font-size: min(1.1rem, 4.6vw);
+  line-height: 1.1;
+  color: #533515;
   white-space: nowrap;
-  transition-property: background-color, color, scale;
-  transition-duration: 150ms;
-  transition-timing-function: ease-out;
 }
 
-/* Optical balance: the icon side gets 2px less padding than the text side. */
-.seg .icon + .label {
-  margin-right: 2px;
-}
-
-.seg .icon {
-  margin-left: -2px;
-}
-
-.seg:active {
-  scale: 0.96;
+.seg .label {
+  transition: translate 240ms var(--spring);
 }
 
 .seg[aria-pressed='true'] {
-  background: linear-gradient(#78b83a, #4f8e22);
-  color: #fff;
-  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.45);
-  box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.18);
+  color: var(--leaf-ink);
+  font-weight: var(--fw-title);
+}
+
+/* The words sit in the middle of the leaf, above its side, yet nearly level with the other half's. */
+.seg[aria-pressed='true'] .label {
+  translate: 0 -0.5px;
+}
+
+.seg:active .label {
+  translate: 0 1.5px;
+  transition-duration: 90ms;
+}
+
+.seg[aria-pressed='false']:focus-visible {
+  outline-offset: -4px;
+  box-shadow: inset 0 0 0 1px var(--focus-in), inset 0 0 0 7px var(--focus-in);
 }
 
 /* ---------- Loading ---------- */
@@ -558,9 +730,10 @@ button:focus-visible,
   user-select: none;
 }
 
-/* Vines hang from above the screen edge to the rope loops (ui.ts sizes them). */
+/* Vines hang from the branch to the rope loops (ui.ts sizes them); their knots are under a pair of leaves. */
 .vine {
   position: absolute;
+  overflow: hidden;
   pointer-events: none;
   user-select: none;
   filter: drop-shadow(0 4px 6px rgba(20, 40, 10, 0.3));
@@ -583,6 +756,82 @@ button:focus-visible,
   bottom: 0;
   width: 100%;
   height: auto;
+}
+
+.knot,
+.sign-flower,
+.sign-bird {
+  position: absolute;
+  max-width: none;
+  pointer-events: none;
+  user-select: none;
+}
+
+.knot {
+  translate: 0 -57%;
+}
+
+.sign-flower {
+  translate: -50% -50%;
+  rotate: 4deg;
+}
+
+.sign-bird {
+  translate: -50% -50%;
+}
+
+/* The hummingbird: its body and its wings are the same picture, each cut to its own shape
+   (ui/sunbird.ts). The wings turn at the shoulder, where the two lie over each other. */
+.sunbird {
+  position: relative;
+}
+
+.sunbird.right {
+  transform: scaleX(-1);
+}
+
+.sunbird img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.sunbird .body {
+  clip-path: polygon(-27% -32%, 51.4% -32%, 52.3% 32.4%, 55.9% 35.7%, 63.1% 40%, 65.8% 47.6%, 63.1% 56.2%, 61.3% 60.5%, 64.4% 64.3%, 72.1% 70.3%, 135% 70.3%, 135% 162%, -27% 162%);
+}
+
+.sunbird .wings {
+  clip-path: polygon(52.3% 33.5%, 52.3% -32%, 135% -32%, 135% 70.3%, 72.1% 70.3%, 65.8% 64.3%, 59% 63.2%, 53.2% 55.7%, 48.6% 51.9%, 49.5% 46.5%, 53.6% 42.7%);
+  transform-origin: 52.3% 48.6%;
+  animation: wing-beat 84ms ease-in-out infinite alternate;
+}
+
+@keyframes wing-beat {
+  from {
+    transform: rotate(-11deg);
+  }
+  to {
+    transform: rotate(18deg);
+  }
+}
+
+/* It stands in the air, never quite still. */
+.hover {
+  animation: hover 2.3s ease-in-out infinite;
+}
+
+@keyframes hover {
+  0%,
+  100% {
+    transform: translate(0, 0);
+  }
+  30% {
+    transform: translate(1.2%, -3.4%);
+  }
+  65% {
+    transform: translate(-1%, 2.2%);
+  }
 }
 
 .sign-text {
@@ -622,7 +871,7 @@ button:focus-visible,
 
 .welcome-card .btn-play {
   font-size: clamp(1.7rem, 3.6vw, 2.3rem);
-  min-width: 240px;
+  min-width: 268px;
   min-height: 84px;
   padding-left: calc(1.1em - 2px);
   animation: rise 420ms var(--ease-out) 200ms both, breathe 2.6s ease-in-out 900ms infinite;
@@ -636,6 +885,12 @@ button:focus-visible,
 #ui.opening .btn-play:not(.shown),
 #ui.opening .cluster {
   visibility: hidden;
+}
+
+/* (Not drawn at all: under Giganto's close-up there is no room for them on the GPU.) */
+#ui.opening .knot:not(.shown),
+#ui.opening .sign-bird:not(.shown) {
+  display: none;
 }
 
 #ui .cluster {
@@ -678,62 +933,128 @@ button:focus-visible,
   transition-timing-function: ease-out;
 }
 
-/* Each curtain is sized by the screen's height (sharper than stretching it to
-   meet in the middle), with the painted margin (--scan, Codex: 48 canvas px)
-   beyond the outer, top and bottom edges so the sway never shows its border.
-   On very wide screens it grows so each covers at least 42 % of the width. */
-.curtains {
-  --h: max(calc(100dvh / (1 - 2 * var(--scan))), calc(42vw * 1.5));
-}
-
-.curtain {
+/* A leaf stands with its hinge where platform/leafCurtain.ts puts it (--in-*, and --out-* once it has
+   gone), written on it by ui/curtainParts.ts. It slides and turns about the hinge separately; the sway is a
+   third, small turn on top. */
+.curtain-leaf {
   position: absolute;
-  top: calc(var(--h) * var(--scan) * -1);
-  height: var(--h);
-  aspect-ratio: var(--ar);
-  user-select: none;
-}
-
-.curtain.left {
-  left: calc(var(--h) * var(--scan) * -1);
-}
-
-.curtain.right {
-  right: calc(var(--h) * var(--scan) * -1);
-}
-
-.curtain .layer {
-  position: absolute;
+  left: 0;
+  top: 0;
+  max-width: none;
   user-select: none;
   pointer-events: none;
-  transition-property: transform, translate;
-  transition-duration: var(--ms), 600ms;
-  transition-timing-function: cubic-bezier(0.55, 0, 0.3, 1), ease-out;
+  translate: var(--in-x) var(--in-y);
+  rotate: var(--in-r);
 }
 
-.curtain.left .layer {
-  transform-origin: 0% 50%;
+/* The hibiscus on the banana leaf, and the hummingbird at it while the game waits (ui/curtainParts.ts):
+   both in the leaf's own box, which they move with. */
+.guest-flower,
+.guest-bird {
+  position: absolute;
+  translate: -50% -50%;
+  height: auto;
 }
 
-.curtain.right .layer {
-  transform-origin: 100% 50%;
+.guest-flower {
+  rotate: var(--turn);
+  filter: drop-shadow(0 6px 6px rgba(6, 40, 26, 0.35));
 }
 
-/* Parting: the front leaves first, the middle a beat later, the far ones last. */
-.curtain .layer-mid {
-  transition-delay: calc(var(--ms) * 0.08), 0ms;
+.guest-bird .tilt {
+  rotate: var(--turn);
 }
 
-.curtain .layer-back {
-  transition-delay: calc(var(--ms) * 0.16), 0ms;
+.curtains.travel .guest-bird {
+  display: none;
 }
 
-.curtains.open .curtain.left .layer {
-  transform: translateX(-112%);
+/* Now and then it drinks. */
+.guest-bird .sipping {
+  animation: sipping 6.7s ease-in-out infinite;
 }
 
-.curtains.open .curtain.right .layer {
-  transform: translateX(112%);
+@keyframes sipping {
+  0%,
+  72%,
+  100% {
+    transform: translate(0, 0);
+  }
+  77% {
+    transform: translate(-9%, 8%);
+  }
+  82% {
+    transform: translate(-3%, 3%);
+  }
+  86%,
+  91% {
+    transform: translate(-9%, 8%);
+  }
+}
+
+/* The first screen's place between the leaves of an upright screen, out of focus. */
+.curtain-view {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 0 0;
+  opacity: 0;
+  transition-property: opacity;
+  transition-duration: 500ms;
+}
+
+.curtains.waiting .curtain-view,
+.curtains.fade .curtain-view {
+  opacity: 1;
+}
+
+.curtains.travel .curtain-view,
+.curtains.playing.led .curtain-view {
+  transition-duration: 220ms;
+}
+
+@media (orientation: landscape) {
+  .curtain-view {
+    display: none;
+  }
+}
+
+.curtains.travel .curtain-backing {
+  display: block !important;
+  background: #12382c !important;
+}
+
+/* The way between two places. Parting, like hands: the leaves in front first (--late), the dark banks last;
+   each begins to turn a little before it slides. Shutting, it is the other way round, and they are nearly
+   there when the place behind them changes: the shut curtain is seen, not only passed through. */
+.curtains.travel .curtain-leaf {
+  transition-property: translate, rotate;
+  transition-duration: var(--ms);
+  transition-delay: calc(var(--ms) * 0.06 * var(--late));
+  transition-timing-function: cubic-bezier(0.35, 0, 0.3, 1), cubic-bezier(0.4, 0, 0.3, 1);
+}
+
+.curtains.travel :is(.leaf-pool, .leaf-bank) {
+  transition-delay: calc(var(--ms) * 0.1);
+  transition-timing-function: cubic-bezier(0.4, 0, 0.4, 1), cubic-bezier(0.4, 0, 0.3, 1);
+}
+
+.curtains.travel.closing .curtain-leaf {
+  transition-delay: calc(var(--ms) * 0.1 * (1 - var(--late)));
+  transition-timing-function: cubic-bezier(0.4, 0, 0.15, 1);
+}
+
+/* (They meet last of all: how long nothing is seen is counted from then, tests/e2e/pace.spec.ts.) */
+.curtains.travel.closing :is(.leaf-pool, .leaf-bank) {
+  transition-delay: calc(var(--ms) * 0.06);
+  transition-timing-function: cubic-bezier(0.55, 0, 0.3, 1);
+}
+
+.curtains.travel.open .curtain-leaf {
+  translate: var(--out-x) var(--out-y);
+  rotate: var(--out-r);
 }
 
 .curtains.open .curtain-backing,
@@ -781,10 +1102,8 @@ button:focus-visible,
 .tap-start .start-pill {
   pointer-events: none;
   font-size: clamp(1.4rem, 3.4vw, 2.2rem);
-  min-height: 84px;
-  padding-inline: 1.1em 1.3em;
-  /* A warm light behind the leaf, so it stands out on the green curtains. */
-  filter: drop-shadow(0 0 22px rgba(255, 236, 170, 0.95)) drop-shadow(0 0 6px rgba(255, 248, 220, 0.9)) drop-shadow(0 8px 12px rgba(0, 0, 0, 0.35));
+  min-height: 88px;
+  padding-inline: 2.5em 2.7em;
   animation: start-breathe 2.4s ease-in-out infinite;
 }
 
@@ -800,11 +1119,6 @@ button:focus-visible,
   50% {
     transform: scale(1.06);
   }
-}
-
-/* Pressed: the leaf gives a little under the finger. */
-.tap-start:active .start-pill {
-  scale: 0.93;
 }
 
 /* Released: it squashes, then pops into leaves that fly out. */
@@ -867,9 +1181,10 @@ button:focus-visible,
 }
 
 /* The layers led frame by frame by the opening; what is behind them is the game's own picture. */
-.curtains.led .layer {
+.curtains.led .curtain-leaf {
+  animation: none;
   transition: none;
-  will-change: transform;
+  will-change: translate, rotate;
 }
 
 .curtains.led .curtain-spinner {
@@ -888,64 +1203,57 @@ button:focus-visible,
   transition-duration: 220ms;
 }
 
-/* Both sides crossing the screen in one sweep: big leaves over the line where they meet. */
-.curtain-joint {
-  position: absolute;
-  left: 0;
-  top: 0;
-  height: 100%;
-  will-change: transform;
+/* While waiting, the jungle breathes: every leaf sways about its hinge in its own rhythm, the big ones in
+   front most and the dark banks least, and on a desktop they follow the mouse, each at its own depth. */
+.curtains.waiting .curtain-leaf {
+  --tilt: 0.8deg;
+  --near: 1;
+  --beat: 5.6s;
+  translate: calc(var(--in-x) + var(--px, 0) * 14px * var(--near)) calc(var(--in-y) + var(--py, 0) * 8px * var(--near));
+  transition: translate 600ms ease-out;
+  animation: leaf-sway var(--beat) ease-in-out calc(var(--beat) * -0.37) infinite;
 }
 
-.curtain-joint img {
-  position: absolute;
-  width: max(48vh, 30vw);
-  max-width: none;
-  translate: -50% -25%;
-}
-
-/* While waiting, the jungle breathes: every layer sways in its own rhythm, the
-   front leaves most and the far ones least (well inside Codex's tested ±24 px,
-   ±1.5°), and on a desktop the layers follow the mouse at three depths. */
-.curtains.waiting .layer-back {
-  --amp: 3px;
+.curtains.waiting :is(.leaf-pool, .leaf-bank) {
   --tilt: 0.25deg;
-  animation: layer-sway 7.5s ease-in-out -1.2s infinite;
-  translate: calc(var(--px, 0) * 4px) calc(var(--py, 0) * 3px);
+  --near: 0.25;
+  --beat: 7.5s;
 }
 
-.curtains.waiting .layer-mid {
-  --amp: 6px;
-  --tilt: 0.5deg;
-  animation: layer-sway 6.1s ease-in-out -3.1s infinite;
-  translate: calc(var(--px, 0) * 9px) calc(var(--py, 0) * 5px);
-}
-
-.curtains.waiting .layer-front-top {
-  --amp: 10px;
-  --tilt: 0.9deg;
-  animation: layer-sway 5.2s ease-in-out -0.6s infinite;
-  translate: calc(var(--px, 0) * 16px) calc(var(--py, 0) * 8px);
-}
-
-.curtains.waiting .layer-front-bottom {
-  --amp: 9px;
-  --tilt: -0.8deg;
-  animation: layer-sway 5.8s ease-in-out -2.2s infinite;
-  translate: calc(var(--px, 0) * 15px) calc(var(--py, 0) * 9px);
-}
-
-.curtains.waiting .curtain.right .layer {
+.curtains.waiting .leaf-bank {
+  --beat: 8.3s;
   animation-direction: reverse;
 }
 
-@keyframes layer-sway {
+.curtains.waiting :is(.leaf-olive, .leaf-copper, .leaf-oak) {
+  --tilt: 1.3deg;
+  --near: 0.6;
+  --beat: 4.7s;
+}
+
+.curtains.waiting .leaf-taro {
+  --tilt: -0.9deg;
+  --near: 0.8;
+  --beat: 6.3s;
+}
+
+.curtains.waiting .leaf-lotus {
+  --tilt: 0.7deg;
+  --beat: 6.9s;
+}
+
+.curtains.waiting .leaf-fan {
+  --tilt: -0.7deg;
+  --beat: 5.9s;
+}
+
+@keyframes leaf-sway {
   0%,
   100% {
-    transform: translateX(0) rotate(0deg);
+    transform: rotate(calc(var(--tilt) * 0.5));
   }
   50% {
-    transform: translateX(calc(var(--amp) * -1)) rotate(calc(var(--tilt) * -1));
+    transform: rotate(calc(var(--tilt) * -0.5));
   }
 }
 
@@ -988,40 +1296,45 @@ button:focus-visible,
 }
 
 /* The tap rustles them just before they part. */
-.curtains.rustle .curtain.left,
-.curtains.rustle .curtain.right {
-  animation: curtain-rustle 380ms ease-in-out;
+.curtains.rustle .curtain-leaf {
+  animation: leaf-rustle 380ms ease-in-out;
 }
 
-@keyframes curtain-rustle {
+@keyframes leaf-rustle {
   25% {
-    transform: translateX(10px) rotate(0.6deg);
+    transform: rotate(0.9deg);
   }
   60% {
-    transform: translateX(-8px) rotate(-0.5deg);
+    transform: rotate(-0.7deg);
   }
 }
 
-/* On the way to another world (ui.ts travelCurtains). Closing runs the parting
-   backwards: the far leaves come first, the front ones last, and the clearing
-   behind them appears only once they cover the middle. */
-.curtains.closing .layer-back {
-  transition-delay: 0ms;
-}
-
-.curtains.closing .layer-front-top,
-.curtains.closing .layer-front-bottom {
-  transition-delay: calc(var(--ms) * 0.16), 0ms;
-}
-
+/* (All there at 0.75: from 0.76 on the place behind it changes, scene.ts COVERED.) */
 .curtains.closing .curtain-backing {
-  transition-duration: calc(var(--ms) * 0.4);
-  transition-delay: calc(var(--ms) * 0.5);
+  transition-duration: calc(var(--ms) * 0.3);
+  transition-delay: calc(var(--ms) * 0.45);
 }
 
 .curtains.travel.open,
 .curtains.travel.fade {
   pointer-events: none;
+}
+
+/* Between the first screen and a maze.
+   The next screen is live behind them already: a second tap on "Graj" must not press what it does not see. */
+.curtains.travel.quick {
+  pointer-events: auto;
+}
+
+/* (Parting, it is gone while the leaves still close the screen by themselves: it must not dim the new place.) */
+.curtains.travel.open .curtain-backing {
+  transition-duration: calc(var(--ms) * 0.25);
+}
+
+/* (Quick, and only in the last narrow gap: it must not dim the view. All there at 0.7, before scene.ts `covered`.) */
+.curtains.quick.closing .curtain-backing {
+  transition-duration: calc(var(--ms) * 0.16);
+  transition-delay: calc(var(--ms) * 0.54);
 }
 
 .curtains.travel:not(.fade) {
@@ -1349,18 +1662,19 @@ button:focus-visible,
 
 .collection-btn .badge {
   position: absolute;
-  right: -6px;
-  top: -6px;
-  min-width: 26px;
-  height: 26px;
-  border-radius: 13px;
-  background: #e4572e;
+  right: -5px;
+  top: -5px;
+  min-width: 27px;
+  height: 27px;
+  border-radius: 14px;
+  background: #b0391b;
   color: #fff;
-  font-weight: var(--fw-label);
-  font-size: 0.95rem;
+  font-weight: var(--fw-title);
+  font-size: 1rem;
+  line-height: 1;
   display: grid;
   place-items: center;
-  border: 2px solid #fff;
+  border: 2px solid #fff1c8;
   font-variant-numeric: tabular-nums;
 }
 
@@ -1387,7 +1701,7 @@ button:focus-visible,
 
 .hint-btn {
   position: absolute;
-  padding: 7px;
+  padding: calc(var(--btn) * 0.15);
 }
 
 /* The butterfly flies in (renderer); the button waits invisibly at the landing
@@ -1432,18 +1746,15 @@ button:focus-visible,
   }
 }
 
-/* Wood, not leaf: it must stand out against the green hedges it floats over.
-   Lower right, where "Wróć" lives while drawing (TRAILER_POLISH addendum §4);
+/* The way on, in wood: it floats among leaves and hedges, where a green leaf stands out less
+   (measured 28 December 2026, decision 23). Lower right, where "Wróć" lives while drawing (TRAILER_POLISH addendum §4);
    always one line: the box grows left, or the label gets smaller (fitLabel). */
 .next-btn {
   position: absolute;
   font-size: 1.45rem;
   line-height: 1.05;
-  border-width: 18px 22px;
-  padding: 0 0.25em;
-  gap: 0.3em;
-  overflow: hidden;
-  filter: drop-shadow(0 6px 10px rgba(40, 25, 5, 0.38)) drop-shadow(0 1px 2px rgba(40, 25, 5, 0.3));
+  padding-inline: 1.05em;
+  gap: 0.26em;
   transform-origin: 50% 100%;
   animation: next-in 460ms cubic-bezier(0.3, 1.35, 0.55, 1) both, next-fade 140ms linear both, breathe 2.6s ease-in-out 700ms infinite;
 }
@@ -1461,9 +1772,22 @@ button:focus-visible,
   height: 1.15em;
 }
 
+/* Too narrow for both in a row (a sideways phone): the arrow stands over the words, as on "Wróć",
+   whose place this is. */
 .next-btn.tight {
-  border-width: 16px 12px;
-  gap: 0.2em;
+  flex-direction: column-reverse;
+  gap: 0;
+  /* The room beside the words grows with them: on a sideways phone there is none to spare. */
+  padding: 0 max(10px, 1.9em - 19px) 14px;
+}
+
+.next-btn.tight .icon {
+  width: 1.7em;
+  height: 1.7em;
+}
+
+.next-btn.tight .label {
+  max-width: 100%;
 }
 
 /* Under the open collection it waits unseen in the same place. */
@@ -1537,9 +1861,7 @@ button:focus-visible,
   transform-origin: 50% 90%;
 }
 
-/* While the chest is away at centre stage, its empty disc keeps a soft hollow. */
 .collection-btn.chest-away {
-  box-shadow: var(--shadow), inset 0 4px 10px rgba(90, 60, 15, 0.32), inset 0 -2px 0 rgba(255, 250, 235, 0.6);
   /* The chest is out on the stage: its empty disc steps back instead of reading as a missing picture. */
   opacity: 0.55;
   scale: 0.86;
@@ -1763,6 +2085,21 @@ button:focus-visible,
   visibility: visible;
 }
 
+/* The living picture (ui/figureView.ts) stands in for all of them, and breathes by itself. */
+.cfriend canvas {
+  position: absolute;
+  pointer-events: none;
+  visibility: hidden;
+}
+
+.cfriend[data-live] canvas {
+  visibility: visible;
+}
+
+.cfriend[data-live] .cfriend-breath {
+  display: none;
+}
+
 @keyframes f-breath {
   50% { scale: 0.995 1.012; }
 }
@@ -1979,6 +2316,13 @@ button:focus-visible,
   container-type: size;
 }
 
+/* On a sideways phone a slot can be 51 px wide: a tap counts up to the middle of the gaps. */
+.slot::after {
+  content: '';
+  position: absolute;
+  inset: 0 calc(clamp(4px, 1vw, 12px) / -2);
+}
+
 .slot-nest {
   position: relative;
   grid-area: 1 / 1;
@@ -2121,6 +2465,25 @@ button:focus-visible,
   display: none;
 }
 
+/* On a phone the nests are small: the count sits on the corner, beside the treasure. */
+.low-board .slot-count {
+  right: 2%;
+  top: 0;
+  padding: 0 6px;
+  font-size: 0.82rem;
+  line-height: 1.3;
+}
+
+@media (max-width: 600px) {
+  .slot-count {
+    right: 2%;
+    top: 0;
+    padding: 0 6px;
+    font-size: 0.82rem;
+    line-height: 1.3;
+  }
+}
+
 .close-btn {
   position: absolute;
   top: 14px;
@@ -2219,16 +2582,17 @@ button:focus-visible,
 }
 
 .panel-head .close-btn {
-  position: static;
+  position: relative;
+  inset: auto;
   flex: none;
 }
 
 .settings-body {
   overflow: auto;
   overscroll-behavior: contain;
-  /* Room for focus rings inside the scroll box. */
-  padding: 4px 6px 6px;
-  margin: 0 -6px;
+  /* Room for focus rings inside the scroll box, also around "start over", which hangs 12 px out. */
+  padding: 4px 18px 6px;
+  margin: 0 -18px;
 }
 
 .setting-row {
@@ -2240,9 +2604,10 @@ button:focus-visible,
   margin: 10px 0;
 }
 
-/* Under a long label the switch keeps to the right edge like the others. */
+/* One width and one right edge for all five switches. */
 .setting-control {
   margin-left: auto;
+  width: min(320px, 100%);
 }
 
 .setting-label {
@@ -2257,11 +2622,6 @@ button:focus-visible,
   color: var(--rim);
   width: 1.3em;
   height: 1.3em;
-}
-
-.segmented .seg .icon {
-  width: 1.15em;
-  height: 1.15em;
 }
 
 .note {
@@ -2312,19 +2672,51 @@ button:focus-visible,
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  border: none;
-  background: none;
-  color: var(--danger);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  font-size: 1.05rem;
   min-height: 56px;
-  padding: 0 6px;
+  margin-left: -12px;
+  padding: 0 12px;
+  border: none;
+  border-radius: 14px;
+  background: none;
+  color: var(--danger-ink);
+  font-weight: var(--fw-label);
+  font-size: 1.1rem;
+  transition: background-color 150ms ease-out;
+}
+
+.link-danger > * {
+  translate: 0 var(--drop, 0px);
+  transition: translate 240ms var(--spring);
+}
+
+.link-danger .label {
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+}
+
+.link-danger:disabled .label {
+  text-decoration: none;
 }
 
 .link-danger .icon {
   width: 1.1em;
   height: 1.1em;
+}
+
+.link-danger:active {
+  --drop: 2px;
+  background: #efd7aa;
+}
+
+.link-danger:active > * {
+  transition-duration: 90ms;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .link-danger:hover:not(:active) {
+    background: rgba(239, 215, 170, 0.5);
+  }
 }
 
 .confirm {
@@ -2350,18 +2742,7 @@ button:focus-visible,
 .confirm-actions .btn {
   width: 100%;
   height: 64px;
-  min-height: 64px;
-  box-sizing: border-box;
-}
-
-/* The red pill's rim is drawn outside its box (box-shadow) while the wooden
-   plank has margins inside its art: inset it so both look the same size. */
-.confirm-actions .btn-danger {
-  width: calc(100% - 8px);
-  height: 54px;
-  min-height: 54px;
-  justify-self: center;
-  align-self: center;
+  padding-inline: 8px;
 }
 
 /* ---------- Toasts & debug ---------- */
@@ -2376,22 +2757,14 @@ button:focus-visible,
   background: var(--cream);
   border: 3px solid var(--rim);
   border-radius: 999px;
-  padding: 4px 6px 4px 18px;
+  padding: 5px 6px 8px 20px;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 12px;
   font-size: 1rem;
   line-height: 1.25;
   box-shadow: var(--shadow);
   text-wrap: pretty;
-}
-
-.toast-close {
-  width: 44px;
-  height: 44px;
-  border: none;
-  background: none;
-  padding: 10px;
 }
 
 .debug {
@@ -2424,6 +2797,11 @@ button:focus-visible,
   animation: fade 200ms ease both !important;
 }
 
+/* (Its width is set and read in one go, for the vines and the title: not even that millisecond in between.) */
+.reduced-motion .welcome-card {
+  transition-property: none;
+}
+
 .reduced-motion .glyph :is(.door, .cog, .arrow, .x, .tri) {
   transform: none !important;
   animation: none !important;
@@ -2434,21 +2812,19 @@ button:focus-visible,
   rotate: none !important;
 }
 
-.reduced-motion .btn-round:hover {
-  scale: 1;
-  translate: 0 0;
-}
-
 /* Reduced motion: a press still answers, with light instead of movement. */
-.reduced-motion .btn-round:active {
-  filter: brightness(0.9);
+.reduced-motion :is(.btn, .btn-round, .thumb, .link-danger) {
+  --drop: 0px !important;
 }
 
-.reduced-motion .btn-round:hover,
-.reduced-motion .btn:active,
-.reduced-motion .btn-round:active,
-.reduced-motion .seg:active {
-  scale: 1;
+.reduced-motion .seg:active .label {
+  translate: none;
+}
+
+.reduced-motion :is(.btn, .btn-round):active,
+.reduced-motion .tap-start:active .btn,
+.reduced-motion .seg:active ~ .thumb {
+  filter: brightness(0.9);
 }
 
 @keyframes fade {
@@ -2503,9 +2879,14 @@ button:focus-visible,
     border-image-width: 22px;
   }
 
-  /* The corner leaf would sit over the close button on a full-screen panel. */
+  /* The corner leaf would sit over the close button on a full-screen panel. Without it that
+     button stands on the switches' right edge. */
   .settings-panel::after {
     display: none;
+  }
+
+  .panel-head {
+    padding-right: 0;
   }
 
   .settings-body {
@@ -2522,14 +2903,9 @@ button:focus-visible,
     margin: 14px 0;
   }
 
-  .setting-row .segmented {
-    display: flex;
+  .setting-control {
+    margin: 0;
     width: 100%;
-  }
-
-  .setting-row .segmented .seg {
-    flex: 1;
-    justify-content: center;
   }
 
   .setting-row.actions {
@@ -2587,23 +2963,23 @@ button:focus-visible,
 @media (max-width: 600px) {
   .tap-start .start-pill {
     font-size: 1.2rem;
-    min-height: 72px;
-    padding-inline: 0.5em 0.7em;
+    min-height: 76px;
+    padding-inline: 2.4em 2.6em;
     max-width: calc(100vw - 32px);
   }
 }
 
 /* A button's words never break onto two lines. */
 .btn .label,
-.btn-go {
+.link-danger .label {
   white-space: nowrap;
 }
 
 /* Phones: the main buttons a size smaller, so the sign and the friends carry the screen. */
 @media (max-width: 600px), (max-height: 500px) and (orientation: landscape) {
   .welcome-card .btn-play {
-    font-size: 1.45rem;
-    min-width: 200px;
+    font-size: 1.75rem;
+    min-width: 208px;
     min-height: 68px;
   }
 }
@@ -2638,8 +3014,13 @@ button:focus-visible,
   }
 }
 
-/* Landscape phones: the card is wide and has height to spare for a larger treasure. */
+/* Landscape phones: the card is wide and has height to spare for a larger treasure;
+   the rail beside the maze is narrow ("Start over"). */
 @media (max-height: 500px) and (orientation: landscape) {
+  .reset-btn {
+    font-size: 1.2rem;
+  }
+
   .intro-treasure-wrap {
     width: min(42%, 190px, 24vh);
   }

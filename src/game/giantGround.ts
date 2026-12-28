@@ -4,6 +4,7 @@
  */
 import type Phaser from 'phaser';
 import { standAt, type Gait, type GiantPose, type GiantRig } from './giantWalk';
+import { addPicture } from './worldKit';
 
 /** The camera's small dip as a foot lands: down in 70 ms, back by 190, no swing. */
 const DIP = { px: 1.5, down: 70, back: 190 } as const;
@@ -76,8 +77,8 @@ export class GiantGround {
     this.rig = rig;
     this.from = from;
     this.dry = dry;
-    if (!scene.textures.exists(SHADE)) scene.textures.addCanvas(SHADE, shadeTexture());
-    if (!scene.textures.exists(PRINT)) scene.textures.addCanvas(PRINT, printTexture());
+    if (!scene.textures.exists(SHADE)) addPicture(scene.textures, SHADE, shadeTexture());
+    if (!scene.textures.exists(PRINT)) addPicture(scene.textures, PRINT, printTexture());
     this.prints = Array.from({ length: 12 }, () => scene.add.image(0, 0, PRINT).setOrigin(0, 0.5));
     this.shade = Array.from({ length: 3 }, () => scene.add.image(0, 0, SHADE));
     this.dust = scene.add.graphics().setX(from);

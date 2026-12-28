@@ -22,9 +22,18 @@ async function state<T>(page: Page, fn: string): Promise<T> {
   return page.evaluate(`(() => { const d = window.__dino; const c = d.ctrl; const s = d.store; return ${fn}; })()`) as Promise<T>;
 }
 
+/** The quest card is up and the leaves are away: they take the taps until then. */
+const questIsRead = (page: Page): Promise<unknown> => page.waitForFunction("window.__dino.ctrl.state.screen === 'intro' && !window.__dino.ctrl.state.travel");
+
 async function startQuest(page: Page): Promise<void> {
+  // (Home from a maze, the leaves are still shut when the first screen is there.)
+  await page.waitForFunction(() => !(window as never as { __dino: { ctrl: { state: { travel: unknown } } } }).__dino.ctrl.state.travel);
   await page.getByRole('button', { name: /^(Graj|Play|Graj dalej|Continue)$/ }).click({ force: true });
-  await page.waitForFunction(() => ['intro', 'play', 'reward'].includes((window as never as { __dino: { ctrl: { state: { screen: string } } } }).__dino.ctrl.state.screen));
+  // Through the leaves: the maze is another place than the first screen.
+  await page.waitForFunction(() => {
+    const { screen, travel } = (window as never as { __dino: { ctrl: { state: { screen: string; travel: unknown } } } }).__dino.ctrl.state;
+    return ['intro', 'play', 'reward'].includes(screen) && !travel;
+  });
   if ((await state<string>(page, 'c.state.screen')) === 'intro') {
     await page.getByRole('button', { name: /Szukajmy|Let's look/ }).click({ force: true });
   }
@@ -125,7 +134,11 @@ test.describe('drawing contract', () => {
     expect(await state<number>(page, 's.get().collection.coconut.count')).toBe(1);
     expect(await state<number>(page, 's.get().totalCompleted')).toBe(1);
     await page.getByRole('button', { name: 'Graj dalej' }).click({ force: true });
-    await page.waitForFunction(() => (window as never as { __dino: { ctrl: { state: { screen: string } } } }).__dino.ctrl.state.screen === 'reward');
+    // (There, and the leaves on their way out: from then on the button answers.)
+    await page.waitForFunction(() => {
+      const { state } = (window as never as { __dino: { ctrl: { state: { screen: string; travel: unknown } } } }).__dino.ctrl;
+      return state.screen === 'reward' && !state.travel;
+    });
     expect(await state<number>(page, 's.get().collection.coconut.count')).toBe(1);
     // Repeated taps on "Next" create exactly one new session.
     await expect(page.getByRole('button', { name: 'Kolejna przygoda' })).toBeVisible();
@@ -136,7 +149,7 @@ test.describe('drawing contract', () => {
       b.click();
       b.click();
     });
-    await page.waitForFunction(() => (window as never as { __dino: { ctrl: { state: { screen: string } } } }).__dino.ctrl.state.screen === 'intro');
+    await questIsRead(page);
     const id1 = await state<string>(page, 'c.state.session.id');
     expect(id1).not.toBe(id0);
     expect(await state<number>(page, 's.get().totalCompleted')).toBe(1);
@@ -271,6 +284,7 @@ test.describe('phones: the maze follows the screen (owner request, 16 Oct 2026)'
     await page.reload();
     await boot(page);
     await page.getByRole('button', { name: /^(Graj dalej|Continue)$/ }).click({ force: true });
+    await page.waitForFunction("window.__dino.ctrl.state.screen === 'play' && !window.__dino.ctrl.state.travel");
     await page.waitForFunction(() => (window as never as { __dino: { ctrl: { state: { screen: string } } } }).__dino.ctrl.state.screen === 'play');
     expect(await state<string>(page, '`${c.state.maze.width}x${c.state.maze.height}`')).toBe('9x5');
     expect(await state<number>(page, 'c.engine.points.length')).toBe(before.length);
@@ -317,7 +331,7 @@ test.describe('reliability', () => {
     await page.getByRole('button', { name: 'Graj' }).click({ force: true });
     const specials: number[] = [];
     for (let i = 1; i <= 20; i++) {
-      await page.waitForFunction(() => (window as never as { __dino: { ctrl: { state: { screen: string } } } }).__dino.ctrl.state.screen === 'intro');
+      await questIsRead(page);
       if (await state<boolean>(page, 'c.state.session.special')) specials.push(i);
       await page.getByRole('button', { name: 'Szukajmy!' }).click({ force: true });
       await page.waitForFunction(() => (window as never as { __dino: { ctrl: { state: { screen: string } } } }).__dino.ctrl.state.screen === 'play');
@@ -461,6 +475,7 @@ test.describe('special guest and settings', () => {
     await expect(page.getByRole('heading', { name: 'Dino Mazes' })).toBeVisible();
     await page.getByRole('button', { name: 'Play' }).click({ force: true });
     await expect(page.getByText("Bill can smell a coconut. Let's find it together!")).toBeVisible();
+    await questIsRead(page);
     await page.getByRole('button', { name: "Let's look!" }).click({ force: true });
     await expect(page.getByRole('button', { name: 'Clear the path and go back to the start' })).toBeVisible();
     await expect(page.locator('.reset-btn .label')).toHaveText('Start over');
@@ -554,7 +569,7 @@ test.describe('owner review fixes (13 October 2026)', () => {
     expect(welcome[0]!.y).toBeCloseTo(welcome[1]!.y, 0);
     expect(welcome[1]!.x).toBeGreaterThan(welcome[0]!.x + welcome[0]!.width);
     await page.getByRole('button', { name: /^(Graj|Play|Graj dalej|Continue)$/ }).click({ force: true });
-    await page.waitForFunction(() => (window as never as { __dino: { ctrl: { state: { screen: string } } } }).__dino.ctrl.state.screen === 'intro');
+    await questIsRead(page);
     const intro = await boxes();
     await page.getByRole('button', { name: /Szukajmy|Let's look/ }).click({ force: true });
     await page.waitForTimeout(300);
@@ -584,13 +599,13 @@ test.describe('owner review fixes (13 October 2026)', () => {
     const chest = (await page.locator('.cluster .collection-btn').boundingBox())!;
     expect(hb.width).toBeCloseTo(chest.width, 0);
     await home.click();
-    expect(await state<string>(page, 'c.state.screen')).toBe('welcome');
+    await page.waitForFunction(() => (window as never as { __dino: { ctrl: { state: { screen: string } } } }).__dino.ctrl.state.screen === 'welcome');
     await expect(page.getByRole('button', { name: 'Graj dalej' })).toBeVisible();
   });
 
-  test('"Zacznij grę od nowa" (maze screens only) clears treasures and mazes and starts at the tutorial again', async ({ page }) => {
+  test('"Zacznij grę od nowa" clears treasures and mazes and starts at the tutorial again', async ({ page }) => {
     await boot(page);
-    // Not offered from the welcome screen.
+    // Nothing to start over yet.
     await page.getByRole('button', { name: 'Ustawienia' }).click({ force: true });
     await expect(page.getByRole('button', { name: 'Zacznij grę od nowa' })).toBeHidden();
     await expect(page.getByText('Trudność labiryntu')).toHaveCount(0);
@@ -600,7 +615,7 @@ test.describe('owner review fixes (13 October 2026)', () => {
     await page.getByRole('button', { name: 'Pomiń' }).click({ force: true });
     await expect(page.getByRole('button', { name: 'Kolejna przygoda' })).toBeVisible({ timeout: 10_000 });
     await page.getByRole('button', { name: 'Kolejna przygoda' }).click({ force: true });
-    await page.waitForFunction(() => (window as never as { __dino: { ctrl: { state: { screen: string } } } }).__dino.ctrl.state.screen === 'intro');
+    await questIsRead(page);
     expect(await state<number>(page, 's.get().totalCompleted')).toBe(1);
     await page.getByRole('button', { name: 'Ustawienia' }).click({ force: true });
     await page.getByRole('button', { name: 'Zacznij grę od nowa' }).click({ force: true });
@@ -620,18 +635,18 @@ test.describe('owner review fixes (13 October 2026)', () => {
     await boot(page);
     await expect(page.locator('.cluster button')).toHaveCount(2);
     await page.getByRole('button', { name: 'Ustawienia' }).click({ force: true });
-    const off = page.getByRole('group', { name: 'Dźwięki' }).getByRole('button', { name: 'Wyłączone' });
+    const off = page.getByRole('group', { name: 'Dźwięki' }).getByRole('button', { name: 'Nie', exact: true });
     await off.click();
     expect(await state<boolean>(page, 's.get().settings.muted')).toBe(true);
     await expect(off).toHaveAttribute('aria-pressed', 'true');
-    await page.getByRole('group', { name: 'Dźwięki' }).getByRole('button', { name: 'Włączone' }).click();
+    await page.getByRole('group', { name: 'Dźwięki' }).getByRole('button', { name: 'Tak', exact: true }).click();
     expect(await state<boolean>(page, 's.get().settings.muted')).toBe(false);
-    for (const [group, key, on, off] of [['Muzyka', 'music', 'Włączona', 'Wyłączona'], ['Głosy', 'voices', 'Włączone', 'Wyłączone']] as const) {
+    for (const [group, key] of [['Muzyka', 'music'], ['Głosy', 'voices']] as const) {
       const g = page.getByRole('group', { name: group });
-      await g.getByRole('button', { name: off }).click();
+      await g.getByRole('button', { name: 'Nie', exact: true }).click();
       expect(await state<boolean>(page, `s.get().settings.${key}`)).toBe(false);
-      await expect(g.getByRole('button', { name: off })).toHaveAttribute('aria-pressed', 'true');
-      await g.getByRole('button', { name: on }).click();
+      await expect(g.getByRole('button', { name: 'Nie', exact: true })).toHaveAttribute('aria-pressed', 'true');
+      await g.getByRole('button', { name: 'Tak', exact: true }).click();
       expect(await state<boolean>(page, `s.get().settings.${key}`)).toBe(true);
     }
   });
@@ -855,22 +870,23 @@ test.describe('opening animation and V3 characters (14 October 2026)', () => {
     await page.waitForTimeout(300);
     expect(await textures(page)).toEqual(['char-bill-idle', 'char-giganto-idle', 'char-mazu-idle', 'char-rocky-idle', 'char-tiny-idle']);
     await page.getByRole('button', { name: /^(Graj|Play)$/ }).click({ force: true });
-    await page.waitForFunction(() => (window as never as { __dino: { ctrl: { state: { screen: string } } } }).__dino.ctrl.state.screen === 'intro');
+    await questIsRead(page);
     // Quest intro: the host's large stage pose (with its painted breakdowns, once the
-    // pose is on screen) + corner idle only. The cast keeps its atlases until it has sunk
+    // pose is on screen) + the sheet he has in the maze only (reactions.ts). The cast keeps its atlases until it has sunk
     // away (decision 11, ≈ 0.8 s; game time runs slower in a headless browser).
     await page.waitForFunction(() => {
       const k = (window as never as { __dino: { game: { textures: { getTextureKeys(): string[] } } } }).__dino.game.textures.getTextureKeys().filter((x) => x.startsWith('char-'));
-      const allowed = ['char-bill-stage', 'char-bill-stageExtra', 'char-bill-idle'];
-      return k.includes('char-bill-stage') && k.includes('char-bill-idle') && k.every((x) => allowed.includes(x));
+      const allowed = ['char-bill-stage', 'char-bill-stageExtra', 'char-bill-more'];
+      return k.includes('char-bill-stage') && k.includes('char-bill-more') && k.every((x) => allowed.includes(x));
     }, null, { timeout: 8_000 });
+    await questIsRead(page);
     await page.getByRole('button', { name: /Szukajmy/ }).click({ force: true });
-    // Play: the corner set; the stage pose is released after the reveal.
+    // Play: one sheet, his bending picture with both arms; no painting. The stage pose is released after the reveal.
     await page.waitForFunction(() => {
       const k = (window as never as { __dino: { game: { textures: { getTextureKeys(): string[] } } } }).__dino.game.textures.getTextureKeys().filter((x) => x.startsWith('char-')).sort().join(',');
-      return k === 'char-bill-idle,char-bill-more,char-bill-wave';
+      return k === 'char-bill-more';
     }, null, { timeout: 5_000 });
-    // Tapping the friend plays the talking mouth poses.
+    // Tapping the friend, he speaks on that picture.
     await page.getByRole('button', { name: /Dotknij, żeby porozmawiać/ }).click();
     await page.waitForFunction(() => {
       // The actor plays its own timing charts (actorTiming.ts), not Phaser animations.
@@ -943,7 +959,7 @@ test.describe('living treasures (14 October 2026)', () => {
     await solveByKeyboard(page);
     await performs();
     await page.getByRole('button', { name: 'Kolejna przygoda' }).click({ force: true, timeout: 15_000 });
-    await page.waitForFunction(() => (window as never as { __dino: { ctrl: { state: { screen: string } } } }).__dino.ctrl.state.screen === 'intro');
+    await questIsRead(page);
     await page.getByRole('button', { name: /Szukajmy/ }).click({ force: true });
     await page.waitForFunction(() => (window as never as { __dino: { ctrl: { state: { screen: string } } } }).__dino.ctrl.state.screen === 'play');
     await page.reload();
@@ -997,8 +1013,13 @@ test.describe('living treasures (14 October 2026)', () => {
     expect(errors).toEqual([]);
   });
 
-  test('butterflies flap real wings; the collection button is a painted chest', async ({ page }) => {
+  test('butterflies flap real wings in the jungle, and leave the first screen to the hummingbird; the collection button is a painted chest', async ({ page }) => {
     await boot(page);
+    await expect(page.locator('.sign-bird .wings')).toBeVisible();
+    const drawn = (): Promise<number> => state<number>(page, "(() => { const g = d.game.scene.getScene('game'); return g.rigs.list.filter((x) => x.stand.texture.key === 'fol-butterfly' && x.rig.container.visible).length; })()");
+    expect(await drawn()).toBe(0);
+    await startQuest(page);
+    await expect.poll(drawn, { timeout: 20_000 }).toBeGreaterThan(0);
     await page.waitForFunction(() => (window as never as { __dino: { game: { scene: { getScene(k: string): { rigs: { size: number } } } } } }).__dino.game.scene.getScene('game').rigs.size >= 3);
     const flies = await state<{ rigs: number; wings: number }>(
       page,
@@ -1188,7 +1209,7 @@ test.describe('the reward journey (5 December 2026)', () => {
     });
     // The button breathes for as long as it waits, so it is never "stable" (as "Graj").
     await next.click({ force: true });
-    await page.waitForFunction(() => (window as never as { __dino: { ctrl: { state: { screen: string } } } }).__dino.ctrl.state.screen === 'intro');
+    await questIsRead(page);
     expect(await state<string>(page, 'c.state.session.id')).not.toBe(id0);
     expect(await state<string | null>(page, 'c.state.overlay')).toBeNull();
     // The circle folds back into the chest, then the collection is gone.
@@ -1275,17 +1296,34 @@ test.describe('the reward journey (5 December 2026)', () => {
     expect(await state<number>(page, `s.get().collection['${treasure}'].count`)).toBe(2);
   });
 
-  test("the parents' trial switch: the friend runs the path, off by default, kept", async ({ page }) => {
+  test("the parents' trial switch is gone, and the reset is in the settings of the first screen too", async ({ page }) => {
+    await page.addInitScript(() => {
+      if (sessionStorage.getItem('seeded')) return;
+      sessionStorage.setItem('seeded', '1');
+      localStorage.setItem('dino-mazes:save', JSON.stringify({
+        schemaVersion: 1, settings: { lang: 'pl', muted: true, music: false, voices: false, motion: 'system', friendRuns: true }, langChosen: true,
+        collection: { coconut: { count: 2, firstFoundAt: '2026-12-01T10:00:00.000Z' } }, recentQuestIds: [], recentLayoutHashes: [], questBag: [], completedOrdinaryMazes: 3,
+        ordinaryCompletionsSinceGiganto: 3, gigantoUnlocked: false, gigantoCompleted: 0, totalCompleted: 3, introDone: true,
+      }));
+    });
     await boot(page);
-    expect(await state<boolean>(page, 'c.state.friendRuns')).toBe(false);
     await page.getByRole('button', { name: 'Ustawienia' }).click({ force: true });
-    const group = page.getByRole('group', { name: 'Przyjaciel biegnie po ścieżce (próba)' });
-    await expect(group).toBeVisible();
-    await group.getByRole('button', { name: 'Włączone' }).click();
-    expect(await state<boolean>(page, 'c.state.friendRuns')).toBe(true);
-    await page.reload();
-    await page.waitForFunction(() => (window as never as { __dino?: { ctrl: { state: { screen: string } } } }).__dino?.ctrl.state.screen === 'welcome', null, { timeout: 30_000 });
-    expect(await state<boolean>(page, 'c.state.friendRuns')).toBe(true);
+    await expect(page.locator('.settings .segmented')).toHaveCount(5);
+    await page.getByRole('button', { name: 'Zacznij grę od nowa' }).click({ force: true });
+    await page.getByRole('button', { name: 'Anuluj' }).click({ force: true });
+    expect(await state<number>(page, 's.get().totalCompleted')).toBe(3);
+    await page.getByRole('button', { name: 'Zacznij grę od nowa' }).click({ force: true });
+    await page.getByRole('button', { name: 'Tak, od nowa' }).click({ force: true });
+    await page.waitForFunction(() => {
+      const { state } = (window as never as { __dino: { ctrl: { state: { screen: string; overlay: string | null; travel: unknown } } } }).__dino.ctrl;
+      return state.screen === 'welcome' && !state.overlay && !state.travel;
+    });
+    expect(await state<number>(page, 's.get().totalCompleted')).toBe(0);
+    expect(await state<number>(page, 'Object.keys(s.get().collection).length')).toBe(0);
+    // Settings stay as the parent left them, and with nothing to clear nothing is offered.
+    expect(await state<boolean>(page, 's.get().settings.voices')).toBe(false);
+    await page.getByRole('button', { name: 'Ustawienia' }).click({ force: true });
+    await expect(page.getByRole('button', { name: 'Zacznij grę od nowa' })).toBeHidden();
   });
 
   test('Giganto does not cheer: he looks over the board and stomps once, and the ground answers', async ({ page }) => {
@@ -1295,13 +1333,13 @@ test.describe('the reward journey (5 December 2026)', () => {
       const c = (window as never as { __dino: { ctrl: { state: { session: object }; newSession(o: object): void } } }).__dino.ctrl;
       c.newSession({ keepQuestOf: { ...c.state.session, characterId: 'giganto', questId: 'giganto-gigaflower', treasureId: 'gigaflower', intro: false, special: true }, difficultyOverride: 'easy' });
     });
-    // His corner set is loaded (the look frames live in `more`).
+    // His sheet for the maze is loaded.
     await page.waitForFunction(() => {
       const d = (window as never as { __dino: { game: { textures: { exists(k: string): boolean }; scene: { getScene(k: string): { companion: { id: string } | null } } } } }).__dino;
       return d.game.scene.getScene('game').companion?.id === 'giganto' && d.game.textures.exists('char-giganto-more');
     }, null, { timeout: 10_000 });
     await page.evaluate(() => {
-      const d = (window as never as { __dino: { ctrl: { sfx(n: string): void }; game: { scene: { getScene(k: string): { cameras: { main: { shake(...a: unknown[]): unknown } }; companion: { sprite: { frame: { name: string } } } | null; events: { on(e: string, f: () => void): void } } } } } }).__dino;
+      const d = (window as never as { __dino: { ctrl: { sfx(n: string): void }; game: { scene: { getScene(k: string): { cameras: { main: { shake(...a: unknown[]): unknown } }; companion: { sprite: { frame: { name: string } }; puppet: { motor: { pose: { eyeX: number }; mouth: number } } } | null; events: { on(e: string, f: () => void): void } } } } } }).__dino;
       const log: string[] = [];
       (window as never as { __stompLog: string[] }).__stompLog = log;
       const scene = d.game.scene.getScene('game');
@@ -1317,18 +1355,23 @@ test.describe('the reward journey (5 December 2026)', () => {
         return shake(...a);
       };
       scene.events.on('postupdate', () => {
-        const f = scene.companion?.sprite.frame.name;
-        if (f && log.at(-1) !== `frame:${f}`) log.push(`frame:${f}`);
+        const him = scene.companion;
+        if (!him) return;
+        const f = him.sprite.frame.name;
+        if (!log.includes(`frame:${f}`)) log.push(`frame:${f}`);
+        const { pose, mouth } = him.puppet.motor;
+        if (pose.eyeX > 0.06 && !log.includes('looks')) log.push('looks');
+        if (mouth > 0) log.push('mouth');
       });
     });
     await solveByKeyboard(page);
     await page.waitForFunction(() => (window as never as { __stompLog: string[] }).__stompLog.includes('sfx:bum'), null, { timeout: 4_000 });
     const log = await page.evaluate(() => (window as never as { __stompLog: string[] }).__stompLog);
-    const frames = log.filter((x) => x.startsWith('frame:')).map((x) => x.slice(6));
-    // He studies the board, then holds his closed smile; the arms never go up.
-    expect(frames).toContain('drawing-10');
-    expect(frames).toContain('celebration-31');
-    expect(frames.some((f) => /^celebration-2[4-9]$/.test(f))).toBe(false);
+    // He studies the board, then puts his foot down: all on one picture, with his mouth shut, and nothing goes up.
+    expect(log.filter((x) => x.startsWith('frame:'))).toEqual(['frame:idle-00']);
+    expect(log).not.toContain('mouth');
+    expect(log).toContain('looks');
+    expect(log.indexOf('looks')).toBeLessThan(log.indexOf('sfx:bum'));
     // One stomp: the near "bum" and a shake, once each, the shake right with the sound.
     expect(log.filter((x) => x === 'sfx:bum')).toHaveLength(1);
     expect(log.filter((x) => x === 'shake')).toHaveLength(1);
@@ -1424,9 +1467,11 @@ test.describe('the middle row of treasures (9 December 2026)', () => {
   });
 
   test('a late still: the clearing waits empty, then the treasure appears at its own size', async ({ page }) => {
-    // A slow first visit: every treasure still arrives 2.5 s late, after the reveal has started.
+    // A slow first visit: the treasure stills arrive after the reveal has started (they are asked for on the first screen).
+    let arrive = (): void => undefined;
+    const late = new Promise<void>((res) => (arrive = res));
     await page.route('**/assets/treasures/**', async (r) => {
-      await new Promise((res) => setTimeout(res, 2_500));
+      await late;
       await r.continue();
     });
     const errors: string[] = [];
@@ -1437,6 +1482,7 @@ test.describe('the middle row of treasures (9 December 2026)', () => {
       state(page, "(() => { const t = d.game.scene.getScene('game').treasure; return { key: t.texture.key, visible: t.visible, ratio: Math.max(t.displayWidth, t.displayHeight) / c.state.layout.transform.pitch }; })()");
     const before = await look();
     expect(before).toMatchObject({ key: '__DEFAULT', visible: false });
+    arrive();
     await expect.poll(async () => (await look()).key, { timeout: 15_000 }).toMatch(/^tr-/);
     await page.waitForTimeout(1_600);
     const after = await look();
@@ -1515,7 +1561,7 @@ test.describe('the middle row of treasures (9 December 2026)', () => {
     // Once her frames are there, the collection opens with the same board.
     await page.locator('.collection-inner .close-btn').click({ force: true });
     await page.waitForFunction(() => (window as never as { __dino: { ctrl: { state: { overlay: string | null } } } }).__dino.ctrl.state.overlay === null);
-    await expect(page.locator('.cfriend img').first()).toHaveAttribute('src', /^data:/, { timeout: 15_000 });
+    await page.waitForFunction(() => document.querySelector('.cfriend')!.hasAttribute('data-live') || !!document.querySelector<HTMLImageElement>('.cfriend img')!.src.startsWith('data:'), null, { timeout: 15_000 });
     await page.waitForTimeout(1_200);
     await page.locator('.cluster .collection-btn').click({ force: true });
     await page.waitForFunction(() => (window as never as { __dino: { ctrl: { state: { overlay: string | null } } } }).__dino.ctrl.state.overlay === 'collection');

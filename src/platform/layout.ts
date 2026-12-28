@@ -598,6 +598,39 @@ export function introCharacterRect(vw: number, vh: number, friend?: Pick<FriendF
   return introLayout(vw, vh, friend).character;
 }
 
+/**
+ * Tap areas for friends standing side by side (the welcome cast): each at least `min` wide, those
+ * that would meet split in the middle, none over another and none off the screen.
+ */
+export function tapStrips(boxes: readonly Rect[], vw: number, min = MIN_CONTROL_PX): Rect[] {
+  const mid = (r: Rect): number => r.x + r.w / 2;
+  const order = boxes.map((_, i) => i).sort((a, b) => mid(boxes[a] as Rect) - mid(boxes[b] as Rect));
+  const strips = order.map((i) => {
+    const b = boxes[i] as Rect;
+    const w = Math.max(min, b.w);
+    const x = Math.min(vw - w, Math.max(0, mid(b) - w / 2));
+    return { i, x0: x, x1: x + w };
+  });
+  strips.forEach((s, k) => {
+    const next = strips[k + 1];
+    if (next && s.x1 > next.x0) s.x1 = next.x0 = (s.x1 + next.x0) / 2;
+    // A split that left too little pushes the rest to the right, and the way back pushes them in again.
+    s.x1 = Math.max(s.x1, s.x0 + min);
+    if (next) next.x0 = Math.max(next.x0, s.x1);
+  });
+  let edge = vw;
+  for (const s of [...strips].reverse()) {
+    s.x1 = Math.min(s.x1, edge);
+    edge = s.x0 = Math.min(s.x0, s.x1 - min);
+  }
+  const out: Rect[] = [];
+  for (const s of strips) {
+    const b = boxes[s.i] as Rect;
+    out[s.i] = { x: s.x0, y: b.y, w: s.x1 - s.x0, h: Math.max(min, b.h) };
+  }
+  return out;
+}
+
 /** Quest card next to (landscape) or above (portrait) the intro character. */
 export function introCardRect(vw: number, vh: number, friend?: Pick<FriendFrame, 'aspect' | 'content'>): Rect {
   return introLayout(vw, vh, friend).card;

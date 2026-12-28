@@ -821,30 +821,6 @@
   }
  },
  "ui": {
-  "wood-button": {
-   "image": "assets/ui/wood-button.webp",
-   "width": 720,
-   "height": 272,
-   "bytes": 30364,
-   "sourceBox": [
-    14,
-    110,
-    766,
-    406
-   ]
-  },
-  "leaf-button": {
-   "image": "assets/ui/leaf-button.webp",
-   "width": 720,
-   "height": 276,
-   "bytes": 40360,
-   "sourceBox": [
-    770,
-    106,
-    1526,
-    410
-   ]
-  },
   "cream-pill": {
    "image": "assets/ui/cream-pill.webp",
    "width": 720,
@@ -890,6 +866,24 @@
    "width": 1536,
    "height": 1024,
    "bytes": 186660
+  },
+  "button-leaf": {
+   "image": "assets/ui/button-leaf.webp",
+   "width": 1440,
+   "height": 192,
+   "bytes": 39320
+  },
+  "button-wood": {
+   "image": "assets/ui/button-wood.webp",
+   "width": 767,
+   "height": 192,
+   "bytes": 20654
+  },
+  "button-disc": {
+   "image": "assets/ui/button-disc.webp",
+   "width": 148,
+   "height": 148,
+   "bytes": 6158
   }
  },
  "backgrounds": {
@@ -2243,14 +2237,6 @@
    "height": 128,
    "bytes": 6578
   },
-  "minis": {
-   "tiny": {
-    "image": "assets/trailer/mini-tiny.webp",
-    "width": 124,
-    "height": 192,
-    "bytes": 9900
-   }
-  },
   "nests": {
    "empty": {
     "image": "assets/trailer/nest-empty.webp",
@@ -2273,88 +2259,7 @@
   }
  },
  "entry": {
-  "canvas": [
-   1024,
-   1536
-  ],
-  "overscan": 48,
-  "bytes": 1400474,
-  "left": [
-   {
-    "name": "back",
-    "image": "assets/entry/curtain-left-back.webp",
-    "x": 0,
-    "y": 0,
-    "w": 719,
-    "h": 1536,
-    "bytes": 105854
-   },
-   {
-    "name": "mid",
-    "image": "assets/entry/curtain-left-mid.webp",
-    "x": 0,
-    "y": 0,
-    "w": 738,
-    "h": 1536,
-    "bytes": 243020
-   },
-   {
-    "name": "front-top",
-    "image": "assets/entry/curtain-left-front-top.webp",
-    "x": 0,
-    "y": 0,
-    "w": 837,
-    "h": 1004,
-    "bytes": 139058
-   },
-   {
-    "name": "front-bottom",
-    "image": "assets/entry/curtain-left-front-bottom.webp",
-    "x": 0,
-    "y": 718,
-    "w": 848,
-    "h": 818,
-    "bytes": 124614
-   }
-  ],
-  "right": [
-   {
-    "name": "back",
-    "image": "assets/entry/curtain-right-back.webp",
-    "x": 244,
-    "y": 0,
-    "w": 780,
-    "h": 1536,
-    "bytes": 122972
-   },
-   {
-    "name": "mid",
-    "image": "assets/entry/curtain-right-mid.webp",
-    "x": 382,
-    "y": 0,
-    "w": 642,
-    "h": 1536,
-    "bytes": 203614
-   },
-   {
-    "name": "front-top",
-    "image": "assets/entry/curtain-right-front-top.webp",
-    "x": 191,
-    "y": 0,
-    "w": 833,
-    "h": 1110,
-    "bytes": 154748
-   },
-   {
-    "name": "front-bottom",
-    "image": "assets/entry/curtain-right-front-bottom.webp",
-    "x": 143,
-    "y": 764,
-    "w": 881,
-    "h": 772,
-    "bytes": 119466
-   }
-  ],
+  "bytes": 187128,
   "backing": {
    "image": "assets/entry/backing.webp",
    "width": 1536,
@@ -2429,5 +2334,182 @@
    "bytes": 15130
   }
  },
- "totalBytes": 12469802
+ "welcome": {
+  "falls": {
+   "wide": {
+    "image": "assets/welcome/falls-wide.webp",
+    "width": 1298,
+    "height": 902,
+    "bytes": 74328,
+    "hang": 56,
+    "spare": 45,
+    "water": [
+     50,
+     145,
+     315,
+     360
+    ],
+    "pond": [
+     [
+      800,
+      505,
+      260,
+      40
+     ]
+    ]
+   },
+   "tall": {
+    "image": "assets/welcome/falls-tall.webp",
+    "width": 704,
+    "height": 1524,
+    "bytes": 56650,
+    "hang": 124,
+    "spare": 20,
+    "water": [
+     30,
+     275,
+     505,
+     590
+    ],
+    "pond": [
+     [
+      60,
+      985,
+      170,
+      60
+     ],
+     [
+      400,
+      1150,
+      250,
+      70
+     ]
+    ]
+   }
+  },
+  "hibiscus": {
+   "image": "assets/welcome/hibiscus.webp",
+   "width": 286,
+   "height": 268,
+   "bytes": 27108
+  },
+  "sunbird": {
+   "image": "assets/welcome/sunbird.webp",
+   "width": 222,
+   "height": 185,
+   "bytes": 12460
+  },
+  "bytes": 170546
+ },
+ "totalBytes": 12101434,
+ "curtain": {
+  "pool": {
+   "image": "assets/curtain/pool.webp",
+   "width": 634,
+   "height": 978,
+   "bytes": 45846,
+   "leaf": [
+    0,
+    0,
+    634,
+    978
+   ]
+  },
+  "bank": {
+   "image": "assets/curtain/bank.webp",
+   "width": 703,
+   "height": 978,
+   "bytes": 64788,
+   "leaf": [
+    0,
+    0,
+    703,
+    978
+   ]
+  },
+  "oak": {
+   "image": "assets/curtain/oak.webp",
+   "width": 694,
+   "height": 686,
+   "bytes": 64950,
+   "leaf": [
+    26,
+    8,
+    635,
+    625
+   ]
+  },
+  "olive": {
+   "image": "assets/curtain/olive.webp",
+   "width": 625,
+   "height": 645,
+   "bytes": 53082,
+   "leaf": [
+    10,
+    8,
+    590,
+    612
+   ]
+  },
+  "taro": {
+   "image": "assets/curtain/taro.webp",
+   "width": 786,
+   "height": 800,
+   "bytes": 95072,
+   "leaf": [
+    12,
+    9,
+    746,
+    766
+   ]
+  },
+  "copper": {
+   "image": "assets/curtain/copper.webp",
+   "width": 487,
+   "height": 515,
+   "bytes": 41870,
+   "leaf": [
+    23,
+    7,
+    436,
+    459
+   ]
+  },
+  "lotus": {
+   "image": "assets/curtain/lotus.webp",
+   "width": 1050,
+   "height": 1036,
+   "bytes": 94190,
+   "leaf": [
+    18,
+    13,
+    990,
+    976
+   ]
+  },
+  "fan": {
+   "image": "assets/curtain/fan.webp",
+   "width": 805,
+   "height": 772,
+   "bytes": 77780,
+   "leaf": [
+    15,
+    7,
+    765,
+    731
+   ]
+  },
+  "banana": {
+   "image": "assets/curtain/banana.webp",
+   "width": 1576,
+   "height": 1073,
+   "bytes": 141446,
+   "leaf": [
+    26,
+    12,
+    1510,
+    1009
+   ]
+  }
+ }
 }

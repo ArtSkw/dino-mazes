@@ -46,6 +46,9 @@ describe('"Easier maze" on Giganto\'s quest', () => {
     const game = setup({ save: giganto, screen: { ...screen } });
     game.ctrl.ready();
     game.ctrl.play();
+    // The leaves the way goes through are the renderer's (scene.ts); without one the test shuts and opens them.
+    game.ctrl.arrive();
+    game.ctrl.endTravel();
     game.ctrl.reveal();
     expect(game.ctrl.state.session?.special).toBe(true);
     return game;

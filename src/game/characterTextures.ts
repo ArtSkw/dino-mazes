@@ -3,8 +3,8 @@
  * §4), so GPU memory stays within PRD §9's 96 MiB:
  *
  *   welcome  every friend's corner `idle` (a tap adds that friend's `wave`)
- *   intro    the host's `stage` key poses + corner `idle` (for the reveal)
- *   play     the host's corner `idle`, `wave` and `more`
+ *   intro    the host's `stage` + `more` (for the reveal)
+ *   play     the host's `more`: all she does there bends from it (reactions.ts)
  *
  * A friend with painted stage breakdowns also has `stageExtra`, which the
  * actor fetches once the quest pose is on screen; it is kept and released
@@ -16,6 +16,7 @@
 import type Phaser from 'phaser';
 import type { CharacterId } from '../domain/types';
 import { ASSETS, assetUrl, type AtlasGroup } from './assets';
+import { loadImage, unpacked } from './worldKit';
 
 export const atlasKey = (id: CharacterId, group: AtlasGroup): string => `char-${id}-${group}`;
 
@@ -52,6 +53,25 @@ export const hasAtlas = (id: CharacterId, group: AtlasGroup): boolean => !!ASSET
 
 export type AtlasRef = readonly [CharacterId, AtlasGroup];
 
+/** An atlas off the GPU: its pages, unpacked, and where everything lies in each. */
+type Sheet = { pages: Array<HTMLImageElement | ImageBitmap>; textures: object[] };
+
+/** Null when any of it does not come. */
+async function fetchSheet(json: string): Promise<Sheet | null> {
+  try {
+    const { textures } = (await (await fetch(assetUrl(json))).json()) as { textures: Array<{ image: string }> };
+    const pages: Sheet['pages'] = [];
+    for (const { image } of textures) {
+      const img = await loadImage(assetUrl(json.slice(0, json.lastIndexOf('/') + 1) + image));
+      if (!img) return null;
+      pages.push(await unpacked(img, true));
+    }
+    return { pages, textures };
+  } catch {
+    return null;
+  }
+}
+
 export class CharacterTextures {
   private scene: Phaser.Scene;
   private queue: Promise<void> = Promise.resolve();
@@ -71,9 +91,38 @@ export class CharacterTextures {
     for (const [id, group] of refs) if (hasAtlas(id, group)) this.addToLoader(id, group);
   }
 
+  /** Sheets for what may come next, fetched and unpacked in a quiet moment: `ensure` puts them up without waiting. */
+  private atHand = new Map<string, Promise<Sheet | null>>();
+  private unpacking: Promise<unknown> = Promise.resolve();
+
+  /** Have these at hand, and no others. What is on the GPU already is not fetched for it. */
+  keepAtHand(refs: readonly AtlasRef[]): void {
+    const wanted = new Set(refs.map(([id, group]) => atlasKey(id, group)));
+    for (const key of this.atHand.keys()) if (!wanted.has(key)) this.atHand.delete(key);
+    for (const [id, group] of refs) {
+      const [key, json] = [atlasKey(id, group), ASSETS.characters[id].atlases[group]];
+      if (!json || this.atHand.has(key) || this.has(id, group)) continue;
+      // One after the other: unpacking one may take the thread a moment, and the game goes on meanwhile.
+      const sheet: Promise<Sheet | null> = this.unpacking.then(() => (this.atHand.get(key) === sheet ? fetchSheet(json) : null));
+      this.unpacking = sheet;
+      this.atHand.set(key, sheet);
+    }
+  }
+
+  /** Those of them that are at hand go up. */
+  private async putUp(refs: readonly AtlasRef[]): Promise<void> {
+    for (const [id, group] of refs) {
+      const key = atlasKey(id, group);
+      const sheet = this.has(id, group) ? null : await this.atHand.get(key);
+      if (sheet && !this.has(id, group)) this.scene.textures.addAtlasJSONArray(key, sheet.pages as HTMLImageElement[], sheet.textures);
+      // One that did not come is asked for again.
+      if (sheet === null && !this.has(id, group)) this.atHand.delete(key);
+    }
+  }
+
   /** Load whatever is missing; resolves when all are available. Serialised. */
   ensure(refs: readonly AtlasRef[]): Promise<void> {
-    this.queue = this.queue.then(
+    this.queue = this.queue.then(() => this.putUp(refs)).then(
       () =>
         new Promise<void>((resolve) => {
           const missing = refs.filter(([id, group]) => hasAtlas(id, group) && !this.has(id, group));

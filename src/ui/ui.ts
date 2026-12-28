@@ -11,10 +11,13 @@ import { ASSETS, assetUrl, EYES, friendFrame } from '../game/assets';
 import type { UiBridge } from '../game/scene';
 import type { OpeningStep } from '../game/opening';
 import type { LeafPose } from '../game/openingHill';
-import { bannerRect, bubbleSpot, clusterSpec, collectionFrame, introCardRect, isPhone, orientationOf, toScreen, type Layout, type Rect } from '../platform/layout';
+import { bannerRect, bubbleSpot, clusterSpec, collectionFrame, introCardRect, isPhone, orientationOf, tapStrips, toScreen, type Layout, type Rect } from '../platform/layout';
 import { flash, h, place, show } from './dom';
 import { CollectionLife, TRAILER_ART, type ArtRef, type FriendFrames } from './collectionLife';
+import type { FriendFigure } from './figureView';
 import { ICONS, type IconName } from './icons';
+import { CurtainLeaves, softView } from './curtainParts';
+import { SignDressing } from './signDressing';
 import { VineSpinner } from './vineSpinner';
 
 type Translatable = { el: HTMLElement; key: StringKey; attr?: 'aria-label' | 'title' | 'text' };
@@ -50,9 +53,11 @@ export class Ui implements UiBridge {
   private loadError!: HTMLElement;
   private welcome!: HTMLElement;
   private welcomeCard!: HTMLElement;
+  private dressing!: SignDressing;
   private signEl!: HTMLElement;
   private vines: HTMLElement[] = [];
   private curtains!: HTMLElement;
+  private leaves!: CurtainLeaves;
   private curtainsOpened = false;
   private curtainsReady: Promise<void> | null = null;
   private openingSkip!: HTMLButtonElement;
@@ -84,7 +89,6 @@ export class Ui implements UiBridge {
   private settingsBtn!: HTMLButtonElement;
   private homeBtn!: HTMLButtonElement;
   private resetBtn!: HTMLButtonElement;
-  private resetLabel!: HTMLElement;
   private hintBtn!: HTMLButtonElement;
   private nextBtn!: HTMLButtonElement;
   private skipLayer!: HTMLButtonElement;
@@ -109,7 +113,6 @@ export class Ui implements UiBridge {
   private settingsMusic!: HTMLButtonElement[];
   private settingsVoices!: HTMLButtonElement[];
   private settingsMotion!: HTMLButtonElement[];
-  private settingsFriendRuns!: HTMLButtonElement[];
   private easierRow!: HTMLElement;
   private saveFailedNote!: HTMLElement;
   private privacyNote!: HTMLElement;
@@ -156,7 +159,7 @@ export class Ui implements UiBridge {
   }
 
   private button(cls: string, onClick: () => void, ...children: Array<Node | string>): HTMLButtonElement {
-    const b = h('button', { class: cls, type: 'button' }, ...children);
+    const b = h('button', { class: cls, type: 'button' }, cls.startsWith('btn') && face(), ...children);
     // One gesture per tap (styles.css, navigation glyphs): restarted on a quick second tap.
     let tap = 0;
     b.addEventListener('click', () => {
@@ -196,6 +199,10 @@ export class Ui implements UiBridge {
     return h('span', { class: 'icon', html: ICONS[name] });
   }
 
+  private label(key: StringKey): HTMLElement {
+    return this.tr(h('span', { class: 'label' }), key);
+  }
+
   private build(): void {
     const c = this.ctrl;
     // Loading / error
@@ -204,7 +211,7 @@ export class Ui implements UiBridge {
       'div',
       { class: 'load-error', hidden: true },
       this.tr(h('p'), 'loadError'),
-      this.tr(this.button('btn btn-leaf', () => window.location.reload()), 'retry'),
+      this.button('btn btn-leaf', () => window.location.reload(), this.label('retry')),
     );
     this.loading = h('div', { class: 'screen loading' }, this.spinners[0]!.el, this.loadingText, this.loadError);
 
@@ -241,33 +248,21 @@ export class Ui implements UiBridge {
       ),
     );
     this.welcomeCard = h('div', { class: 'welcome-card' }, this.signEl, h('div', { class: 'play-wrap' }, this.playBtn));
+    this.dressing = new SignDressing(this.signEl, this.welcomeCard, () => this.ctrl.state.reducedMotion);
     this.castBubbleText = h('span');
     this.castBubble = h('div', { class: 'cast-bubble', hidden: true, 'aria-hidden': 'true' }, this.castBubbleText);
     this.welcome = h('div', { class: 'screen welcome' }, this.castLayer, this.welcomeCard, this.castBubble);
 
     // Opening: closed leaf curtains (also the loading screen) and a tap-to-skip layer.
-    // Each curtain is four painted layers on one canvas (back, mid, front-top,
-    // front-bottom), placed by their canvas offsets; a glowing clearing shows behind.
-    const E = ASSETS.entry;
-    const [cw, ch] = E.canvas;
-    // Only an opening shows the curtains: without one (test hooks) they are never fetched.
+    // A glowing clearing shows behind them.
     const wanted = !!ctrlPlan(this.ctrl);
-    const pct = (v: number, of: number): string => `${((v / of) * 100).toFixed(3)}%`;
-    const curtain = (side: 'left' | 'right'): HTMLElement =>
-      h(
-        'div',
-        { class: `curtain ${side}` },
-        ...E[side].map((l) =>
-          h('img', { class: `layer layer-${l.name}`, ...(wanted ? { src: assetUrl(l.image), fetchpriority: 'high' } : {}), alt: '', draggable: 'false', style: `left:${pct(l.x, cw)};top:${pct(l.y, ch)};width:${pct(l.w, cw)};height:${pct(l.h, ch)}` }),
-        ),
-      );
-    const backing = new URL(assetUrl(E.backing.image), document.baseURI).href;
+    this.leaves = new CurtainLeaves(wanted);
+    const backing = new URL(assetUrl(ASSETS.entry.backing.image), document.baseURI).href;
     this.curtains = h(
       'div',
-      { class: 'curtains', hidden: true, 'aria-hidden': 'true', style: `--scan:${(E.overscan / ch).toFixed(5)};--ar:${cw} / ${ch}` },
+      { class: 'curtains', hidden: true, 'aria-hidden': 'true' },
       h('div', { class: 'curtain-backing', ...(wanted ? { style: `background-image:url("${backing}")` } : {}) }),
-      curtain('left'),
-      curtain('right'),
+      ...this.leaves.els,
       this.spinners[1]!.el,
       // Pollen drifting in the light between the leaves while the game waits for the first tap.
       ...Array.from({ length: 10 }, (_, i) =>
@@ -278,7 +273,7 @@ export class Ui implements UiBridge {
     this.startBtn = this.button(
       'tap-start',
       () => this.pressStart(),
-      h('span', { class: 'btn btn-leaf start-pill', 'aria-hidden': 'true' }, this.icon('play'), this.tr(h('span', { class: 'label' }), 'tapToStart')),
+      h('span', { class: 'btn btn-leaf start-pill', 'aria-hidden': 'true' }, face(), this.icon('play'), this.label('tapToStart')),
     );
     this.tr(this.startBtn, 'tapToStart', 'aria-label');
     window.addEventListener('pointermove', this.parallax, { passive: true });
@@ -297,7 +292,7 @@ export class Ui implements UiBridge {
       this.questTreasureRect = this.introTreasure.getBoundingClientRect();
       c.reveal();
       window.setTimeout(() => this.surface.focus({ preventScroll: true }), 50);
-    });
+    }, this.label('letsLook'));
     this.intro = h(
       'div',
       { class: 'screen intro', role: 'dialog', 'aria-labelledby': 'quest-prompt' },
@@ -380,18 +375,17 @@ export class Ui implements UiBridge {
     }, this.icon('home'));
     this.tr(this.homeBtn, 'home', 'aria-label');
 
-    this.resetLabel = this.tr(h('span', { class: 'label' }), 'startOver');
     this.resetBtn = this.button('btn btn-wood reset-btn', () => {
       c.sfx('ui-wood');
       c.resetTrail();
-    }, this.icon('restart'), this.resetLabel);
+    }, this.icon('restart'), this.label('startOver'));
     this.tr(this.resetBtn, 'startOverA11y', 'aria-label');
     this.hintBtn = this.button('btn-round hint-btn', () => c.hint(), h('img', { src: assetUrl(ASSETS.foliage['butterfly']?.image ?? ''), alt: '' }));
     this.tr(this.hintBtn, 'hint', 'aria-label');
     this.nextBtn = this.button('btn btn-wood next-btn', () => {
       c.sfx('ui-wood');
       c.next();
-    }, this.tr(h('span', { class: 'label' }), 'next'), this.icon('next'));
+    }, this.label('next'), this.icon('next'));
     this.skipLayer = this.button('skip-layer', () => c.skipCelebration());
     this.tr(this.skipLayer, 'skip', 'aria-label');
     this.banner = h('div', { class: 'banner', hidden: true, 'aria-hidden': 'true' });
@@ -438,7 +432,7 @@ export class Ui implements UiBridge {
     this.collectionNext = this.button('btn btn-wood next-btn collection-next', () => {
       c.sfx('ui-wood');
       this.life.close(this.chestPoint(), () => c.next());
-    }, this.tr(h('span', { class: 'label' }), 'next'), this.icon('next'));
+    }, this.label('next'), this.icon('next'));
     this.collectionNext.hidden = true;
     // Title: "Moje skarby", or "Nowy skarb: …!" for the visit the reward journey opens.
     this.collectionTitle = h('h2', { id: 'collection-title' });
@@ -470,26 +464,22 @@ export class Ui implements UiBridge {
 
     // Settings overlay (for parents). The single place for language, sound,
     // difficulty and motion; nothing is duplicated on the play screens.
-    const seg = (items: Array<[StringKey, () => void, IconName?]>): HTMLButtonElement[] =>
-      items.map(([key, fn, icon]) => {
-        const label = this.tr(h('span', { class: 'label' }), key);
-        return this.button('seg', fn, ...(icon ? [this.icon(icon)] : []), label);
-      });
+    const seg = (items: Array<[StringKey, () => void]>): HTMLButtonElement[] => items.map(([key, fn]) => this.button('seg', fn, this.label(key)));
     this.settingsLang = seg([
       ['polish', () => this.setLang('pl')],
       ['english', () => this.setLang('en')],
     ]);
     this.settingsSound = seg([
-      ['on', () => c.setMuted(false), 'soundOn'],
-      ['off', () => c.setMuted(true), 'soundOff'],
+      ['on', () => c.setMuted(false)],
+      ['off', () => c.setMuted(true)],
     ]);
     const toggle = (fn: () => void): (() => void) => () => {
       c.sfx('ui-wood', 0.7);
       fn();
     };
     this.settingsMusic = seg([
-      ['musicOn', toggle(() => c.setMusic(true))],
-      ['musicOff', toggle(() => c.setMusic(false))],
+      ['on', toggle(() => c.setMusic(true))],
+      ['off', toggle(() => c.setMusic(false))],
     ]);
     this.settingsVoices = seg([
       ['on', toggle(() => c.setVoices(true))],
@@ -499,12 +489,8 @@ export class Ui implements UiBridge {
       ['motionSystem', () => c.setMotion('system')],
       ['motionReduced', () => c.setMotion('reduced')],
     ]);
-    this.settingsFriendRuns = seg([
-      ['on', toggle(() => c.setFriendRuns(true))],
-      ['off', toggle(() => c.setFriendRuns(false))],
-    ]);
     const group = (label: StringKey, buttons: HTMLButtonElement[]): HTMLElement => {
-      const g = h('div', { class: 'segmented', role: 'group' }, ...buttons);
+      const g = h('div', { class: 'segmented', role: 'group' }, ...buttons, h('span', { class: 'thumb' }, face()));
       this.tr(g, label, 'aria-label');
       return g;
     };
@@ -515,12 +501,12 @@ export class Ui implements UiBridge {
         h('span', { class: 'setting-label' }, this.icon(icon), this.tr(h('span'), label)),
         h('div', { class: 'setting-control' }, ...content),
       );
-    const easierBtn = this.tr(this.button('btn btn-wood small', () => c.easierMaze()), 'easierMaze');
+    const easierBtn = this.button('btn btn-wood small', () => c.easierMaze(), this.label('easierMaze'));
     this.easierRow = h('div', { class: 'setting-row easier', hidden: true }, easierBtn, this.tr(h('p', { class: 'note' }), 'easierMazeNote'));
     this.saveFailedNote = h('p', { class: 'save-failed', hidden: true }, this.icon('warning'), this.tr(h('span'), 'saveFailed'));
     this.privacyNote = this.tr(h('p', { class: 'note' }), 'privacyNote');
-    const restartBtn = this.button('link-danger', () => this.openConfirm(), this.icon('newGame'), this.tr(h('span'), 'restartGame'));
-    // Only offered while a maze adventure is open (not from the welcome screen).
+    const restartBtn = this.button('link-danger', () => this.openConfirm(), this.icon('newGame'), this.label('restartGame'));
+    // On every screen (author, 28 December 2026), as soon as there is something to start over from.
     this.restartRow = h('div', { class: 'setting-row actions' }, restartBtn);
     const closeSettings = this.button('btn-round small close-btn', () => this.closeOverlay(), this.icon('close'));
     this.tr(closeSettings, 'close', 'aria-label');
@@ -540,7 +526,6 @@ export class Ui implements UiBridge {
           row('music', 'music', group('music', this.settingsMusic)),
           row('voices', 'voices', group('voices', this.settingsVoices)),
           row('motion', 'motion', group('motion', this.settingsMotion)),
-          row('pawPrint', 'friendRuns', group('friendRuns', this.settingsFriendRuns)),
           this.easierRow,
           this.restartRow,
           this.tr(h('p', { class: 'note' }), 'parentHelp'),
@@ -560,17 +545,17 @@ export class Ui implements UiBridge {
         h(
           'div',
           { class: 'confirm-actions' },
-          this.tr(this.button('btn btn-wood small', () => this.closeConfirm()), 'cancel'),
-          this.tr(this.button('btn btn-danger small', () => {
+          this.button('btn btn-wood small', () => this.closeConfirm(), this.label('cancel')),
+          this.button('btn btn-danger small', () => {
             show(this.confirm, false);
             c.restartGame();
-          }), 'yesRestart'),
+          }, this.label('yesRestart')),
         ),
       ),
     );
 
     this.rotateToast = h('div', { class: 'toast rotate', hidden: true }, this.tr(h('span'), 'rotate'));
-    const dismiss = this.button('toast-close', () => {
+    const dismiss = this.button('btn-round small', () => {
       this.rotateDismissed = true;
       this.render();
     }, this.icon('close'));
@@ -704,6 +689,8 @@ export class Ui implements UiBridge {
       hit.y = Math.max(hit.y, L.board.y + L.board.h + 6);
       hit.h = bottom - hit.y;
     }
+    // "Kolejna przygoda" grows towards the friend: their areas stay apart, also as it breathes.
+    if (!this.nextBtn.hidden && L.corner === 'left') hit.w = Math.min(hit.w, this.nextBtn.offsetLeft - 8 - hit.x);
     hit.x = Math.max(0, hit.x);
     hit.w = Math.max(56, hit.w);
     hit.h = Math.max(56, hit.h);
@@ -831,7 +818,16 @@ export class Ui implements UiBridge {
     this.placeVines(Math.round(top));
   }
 
-  /** Vines run from above the screen edge down to the sign's rope loops. */
+  /** Where the sign's vines are tied to the branch (px from the top of the screen); null: they come from above it. */
+  private branch: number | null = null;
+
+  setBranch(y: number | null): void {
+    if (y === this.branch) return;
+    this.branch = y;
+    this.placeWelcomeCard();
+  }
+
+  /** Vines run from the branch (or from above the screen edge) down to the sign's rope loops. */
   private placeVines(cardTop: number): void {
     const signW = this.signEl.offsetWidth;
     const signH = this.signEl.offsetHeight;
@@ -841,12 +837,14 @@ export class Ui implements UiBridge {
     const vineW = signW * 0.085;
     // The looped end at its own proportions; the stem tiles cover the rest (no stretching, no cropping).
     const natural = (vineW * art.height) / art.width;
+    const from = (this.branch ?? -12) - cardTop;
+    const ties = ASSETS.intro.titleSign.loops.map((loop) => ({ x: loop.x * signW, y: from }));
+    this.dressing.place(this.welcomeCard.offsetLeft - signW / 2, this.branch === null ? null : ties, this.cluster.getBoundingClientRect());
     ASSETS.intro.titleSign.loops.forEach((loop, i) => {
       const v = this.vines[i];
       if (!v) return;
       const bottom = loop.y * signH + signH * 0.05;
-      const needed = cardTop + bottom + 12;
-      const height = Math.max(natural, needed);
+      const height = Math.max(0, bottom - from);
       const stem = v.firstElementChild as HTMLElement | null;
       if (stem) stem.style.height = `${Math.max(0, height - natural + 1)}px`;
       v.style.width = `${vineW}px`;
@@ -867,27 +865,27 @@ export class Ui implements UiBridge {
   // ---------------------------------------------------------------------------
   // UiBridge (used by the renderer)
 
-  rectOf(name: 'collection' | 'chest' | 'reset' | 'hint' | 'quest-treasure'): DOMRect | null {
+  rectOf(name: 'collection' | 'chest' | 'reset' | 'hint' | 'quest-treasure' | 'play'): DOMRect | null {
     // The card is gone by the time the maze is revealed: its treasure's last rect.
     if (name === 'quest-treasure') return this.questTreasureRect;
     if (name === 'chest') {
       const btn = this.rectOf('collection');
-      const r = btn && this.collectionBtn.querySelector<HTMLElement>('.chest')?.getBoundingClientRect();
-      if (!btn || !r) return btn;
-      // Where the chest sits at rest: undo the button's own scale and lift (the
-      // empty disc steps back while the chest is away; the hover lifts it).
+      const chest = this.collectionBtn.querySelector<HTMLElement>('.chest');
+      if (!btn || !chest) return btn;
+      const r = chest.getBoundingClientRect();
+      // Where the chest sits at rest: undo the button's own scale (the empty disc
+      // steps back while the chest is away) and the chest's lift and dip with the face.
       const cs = getComputedStyle(this.collectionBtn);
       const scale = cs.scale || 'none';
       const k = scale === 'none' ? 1 : Number.parseFloat(scale) || 1;
-      const shift = cs.translate || 'none';
-      const [tx = 0, ty = 0] = shift === 'none' ? [] : shift.split(' ').map((v) => Number.parseFloat(v) || 0);
-      const ox = btn.x + btn.width / 2 - tx;
-      const oy = btn.y + btn.height / 2 - ty;
-      const x = ox + (r.x - ox - tx) / k;
-      const y = oy + (r.y - oy - ty) / k;
+      const drop = Number.parseFloat(getComputedStyle(chest).translate.split(' ')[1] ?? '') || 0;
+      const ox = btn.x + btn.width / 2;
+      const oy = btn.y + btn.height / 2;
+      const x = ox + (r.x - ox) / k;
+      const y = oy + (r.y - oy) / k - drop;
       return new DOMRect(x, y, r.width / k, r.height / k);
     }
-    const el = name === 'collection' ? this.collectionBtn : name === 'reset' ? this.resetBtn : this.hintBtn;
+    const el = name === 'collection' ? this.collectionBtn : name === 'reset' ? this.resetBtn : name === 'play' ? this.playBtn : this.hintBtn;
     if (el.offsetParent === null && getComputedStyle(el).position !== 'fixed') return null;
     return el.getBoundingClientRect();
   }
@@ -901,17 +899,23 @@ export class Ui implements UiBridge {
   }
 
   setCastRects(rects: Array<{ id: CharacterId; rect: Rect }>): void {
+    // Hit areas: the painted upper bodies, not the foliage strip, each wide enough for a small finger.
+    const taps = tapStrips(
+      rects.map(({ id, rect }) => {
+        const c = ASSETS.characters[id].content;
+        return { x: Math.max(0, rect.x + rect.w * (c.x + c.w * 0.1)), y: rect.y + 8 + rect.h * c.y, w: rect.w * c.w * 0.8, h: rect.h * c.h * 0.72 };
+      }),
+      window.innerWidth,
+    );
     this.castLayer.replaceChildren(
-      ...rects.map(({ id, rect }) => {
+      ...rects.map(({ id }, i) => {
         const b = this.button('cast-btn', () => {
           this.ctrl.wave(id);
           this.castSay(id);
         });
         b.dataset['id'] = id;
         b.setAttribute('aria-label', CHARACTERS[id].name[this.ctrl.lang]);
-        // Hit area: the painted upper body, not the foliage strip.
-        const c = ASSETS.characters[id].content;
-        place(b, { x: Math.max(0, rect.x + rect.w * (c.x + c.w * 0.1)), y: rect.y + 8 + rect.h * c.y, w: rect.w * c.w * 0.8, h: rect.h * c.h * 0.72 });
+        place(b, taps[i] as Rect);
         return b;
       }),
     );
@@ -999,7 +1003,10 @@ export class Ui implements UiBridge {
   private pressHill(): void {
     this.starting = true;
     this.ctrl.sfx('ui-leaf');
-    this.holdLeaves();
+    // (Where they stand at the tap: the opening's first frame moves them on from there.)
+    this.leaves.hold();
+    this.curtains.classList.add('led');
+    this.leaves.guest.liftOff();
     this.startBtn.classList.add('starting', 'letting-go');
     this.ctrl.start();
     window.setTimeout(() => {
@@ -1009,52 +1016,28 @@ export class Ui implements UiBridge {
     }, 420);
   }
 
-  /** The curtain's layers, back to front, left then right, with the sway they had when the opening took them over. */
-  private led: Array<{ el: HTMLElement; x: number; y: number; r: number }> | null = null;
-
-  private joint: HTMLElement | null = null;
-
-  private holdLeaves(): void {
-    this.led = [...this.curtains.querySelectorAll<HTMLElement>('.layer')].map((el) => {
-      const cs = getComputedStyle(el);
-      const m = new DOMMatrixReadOnly(cs.transform);
-      const [px = 0, py = 0] = cs.translate.split(' ').map((v) => parseFloat(v) || 0);
-      return { el, x: m.e + px, y: m.f + py, r: (Math.atan2(m.b, m.a) * 180) / Math.PI };
-    });
-    this.curtains.classList.add('led');
-    for (const l of this.led) l.el.style.transform = `translate3d(${l.x}px, ${l.y}px, 0) rotate(${l.r}deg)`;
+  /** The place behind the leaves of an upright screen, softly (the renderer has its picture). */
+  curtainView(picture: HTMLImageElement): void {
+    const { screen, openingPlan } = this.ctrl.state;
+    if (screen !== 'loading' || !openingPlan) return;
+    const view = softView(picture);
+    this.curtains.querySelector('.curtain-view')?.remove();
+    if (view) this.curtains.querySelector('.curtain-backing')?.after(view);
   }
 
   /**
    * The opening leads the leaves itself, frame by frame (openingHill.ts); `held` is how much of the
-   * sway from before the tap is still in them. As both sides cross the screen in one sweep, `joint`
-   * is where they meet (px): big leaves in front cover it. null: they are gone.
+   * sway from before the tap is still in them. null: they are gone.
    */
-  openingLeaves(poses: readonly LeafPose[] | null, held = 0, joint?: number): void {
+  openingLeaves(poses: readonly LeafPose[] | null, held = 0): void {
+    this.leaves.lead(poses, held, window.innerWidth, window.innerHeight);
     if (!poses) {
-      this.joint?.remove();
-      this.joint = null;
-      for (const l of this.led ?? []) l.el.style.transform = '';
-      this.led = null;
       this.curtains.classList.remove('led', 'playing');
       this.curtainsOpened = true;
       show(this.curtains, false);
       return;
     }
-    if (!this.led) this.holdLeaves();
-    this.curtains.classList.add('playing');
-    if (joint !== undefined) {
-      if (!this.joint) {
-        const leaves = ASSETS.entry.leaves;
-        this.joint = h('div', { class: 'curtain-joint' }, ...[0, 3, 1, 4, 2].map((n, i) => h('img', { src: assetUrl((leaves[n] as { image: string }).image), alt: '', style: `top:${i * 25 - 12}%;rotate:${[-20, 24, -8, 38, 6][i]}deg;margin-left:${[-6, 5, -8, 7, -3][i]}vh` })));
-        this.curtains.append(this.joint);
-      }
-      this.joint.style.transform = `translate3d(${joint.toFixed(1)}px, 0, 0)`;
-    }
-    this.led?.forEach((l, i) => {
-      const p = poses[i] as LeafPose;
-      l.el.style.transform = `translate3d(${(p.x + l.x * held).toFixed(2)}px, ${(p.y + l.y * held).toFixed(2)}px, 0) rotate(${(p.r + l.r * held).toFixed(3)}deg)`;
-    });
+    this.curtains.classList.add('led', 'playing');
   }
 
   /** Leaves loosened by the parting curtains drift down along the sides of the screen: a quest is being read in the middle. */
@@ -1079,57 +1062,51 @@ export class Ui implements UiBridge {
   /** The curtains' pictures, fetched and decoded (an opening has them already; otherwise the first journey asks). */
   prepareCurtains(): Promise<void> {
     if (this.curtainsReady) return this.curtainsReady;
-    const E = ASSETS.entry;
-    const imgs = [...this.curtains.querySelectorAll<HTMLImageElement>('.layer')];
-    [...E.left, ...E.right].forEach((l, i) => {
-      const img = imgs[i];
-      if (img && !img.src) img.src = assetUrl(l.image);
-    });
-    const url = new URL(assetUrl(E.backing.image), document.baseURI).href;
-    const behind = this.curtains.querySelector<HTMLElement>('.curtain-backing');
-    behind?.style.setProperty('background-image', `url("${url}")`);
-    behind?.style.removeProperty('display');
-    const backing = new Image();
-    backing.src = url;
-    this.curtainsReady = Promise.all([...imgs, backing].map((img) => img.decode().catch(() => undefined))).then(() => undefined);
-    return this.curtainsReady;
+    return (this.curtainsReady = this.leaves.fetch());
   }
 
   /** Puts the curtains away once they have parted. */
   private curtainsAway = 0;
 
-  /** The leaf curtains on the way to another world (the renderer's timeline, scene.ts `travel`). */
-  travelCurtains(step: 'close' | 'wait' | 'open', ms: number): void {
+  /** The leaf curtains on the way to another world (the renderer's timeline, scene.ts `travel`). Over when nothing shows between them any more, or when they are put away. */
+  travelCurtains(step: 'close' | 'wait' | 'open', ms: number, quick = false): Promise<void> {
     const c = this.curtains;
     const away = this.ctrl.state.reducedMotion ? 'fade' : 'open';
     if (step === 'wait') {
       // The new world's pictures are slow: the vine ring turns, as at the start.
       c.classList.add('slow');
       this.render();
-      return;
+      return Promise.resolve();
     }
     if (step === 'close') {
-      // A child quick enough to leave while the last ones still part.
+      // A child quick enough to leave while the last ones still part: they turn round where they are.
       window.clearTimeout(this.curtainsAway);
-      c.style.setProperty('--ms', '0ms');
+      if (c.hidden) c.style.setProperty('--ms', '0ms');
       c.classList.add('travel', 'closing', away);
+      this.leaves.dress('shut', window.innerWidth, window.innerHeight);
+      c.classList.toggle('quick', quick);
       show(c, true);
       void c.offsetWidth;
-      // The slowest layer starts 0.16 of the way in: together they take `ms`.
+      // Each leaf starts at its own moment, up to a tenth of the way in: together they are there before `ms`.
       c.style.setProperty('--ms', `${Math.round(ms / 1.16)}ms`);
       void c.offsetWidth;
       c.classList.remove(away);
-      return;
+      const dark = c.querySelector('.curtain-backing')?.getAnimations() ?? [];
+      return Promise.all(dark.map((a) => a.finished)).then(() => undefined, () => undefined);
     }
     c.classList.remove('slow', 'closing');
+    c.classList.toggle('quick', quick);
     c.style.setProperty('--ms', `${Math.round(ms / 1.16)}ms`);
     void c.offsetWidth;
     c.classList.add(away);
     if (away === 'open') this.fallingLeaves(ms);
-    this.curtainsAway = window.setTimeout(() => {
-      c.classList.remove('travel', 'open', 'fade');
-      show(c, false);
-    }, ms + 60);
+    return new Promise((resolve) => {
+      this.curtainsAway = window.setTimeout(() => {
+        c.classList.remove('travel', 'open', 'fade', 'quick');
+        show(c, false);
+        resolve();
+      }, quick ? ms * 0.82 : ms + 60); // (The last of their way is outside the screen, and they take the taps.)
+    });
   }
 
   /** On a desktop the curtain layers follow the mouse a little, each at its own depth. */
@@ -1155,9 +1132,14 @@ export class Ui implements UiBridge {
       );
       return;
     }
+    if (step === 'bird') {
+      this.dressing.arrive(ms);
+      return;
+    }
     if (step === 'sign') {
       this.signEl.classList.add('shown');
       this.placeWelcomeCard();
+      this.dressing.tie(ms);
       if (ms <= 0 || this.ctrl.state.reducedMotion) return;
       const rect = this.welcomeCard.getBoundingClientRect();
       const d = rect.bottom + 40;
@@ -1196,7 +1178,13 @@ export class Ui implements UiBridge {
     for (const a of [...this.signEl.getAnimations(), ...this.playBtn.getAnimations().filter((x) => !(x instanceof CSSAnimation))]) a.finish();
     this.signEl.classList.add('shown');
     this.playBtn.classList.add('shown');
+    this.dressing.finish();
     this.placeWelcomeCard();
+  }
+
+  /** The hummingbird drinks (the renderer decides when: one small thing at a time). */
+  sip(): void {
+    this.dressing.sip();
   }
 
   setCompanionRect(rect: Rect | null): void {
@@ -1266,8 +1254,8 @@ export class Ui implements UiBridge {
     window.setTimeout(() => this.collection.querySelector<HTMLElement>('.close-btn')?.focus({ preventScroll: true }), 30);
   }
 
-  /** The host's painted frames (data URLs) for the friend in the collection; null: no friend there. */
-  setFriendFrames(f: FriendFrames | null): void {
+  /** The host for the collection: her living picture, or her painted frames (data URLs); null: no friend there. */
+  setFriendFrames(f: FriendFrames | FriendFigure | null): void {
     this.life.setFriend(f);
     if (this.ctrl.state.overlay === 'collection') this.renderCollection();
   }
@@ -1331,6 +1319,7 @@ export class Ui implements UiBridge {
     // Screens
     const curtainsClosed = !s.loadError && ((screen === 'loading' && !!s.openingPlan) || (!!s.opening && !this.curtainsOpened));
     show(this.curtains, curtainsClosed || ['open', 'fade', 'travel'].some((k) => this.curtains.classList.contains(k)));
+    if (!this.curtains.hidden) this.leaves.dress(this.curtains.classList.contains('travel') ? 'shut' : 'waiting', vw, vh);
     show(this.loading, screen === 'loading' && (!s.openingPlan || s.loadError));
     for (const sp of this.spinners) sp.setReduced(s.reducedMotion);
     this.spinners[0]?.setActive(!this.loading.hidden && !s.loadError);
@@ -1405,11 +1394,10 @@ export class Ui implements UiBridge {
     pressed(this.settingsMusic, s.settings.music ? 0 : 1);
     pressed(this.settingsVoices, s.settings.voices ? 0 : 1);
     pressed(this.settingsMotion, s.settings.motion === 'system' ? 0 : 1);
-    pressed(this.settingsFriendRuns, s.settings.friendRuns ? 0 : 1);
     show(this.easierRow, this.ctrl.canUseEasierMaze());
     show(this.saveFailedNote, this.ctrl.store.failing);
     show(this.privacyNote, !this.ctrl.store.failing);
-    show(this.restartRow, (screen === 'intro' || screen === 'play' || screen === 'reward') && !!s.session);
+    show(this.restartRow, this.ctrl.hasProgress());
     this.root.classList.toggle('reduced-motion', s.reducedMotion);
     this.renderBadge();
     for (const b of this.castLayer.querySelectorAll<HTMLElement>('.cast-btn')) {
@@ -1444,7 +1432,6 @@ export class Ui implements UiBridge {
       this.introTreasure.src = assetUrl(ASSETS.treasures[session.treasureId]?.image ?? '');
       this.introTreasureName.textContent = TREASURES[session.treasureId].name[lang];
       this.introRibbon.hidden = !session.special;
-      this.goBtn.textContent = this.ctrl.tr('letsLook');
       const cardEl = this.intro.firstElementChild as HTMLElement;
       const cardRect = introCardRect(vw, vh, friendFrame(session.characterId));
       place(cardEl, cardRect);
@@ -1591,6 +1578,11 @@ function contentHeight(el: HTMLElement): number {
   return Math.ceil(inner + gap * Math.max(0, kids.length - 1) + frame);
 }
 
+/** The painted face of a button (styles.css, .face), under its words and its glyph. */
+function face(): HTMLElement {
+  return h('span', { class: 'face', 'aria-hidden': 'true' });
+}
+
 /** The opening planned at boot (the UI is built after Controller.planOpening). */
 function ctrlPlan(c: Controller): string | null {
   return c.state.openingPlan;
@@ -1620,7 +1612,7 @@ function gridSlots(box: HTMLElement, cols: number): void {
 }
 
 /**
- * Fit a wooden button's label on one line (owner, 5 December 2026: button
+ * Fit a button's label on one line (owner, 5 December 2026: button
  * labels never wrap). The box keeps its right and bottom edges and grows to
  * the left as far as `minLeft`; only when that is not enough does the label
  * get smaller than the stylesheet's size.
@@ -1654,7 +1646,7 @@ function fitLabel(btn: HTMLElement, minLeft: number): void {
   };
   btn.classList.remove('tight');
   grow();
-  // A short rail (a landscape phone): slimmer wooden ends leave the words more room.
+  // A short rail (a landscape phone): the arrow over the words and slimmer ends leave them more room.
   if (btn.offsetWidth < 200) {
     btn.classList.add('tight');
     grow();
@@ -1662,8 +1654,8 @@ function fitLabel(btn: HTMLElement, minLeft: number): void {
   const base = parseFloat(getComputedStyle(btn).fontSize) || 24;
   let size = base;
   const over = (): boolean => btn.scrollWidth > btn.clientWidth + 1 || label.scrollWidth > label.clientWidth + 1;
-  for (let i = 0; i < 12 && over() && size > 13; i++) {
-    size -= 1.5;
+  for (let i = 0; i < 14 && over() && size > 13; i++) {
+    size -= 0.75;
     btn.style.fontSize = `${size}px`;
   }
 }

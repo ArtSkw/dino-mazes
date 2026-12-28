@@ -27,7 +27,7 @@ export interface AmbientHost {
   vh(): number;
   reduced(): boolean;
   /** Current screen and whether the maze is being drawn or celebrated. */
-  mode(): { screen: string; drawing: boolean; celebrating: boolean; opening: boolean; overlay: boolean };
+  mode(): { screen: string; drawing: boolean; celebrating: boolean; overlay: boolean };
   /** The board (play/reward), so ambient things keep out of it. */
   board(): Rect | null;
   /** Plants to blow (each has data 'baseAngle' and 'flex'). */
@@ -156,8 +156,8 @@ export class AmbientWorld {
     }
 
     // Sun spots drift slowly; they brighten a little as a gust shakes the canopy.
-    // The opening is lit by its own picture; the spots fade in once it is over.
-    const showLight = !reduced && this.world.life.sunSpots && m.screen !== 'loading' && !m.opening;
+    // (The first screen has its own sun and its own guest: none of the maze's air there.)
+    const showLight = !reduced && this.world.life.sunSpots && m.screen !== 'loading' && m.screen !== 'welcome';
     this.light = showLight ? Math.min(1, this.light + this.host.scene.game.loop.delta / 1200) : 0;
     const gustGlow = Math.max(0, this.wind(vw * 0.5, t) - 1) * 0.04;
     for (const sp of this.spots) {
@@ -169,8 +169,8 @@ export class AmbientWorld {
       sp.img.setAlpha((0.16 + 0.06 * Math.sin(t / 5 + sp.py) + gustGlow) * this.light);
     }
 
-    // A leaf tumbles down now and then (not behind closed curtains, to come out in the middle of the opening).
-    if (!reduced && this.world.life.fallingLeaves && time > this.nextLeaf && m.screen !== 'loading' && !m.opening) {
+    // A leaf tumbles down now and then.
+    if (!reduced && this.world.life.fallingLeaves && time > this.nextLeaf && m.screen !== 'loading' && m.screen !== 'welcome') {
       this.nextLeaf = time + rand(14000, 26000);
       this.dropLeaf();
     }
@@ -186,6 +186,13 @@ export class AmbientWorld {
     for (const f of this.flies) {
       // A perched butterfly folds its wings (the rig shows its side pose).
       f.img.setData('perched', f.state === 'rest');
+      // Home again: they stay behind in the maze's jungle.
+      if (m.screen === 'welcome' && f.state !== 'hidden') {
+        const sat = f.state === 'rest';
+        f.state = 'hidden';
+        f.img.setVisible(false);
+        if (sat) this.wander(f);
+      }
       if (f.state === 'hidden') continue;
       const dt = this.host.scene.game.loop.delta / 1000;
       if (f.state === 'fly') {
@@ -236,7 +243,7 @@ export class AmbientWorld {
     const s = this.host.scene;
     if (!f.img.active) return;
     const m = this.host.mode();
-    const show = !this.host.reduced() && this.flies.indexOf(f) < this.world.life.butterflies.count && (m.screen === 'welcome' || m.screen === 'play' || m.screen === 'reward') && !m.opening;
+    const show = !this.host.reduced() && this.flies.indexOf(f) < this.world.life.butterflies.count && (m.screen === 'play' || m.screen === 'reward');
     if (!show) {
       f.state = 'hidden';
       f.img.setVisible(false);
@@ -269,7 +276,7 @@ export class AmbientWorld {
         f.img.setAngle(Phaser.Math.Clamp((target.x - from.x) / Math.max(1, d), -1, 1) * 10);
       },
       onComplete: () => {
-        if (target.perch) {
+        if (target.perch && f.state !== 'hidden') {
           f.state = 'rest';
           f.restUntil = s.time.now + rand(2500, 6500);
         } else {
@@ -313,7 +320,7 @@ export class AmbientWorld {
         // The leaf flips as it tumbles: scaleX swings through zero.
         leaf.setScale(base * Math.cos(tt * spin * 2.2), base);
         leaf.setAngle(Math.sin(tt * spin * 1.1) * 40 + tt * 12);
-        leaf.setAlpha(u > 0.85 ? (1 - u) / 0.15 : 1);
+        leaf.setAlpha(this.host.mode().screen === 'welcome' ? 0 : u > 0.85 ? (1 - u) / 0.15 : 1);
       },
       onComplete: () => leaf.destroy(),
     });

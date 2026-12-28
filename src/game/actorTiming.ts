@@ -25,8 +25,8 @@ export interface Step {
   dip?: boolean;
   /** A slow rise held through this step, then released (fraction of height): a giant lifting a foot. */
   lift?: number;
-  /** A scene accent when this step starts (Giganto's stomp: the ground answers). */
-  accent?: 'stomp';
+  /** A scene accent when this step starts (Giganto's stomp: the ground answers; arms that land up in a cheer, or pump). */
+  accent?: 'stomp' | 'land' | 'pump';
 }
 
 export const PLATE = 'idle-00';

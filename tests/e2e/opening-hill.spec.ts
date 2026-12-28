@@ -6,7 +6,7 @@ type Hill = {
   store: { get(): { greetedBy?: string } };
   game: {
     textures: { getTextureKeys(): string[] };
-    scene: { getScene(key: string): { cameras: { main: { width: number; zoom: number; scrollX: number; scrollY: number } }; vw: number; bg: { visible: boolean; frame: { source: { glTexture: object | null } } }; cast: Array<{ id: string; puppet: { motor: object } | null }> } };
+    scene: { getScene(key: string): { cameras: { main: { width: number; zoom: number; scrollX: number; scrollY: number } }; vw: number; place: { backdrop: { visible: boolean; name: string; frame: { source: { glTexture: object | null } } } }; bg: { visible: boolean }; cast: Array<{ id: string; puppet: { motor: object } | null }> } };
   };
 };
 const hill = <T>(page: Page, fn: (d: Hill) => T): Promise<T> => page.evaluate(`(${fn.toString()})(window.__dino)`) as Promise<T>;
@@ -38,9 +38,10 @@ async function landed(page: Page): Promise<void> {
   await expect(page.locator('.curtains.led, .curtains.playing, .tap-start.letting-go')).toHaveCount(0);
   expect(await hill(page, (d) => d.game.textures.getTextureKeys().filter((k) => k.startsWith('intro-')))).toEqual([]);
   expect(await hill(page, (d) => {
-    const { bg } = d.game.scene.getScene('game');
-    return bg.visible && !!bg.frame.source.glTexture;
-  }), 'the sand is back').toBe(true);
+    const { bg, place } = d.game.scene.getScene('game');
+    return [place.backdrop.name, place.backdrop.visible && !!place.backdrop.frame.source.glTexture, bg.visible];
+  }), 'the place under the waterfall is there, and the sand is not').toEqual(['first-place', true, false]);
+  for (const part of ['.sign-flower', '.sign-bird', '.knot >> nth=0']) await expect(page.locator(part)).toBeVisible();
   const { cam, vw, held } = await hill(page, (d) => {
     const g = d.game.scene.getScene('game');
     const c = g.cameras.main;
@@ -227,7 +228,7 @@ test.describe('the hill blinks', () => {
     await over(page, 6_000);
     expect(await music(page)).toMatchObject({ id: 'theme-hill-return' });
     await page.getByRole('button', { name: 'Graj', exact: true }).click({ force: true });
-    await page.waitForFunction("window.__dino.ctrl.state.screen === 'intro'");
+    await page.waitForFunction("window.__dino.ctrl.state.screen === 'intro' && !window.__dino.ctrl.state.travel");
     await page.getByRole('button', { name: 'Szukajmy!' }).click({ force: true });
     await page.waitForFunction("window.__dino.ctrl.state.screen === 'play'");
     expect(await music(page)).toBeNull();

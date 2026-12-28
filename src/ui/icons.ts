@@ -17,12 +17,10 @@
  * Never mix in another icon family on the same surface.
  */
 import arrowCounterClockwise from '@phosphor-icons/core/assets/bold/arrow-counter-clockwise-bold.svg?raw';
-import pawPrint from '@phosphor-icons/core/assets/bold/paw-print-bold.svg?raw';
 import musicNotes from '@phosphor-icons/core/assets/bold/music-notes-bold.svg?raw';
 import userSound from '@phosphor-icons/core/assets/bold/user-sound-bold.svg?raw';
 import sparkle from '@phosphor-icons/core/assets/bold/sparkle-bold.svg?raw';
 import speakerHigh from '@phosphor-icons/core/assets/bold/speaker-high-bold.svg?raw';
-import speakerSlash from '@phosphor-icons/core/assets/bold/speaker-slash-bold.svg?raw';
 import translate from '@phosphor-icons/core/assets/bold/translate-bold.svg?raw';
 import warning from '@phosphor-icons/core/assets/bold/warning-bold.svg?raw';
 import treasureChest from '@phosphor-icons/core/assets/bold/treasure-chest-bold.svg?raw';
@@ -53,7 +51,7 @@ const gearGlyph = glyph(
     `<path ${HL} d="M7.4 9.6a5.3 5.3 0 0 1 3.4-3"/>`,
 );
 
-/** Thick arrows for the wooden buttons, in their label's ink with its light emboss below. */
+/** Thick arrows beside a label, in its ink with its light emboss below. */
 const inlay = (cls: string, d: string): string =>
   glyph(cls, `<g class="arrow" fill="none" stroke-linecap="round" stroke-linejoin="round"><path class="inlay-edge" d="${d}" stroke-width="3.6"/><path class="inlay" d="${d}" stroke-width="3.4"/></g>`);
 
@@ -61,7 +59,6 @@ export const ICONS = {
   /** Curved return arrow for "Wróć / Start over" (PRD §6): it winds back when pressed. */
   restart: inlay('g-back', 'M18.6 19.4v-5.2a5.4 5.4 0 0 0-5.4-5.4H5.6M9.4 4.8 5.4 8.8l4 4'),
   soundOn: decorative(speakerHigh),
-  soundOff: decorative(speakerSlash),
   music: decorative(musicNotes),
   voices: decorative(userSound),
   gear: gearGlyph,
@@ -76,8 +73,6 @@ export const ICONS = {
   warning: decorative(warning),
   /** "Zacznij grę od nowa" (whole game, not the maze path). */
   newGame: decorative(arrowCounterClockwise),
-  /** The parents' trial switch: the friend runs the solved path. */
-  pawPrint: decorative(pawPrint),
 } as const;
 
 export type IconName = keyof typeof ICONS;

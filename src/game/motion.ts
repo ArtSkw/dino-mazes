@@ -79,6 +79,8 @@ export interface PopUpOptions {
   freq: number;
   amount: number;
   delay?: number;
+  /** So much of the way (ms) is behind her already: she rose while nobody could see. */
+  ahead?: number;
 }
 
 /**
@@ -88,11 +90,13 @@ export interface PopUpOptions {
  */
 export function popUp(scene: Phaser.Scene, sprite: Phaser.GameObjects.Sprite, o: PopUpOptions): PinnedPopUp {
   const p = pinnedPopUp(o.zeta, o.freq, o.amount);
-  const base = { targets: sprite, duration: p.duration, delay: o.delay ?? 0 };
+  const from = Math.min(1, (o.ahead ?? 0) / p.duration);
+  const at = (v: number): number => from + (1 - from) * v;
+  const base = { targets: sprite, duration: p.duration * (1 - from), delay: o.delay ?? 0 };
   sprite.setScale(o.scale);
-  scene.tweens.add({ ...base, y: o.restY, ease: (v: number) => p.travel(v) });
+  scene.tweens.add({ ...base, y: o.restY, ease: (v: number) => p.travel(at(v)) });
   // value = start + (end - start) · ease: scale · (1 + s) and scale · (1 − 0.4 s).
-  scene.tweens.add({ ...base, scaleY: o.scale * 2, ease: (v: number) => p.stretch(v) });
-  scene.tweens.add({ ...base, scaleX: o.scale * 0.6, ease: (v: number) => p.stretch(v) });
+  scene.tweens.add({ ...base, scaleY: o.scale * 2, ease: (v: number) => p.stretch(at(v)) });
+  scene.tweens.add({ ...base, scaleX: o.scale * 0.6, ease: (v: number) => p.stretch(at(v)) });
   return p;
 }

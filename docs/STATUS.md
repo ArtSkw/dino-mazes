@@ -1,6 +1,6 @@
 # Dino Mazes — implementation status log
 
-Last updated: 27 December 2026 (round 35). Evidence below was produced on a MacBook (Apple
+Last updated: 28 December 2026 (round 36, in work). Evidence below was produced on a MacBook (Apple
 silicon, macOS 27) with Node 24.15, Playwright 1.64 (Chromium 1248 headless shell,
 WebKit 2370). Nothing here was measured on an iPad, Android tablet or with children
 yet; those rows are marked **pending**, never passed.
@@ -52,11 +52,80 @@ tests or screenshots; device checks are still pending as before.
 Measured visible-content boxes per character frame are now part of the asset manifest
 (`content`, `contentActive`, written by `tools/art/extract.py`); only JSON changed when re-run.
 
+## Owner review, round 36 (28 December 2026): quieter places, leaves in the jungle. Not live yet
+
+- **The line** (`ribbon.ts`) was drawn anew each frame from up to 40 000 corners, in every place; that,
+  not the water, was the slowness. It is now about a quarter of that. Frame with the GPU's work while
+  drawing, on a MacBook: jungle 5.5 ms, shallows 5.4, glade 5.4, gully 4.6.
+- **Shallows:** fewer, fainter, slower rings. **Glade:** no pool of light on the path, dimmer fireflies,
+  never more than 3 flowers open at once. **Gully:** as it was.
+- **Jungle:** single leaves over the path, on a share of the straight edges, never by the treasure or
+  the way in. The line pushes them aside and they swing back.
+- **The leaves before Giganto's walk** stood shut for 0.8 to 0.9 s, now 0.1 to 0.3 s. His pictures are
+  unpacked before they are needed, and the work begins as soon as the leaves hide the screen. Memory at
+  the worst moment stays at 87.7 MiB (limit 96).
+- **Independent review** of this part: one must-fix (below 21 frames a second the leaves' spring swung
+  itself up without end; it now takes short steps whatever the frame, and a test plays a slow tablet)
+  and smaller ones, fixed: softer leaves in two greens, longer on phones; unpacked pictures are let go of
+  once they are on the GPU; a film that is fetched but not unpacked is waited for up to 1.5 s.
+- **Friends' reactions:** talking, cheering, marvelling and standing by the treasure board are now done by
+  the same bending figure that greets, for all five. No painted reaction frame is drawn any more, and a
+  test fails if one is. Giganto got a jaw of his own cut from his plate, and he uses it only to speak.
+  The painted reaction sheets left the game: the build is 8.0 MB smaller, the offline download 1.36 MB.
+- **Settings:** "start over" is offered on the first screen too, as soon as there is something to clear.
+  The "friend runs the path" trial is gone: it had a picture for one friend only.
+- **The first screen is a place of its own** (TRAILER_POLISH decisions 24 and 25): the waterfall behind the
+  friends, the sign on a mossy branch, a hibiscus and a hummingbird on it and on the start view's leaves.
+  Every way between it and a maze, also in the jungle, goes through the leaf curtains, shut for 0.18 to 0.26 s
+  (0.6 to 0.7 s at first, which felt like waiting). The friends and the quest card come up behind them:
+  after "Graj" the quest can be read and pressed at 0.8 to 1 s (was 2.2 to 2.4 s), at home everybody is
+  there at 0.7 s (was 2.1 s). `tests/e2e/pace.spec.ts` holds this on a stepped clock. A new quest in
+  another place, the passages between places and Giganto's walk keep their times.
+- **The leaf curtain is new: giant leaves** (TRAILER_POLISH decision 25). Nine pictures instead of eight
+  layers, every leaf another kind: 0.68 MB (was 1.21), 6.47 megapixels (was 6.55). `tests/domain/leafCurtain.test.ts`
+  proves for 19 screen shapes from 320 x 568 to 2560 x 1080 that the shut curtain has no gap, also while it
+  sways, that no straight picture edge shows, and that in the opening's sweep nothing shows through the
+  joint; looked at in ten sizes from 360 to 1920 px wide. The times of the ways are as before (above).
+- **Memory:** first screen 51.8 MiB on a tablet and 51.4 on a phone (was 52.7 on both), home again after a
+  maze 57.1 and 56.5 (was 79.1 and 71.0): the ground and the waterfall take turns. The whole first
+  opening stays under 96 MiB: 95.6 at its worst with the new leaves, where the first touch used to reach 101.2. First load
+  +125 KB on a tablet, +108 KB on a phone. Frames on the first screen: 16.7 ms as before.
+- **Little motion, phone:** the title was too small and its vines hung beside the rope loops, because the
+  sign was measured a millisecond before it had its width. Fixed, with a test.
+- **Open:** the test "when its music cannot be fetched the discovery is left bare" waits a fixed time and
+  fails now and then when many tests run at once, on the code before this change too (4 of 6 runs).
+
+Checks of this part: 908 of 908 unit tests; places and walk pass in Chromium and in WebKit (53 of 53
+there); offline 5 of 5 on the release build. **Open:** "tiny greets on one picture" measures 1.015
+against a limit of 1 in Chromium 1255. The code of round 35 gives the same number, so this round did
+not cause it; the newer browser is the likely reason, not proven. The limit was not raised.
+
+### Buttons: leaf and wood (28 December 2026)
+
+One family for every button and switch ([TRAILER_POLISH.md](TRAILER_POLISH.md) decision 23): the painted leaf
+leads, wood is the second choice (and "Kolejna przygoda", where a leaf got lost in the green), tools sit on a maple disc, red wood erases the game. The switches in settings
+are one width and say "Tak" / "Nie". The two old 9-slice pictures are gone.
+On phones the count ("×2") sits on the nest's corner and no longer covers the treasure.
+
+### Before the release (28 December 2026)
+
+Merged with the saving and offline fixes (#6). A code review of the whole round found seven rare faults, all
+fixed: the waterfall went missing when a phone was turned and turned back before the other picture came, or
+came late and was not shown; without WebGL the game did not start (the water's shader); on a very slow network
+the stage chest could be left out; the friend by the board could stand upside down as a still picture, show
+an empty picture after a failed load, or freeze when reduced motion was switched on and off. Tests:
+`tests/domain/firstPlace.test.ts`, `tests/e2e/friend.spec.ts`.
+
+An independent look at the whole said ship. Left for a next round, all small: on an upright phone the friends
+of the first screen are small under a wide pond (the size is as before, the new picture shows it more);
+"Kolejna przygoda" has its arrow beside the words on the board and above them on a narrow rail; the parents'
+help text is cut at the panel's edge on a phone, with no fade to show that it scrolls.
+
 ## Owner review of 2.0, round 35 (27 December 2026): a new opening, greetings, Giganto in full view
 
 The owner played 2.0 and asked for a better opening, natural tap greetings without squeaks, and for
 Giganto to be seen walking to the next place. Direction in [TRAILER_POLISH.md](TRAILER_POLISH.md)
-decisions 20 to 22. **Not on `main` yet: it waits for the owner's yes.**
+decisions 20 to 22. **Live on `main` 27 December 2026** (pull request 5).
 
 - **Opening "The hill blinks"** (`openingHill.ts`): 8 s on the day's first launch, 2.5 s later that
   day, a calm fade with reduced motion, with one piece of music made for it (`hillMusic.ts`).

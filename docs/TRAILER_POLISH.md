@@ -94,7 +94,7 @@ Owner review of the build, 5–6 December 2026:
     the only button with character; home and settings were thin Phosphor outlines. Now the
     navigation glyphs (home, settings, Wróć, Kolejna przygoda, ✕, Graj) are the game's own set in
     `src/ui/icons.ts`: solid chunky rounded shapes in warm brown (`--glyph-ink`) with one cream
-    cut-out and a soft top-left highlight; on the wooden buttons the arrows are in their label's
+    cut-out and a soft top-left highlight; on the labelled buttons the arrows are in their label's
     ink with its light emboss (rule: a glyph beside a label is the label's ink, never its own
     colour; e2e "glyph ink matches its label" checks every labelled button). The
     chest stays the one painted button, smaller (70 % of the disc) so it sits with the glyphs.
@@ -196,7 +196,9 @@ Owner review of the build, 5–6 December 2026:
     beside the old motion. Tempers differ in kind: Miłka's eyes go first and her head floats after
     them; Rudzia darts, cocks her head and holds still; Czupur swings past once; Giganto hardly
     moves (decision 9) and stomps on his old beat. At "Wróć" they dip their heads instead of waving,
-    and the expression changes only at the find. The painted wave, cheer, awe and stomp stay.
+    and the expression changes only at the find. The painted wave, cheer, awe and stomp stayed
+    at first; the owner saw their colours blink in play, so since 28 December 2026 those are the
+    same bending picture too, also by the treasure board (decision 20).
     At least 600 ms between two blinks.
 19. **Version 2.0 goes out as a whole** (owner, 27 December 2026): the opening (one friend, one
     sound), the worlds and the friends' new motion.
@@ -225,6 +227,53 @@ Owner review of the build, 5–6 December 2026:
     The first film, jungle to lagoon, is approved (owner, 27 December 2026): the other three routes
     follow it, each with its own scenery and its own landing in place of the wash of water, and his
     last step sounds like the ground it meets (water, grass, stones; at most 300 credits).
+23. **One family of buttons: leaf and wood** (author, 28 December 2026, from three: leaf and wood / amber
+    and sandstone / water and river stone). Every button has one of five roles, and the role decides how it looks:
+    - **leaf** is the way forward and the first thing seen: the start, "Graj", "Szukajmy!",
+      "Spróbuj jeszcze raz". Over the closed leaves of the start it has a warm light behind it;
+    - **wood** is the quieter second choice: "Wróć", "Łatwiejszy labirynt", "Anuluj". **"Kolejna przygoda" stays
+      wood too**: it stands among leaves and hedges, and a leaf there was measured on the same screens in
+      four kinds of light. The wood stood out 2.1 times as much as the screen's average, the best leaf 1.7;
+    - a **round disc of maple** is a tool: chest, settings, home, butterfly, every ✕. Its middle is
+      lighter than the wood, so that the painted chest and the butterfly stand out;
+    - **red wood** erases the game: "Tak, od nowa". The way there is only a quiet underlined word;
+    - a **switch** is a sunk track with one leaf that moves to the chosen half. All are one width with one right
+      edge, without icons, and say "Tak" / "Nie" ("On" / "Off").
+
+    Rules: a painting is never stretched. A button shows its left half from the left and its right half from
+    the right at one scale, and they melt together in the middle (`.face` in `src/styles.css`,
+    `tools/art/buttons.py`), so one picture serves every width and word. The hit box never moves: the
+    face goes down onto its own side when pressed. Every target is at least 56 px, the thin friends on a
+    phone's first screen too (`tapStrips` in `src/platform/layout.ts`). Gate: `tests/e2e/buttons.spec.ts` measures
+    every button on every screen, in both languages and four sizes, and reads the contrast from the pixels.
+24. **The first screen is a waterfall that steps back** (owner, 28 December 2026). Three detailed
+    painted places were beautiful but swallowed the friends and the buttons, so the place is painted
+    in few large soft shapes: friends and "Graj" first, the sign second, the place last. Chosen from:
+    softened trail / quiet clearing / far valley / waterfall / fireflies. A hummingbird visits the
+    hibiscus on the sign.
+    **As built** (`firstPlace.ts`, `fallsLife.ts`, `ui/signDressing.ts`): two crops of one painting, the
+    tall one for a phone held upright, the wide one for everything else; the sign hangs from the painted
+    branch. Life: light runs down the falling water, thin mist at its foot, and every 4 to 8 s one small
+    thing, a glint on the pond or the bird drinking, never by a face or "Graj". The maze's sun spots,
+    butterflies and falling leaves stay in the mazes. The first screen is a place of its own, so every
+    way between it and a maze goes through the leaf curtains, also in the jungle; the ground and the
+    waterfall take turns on the GPU behind them.
+    **Pace** (`scene.ts` `QUICK`): the leaves part as soon as they have shut, and nobody comes on after
+    them. The friends and the quest card start behind the leaves and are on the last third of their way
+    when they are uncovered. What the other side needs is unpacked in a quiet moment before the press.
+    A new quest in another place keeps its first look at the empty place (2.0).
+25. **The leaf curtain is made of giant leaves** (owner, 28 December 2026: shut, the old one looked like
+    the same few leaves copied left and right; chosen from one painting / **giant leaves** / a hanging
+    garden). A few huge leaves of different kinds fill the screen: no leaf is there twice, none is mirrored,
+    the light comes from the upper left. The guests stay: on the start view the hummingbird drinks from a
+    hibiscus and leaves at the first touch; in the short passages only the flower is there, on the banana
+    leaf, and it moves with it.
+    **As built** (`platform/leafCurtain.ts` where each leaf stands, `ui/curtainParts.ts`, `tools/art/curtain.py`):
+    nine pictures. Two dark banks at the back close any screen by themselves; seven leaves in front carry
+    the look. The composition is drawn for a tablet on its side and for a phone held upright, and every
+    other shape gets a mix of the two by its proportions. Each leaf turns about its own hinge and goes to
+    its own edge at its own moment, the front ones first. The shadows are painted into the pictures. The
+    first opening leads the same leaves: aside, over the foot of an upright screen, and all in one sweep.
 
 Everything else in section 4a (code only) is approved to build. New art in 4b other than A1/A3/A6
 follows the same rule: pilot, then owner review.
@@ -234,7 +283,7 @@ follows the same rule: pilot, then owner review.
 - **Opening: one friend, one sound.** The friend is heard at the bush in the back; the rise in front
   is silent. Order: Czupur toot, Miłka pop, Rudzia hop, Dudek a lower pop (`openingBeats` in
   `src/game/opening.ts`). The short opening has two sounds. Checked in the sound log, not by ear.
-- The welcome screen and the collection stay in the jungle.
+- The collection stays in the jungle; the welcome screen has a place of its own (decision 24).
 
 ---
 
@@ -465,6 +514,9 @@ glow off in one frame at `finishCelebration`; `buildMaze` clears trail and print
 
 **Pick: B, with A as the version that ships if the art is not approved.** Both use the same slot in
 the beat sheet (§3, beat 2), so A can go in first and B replace the light later.
+
+*Taken out on 28 December 2026 (owner): B was only ever a trial switch in the settings, painted for
+Miłka alone, and nobody saw it. The light along the line (A) stays.*
 
 *B in detail.*
 - The corner bust ducks first (200 ms), so there are never two of her. The mini appears at the maze

@@ -1,12 +1,7 @@
 """
-The entry's layered leaf curtains (art/CLAUDE_HANDOFF_ENTRY.md, Codex 16 Oct 2026).
-
-Each curtain is four layers on one shared 1024 x 1536 canvas, drawn back -> mid
--> front-top -> front-bottom at the same scale and place. Every layer is trimmed
-to its painted area (alpha >= 10) and keeps its offset on that canvas, so the
-game stacks them exactly. The soft back layers compress harder than the sharp
-front leaves. The opaque backing (a glowing clearing seen between the curtains)
-and the six single leaves of the start-button burst are exported beside them.
+The opening's own pictures (art/CLAUDE_HANDOFF_ENTRY.md, Codex 16 Oct 2026): the opaque
+backing (a glowing clearing seen between the leaves of the curtain) and the six single
+leaves of the start-button burst. The curtain itself is curtain.py's since 28 December 2026.
 """
 from __future__ import annotations
 
@@ -17,11 +12,6 @@ import shutil
 import numpy as np
 from PIL import Image
 
-LAYERS = ["back", "mid", "front-top", "front-bottom"]
-# WebP quality per layer: the far layers are soft, the front leaves carry the detail.
-QUALITY = {"back": 70, "mid": 78, "front-top": 86, "front-bottom": 86}
-# The far layer is soft: stored at 75 % size and drawn at full size (x, y, w, h stay canvas units).
-SCALE = {"back": 0.75}
 LEAF_MAX = 192
 
 
@@ -44,24 +34,7 @@ def process_entry(src_root: str, public_root: str, registration_path: str, repor
     reg = json.load(open(registration_path))
     rel = lambda p: os.path.relpath(p, public_root).replace(os.sep, "/")
     src = lambda name: Image.open(os.path.join(src_root, "entry", f"{name}.png"))
-    m: dict = {"canvas": reg["left"]["canvas"], "overscan": reg["left"].get("suggestedOverscanPx", 48), "bytes": 0}
-
-    for side in ("left", "right"):
-        layers = []
-        for layer in LAYERS:
-            im = src(f"curtain-{side}-{layer}").convert("RGBA")
-            a = np.array(im)[:, :, 3]
-            ys, xs = np.nonzero(a >= 10)
-            box = (int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1)
-            path = os.path.join(out_dir, f"curtain-{side}-{layer}.webp")
-            part = im.crop(box)
-            k = SCALE.get(layer, 1)
-            if k != 1:
-                part = part.convert("RGBa").resize((round(part.width * k), round(part.height * k)), Image.LANCZOS).convert("RGBA")
-            size = _save(part, path, QUALITY[layer])
-            m["bytes"] += size
-            layers.append({"name": layer, "image": rel(path), "x": box[0], "y": box[1], "w": box[2] - box[0], "h": box[3] - box[1], "bytes": size})
-        m[side] = layers
+    m: dict = {"bytes": 0}
 
     backing = src("backing")
     path = os.path.join(out_dir, "backing.webp")
@@ -86,7 +59,7 @@ def process_entry(src_root: str, public_root: str, registration_path: str, repor
         m["bytes"] += size
         leaves.append({"image": rel(path), "width": cell.width, "height": cell.height})
     m["leaves"] = leaves
-    report["entry"] = {"bytes": m["bytes"], "layers": {s: [l["bytes"] for l in m[s]] for s in ("left", "right")}}
+    report["entry"] = {"bytes": m["bytes"]}
     return m
 
 

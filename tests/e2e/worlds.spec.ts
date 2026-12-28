@@ -18,7 +18,7 @@ type Dino = {
     };
     closeOverlay(): void;
   };
-  store: { get(): { totalCompleted: number; gigantoCompleted: number } };
+  store: { get(): { totalCompleted: number; gigantoCompleted: number; introDone?: boolean } };
   game: { scene: { getScene(key: string): { textures: { getTextureKeys(): string[] }; life: { counts: Record<string, number> } | null; stageEmpty: boolean } } };
 };
 declare global {
@@ -77,7 +77,7 @@ test.describe('worlds (?world= holds one, dev server only)', () => {
       await settled(page, 'reward');
       expect(await page.evaluate(() => window.__dino.store.get().totalCompleted)).toBe(1);
       expect(await world(page), 'the reward stays in the world of its maze').toBe(id);
-      expect(await page.evaluate(() => window.__dino.game.scene.getScene('game').life !== null)).toBe(id !== 'jungle');
+      expect(await page.evaluate(() => window.__dino.game.scene.getScene('game').life !== null), 'something lives here').toBe(true);
 
       await page.evaluate(() => window.__dino.ctrl.closeOverlay());
       await page.getByRole('button', { name: 'Ekran startowy' }).click({ force: true });
@@ -131,6 +131,73 @@ test.describe('worlds (?world= holds one, dev server only)', () => {
     expect(seen.swum, 'they do swim').toBeGreaterThan(1);
     expect(seen.dry).toBe(0);
   });
+
+  for (const id of ['jungle', 'glade'] as const) {
+    test(`${id}: the line is answered quietly, ${id === 'jungle' ? 'a leaf bends and comes back' : 'few flowers are open at once'}`, async ({ page }) => {
+      await page.goto(`?test&world=${id}`);
+      await settled(page, 'welcome');
+      // The largest mazes: that is where it was too much.
+      await page.evaluate(() => Object.assign(window.__dino.store.get(), { totalCompleted: 24, introDone: true }));
+      await page.getByRole('button', { name: 'Graj' }).click({ force: true });
+      await settled(page, 'intro');
+      await page.getByRole('button', { name: 'Szukajmy' }).click({ force: true });
+      await settled(page, 'play');
+      await page.waitForFunction(() => {
+        const { life, board } = window.__dino.game.scene.getScene('game') as unknown as { life: { counts: { layers: number } } | null; board: { alpha: number } | null };
+        return !!life?.counts.layers && board?.alpha === 1;
+      });
+      // On the game's own clock, at a child's pace.
+      const seen = await page.evaluate(() => {
+        const { ctrl, game } = window.__dino as unknown as { ctrl: { state: { maze: { width: number; metrics: { solution: number[] } } } }; game: { loop: { sleep(): void } } };
+        type Life = { line(at: Pt | null, moved: boolean): void; update(now: number): void; counts: { open: number }; layers: Array<{ sprigs: Array<{ leaves: Array<{ off: number }> }> }>; host: { scene: { time: { now: number } } } };
+        const { life } = window.__dino.game.scene.getScene('game') as unknown as { life: Life };
+        game.loop.sleep();
+        const { width, metrics } = ctrl.state.maze;
+        const at = metrics.solution.map((n) => ({ x: (n % width) + 0.5, y: Math.floor(n / width) + 0.5 }));
+        const bent = (): number => Math.max(0, ...life.layers.flatMap((l) => l.sprigs.flatMap((s) => s.leaves.map((f) => Math.abs(f.off)))));
+        const clock = life.host.scene.time;
+        const out = { rest: bent(), most: 0, open: 0, after: 0 };
+        let now = clock.now;
+        const tick = (): void => {
+          now += 16.7;
+          clock.now = now;
+          life.update(now);
+          out.most = Math.max(out.most, bent());
+          out.open = Math.max(out.open, life.counts.open);
+        };
+        for (let i = 1; i < at.length; i++) {
+          for (let k = 0; k < 20; k++) {
+            life.line({ x: at[i - 1]!.x + ((at[i]!.x - at[i - 1]!.x) * k) / 20, y: at[i - 1]!.y + ((at[i]!.y - at[i - 1]!.y) * k) / 20 }, true);
+            tick();
+          }
+        }
+        for (let k = 0; k < 400; k++) tick();
+        out.after = Math.max(bent(), life.counts.open);
+        // A slow tablet: 20 frames a second, and the line lingers beside every leaf on the way.
+        const slow = { most: 0 };
+        for (const p of at) {
+          for (let k = 0; k < 20; k++) {
+            life.line({ x: p.x + (k % 2) * 0.1, y: p.y }, true);
+            now += 50;
+            clock.now = now;
+            life.update(now);
+            slow.most = Math.max(slow.most, bent());
+          }
+        }
+        return { ...out, slow: slow.most };
+      });
+      expect(seen.rest).toBe(0);
+      expect(seen.after).toBeLessThan(0.01);
+      if (id === 'jungle') {
+        expect(seen.most).toBeGreaterThan(0.2);
+        expect(seen.most).toBeLessThan(1);
+        expect(seen.slow, 'no leaf swings itself up').toBeLessThan(1.2);
+      } else {
+        expect(seen.open).toBeGreaterThan(0);
+        expect(seen.open).toBeLessThanOrEqual(3);
+      }
+    });
+  }
 
   test('a new world opens empty: the friend, then the quest, and "Szukajmy!" works from its first moment', async ({ page }) => {
     await page.goto('?test&world=shallows');
@@ -238,11 +305,11 @@ test.describe('worlds (?world= holds one, dev server only)', () => {
       ctrl.play();
       const seen = new Set<boolean>();
       const from = performance.now();
-      // Past the moment the last curtains are put away.
-      while (performance.now() - from < 1000) {
+      // Until the next place is there (from the first screen back to a maze it takes under a second).
+      while (performance.now() - from < 1000 && ctrl.state.travel) {
         await frame();
         // The next ones come with the first frames.
-        if (performance.now() - from > 450) seen.add(!document.querySelector<HTMLElement>('.curtains')!.hidden);
+        if (performance.now() - from > 450 && ctrl.state.travel) seen.add(!document.querySelector<HTMLElement>('.curtains')!.hidden);
       }
       return [...seen];
     });
@@ -260,7 +327,7 @@ test.describe('worlds (?world= holds one, dev server only)', () => {
     const painted = (): Promise<boolean> =>
       page.evaluate(() => {
         const { textures } = window.__dino.game.scene.getScene('game') as unknown as { textures: { get(k: string): { getSourceImage(): unknown } } };
-        return textures.get('w-shallows-backdrop').getSourceImage() instanceof HTMLImageElement;
+        return textures.get('w-shallows-backdrop').getSourceImage() instanceof ImageBitmap;
       });
     expect(await painted()).toBe(false);
     broken = false;

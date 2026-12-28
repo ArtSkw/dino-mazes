@@ -19,13 +19,9 @@ export const STRINGS = {
   sound: { pl: 'Dźwięki', en: 'Sounds' },
   music: { pl: 'Muzyka', en: 'Music' },
   voices: { pl: 'Głosy', en: 'Voices' },
-  soundOn: { pl: 'Dźwięk włączony', en: 'Sound on' },
-  soundOff: { pl: 'Dźwięk wyłączony', en: 'Sound off' },
-  // Polish switches agree with what they switch: sounds, voices ("Włączone"), music ("Włączona").
-  on: { pl: 'Włączone', en: 'On' },
-  off: { pl: 'Wyłączone', en: 'Off' },
-  musicOn: { pl: 'Włączona', en: 'On' },
-  musicOff: { pl: 'Wyłączona', en: 'Off' },
+  // Yes and no agree with whatever they switch.
+  on: { pl: 'Tak', en: 'On' },
+  off: { pl: 'Nie', en: 'Off' },
   settings: { pl: 'Ustawienia', en: 'Settings' },
   forParents: { pl: 'Dla rodziców', en: 'For parents' },
   language: { pl: 'Język', en: 'Language' },
@@ -34,7 +30,6 @@ export const STRINGS = {
   motion: { pl: 'Animacje', en: 'Motion' },
   motionSystem: { pl: 'Jak w systemie', en: 'Match system' },
   motionReduced: { pl: 'Mniej ruchu', en: 'Reduced motion' },
-  friendRuns: { pl: 'Przyjaciel biegnie po ścieżce (próba)', en: 'Friend runs the path (trial)' },
   easierMaze: { pl: 'Łatwiejszy labirynt', en: 'Easier maze' },
   easierMazeNote: {
     pl: 'Zacznij przygodę z Giganto od nowa, na zwykłym poziomie.',

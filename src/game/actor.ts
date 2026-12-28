@@ -93,8 +93,9 @@ import {
   type Eyes,
   type Step,
 } from './actorTiming';
-import { BLINK_GAP, oneBlink, oneBlinkFirst, press, PUPPET_BLINK, PUPPETS, Puppet, type Beat, type Moves, type Watch } from './puppet';
-import { ARM_TEMPERS, GREETINGS, NAPES, STILL_GREETING } from './greetings';
+import { BLINK_GAP, oneBlink, oneBlinkFirst, press, PUPPET_BLINK, PUPPETS, Puppet, type Beat, type Moves, type Rig, type Watch } from './puppet';
+import { ARM_TEMPERS, GREETINGS, NAPES, STILL_GREETING, type Still } from './greetings';
+import { babble, LOUD_MS, loudestIn, REACTIONS, type Lips, type Reactions } from './reactions';
 import { atlasKey, cornerGroupOf, hasAtlas, hasPaintedFrame, stageGroupOf, type CharacterTextures } from './characterTextures';
 
 export type { Reaction };
@@ -149,13 +150,20 @@ export class CharacterActor {
   private destroyed = false;
   private last: Partial<Record<Reaction, number>> = {};
   private talkUntil = 0;
-  private talkEnvelope: readonly number[] | undefined;
+  /** On the bending picture: how far open the mouth is now (null: nothing is being said), since when, and how strongly she speaks. */
+  private lips: Lips | null = null;
+  /** When he says the loudest word of it (ms after `talkAt`), once the voice is heard. */
+  private weightAt: number | null = null;
+  private talkAt = 0;
+  private loud = 0;
   private sleeping = false;
   private playing: Playing | null = null;
   /** Reduced motion: the static pose holds until then, then idle. */
   private staticUntil = 0;
   /** The happy pose after a celebration holds until then. */
   private joyUntil = 0;
+  /** The cheer is over, she is glad (reactions.ts `joy`). */
+  private glad = false;
   private nextBlinkAt = 0;
   private nextGlanceAt = 0;
   private eyes: Eyes | null = null;
@@ -192,21 +200,28 @@ export class CharacterActor {
   private wroteScale: { x: number; y: number } | null = null;
   private wroteRotation = 0;
   private phase = Math.random() * 10000;
+  /** Where her resting frames are: in the maze the sheet with both arms, or Giganto's with his jaw. */
+  private readonly sheet: 'idle' | 'more';
   /** The plate as a living mesh (puppet.ts), for the friends who have one. */
   private readonly puppet: Puppet | null;
+  /** What she does on it beside a greeting: speak, cheer, be glad, look up (reactions.ts); null: on the welcome and the stage, or without WebGL. */
+  private readonly figure: Reactions | null;
   private readonly onPostUpdate = (): void => this.tick();
 
-  constructor(scene: Phaser.Scene, id: CharacterId, reduced: boolean, textures: CharacterTextures, tier: Tier = 'corner') {
+  /** `sheet`: the welcome's friends say 'idle'; the maze's sheet may still be loaded when they come, and they would keep it. */
+  constructor(scene: Phaser.Scene, id: CharacterId, reduced: boolean, textures: CharacterTextures, tier: Tier = 'corner', sheet: 'idle' | 'more' = 'more') {
     this.scene = scene;
     this.id = id;
     this.reduced = reduced;
     this.textures = textures;
     this.tier = tier;
     this.temper = temperOf(id);
+    this.sheet = textures.has(id, sheet) ? sheet : 'idle';
     this.sprite = scene.add.sprite(0, 0, this.keyFor(PLATE), PLATE);
     this.sprite.setOrigin(ASSETS.characters[id].pivot.x, 1);
     // A mesh needs WebGL; without it she stands on her painted plate and blinks.
-    this.puppet = PUPPETS.has(id) && textures.has(id, 'idle') && 'gl' in scene.renderer ? new Puppet(scene, id, this.sprite, atlasKey(id, 'idle'), ARM_TEMPERS[id], NAPES[id]) : null;
+    this.puppet = PUPPETS.has(id) && textures.has(id, this.sheet) && 'gl' in scene.renderer ? new Puppet(scene, id, this.sprite, atlasKey(id, this.sheet), ARM_TEMPERS[id], NAPES[id]) : null;
+    this.figure = this.puppet?.cheers ? REACTIONS[id] : null;
     this.puppet?.show(null);
     const now = scene.time.now;
     this.lastTick = now;
@@ -256,8 +271,7 @@ export class CharacterActor {
     if (reduced) {
       this.playing = null;
       this.eyes = null;
-      if (this.current === 'awe') this.show(this.aweStatic());
-      else this.showStill(this.current);
+      this.showStill(this.current);
       this.staticUntil = this.current === 'idle' ? 0 : this.scene.time.now + 1400;
       this.nextBlinkAt = this.scene.time.now + nextBlinkDelay(Math.random, true);
     }
@@ -289,7 +303,7 @@ export class CharacterActor {
     }
     if (this.tier === 'stage' && kind !== 'encouragement') return false;
     this.last[kind] = now;
-    const group = this.tier === 'stage' ? 'stage' : cornerGroupOf(this.chart(kind, this.current === 'idle')[0]?.frame ?? PLATE);
+    const group = this.tier === 'stage' ? 'stage' : this.livesThrough(kind) ? this.sheet : cornerGroupOf(this.chart(kind, this.current === 'idle')[0]?.frame ?? PLATE);
     if (!this.textures.has(this.id, group)) {
       void this.textures.ensure([[this.id, group]]).then(() => {
         if (!this.destroyed && this.textures.has(this.id, group)) this.start(kind);
@@ -334,6 +348,19 @@ export class CharacterActor {
   awe(holdMs: number): void {
     if (this.destroyed || this.tier !== 'corner') return;
     const until = this.scene.time.now + holdMs;
+    if (this.figure) {
+      this.sleeping = false;
+      this.current = 'awe';
+      this.joyUntil = 0;
+      if (this.reduced) {
+        this.playing = null;
+        this.showStill('awe');
+        this.staticUntil = until;
+        return;
+      }
+      this.play('awe', this.blinkedOnce(this.figure.awe(holdMs, this.raised)), () => this.toIdle());
+      return;
+    }
     // Her awe frames live in `more` (loaded on play): load first, then start with what is left.
     if (hasPaintedFrame(this.id, AWE_1) && !this.textures.has(this.id, 'more')) {
       void this.textures.ensure([[this.id, 'more']]).then(() => {
@@ -351,7 +378,7 @@ export class CharacterActor {
     if (this.reduced) {
       this.playing = null;
       this.eyes = null;
-      this.show(this.aweStatic());
+      this.showStill('awe');
       this.staticUntil = until;
       return;
     }
@@ -368,11 +395,17 @@ export class CharacterActor {
     this.play('awe', [...lead, ...steps], () => this.toIdle());
   }
 
-  /** Mouth poses for about `ms` while the speech bubble is up (corner tier). `envelope`: loudness 0..1 every 66 ms. */
-  talk(ms: number, envelope?: readonly number[]): void {
+  /**
+   * She speaks for about `ms` while the speech bubble is up (corner tier). `lips`: how far her mouth is open now,
+   * read off the voice (null: it is not heard, not yet or no longer); without it she speaks in syllables.
+   */
+  talk(ms: number, lips?: Lips): void {
     if (this.tier !== 'corner') return;
-    this.talkUntil = this.scene.time.now + ms;
-    this.talkEnvelope = envelope;
+    this.talkAt = this.scene.time.now;
+    this.talkUntil = this.talkAt + ms;
+    this.lips = lips ?? babble(ms);
+    this.loud = 0;
+    this.weightAt = null;
     this.react('talk', true);
   }
 
@@ -400,6 +433,11 @@ export class CharacterActor {
     return this.puppet?.head ?? null;
   }
 
+  /** What she is made of, for the treasure board (ui/figureView.ts); null: a friend who still has her paintings there, or no bending picture. */
+  get rig(): Rig | null {
+    return this.figure && this.puppet ? this.puppet.rig : null;
+  }
+
   /** How she moves (a gesture stays within it). */
   get moves(): Moves | null {
     return this.puppet?.motor.moves ?? null;
@@ -419,9 +457,19 @@ export class CharacterActor {
     return this.playing?.clip === 'act';
   }
 
-  /** What plays moves the bending picture itself: a gesture, or a greeting with an arm of her own. */
+  /** What plays moves the bending picture itself: a gesture, a greeting, a reaction. */
   private get live(): boolean {
-    return this.acting || (this.playing?.clip === 'encouragement' && !!this.puppet?.greets);
+    return this.acting || (!!this.playing && this.livesThrough(this.playing.clip));
+  }
+
+  /** This is played on the bending picture: nothing is cut, so there is no blink to hide it and no wait for the plate. */
+  private livesThrough(clip: Clip): boolean {
+    return clip === 'encouragement' ? !!this.puppet?.greets : !!this.figure && (clip === 'talk' || clip === 'celebration' || clip === 'awe');
+  }
+
+  /** Lids on their way finish it first, and soon after a blink the eyes stay open. */
+  private blinkedOnce(beats: Beat[]): Beat[] {
+    return oneBlinkFirst(beats, this.puppet?.lid ?? null, this.scene.time.now - this.lidsAt);
   }
 
   /** No looking around until then (scene time, ms): someone is making a gesture. */
@@ -461,6 +509,7 @@ export class CharacterActor {
     if (motor) {
       motor.act = null;
       motor.arm?.take(null);
+      motor.other?.take(null);
       motor.gape = 0;
     }
     this.bob.left = Math.min(this.bob.left, now);
@@ -515,7 +564,9 @@ export class CharacterActor {
   private chart(kind: Reaction, fromPlate: boolean): Beat[] {
     const has = (f: string): boolean => this.hasFrame(f);
     const greeting = kind === 'encouragement' && this.puppet?.greets && GREETINGS[this.id];
-    if (greeting) return oneBlinkFirst(greeting(!!this.puppet?.motor.arm?.raised, this.leaves?.()), this.puppet?.lid ?? null, this.scene.time.now - this.lidsAt);
+    if (greeting) return this.blinkedOnce(greeting(!!this.puppet?.motor.arm?.raised, this.leaves?.()));
+    if (this.figure && kind === 'celebration') return this.blinkedOnce(this.figure.cheer(this.raised));
+    if (this.figure && kind === 'talk') return this.speaking();
     if (this.tier === 'stage') return kind === 'encouragement' ? this.waveOrGreet(has, 'stage', fromPlate) : [];
     switch (kind) {
       case 'encouragement':
@@ -525,10 +576,42 @@ export class CharacterActor {
       case 'drawing':
         return [...DRAWING];
       case 'talk':
-        return talkSteps(Math.max(400, this.talkUntil - this.scene.time.now), Math.random, this.talkEnvelope);
+        return talkSteps(Math.max(400, this.talkUntil - this.scene.time.now), Math.random);
       default:
         return [];
     }
+  }
+
+  /** Both her arms are up. */
+  private get raised(): boolean {
+    return !!this.puppet?.motor.arm?.raised && !!this.puppet.motor.other?.raised;
+  }
+
+  /** While she speaks she only blinks by the chart; the rest goes with the voice (`speak`). */
+  private speaking(): Beat[] {
+    const long = Math.max(300, this.talkUntil - this.scene.time.now);
+    const beats: Beat[] = [];
+    let at = 0;
+    for (let next = 500 + Math.random() * 900; next + 400 < long; next += 1900 + Math.random() * 1600) {
+      beats.push({ frame: PLATE, ms: next - at }, ...this.puppetBlink());
+      at = chartDuration(beats);
+    }
+    return this.blinkedOnce([...beats, { frame: PLATE, ms: long - at }]);
+  }
+
+  /** Every frame of it: the mouth as the voice is, and the neck and head along with it. */
+  private speak(now: number, dt: number): void {
+    const motor = this.puppet?.motor;
+    if (!motor || !this.figure || !this.lips) return;
+    const since = now - this.talkAt;
+    const heard = this.lips(since);
+    const open = heard ?? 0;
+    this.loud += (open - this.loud) * (1 - Math.exp(-dt / LOUD_MS));
+    const { heavy, loudest } = this.figure;
+    if (heavy && heard !== null) this.weightAt ??= since + loudestIn(this.lips, since, this.talkUntil - now);
+    const weight = heavy && this.weightAt !== null ? heavy.further * ease(1 - Math.abs(since - this.weightAt) / heavy.ms) : 0;
+    motor.gape = heavy ? Math.min(heavy.most, this.loud * (1 + weight) * loudest) : open * loudest;
+    motor.act = this.figure.speak(since / 1000, this.loud);
   }
 
   /** The wave, or Giganto's one slow raised hand (greetChart) when he has its frames. */
@@ -553,6 +636,7 @@ export class CharacterActor {
     const fromIdle = this.current === 'idle';
     this.current = kind;
     this.sleeping = false;
+    this.glad = false;
     if (kind !== 'celebration') this.joyUntil = 0;
     if (this.reduced) {
       this.playing = null;
@@ -564,8 +648,7 @@ export class CharacterActor {
       return;
     }
     const steps = this.chart(kind, fromIdle);
-    // On the bending picture nothing is cut: no blink to hide it, no wait for the plate.
-    const live = kind === 'encouragement' && !!this.puppet?.greets;
+    const live = this.livesThrough(kind);
     if (steps.length === 0 || !steps.every((s) => this.hasFrame(s.frame))) {
       this.toIdle();
       return;
@@ -574,6 +657,11 @@ export class CharacterActor {
     // pose the anticipation squash alone hides the cut.
     const lead: Beat[] = fromIdle && kind !== 'talk' && !live ? [...LEAD_IN] : [];
     this.reactionAt = now;
+    if (this.figure && live && kind !== 'encouragement') {
+      // The chart has its own gathering.
+      this.play(kind, steps, () => this.afterReaction(kind));
+      return;
+    }
     // A cheer winds up in the friend's temperament (a longer, deeper squash before the arms rise).
     const windup = kind === 'celebration' ? Math.max(80, this.temper.windup) : 80;
     if (kind !== 'talk') {
@@ -591,6 +679,13 @@ export class CharacterActor {
   }
 
   private afterReaction(kind: Reaction): void {
+    if (kind === 'talk' && this.figure) {
+      // A voice that came late is heard to its end (a second at the most).
+      const now = this.scene.time.now;
+      if (now > this.talkUntil + 1000 || (this.lips?.(now - this.talkAt) ?? null) === null) this.toIdle();
+      else this.play('talk', [{ frame: PLATE, ms: 60 }], () => this.afterReaction('talk'));
+      return;
+    }
     if (kind === 'talk' && this.scene.time.now < this.talkUntil - 120) {
       this.start('talk');
       return;
@@ -599,6 +694,11 @@ export class CharacterActor {
       // The happy pose holds, then the eyes close back onto the plate.
       const hold = Math.max(JOY_HOLD, this.joyUntil - this.scene.time.now);
       this.joyUntil = this.scene.time.now + hold;
+      if (this.figure) {
+        this.glad = true;
+        this.play('celebration', this.blinkedOnce(this.figure.joy(hold)), () => this.toIdle());
+        return;
+      }
       this.play('celebration', joyHold(hold, this.temper), () => this.backToPlate());
       return;
     }
@@ -612,7 +712,12 @@ export class CharacterActor {
       this.staticUntil = Math.max(this.staticUntil, now + 2600);
       return;
     }
-    // Giganto stomps once; asked again, he only holds his smile longer (cheer() extended it).
+    if (this.figure) {
+      // Still cheering: it goes on. Glad already: the arms go up again from wherever they are.
+      // Giganto stomps once; asked again he only stands there longer.
+      if (this.glad && !this.temper.stomp) this.start('celebration');
+      return;
+    }
     if (this.temper.stomp) return;
     const p = this.playing;
     const holding = p?.clip === 'celebration' && p.steps.every((s) => s.frame === JOY_FRAME);
@@ -745,6 +850,7 @@ export class CharacterActor {
       const { motor } = this.puppet;
       if (s.act !== undefined) motor.act = s.act;
       if (s.arm !== undefined) motor.arm?.take(s.arm);
+      if (s.other !== undefined) motor.other?.take(s.other);
       if (s.mouth !== undefined) motor.gape = s.mouth;
       if (s.puff) this.onPuff?.(s.puff);
       this.puppet.laughs = !!s.laugh;
@@ -773,7 +879,8 @@ export class CharacterActor {
   // Frames and the eye patch
 
   private keyFor(frame: string): string {
-    return atlasKey(this.id, this.tier === 'stage' ? stageGroupOf(this.id, frame) : cornerGroupOf(frame));
+    const group = this.tier === 'stage' ? stageGroupOf(this.id, frame) : cornerGroupOf(frame);
+    return atlasKey(this.id, group === 'idle' ? this.sheet : group);
   }
 
   /**
@@ -802,12 +909,16 @@ export class CharacterActor {
     return this.sprite.frame?.name ?? PLATE;
   }
 
-  /** Reduced motion: one pose for the reaction; with an arm of her own she only puts her hand up. */
-  private showStill(kind: Reaction): void {
-    const still = kind === 'encouragement' && this.puppet?.greets ? STILL_GREETING[this.id] : undefined;
+  /** Reduced motion: one pose for the reaction, on the bending picture where she plays it there. */
+  private showStill(kind: Pose): void {
+    const on: Partial<Record<Pose, Still>> = { ...this.figure?.still, ...(this.puppet?.greets ? { encouragement: STILL_GREETING[this.id] } : {}) };
+    const still = on[kind];
     const arm = typeof still?.arm === 'function' ? still.arm(this.leaves?.() ?? 0) : still?.arm;
-    this.show(still ? PLATE : this.staticFrame(kind));
-    this.puppet?.motor.hold(arm ?? null, still?.mouth ?? 0, still?.bow);
+    if (still) this.show(PLATE, still.laugh ? 'idle-04' : undefined);
+    else this.show(kind === 'awe' ? this.aweStatic() : this.staticFrame(kind));
+    if (!this.puppet) return;
+    this.puppet.laughs = !!still?.laugh;
+    this.puppet.motor.hold(arm ?? null, still?.mouth ?? 0, still?.bow, still?.other, still?.pose);
   }
 
   private staticFrame(kind: Reaction): string {
@@ -902,9 +1013,10 @@ export class CharacterActor {
     this.lastTick = now;
     if (this.puppet?.active && this.puppet.lid) this.lidsAt = now;
     this.advance(now);
+    if (this.playing?.clip === 'talk') this.speak(now, dt);
     this.schedule(now);
     this.ambient(now, dt);
-    this.puppet?.update(now, dt, this.sleeping, this.reduced);
+    this.puppet?.update(now, dt, this.sleeping, this.reduced, this.current !== 'idle' && this.live);
     this.syncPatch();
   }
 

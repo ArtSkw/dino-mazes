@@ -16,17 +16,19 @@
 import Phaser from 'phaser';
 import type { CharacterActor } from './actor';
 import type { Eyes } from './actorTiming';
-import { ASSETS, assetUrl } from './assets';
+import { ASSETS, CURTAIN_LEAVES, assetUrl, type CurtainLeaf } from './assets';
+import { toGpu } from './firstPlace';
 import { spring } from './motion';
 import type { OpeningHost } from './opening';
 import type { Hello } from './openingVoices';
 import { bendPoint, MOVES, REST, type Motor, type Pose, type Rig } from './puppet';
 import type { CharacterId, Point } from '../domain/types';
 import { isPhone, type Rect } from '../platform/layout';
+import { late, leafFoot, leafGone, leafPlace, leafSweep, sweepReach } from '../platform/leafCurtain';
 
 export type HillMode = 'hill' | 'hill-return';
 
-/** One leaf of the curtain in front of the screen: moved from its closed place (px, degrees). */
+/** One leaf of the curtain in front of the screen: where its hinge is (px), and how far it is turned (degrees clockwise). */
 export interface LeafPose {
   x: number;
   y: number;
@@ -34,10 +36,13 @@ export interface LeafPose {
 }
 
 export interface HillHost extends OpeningHost {
-  /** The welcome screen's backdrop. */
+  /** The welcome screen's backdrop, and where it rests. */
   backdrop(): Phaser.GameObjects.Image;
+  rest(): { x: number; y: number; scale: number };
+  /** It is wanted on the GPU and on screen from now on (the first opening begins without it: the close-up needs the room). */
+  bring(): void;
   /** The leaf curtain's eight layers: back, mid, front-top, front-bottom, left then right; null puts it away. `held`: how much of the sway from before the tap is still in them; `joint`: where the two sides meet as they cross the screen. */
-  leaves(poses: readonly LeafPose[] | null, held?: number, joint?: number): void;
+  leaves(poses: readonly LeafPose[] | null, held?: number): void;
   /** The jungle, 0..1 of its usual level, reached in about `ms`. */
   ambience(level: number, ms: number): void;
   /** The opening's own music comes in, `t` ms after the tap. */
@@ -174,8 +179,8 @@ export interface Shot {
 
 /** The moments everything hangs on (ms from the tap). */
 export const BEATS = {
-  hill: { lands: 760, lidUp: 2260, lidOpen: 2570, breath: 3207, leaves: 3690, crest: 5310, off: 5880, wipe: 5900, clear: 6900, sign: 6540, signMs: 760, leaf: 7090, leafMs: 490, hello: 7560, end: 8000 },
-  'hill-return': { lands: -1000, lidUp: -500, lidOpen: -200, breath: 510, leaves: 670, crest: 1580, off: 1760, wipe: 0, clear: 0, sign: 1220, signMs: 760, leaf: 1760, leafMs: 420, hello: 2180, end: 2520 },
+  hill: { lands: 760, lidUp: 2260, lidOpen: 2570, breath: 3207, leaves: 3690, crest: 5310, off: 5880, wipe: 5900, clear: 6900, sign: 6540, signMs: 760, bird: 6880, birdMs: 660, leaf: 7090, leafMs: 490, hello: 7560, end: 8000 },
+  'hill-return': { lands: -1000, lidUp: -500, lidOpen: -200, breath: 510, leaves: 670, crest: 1580, off: 1760, wipe: 0, clear: 0, sign: 1220, signMs: 760, bird: 1540, birdMs: 620, leaf: 1760, leafMs: 420, hello: 2180, end: 2520 },
 } as const;
 
 /**
@@ -183,10 +188,10 @@ export const BEATS = {
  * butterfly has left, and the butterfly leaves to the open side, over Giganto.
  */
 const isLow = (vw: number, vh: number): boolean => isPhone(vw, vh) && vw > vh;
-const LOW_RETURN = { sign: 1800, signMs: 700, leaf: 2060, leafMs: 420 } as const;
+const LOW_RETURN = { sign: 1800, signMs: 700, bird: 1980, birdMs: 540, leaf: 2060, leafMs: 420 } as const;
 
-/** The curtain layers in the order they are drawn. */
-const LAYERS = ['back', 'mid', 'front-top', 'front-bottom'] as const;
+/** The leaves that frame the first picture on a wide screen: how far on their way out they stand, close to Giganto and with the others. */
+const FRAME: Partial<Record<CurtainLeaf, readonly [number, number]>> = { banana: [0.5, 0.46], taro: [0.46, 0.42], lotus: [0.55, 0.5], fan: [0.52, 0.5] };
 
 /** Everything on screen at `t` ms after the tap. */
 export function hillShot(mode: HillMode, s: Stage, t: number): Shot {
@@ -369,44 +374,46 @@ export function hillShot(mode: HillMode, s: Stage, t: number): Shot {
     fly = { ...p, size: size * mix(FAR, first ? 2.1 : 1.3, part(t, b.off, b.end)), turn: 14 * DEG * soft(part(t, b.off, b.off + 200)), fore: open, hind: open * 0.92, weight: 1 - part(t, b.off, b.off + 90), shown: first ? t < b.off + 620 : t < b.end - 60 };
   }
 
-  // --- The leaves in front, and the big ones that pass while the jungle turns into the sand.
-  const high = Math.max(vh / (1 - 2 * (ASSETS.entry.overscan / ASSETS.entry.canvas[1])), vw * 0.63);
-  const across = (high * ASSETS.entry.canvas[0]) / ASSETS.entry.canvas[1];
-  const pass = first ? sine(part(t, b.wipe, b.clear)) : 1;
-  const seam = first ? mix(vw + across * 0.5, -across * 1.15, pass) : -across * 1.15;
-  const leaves = [-1, 1].flatMap((side) =>
-    LAYERS.map((name, i): LeafPose => {
-      const front = i > 1;
-      const sway = Math.sin(t / 900 + i * 1.7 + side) * (front ? 1 : 0.4) * part(t, 0, 700);
-      const o: Keys = !first
-        ? [[0, 0], [480, front ? (tall ? 0.7 : 0.42) : 0.7], [tall ? 900 : 1150, 1.2]]
-        : front
-          ? [[0, 0], [name === 'front-top' ? 760 : 900, name === 'front-top' ? 0.2 : 0.24], [2030, side < 0 ? 0.44 : 0.36], [3600, side < 0 ? 0.46 : 0.4], [4560, side < 0 ? 0.4 : 0.42], [b.crest, side < 0 ? 0.38 : 0.56], [b.off, side < 0 ? 0.36 : 0.5]]
-          : [[0, 0], [140, 0.02], [900, 1.2]];
-      // On an upright screen each side is wider than the screen: there it is led by where its inner edge falls.
-      const bottom = name === 'front-bottom';
-      // (Never inwards: the painting ends in a straight line just outside the screen.)
-      const edge = Math.max(0, across - vw * (bottom ? 1.12 : 0.44 - 0.3 * track(o, t)));
-      const aside = tall && front && first ? edge * sine(part(t, 0, 760)) : track(o, t) * across;
-      const pose = { x: side * aside, y: 0, r: side * -track(o, t) * 6 + sway * 0.5 };
-      if (name === 'front-top') pose.y = -0.05 * track(o, t) * high;
-      if (bottom) pose.y = (tall ? track([[0, 0], [760, 0.07], [2400, 0.1], [4300, 0.185]], t) : 0.12 * track(o, t)) * high;
-      if (!first || t < b.wipe) return pose;
-      const gather = sine(part(t, b.wipe, b.wipe + 330));
-      if (side > 0) return { x: mix(pose.x, 0, front ? 1 : gather) + (seam - vw), y: mix(pose.y, 0, gather), r: mix(pose.r, 0, gather) };
-      // The left curtain leaves to the left, then follows the right one across.
-      // On an upright screen its big leaf stays at the foot until it is covered: the flat waists and roots are behind it.
-      const gone = tall && bottom ? 0 : sine(part(t, b.wipe, b.wipe + 190));
-      if (seam > vw * 0.98) return { ...pose, x: mix(pose.x, -across * 1.2, gone) };
-      return { x: seam - 2, y: 0, r: 0 };
-    }),
-  );
+  // --- The leaves in front, and all of them in one sweep while the jungle turns into the first screen's place.
+  const { from: ahead, to: behind } = sweepReach(vw, vh);
+  const seam = first ? mix(vw + ahead, -behind, sine(part(t, b.wipe, b.clear))) : -behind;
+  const leaves = CURTAIN_LEAVES.map((name, i): LeafPose => {
+    const rest = leafPlace(name, 'waiting', vw, vh);
+    const gone = leafGone(name, rest, vw, vh);
+    const stays = FRAME[name];
+    const off = 130 * late(name);
+    // How far it is on its way out: the big ones stay at the edges of the first picture, the others go; in the short one all do, the front ones first.
+    const o: Keys = !first
+      ? [[0, 0], [off, 0], [500 + off, 0.55], [(tall ? 860 : 1020) + off, 1]]
+      : stays && !tall
+        ? [[0, 0], [760, 0.24], [2030, stays[0]], [3600, stays[0]], [4560, stays[1]], [b.off, stays[1]]]
+        : [[0, 0], [off, 0.02], [760 + off, 1]];
+    const k = track(o, t);
+    const sway = Math.sin(t / 900 + i * 1.7) * (stays ? 0.6 : 0.3) * part(t, 0, 700);
+    const at = (p: LeafPose, q: LeafPose, u: number): LeafPose => ({ x: mix(p.x, q.x, u), y: mix(p.y, q.y, u), r: mix(p.r, q.r, u) });
+    let pose = at(rest, gone, k);
+    // On an upright screen the two big ones below close its foot: the friends' flat waists are behind them.
+    const foot = tall && first ? leafFoot(name, track([[760, 0], [2400, 0.27], [4300, 1]], t), vw, vh) : null;
+    if (foot) pose = at(rest, foot, sine(part(t, 0, 760)));
+    pose.r += sway;
+    if (!first || t < b.wipe) return pose;
+    const pass = leafSweep(name, seam, vw, vh);
+    // Whoever still stands at the edge it comes from, or at the foot, is taken along as it comes by.
+    if (foot || (stays && gone.x > rest.x)) {
+      const d = pass.x - pose.x;
+      const u = sine(part(d, vw * 0.2, -vw * 0.1));
+      return { x: d < 0 ? pass.x : pose.x, y: mix(pose.y, pass.y, u), r: mix(pose.r, pass.r, u) };
+    }
+    // The ones on the other side go out quickly, and follow it across.
+    const out = sine(part(t, b.wipe, b.wipe + 190));
+    return stays && !tall && out < 1 ? at(pose, gone, out) : pass;
+  });
 
   return {
     view, poses, lids, lid, fly, leaves, seam,
     crest: crestGives,
     rocky: (1 - (1 - (1 - run) ** 2)) * dx * 1.1,
-    canopy: first && pass < 1 ? { x: track([[0, 0], [900, 0.01], [2030, 0.035], [3600, 0.05], [4560, -0.02], [b.off, -0.05], [b.clear, -0.09]], t), y: track([[0, 0], [900, -0.07], [2030, -0.045], [3600, -0.03], [4560, 0.01], [b.clear, 0.02]], t), scale: track([[0, 1], [900, 1.22], [2030, 1.17], [3600, 1.12], [4560, 1.1], [b.clear, 1.2]], t) } : null,
+    canopy: first && t < b.clear ? { x: track([[0, 0], [900, 0.01], [2030, 0.035], [3600, 0.05], [4560, -0.02], [b.off, -0.05], [b.clear, -0.09]], t), y: track([[0, 0], [900, -0.07], [2030, -0.045], [3600, -0.03], [4560, 0.01], [b.clear, 0.02]], t), scale: track([[0, 1], [900, 1.22], [2030, 1.17], [3600, 1.12], [4560, 1.1], [b.clear, 1.2]], t) } : null,
     breeze: first ? 4 * bump(t, 3550, 3760, 3900, 4700) : 2.5 * bump(t, b.leaves - 60, b.leaves + 120, b.leaves + 200, b.leaves + 700),
   };
 }
@@ -441,32 +448,13 @@ export const SWEPT = 480;
 /** A sound this late (ms) has missed its moment. */
 const LATE = 500;
 const CANOPY = 'intro-canopy';
-/** The welcome screen's sand (scene.ts). */
-const SAND = 'bg-jungle';
 /** Over the welcome screen's backdrop, behind everybody. */
 const CANOPY_DEPTH = 0.5;
 /** The far wings are in the shade of the near ones. */
 const SHADE = 0xb98a62;
 
-/**
- * The jungle covers the sand until the leaves have passed, and the close-up needs the room: until
- * then the sand is off the GPU. Its picture stays at hand, so it is back at once.
- */
-function putSandAway(scene: Phaser.Scene): void {
-  const sand = scene.textures.get(SAND).source[0];
-  if (!sand?.glTexture) return;
-  (scene.game.renderer as Phaser.Renderer.WebGL.WebGLRenderer).deleteTexture(sand.glTexture);
-  sand.glTexture = null;
-}
-
-function bringSand(scene: Phaser.Scene, backdrop: Phaser.GameObjects.Image): void {
-  const sand = scene.textures.exists(SAND) ? scene.textures.get(SAND).source[0] : null;
-  if (sand && !sand.glTexture) sand.init(scene.game);
-  backdrop.setVisible(true);
-}
-
 /** Queue the opening's own pictures in the boot preload. */
-export function preloadHill(scene: Phaser.Scene, mode: HillMode, backdrop: () => Phaser.GameObjects.Image): void {
+export function preloadHill(scene: Phaser.Scene, mode: HillMode): void {
   const sheet = (key: string, name: string): void => void scene.load.multiatlas(key, assetUrl(`assets/intro/${name}.json`), assetUrl('assets/intro/'));
   sheet(SHEET, 'hill');
   if (mode !== 'hill') return;
@@ -474,10 +462,14 @@ export function preloadHill(scene: Phaser.Scene, mode: HillMode, backdrop: () =>
   const px = window.innerWidth * Math.min(2, window.devicePixelRatio || 1);
   sheet(CLOSE, px < 1100 ? 'hill-close-s' : 'hill-close');
   scene.load.image(CANOPY, assetUrl(ASSETS.entry.backing.image));
-  scene.load.once(`filecomplete-image-${SAND}`, () => putSandAway(scene));
   scene.events.once(Phaser.Scenes.Events.CREATE, () => {
     hangCanopy(scene);
-    backdrop().setVisible(false);
+    // The friends' painted frames for the picture book go as soon as the figures stand (puppet.ts). Here
+    // that is the tap itself, the moment with the most on the GPU: they need not wait for it.
+    for (const key of scene.textures.getTextureKeys()) {
+      const friend = scene.textures.get(key);
+      if ((friend.customData as { rig?: Rig } | undefined)?.rig) friend.source.forEach((_, i) => i && toGpu(scene, friend, false, i));
+    }
   });
 }
 
@@ -733,8 +725,7 @@ export class HillOpening {
           { at: 2640, run: () => h.ambience(0.5, 460) },
           heard(b.breath, () => h.rumble(0.8)),
           // While Czupur keeps still nobody would see a frame come late; by the sweep it has to be there.
-          { at: 5500, run: () => this.unpackSand() },
-          { at: b.wipe, run: () => bringSand(this.scene, h.backdrop()) },
+          { at: 5500, run: () => h.bring() },
           { at: b.wipe, run: () => h.ambience(0.625, 1100) },
           { at: 6037, run: () => h.bed(1950) },
         ]
@@ -748,17 +739,11 @@ export class HillOpening {
       ...cues,
       { at: 0, run: () => h.music(this.t) },
       { at: board.sign, run: () => h.step('sign', board.signMs) },
+      { at: board.bird, run: () => h.step('bird', board.birdMs) },
       { at: board.leaf, run: () => h.step('leaf', board.leafMs) },
       heard(b.hello, () => void (this.hello = h.hello())),
       { at: b.end, run: () => this.finish() },
     ].sort((x, y) => x.at - y.at);
-  }
-
-  /** The picture is unpacked away from the drawing, then goes back to the GPU. */
-  private unpackSand(): void {
-    const { scene } = this;
-    const image = scene.textures.get(SAND).source[0]?.image as HTMLImageElement | undefined;
-    void image?.decode?.().catch(() => undefined).then(() => this.finished || bringSand(scene, this.host.backdrop()));
   }
 
   private get scene(): Phaser.Scene {
@@ -833,7 +818,8 @@ export class HillOpening {
     const bg = this.host.backdrop();
     // Far away: it moves and grows less than the friends. In the return its leafy border stays in the frame.
     const near = view.zoom ** (this.mode === 'hill' ? 0.4 : 0.12);
-    pin(bg, vw / 2 - view.x * near * 0.6, vh / 2 - view.y * near * 0.25, Math.max(vw / bg.width, vh / bg.height) * near);
+    const rest = this.host.rest();
+    pin(bg, rest.x - view.x * near * 0.6, rest.y * near - view.y * near * 0.25, rest.scale * near);
     const far = this.canopy;
     if (far) {
       far.setVisible(!!canopy);
@@ -845,7 +831,7 @@ export class HillOpening {
         far.setCrop(0, 0, cut, far.height);
       }
     }
-    this.host.leaves(this.shot.leaves, 1 - sine(part(this.t, 0, 700)), canopy && this.t >= BEATS.hill.wipe ? seam : undefined);
+    this.host.leaves(this.shot.leaves, 1 - sine(part(this.t, 0, 700)));
     for (const p of this.host.plants()) p.setData('baseAngle', ((p.getData('restAngle') as number | undefined) ?? 0) + this.shot.breeze);
     const rocky = this.host.cast().find((a) => a.id === 'rocky');
     if (rocky) rocky.sprite.setX(this.stage.cast.rocky.box.x + this.shot.rocky);
@@ -921,17 +907,16 @@ export class HillOpening {
       p.motor.wake();
     }
     this.goOnGreeting();
-    const { vw, vh } = { vw: this.host.vw(), vh: this.host.vh() };
     const cam = scene.cameras.main;
-    cam.setZoom(cam.width / vw).setScroll(0, 0);
-    const bg = this.host.backdrop();
-    bg.setPosition(vw / 2, vh / 2).setScale(Math.max(vw / bg.width, vh / bg.height));
+    cam.setZoom(cam.width / this.host.vw()).setScroll(0, 0);
+    this.host.bring();
+    const { x, y, scale } = this.host.rest();
+    this.host.backdrop().setPosition(x, y).setScale(scale);
     for (const p of this.host.plants()) p.setData('baseAngle', (p.getData('restAngle') as number | undefined) ?? 0);
     const rocky = this.host.cast().find((a) => a.id === 'rocky');
     const slot = this.host.castSlots()[this.host.cast().findIndex((a) => a.id === 'rocky')];
     if (rocky && slot) rocky.sprite.setX(slot.x);
     this.letGo();
-    bringSand(scene, bg);
     for (const o of this.objects) o.destroy();
     this.objects = [];
     for (const key of [SHEET, CANOPY, CLOSE]) if (scene.textures.exists(key)) scene.textures.remove(key);

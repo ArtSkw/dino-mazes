@@ -23,9 +23,12 @@ import numpy as np
 from PIL import Image, ImageFilter
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import buttons  # noqa: E402
 import rigs  # noqa: E402
 import v3  # noqa: E402
+import curtain  # noqa: E402
 import entry  # noqa: E402
+import welcome  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SRC = os.path.join(ROOT, "art", "source")
@@ -338,7 +341,6 @@ TRAILER_SRC = os.path.join(SRC, "trailer")
 HD_QUALITIES = (82, 80, 78, 76, 74, 72, 70)
 HD_BUDGET = 450 * 1024
 PAW_SIDE = 128
-MINI_SIDE = 192
 NEST_SIDE = 256
 
 
@@ -392,25 +394,18 @@ def export_trailer(manifest: dict, report: dict) -> None:
     paw = os.path.join(TRAILER_SRC, "paw-print.png")
     if os.path.exists(paw):
         trailer["paw"] = export_still(paw, "assets/trailer/paw.webp", PAW_SIDE)
-    minis = {}
-    for cid in v3.CHAR_IDS:
-        path = os.path.join(TRAILER_SRC, cid, "mini-top.png")
-        if os.path.exists(path):
-            minis[cid] = export_still(path, f"assets/trailer/mini-{cid}.webp", MINI_SIDE)
-    if minis:
-        trailer["minis"] = minis
     nests = {k: os.path.join(TRAILER_SRC, "nests", f"{n}.png") for k, n in (("empty", "nest-empty"), ("gold", "nest-gold"), ("goldLarge", "nest-gold-large"))}
     if all(os.path.exists(p) for p in nests.values()):
         empty, gold = export_registered([nests["empty"], nests["gold"]], ["assets/trailer/nest-empty.webp", "assets/trailer/nest-gold.webp"], NEST_SIDE, report)
         large = export_still(nests["goldLarge"], "assets/trailer/nest-gold-large.webp", NEST_SIDE)
         trailer["nests"] = {"empty": empty, "gold": gold, "goldLarge": large}
-    for v in [trailer.get("paw"), *minis.values(), *(trailer.get("nests") or {}).values()]:
+    for v in [trailer.get("paw"), *(trailer.get("nests") or {}).values()]:
         if v:
             v.pop("sourceSha256", None)
     if trailer:
         manifest["trailer"] = trailer
     report["trailer"] = trailer
-    print("trailer:", ", ".join(f"{k} {v['bytes'] / 1024:.0f} KB" for k, v in manifest["backgrounds"].items() if k.endswith("Hd")), "| paw, minis, nests", sum(v["bytes"] for v in [trailer.get("paw"), *minis.values(), *(trailer.get("nests") or {}).values()] if v) // 1024, "KB")
+    print("trailer:", ", ".join(f"{k} {v['bytes'] / 1024:.0f} KB" for k, v in manifest["backgrounds"].items() if k.endswith("Hd")), "| paw, nests", sum(v["bytes"] for v in [trailer.get("paw"), *(trailer.get("nests") or {}).values()] if v) // 1024, "KB")
 
 
 def main() -> int:
@@ -441,6 +436,10 @@ def main() -> int:
     if manifest["chest"] and stage:
         manifest["chest"]["stage"] = {k: stage[k] for k in ("base", "lid", "open", "width", "height")}
     manifest["ui"] = export_items("ui-surfaces-v1.png", ["wood-button", "leaf-button", "cream-pill", "cream-panel"], "ui", 720, report)
+    # Buttons have their own painted faces since 28 December 2026 (buttons.py): the sheet's two go.
+    for old in ("wood-button", "leaf-button"):
+        os.remove(os.path.join(ROOT, "public", manifest["ui"].pop(old)["image"]))
+    manifest["ui"].update(buttons.process_buttons())
     split_panel_leaf(manifest["ui"], report)
     export_emblem(manifest["ui"], report)
     manifest["backgrounds"]["jungle"] = export_background("jungle-backdrop-v1.png", "assets/bg/jungle.webp", 80, report)
@@ -453,21 +452,26 @@ def main() -> int:
     manifest["backgrounds"]["ground"] = export_background("ground-plate-v1.png", "assets/bg/ground.webp", 82, report)
     export_trailer(manifest, report)
     manifest["entry"] = entry.process_entry(SRC, os.path.join(ROOT, "public"), os.path.join(ROOT, "art", "review", "entry", "registration.json"), report)
+    with open(os.path.join(OUT, "manifest.json")) as fh:
+        kept = json.load(fh).get("curtain")
+    manifest["curtain"] = curtain.process_curtain(SRC, os.path.join(ROOT, "public"), report, kept)
     manifest["intro"] = v3.process_intro(
         SRC,
         os.path.join(ROOT, "public"),
         os.path.join(ROOT, "art", "review", "intro", "measurements.json"),
         report,
     )
+    manifest["welcome"] = welcome.process_welcome(SRC, os.path.join(ROOT, "public"), report)
 
     total = 0
     for group in ("characters", "treasures", "foliage", "ui", "backgrounds", "intro"):
         for v in manifest[group].values():
             if isinstance(v, dict):
                 total += v.get("bytes", 0)
-    total += manifest["entry"]["bytes"]
+    total += manifest["entry"]["bytes"] + manifest["welcome"]["bytes"]
+    total += sum(p["bytes"] for p in manifest["curtain"].values())
     trailer = manifest.get("trailer", {})
-    total += sum(v.get("bytes", 0) for v in [trailer.get("paw"), *trailer.get("minis", {}).values(), *trailer.get("nests", {}).values()] if v)
+    total += sum(v.get("bytes", 0) for v in [trailer.get("paw"), *trailer.get("nests", {}).values()] if v)
     manifest["totalBytes"] = total
     with open(os.path.join(OUT, "manifest.json"), "w") as fh:
         json.dump(manifest, fh, indent=1)

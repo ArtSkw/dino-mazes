@@ -57,7 +57,7 @@ describe('restart the game', () => {
   it('clears treasures, the current maze and all progress but keeps parent settings', () => {
     const played = {
       ...defaultSave(),
-      settings: { lang: 'en' as const, muted: true, music: false, voices: true, motion: 'reduced' as const, friendRuns: true },
+      settings: { lang: 'en' as const, muted: true, music: false, voices: true, motion: 'reduced' as const },
       langChosen: true,
       collection: { coconut: { count: 3, firstFoundAt: 'x' } },
       activeSession: { ...session } as never,
@@ -122,7 +122,7 @@ describe('save loading', () => {
     const { save, status } = loadSave(new MemStorage());
     expect(status).toBe('fresh');
     expect(save.settings.lang).toBe('pl');
-    expect(save.settings).toEqual({ lang: 'pl', muted: false, music: true, voices: true, motion: 'system', friendRuns: false });
+    expect(save.settings).toEqual({ lang: 'pl', muted: false, music: true, voices: true, motion: 'system' });
   });
 
   it('corrupt JSON falls back to a playable default', () => {
@@ -215,12 +215,12 @@ describe('save loading', () => {
   });
 });
 
-describe("the parents' trial switch: the friend runs the path (A3)", () => {
-  it('is off by default and for saves from before it, and a parent\'s choice is kept', () => {
-    expect(defaultSave().settings.friendRuns).toBe(false);
-    const old = { ...defaultSave(), settings: { lang: 'pl', muted: false, music: true, voices: true, motion: 'system' } };
-    expect(validateSave(old)!.save.settings.friendRuns).toBe(false);
-    expect(validateSave({ ...defaultSave(), settings: { ...defaultSave().settings, friendRuns: true } })!.save.settings.friendRuns).toBe(true);
-    expect(validateSave({ ...defaultSave(), settings: { ...defaultSave().settings, friendRuns: 'yes' } })!.save.settings.friendRuns).toBe(false);
+describe("the parents' trial switch that is gone: the friend runs the path (A3)", () => {
+  it('a save that still has it opens as before, without it', () => {
+    const old = { ...defaultSave(), totalCompleted: 3, settings: { ...defaultSave().settings, friendRuns: true } };
+    const r = validateSave(old)!;
+    expect(r.recovered).toBe(false);
+    expect(r.save.totalCompleted).toBe(3);
+    expect(r.save.settings).toEqual(defaultSave().settings);
   });
 });

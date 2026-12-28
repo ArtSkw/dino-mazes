@@ -350,6 +350,58 @@ function bud(): HTMLCanvasElement {
   });
 }
 
+/** One leaf of the hedge, its foot on the left. */
+function leaf(): HTMLCanvasElement {
+  return sheet(116, 60, (g) => {
+    const outline = (): void => {
+      g.beginPath();
+      g.moveTo(5, 30);
+      g.bezierCurveTo(24, 4, 66, -1, 111, 29);
+      g.bezierCurveTo(70, 61, 26, 57, 5, 30);
+      g.closePath();
+    };
+    const green = g.createLinearGradient(20, 4, 60, 58);
+    green.addColorStop(0, '#a5d438');
+    green.addColorStop(0.5, '#6fb52c');
+    green.addColorStop(1, '#3a8526');
+    g.fillStyle = green;
+    outline();
+    g.fill();
+    g.save();
+    outline();
+    g.clip();
+    // The lower half lies in its own shade.
+    g.fillStyle = 'rgba(22, 84, 30, 0.28)';
+    g.beginPath();
+    g.moveTo(5, 30);
+    g.quadraticCurveTo(58, 25, 111, 29);
+    g.lineTo(111, 60);
+    g.lineTo(5, 60);
+    g.fill();
+    g.strokeStyle = 'rgba(206, 234, 120, 0.42)';
+    g.lineWidth = 2;
+    for (const x of [28, 46, 64, 81]) {
+      for (const up of [-1, 1]) {
+        g.beginPath();
+        g.moveTo(x, 28);
+        g.quadraticCurveTo(x + 9, 28 + up * 9, x + 15, 28 + up * 19);
+        g.stroke();
+      }
+    }
+    g.lineWidth = 3;
+    g.beginPath();
+    g.moveTo(5, 30);
+    g.quadraticCurveTo(58, 25, 106, 29);
+    g.stroke();
+    g.restore();
+    // The hedge is painted without outlines: no more than a darker edge.
+    g.strokeStyle = 'rgba(38, 98, 32, 0.6)';
+    g.lineWidth = 2;
+    outline();
+    g.stroke();
+  });
+}
+
 /** Texture keys of the creatures, made once when a world first needs them. */
 export const SPRITES = {
   'life-dragonfly': dragonflyBody,
@@ -360,5 +412,6 @@ export const SPRITES = {
   'life-lizard': lizard,
   'life-burrow': burrow,
   'life-bud': bud,
+  'life-leaf': leaf,
 } as const;
 export type SpriteKey = keyof typeof SPRITES;

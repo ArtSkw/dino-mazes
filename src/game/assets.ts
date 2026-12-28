@@ -64,29 +64,38 @@ export interface AtlasAsset {
   decodedBytes: number;
 }
 
-/** One painted layer of a leaf curtain: where it sits on the shared canvas (canvas px). */
-export interface EntryLayer {
-  name: string;
-  image: string;
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-}
-
-/**
- * The entry's layered leaf curtains (tools/art/entry.py, art/CLAUDE_HANDOFF_ENTRY.md):
- * back, mid, front-top, front-bottom per side on one canvas, the glowing
- * clearing behind them, and six single leaves for the start-button burst.
- */
+/** The game's opening (tools/art/entry.py): the glowing clearing, and six single leaves for the start button's burst. */
 export interface EntryAssets {
-  canvas: [number, number];
-  /** Canvas px that must stay beyond the screen's outer, top and bottom edges. */
-  overscan: number;
-  left: EntryLayer[];
-  right: EntryLayer[];
   backing: ItemAsset;
   leaves: ItemAsset[];
+}
+
+/** The leaf curtain's pieces, back to front as they lie (tools/art/curtain.py, src/platform/leafCurtain.ts). */
+export const CURTAIN_LEAVES = ['pool', 'bank', 'oak', 'olive', 'taro', 'copper', 'lotus', 'fan', 'banana'] as const;
+export type CurtainLeaf = (typeof CURTAIN_LEAVES)[number];
+
+export interface LeafPicture extends ItemAsset {
+  /** The leaf itself in its picture (px); around it lies the shadow it throws. */
+  leaf: [x: number, y: number, w: number, h: number];
+}
+
+/** The place of the first screen (firstPlace.ts), painted for a wide and a tall screen. */
+export interface FallsPicture extends ItemAsset {
+  /** Where the sign's vines are tied to the branch, px from the picture's top. */
+  hang: number;
+  /** What may be cut off its left side when the screen is narrower than it (px): the falls begin there. */
+  spare: number;
+  /** The falling water. */
+  water: [x: number, y: number, w: number, h: number];
+  /** Open water where the light may glint. */
+  pond: Array<[x: number, y: number, w: number, h: number]>;
+}
+
+/** The first screen's own art (tools/art/welcome.py). */
+export interface WelcomeAssets {
+  falls: { wide: FallsPicture; tall: FallsPicture };
+  hibiscus: ItemAsset;
+  sunbird: ItemAsset;
 }
 
 export interface IntroAssets {
@@ -95,12 +104,11 @@ export interface IntroAssets {
   vine: ItemAsset & { bottomX: number; stem: ItemAsset };
 }
 
-/** docs/TRAILER_POLISH.md §4b: A3 paw print and mini friends from above, A7 collection nests. */
+/** docs/TRAILER_POLISH.md §4b: A3 paw print, A7 collection nests. */
 export interface TrailerAssets {
   /** Painted sand paw print (toes up), ≈ 128 px, alpha. */
   paw?: ItemAsset;
   /** A friend seen from above, head up, ≈ 192 px, alpha (pilot: Tiny only). */
-  minis?: Partial<Record<CharacterId, ItemAsset>>;
   /** ≈ 256 px, alpha. `empty` and `gold` share one canvas (they swap in place); `goldLarge` is Giganto's three. */
   nests?: { empty: ItemAsset; gold: ItemAsset; goldLarge: ItemAsset };
 }
@@ -120,6 +128,8 @@ interface Manifest {
   trailer?: TrailerAssets;
   intro: IntroAssets;
   entry: EntryAssets;
+  curtain: Record<CurtainLeaf, LeafPicture>;
+  welcome: WelcomeAssets;
   /** Painted parts (tools/art/rigs.py): one shared atlas (RIG_ATLAS_KEY) and one per treasure; each asset names its own. */
   rigs?: { atlases: Record<string, AtlasAsset>; assets: Record<string, RigAsset> };
   /** The chest on the collection button: closed layers, open pose, lid hinge (fractions). */

@@ -6,7 +6,7 @@ import type Phaser from 'phaser';
 import type { CharacterId } from '../domain/types';
 import { PLATE } from './actorTiming';
 import type { ArmAim, ArmTemper } from './arm';
-import { PUPPET_BLINK, type Act, type Beat, type Nape } from './puppet';
+import { PUPPET_BLINK, type Act, type Beat, type Nape, type Pose } from './puppet';
 
 const DEG = Math.PI / 180;
 
@@ -26,8 +26,8 @@ export const UP: ArmAim = { up: 40 * DEG, upper: 0.66, fore: -80 * DEG, lower: 1
 /** The wave: the forearm so many degrees to a side, the hand further. */
 export const tilt = (deg: number): ArmAim => ({ ...UP, fore: (UP.fore as number) + deg * DEG, hand: deg * 1.7 * DEG });
 /** At the child, the neck leaning so far (share of its reach is the caller's). */
-const at = (bend: number, more?: Partial<Act>): Act => ({ bend: bend * DEG, rise: 0, eyeX: 0, eyeY: 0, ...more });
-const step = (ms: number, beat: Partial<Beat>): Beat => ({ frame: PLATE, ms, ...beat });
+export const at = (bend: number, more?: Partial<Act>): Act => ({ bend: bend * DEG, rise: 0, eyeX: 0, eyeY: 0, ...more });
+export const step = (ms: number, beat: Partial<Beat>): Beat => ({ frame: PLATE, ms, ...beat });
 
 /** `up`: the hand is up already (another tap): he just goes on waving. */
 export function rockyGreeting(up: boolean): Beat[] {
@@ -203,11 +203,14 @@ export function leavesBeside(her: Phaser.GameObjects.Sprite, plants: readonly Ph
   return Math.max(0, ...plants.filter((p) => p.active && Math.abs(p.x - x) < p.displayWidth * 0.4).map((p) => (her.y - p.y + p.displayHeight) / her.displayHeight));
 }
 
-/** The still for reduced motion: a hand up and a mouth open, or a bowed head. */
+/** The still for reduced motion: a hand up and a mouth open, or a bowed head; laughing lids, eyes that look up. */
 export interface Still {
   arm?: ArmAim | ((leaves: number) => ArmAim);
+  other?: ArmAim;
   mouth?: number;
   bow?: number;
+  laugh?: true;
+  pose?: Partial<Pose>;
 }
 export const STILL_GREETING: Partial<Record<CharacterId, Still>> = { rocky: { arm: UP, mouth: 1 }, tiny: { arm: TINY_UP, mouth: 1 }, mazu: { arm: MAZU_UP, mouth: 1 }, bill: { arm: (leaves) => billArm(leaves).up, mouth: 1 }, giganto: { bow: 6 * DEG } };
 export const GREETINGS: Partial<Record<CharacterId, (up: boolean, leaves?: number) => Beat[]>> = { rocky: rockyGreeting, tiny: tinyGreeting, mazu: mazuGreeting, bill: billGreeting, giganto: bowGreeting };
