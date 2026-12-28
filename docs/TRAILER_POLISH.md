@@ -94,7 +94,7 @@ Owner review of the build, 5–6 December 2026:
     the only button with character; home and settings were thin Phosphor outlines. Now the
     navigation glyphs (home, settings, Wróć, Kolejna przygoda, ✕, Graj) are the game's own set in
     `src/ui/icons.ts`: solid chunky rounded shapes in warm brown (`--glyph-ink`) with one cream
-    cut-out and a soft top-left highlight; on the wooden buttons the arrows are in their label's
+    cut-out and a soft top-left highlight; on the labelled buttons the arrows are in their label's
     ink with its light emboss (rule: a glyph beside a label is the label's ink, never its own
     colour; e2e "glyph ink matches its label" checks every labelled button). The
     chest stays the one painted button, smaller (70 % of the disc) so it sits with the glyphs.
@@ -227,10 +227,25 @@ Owner review of the build, 5–6 December 2026:
     The first film, jungle to lagoon, is approved (owner, 27 December 2026): the other three routes
     follow it, each with its own scenery and its own landing in place of the wash of water, and his
     last step sounds like the ground it meets (water, grass, stones; at most 300 credits).
-23. **Buttons are leaf and wood** (owner, 28 December 2026, from: leaf and wood / amber and sandstone /
-    water and river stone): one family for the whole game. The main action is a rolled leaf with a
-    soft warm light behind it where the ground is green, the second one is wood, tools are maple
-    discs, deleting is red wood. No stretched veins, no seams.
+23. **One family of buttons: leaf and wood** (author, 28 December 2026, from three: leaf and wood / amber
+    and sandstone / water and river stone). Every button has one of five roles, and the role decides how it looks:
+    - **leaf** is the way forward and the first thing seen: the start, "Graj", "Szukajmy!",
+      "Spróbuj jeszcze raz". Over the closed leaves of the start it has a warm light behind it;
+    - **wood** is the quieter second choice: "Wróć", "Łatwiejszy labirynt", "Anuluj". **"Kolejna przygoda" stays
+      wood too**: it stands among leaves and hedges, and a leaf there was measured on the same screens in
+      four kinds of light. The wood stood out 2.1 times as much as the screen's average, the best leaf 1.7;
+    - a **round disc of maple** is a tool: chest, settings, home, butterfly, every ✕. Its middle is
+      lighter than the wood, so that the painted chest and the butterfly stand out;
+    - **red wood** erases the game: "Tak, od nowa". The way there is only a quiet underlined word;
+    - a **switch** is a sunk track with one leaf that moves to the chosen half. All are one width with one right
+      edge, without icons, and say "Tak" / "Nie" ("On" / "Off").
+
+    Rules: a painting is never stretched. A button shows its left half from the left and its right half from
+    the right at one scale, and they melt together in the middle (`.face` in `src/styles.css`,
+    `tools/art/buttons.py`), so one picture serves every width and word. The hit box never moves: the
+    face goes down onto its own side when pressed. Every target is at least 56 px, the thin friends on a
+    phone's first screen too (`tapStrips` in `src/platform/layout.ts`). Gate: `tests/e2e/buttons.spec.ts` measures
+    every button on every screen, in both languages and four sizes, and reads the contrast from the pixels.
 24. **The first screen is a waterfall that steps back** (owner, 28 December 2026). Three detailed
     painted places were beautiful but swallowed the friends and the buttons, so the place is painted
     in few large soft shapes: friends and "Graj" first, the sign second, the place last. Chosen from:

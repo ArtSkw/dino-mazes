@@ -80,6 +80,12 @@ there); offline 5 of 5 on the release build. **Open:** "tiny greets on one pictu
 against a limit of 1 in Chromium 1255. The code of round 35 gives the same number, so this round did
 not cause it; the newer browser is the likely reason, not proven. The limit was not raised.
 
+### Buttons: leaf and wood (28 December 2026)
+
+One family for every button and switch ([TRAILER_POLISH.md](TRAILER_POLISH.md) decision 23): the painted leaf
+leads, wood is the second choice (and "Kolejna przygoda", where a leaf got lost in the green), tools sit on a maple disc, red wood erases the game. The switches in settings
+are one width and say "Tak" / "Nie". The two old 9-slice pictures are gone.
+
 ## Owner review of 2.0, round 35 (27 December 2026): a new opening, greetings, Giganto in full view
 
 The owner played 2.0 and asked for a better opening, natural tap greetings without squeaks, and for

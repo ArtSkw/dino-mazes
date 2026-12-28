@@ -28,7 +28,8 @@ There are **80 generated reaction frames** across five sheets. These are upper-b
 - [Sandy ground plate](source/ground-plate-v1.png): opaque material for code-generated paths.
 - [Foliage kit](source/foliage-kit-v1.png): two overhead hedge clusters, rocks, flowers, two framing plants, leaves, butterfly.
 - [Collection background](source/collection-background-v1.png): textless treasure-album surface.
-- [Decorative UI surfaces](source/ui-surfaces-v1.png): wood button, leaf button, cream language-switcher plate, cream panel.
+- [Decorative UI surfaces](source/ui-surfaces-v1.png): cream language-switcher plate, cream panel (its wood and leaf buttons are retired).
+- Button faces (28 December 2026), `source/ui/buttons/faces.png` (leaf) and `bases.png` (disc, plank), prompts in [`prompts/buttons-executed/`](prompts/buttons-executed): made ready to widen by `tools/art/buttons.py`, which `extract.py` runs too.
 
 Generated images provide illustration. Code provides the exact maze, collision boundaries, ink, functional icons, text, UI, motion and audio. Never infer navigation from the painted concept. Keep decorative plants outside walkable space and use continuous code-generated wall fills under foliage.
 

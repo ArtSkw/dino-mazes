@@ -600,18 +600,18 @@ test.describe('owner review fixes (13 October 2026)', () => {
     await boot(page);
     await expect(page.locator('.cluster button')).toHaveCount(2);
     await page.getByRole('button', { name: 'Ustawienia' }).click({ force: true });
-    const off = page.getByRole('group', { name: 'Dźwięki' }).getByRole('button', { name: 'Wyłączony' });
+    const off = page.getByRole('group', { name: 'Dźwięki' }).getByRole('button', { name: 'Nie', exact: true });
     await off.click();
     expect(await state<boolean>(page, 's.get().settings.muted')).toBe(true);
     await expect(off).toHaveAttribute('aria-pressed', 'true');
-    await page.getByRole('group', { name: 'Dźwięki' }).getByRole('button', { name: 'Włączony' }).click();
+    await page.getByRole('group', { name: 'Dźwięki' }).getByRole('button', { name: 'Tak', exact: true }).click();
     expect(await state<boolean>(page, 's.get().settings.muted')).toBe(false);
     for (const [group, key] of [['Muzyka', 'music'], ['Głosy', 'voices']] as const) {
       const g = page.getByRole('group', { name: group });
-      await g.getByRole('button', { name: 'Wyłączony' }).click();
+      await g.getByRole('button', { name: 'Nie', exact: true }).click();
       expect(await state<boolean>(page, `s.get().settings.${key}`)).toBe(false);
-      await expect(g.getByRole('button', { name: 'Wyłączony' })).toHaveAttribute('aria-pressed', 'true');
-      await g.getByRole('button', { name: 'Włączony' }).click();
+      await expect(g.getByRole('button', { name: 'Nie', exact: true })).toHaveAttribute('aria-pressed', 'true');
+      await g.getByRole('button', { name: 'Tak', exact: true }).click();
       expect(await state<boolean>(page, `s.get().settings.${key}`)).toBe(true);
     }
   });
