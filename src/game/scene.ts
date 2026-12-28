@@ -98,7 +98,7 @@ const COVERED = 0.76;
  * part as soon as they have shut, and whoever is behind them has arrived `arrive` ms later, as the view opens;
  * the first screen's friends from the middle outward, `beat` apart.
  */
-const QUICK = { shut: 450, part: 660, arrive: 315, beat: 30 } as const;
+const QUICK = { shut: 540, part: 860, arrive: 360, beat: 36 } as const;
 
 /** The jungle's pictures are on the GPU from boot, under the keys its rigs and the welcome cast know. */
 const JUNGLE_KEYS: Partial<Record<ArtRole, string>> = {
@@ -568,8 +568,8 @@ export class GameScene extends Phaser.Scene {
     const oldBoard = this.board;
     const oldKey = this.boardKey;
     if (oldBoard) {
-      // The old board sinks toward its clearing (exit ≈ half the entrance, ease-in).
-      const shrink = this.reduced ? 1 : 0.94;
+      // The old board sinks gently toward its clearing.
+      const shrink = this.reduced ? 1 : 0.96;
       const cx = oldBoard.x + oldBoard.displayWidth / 2;
       const cy = oldBoard.y + oldBoard.displayHeight / 2;
       this.tweens.add({
@@ -579,9 +579,9 @@ export class GameScene extends Phaser.Scene {
         y: cy - (cy - oldBoard.y) * shrink,
         displayWidth: oldBoard.displayWidth * shrink,
         displayHeight: oldBoard.displayHeight * shrink,
-        ease: 'Cubic.easeIn',
+        ease: 'Sine.easeInOut',
         delay: this.reduced ? 0 : 120,
-        duration: this.reduced ? 120 : 300,
+        duration: this.reduced ? 160 : 480,
         onComplete: () => {
           oldBoard.destroy();
           if (oldKey && this.textures.exists(oldKey)) this.textures.remove(oldKey);
@@ -665,7 +665,7 @@ export class GameScene extends Phaser.Scene {
     const pictures = t.to === from ? null : this.loadKit().then((kit) => kit?.loadWorldArt(t.to));
     const film = t.giant && this.kit ? this.kit.loadPassage(from, t.to) : null;
     const quick = t.quick && !this.reduced;
-    const [shut, openAfter, part, hold, gap] = this.reduced ? [200, 260, 300, 500, 200] : quick ? [QUICK.shut, 0, QUICK.part, 0, 0] : t.giant ? [450, 620, 700, 500, 400] : [QUICK.shut, 460, QUICK.part, 400, 280];
+    const [shut, openAfter, part, hold, gap] = this.reduced ? [260, 320, 380, 500, 220] : quick ? [QUICK.shut, 0, QUICK.part, 0, 0] : t.giant ? [580, 760, 940, 560, 440] : [QUICK.shut, 620, QUICK.part, 460, 340];
     // On the real clock, like the curtains (CSS): the scene's own falls behind in the frame that paints the board.
     const later = (ms: number, fn: () => void): number => window.setTimeout(fn, ms);
     const wait = (ms: number): Promise<void> => new Promise((resolve) => later(ms, resolve));
@@ -741,7 +741,7 @@ export class GameScene extends Phaser.Scene {
    */
   private roll(kit: WorldKit, art: PassageArt, gap: number, shutAt: number): boolean {
     const still = this.reduced;
-    const part = still ? 200 : 620;
+    const part = still ? 260 : 880;
     // The corner buttons are away while he walks: nothing is asked of the child.
     const filming = (on: boolean): void => void document.getElementById('ui')?.classList.toggle('filming', on);
     let landed = (): void => {};
@@ -1511,8 +1511,8 @@ export class GameScene extends Phaser.Scene {
     const c = toScreen(layout.transform, maze.goal.center);
     const card = this.ui.rectOf('quest-treasure');
     const serial = this.boardSerial;
-    const FLY = 440;
-    const land = card ? 120 + FLY : 0;
+    const FLY = 580;
+    const land = card ? 140 + FLY : 0;
     // The treasure: from the card (where the child saw it) to the clearing. A still that has not
     // arrived yet skips the flight; it appears in its clearing when it comes (placeTreasure).
     if (img && this.treasureGlow && !this.treasureFlown && img.texture.key !== '__DEFAULT') {
@@ -1525,11 +1525,11 @@ export class GameScene extends Phaser.Scene {
         const startScale = (Math.max(card.width, card.height) / Math.max(img.width, img.height)) * 1.08;
         img.setPosition(from.x, from.y - 8).setScale(startScale).setAngle(0);
         const k = { t: 0 };
-        const peak = Math.min(from.y, c.y) - layout.transform.pitch * 1.2;
+        const peak = Math.min(from.y, c.y) - layout.transform.pitch * 1.1;
         this.tweens.add({
           targets: k,
           t: 1,
-          delay: 120,
+          delay: 140,
           duration: FLY,
           ease: 'Sine.easeInOut',
           onUpdate: () => {
@@ -1543,15 +1543,15 @@ export class GameScene extends Phaser.Scene {
             if (img !== this.treasure) return;
             img.setPosition(c.x, c.y);
             this.sand.explode(4, c.x, c.y + layout.transform.pitch * 0.2);
-            // Lands: a squash and a spring back (no bounce on opacity).
+            // Lands: a soft cushion and calm settle back (no bounce on opacity).
             const q = { t: 0 };
             this.tweens.add({
               targets: q,
               t: 1,
-              duration: 420,
+              duration: 500,
               onUpdate: () => {
-                const g = spring(q.t * 0.42, 0.5, 3);
-                const sq = 0.12 * (1 - g);
+                const g = spring(q.t * 0.5, 0.72, 2.1);
+                const sq = 0.08 * (1 - g);
                 img.setScale(base * (1 + sq), base * (1 - sq));
               },
               onComplete: () => {
@@ -1561,18 +1561,17 @@ export class GameScene extends Phaser.Scene {
           },
         });
       } else {
-        img.setScale(base * 0.2);
-        this.tweens.add({ targets: img, scale: base, duration: 520, delay: 320, ease: 'Back.easeOut', onComplete: () => img === this.treasure && this.placeTreasure() });
+        img.setScale(base * 0.35);
+        this.tweens.add({ targets: img, scale: base, duration: 660, delay: 320, ease: 'Cubic.easeOut', onComplete: () => img === this.treasure && this.placeTreasure() });
       }
-      this.tweens.add({ targets: this.treasureGlow, alpha: 0.75, delay: land, duration: 300 });
+      this.tweens.add({ targets: this.treasureGlow, alpha: 0.75, delay: land, duration: 420, ease: 'Sine.easeOut' });
     }
-    // The board grows out of the clearing where the treasure lands: a spring
-    // scale about that point (ζ 0.62), with only a short opacity helper.
-    // (A soft-disc mask filter showed nothing on the board in Phaser 4.2.1.)
+    // The board blooms gently out of the clearing where the treasure lands: a calm,
+    // nearly critically damped settle (ζ 0.84) with a smooth opacity fade.
     board.setAlpha(0);
-    // The golden entrance and the demo hand arrive once the maze has grown.
-    this.revealUntil = this.time.now + land + 520;
-    this.time.delayedCall(land + 540, () => {
+    // The golden entrance and the demo hand arrive once the maze has settled.
+    this.revealUntil = this.time.now + land + 700;
+    this.time.delayedCall(land + 720, () => {
       if (serial !== this.boardSerial) return;
       this.drawTrail();
       this.updateHandDemo();
@@ -1584,17 +1583,18 @@ export class GameScene extends Phaser.Scene {
     const at = (k: number): void => {
       board.setDisplaySize(fullW * k, fullH * k).setPosition(c.x + (o.x - c.x) * k, c.y + (o.y - c.y) * k);
     };
-    at(0.7);
+    at(0.84);
     const g = { t: 0 };
-    this.tweens.add({ targets: board, alpha: 1, delay: Math.max(0, land - 60), duration: 180, ease: 'Sine.easeOut' });
+    const bloomDelay = Math.max(0, land - 100);
+    this.tweens.add({ targets: board, alpha: 1, delay: bloomDelay, duration: 380, ease: 'Sine.easeInOut' });
     this.tweens.add({
       targets: g,
       t: 1,
-      delay: Math.max(0, land - 60),
-      duration: 640,
+      delay: bloomDelay,
+      duration: 840,
       onUpdate: () => {
         if (serial !== this.boardSerial || board !== this.board) return;
-        at(0.7 + 0.3 * spring(g.t * 0.64, 0.62, 2.1));
+        at(0.84 + 0.16 * spring(g.t * 0.84, 0.84, 1.55));
       },
       onComplete: () => {
         if (serial === this.boardSerial && board === this.board) this.placeBoard();

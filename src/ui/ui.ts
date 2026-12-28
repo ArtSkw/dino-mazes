@@ -1040,12 +1040,12 @@ export class Ui implements UiBridge {
         h('img', {
           src: assetUrl(leaf.image),
           alt: '',
-          style: `left:${x}%;--d:${(1.8 + (i % 4) * 0.35).toFixed(2)}s;--delay:${((i * 0.11) % 0.6).toFixed(2)}s;--sway:${(i % 2 ? 1 : -1) * 12}px;--rot:${(i % 2 ? 1 : -1) * (200 + i * 30)}deg;--s:${(0.6 + (i % 3) * 0.2).toFixed(2)}`,
+          style: `left:${x}%;--d:${(2.5 + (i % 4) * 0.45).toFixed(2)}s;--delay:${((i * 0.14) % 0.7).toFixed(2)}s;--sway:${(i % 2 ? 1 : -1) * 12}px;--rot:${(i % 2 ? 1 : -1) * (140 + i * 22)}deg;--s:${(0.6 + (i % 3) * 0.2).toFixed(2)}`,
         }),
       );
     }
     this.root.append(layer);
-    window.setTimeout(() => layer.remove(), ms + 3200);
+    window.setTimeout(() => layer.remove(), ms + 4600);
   }
 
   /** The curtains' pictures, fetched and decoded (an opening has them already; otherwise the first journey asks). */
@@ -1206,16 +1206,16 @@ export class Ui implements UiBridge {
     show(this.banner, true);
     this.render();
     const reduced = this.ctrl.state.reducedMotion;
-    if (reduced) this.banner.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 150, easing: 'steps(2, end)' });
+    if (reduced) this.banner.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, easing: 'steps(2, end)' });
     else {
-      this.banner.animate([{ transform: 'translateY(8px) scale(0.9)' }, { transform: 'none' }], { duration: 280, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' });
-      this.banner.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 140, easing: 'linear' });
+      this.banner.animate([{ transform: 'translateY(8px) scale(0.95)' }, { transform: 'none' }], { duration: 420, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+      this.banner.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: 'ease-out' });
     }
     window.setTimeout(() => this.ctrl.speak('narrator', text), 100);
     this.bannerTimer = window.setTimeout(() => {
       const out = reduced
-        ? this.banner.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 150, easing: 'steps(2, end)', fill: 'forwards' })
-        : this.banner.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(0.96)' }], { duration: 180, easing: 'cubic-bezier(0.55, 0, 1, 0.45)', fill: 'forwards' });
+        ? this.banner.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180, easing: 'steps(2, end)', fill: 'forwards' })
+        : this.banner.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(0.97)' }], { duration: 320, easing: 'cubic-bezier(0.37, 0, 0.63, 1)', fill: 'forwards' });
       out.onfinish = (): void => {
         show(this.banner, false);
         out.cancel();

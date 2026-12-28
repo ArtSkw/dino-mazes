@@ -69,8 +69,8 @@ type Pt = { x: number; y: number };
 
 const sineInOut = (t: number): number => -(Math.cos(Math.PI * t) - 1) / 2;
 const rand = (a: number, b: number): number => a + Math.random() * (b - a);
-/** A soft settle (ζ ≈ 0.7) for things that land in place. */
-const SETTLE = 'cubic-bezier(0.3, 1.35, 0.55, 1)';
+/** A calm settle without overshoot for things that land in place. */
+const SETTLE = 'cubic-bezier(0.22, 1, 0.36, 1)';
 
 export class CollectionLife {
   /** "Nowy skarb: kokos!" for the visit the reward journey opens; null: "Moje skarby". */
@@ -174,18 +174,18 @@ export class CollectionLife {
       this.startAmbient(0);
       return;
     }
-    // The chest's lid opens, then the collection grows out of it.
+    // The chest's lid opens, then the collection grows out of it gently.
     this.d.chest.classList.add('lid-open');
-    this.iris('open', p, 420, false);
-    this.later(420, () => this.d.chest.classList.remove('lid-open'));
-    this.settle(this.d.slots.map((s) => s.btn), 330);
+    this.iris('open', p, 620, false);
+    this.later(620, () => this.d.chest.classList.remove('lid-open'));
+    this.settle(this.d.slots.map((s) => s.btn), 420);
     this.friendState = 'waiting';
     this.friend.classList.add('waiting');
-    this.later(700, () => {
+    this.later(880, () => {
       // Opening the collection is not a celebration: she just looks in, smiling.
       this.enterFriend('pop', 'content');
     });
-    this.startAmbient(1600);
+    this.startAmbient(1800);
   }
 
   /** Act 2 of a new treasure, out of the stage chest at `from`. Call after the overlay is shown. */
@@ -207,7 +207,7 @@ export class CollectionLife {
       return;
     }
     ctrl.sfx('ui-leaf', 0.7);
-    this.iris('open', from, 480, true);
+    this.iris('open', from, 680, true);
 
     // The treasure crosses the cut: the slot's own image, placed exactly where the stage treasure is.
     const art = slot.art;
@@ -221,40 +221,40 @@ export class CollectionLife {
       .map((s) => ({ el: s === slot ? (nest ?? s.btn) : s.btn, dist: distTo(s.btn, from) }))
       .sort((a, b) => a.dist - b.dist)
       .map((o) => o.el);
-    this.settle(order, 150);
+    this.settle(order, 240);
     this.friendState = 'waiting';
     this.friend.classList.add('waiting');
 
-    // 450: it lifts 24 px; the friend pops up, smiling (her cheer was at the solve).
+    // 580: it lifts 24 px; the friend rises, smiling (her cheer was at the solve).
     const lifted = { ...start, y: start.y - 24 };
-    this.later(450, () => {
-      this.play(art, [{ transform: start.css }, { transform: lifted.css }], { duration: 280, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)', fill: 'forwards' });
+    this.later(580, () => {
+      this.play(art, [{ transform: start.css }, { transform: lifted.css }], { duration: 360, easing: 'cubic-bezier(0.22, 0.8, 0.28, 1)', fill: 'forwards' });
       this.enterFriend('pop', 'content', () => rectCentre(art));
     });
-    // 650: its nest answers before it leaves; the friend looks at the treasure all the way.
-    this.later(650, () => {
+    // 800: its nest answers before it leaves; the friend looks at the treasure all the way.
+    this.later(800, () => {
       if (nest) {
-        this.play(nest, [{ rotate: '0deg', filter: 'brightness(1)' }, { rotate: '-4deg', filter: 'brightness(1.12)', offset: 0.3 }, { rotate: '4deg', filter: 'brightness(1.12)', offset: 0.65 }, { rotate: '0deg', filter: 'brightness(1.06)' }], { duration: 200, easing: 'ease-in-out', fill: 'forwards' });
+        this.play(nest, [{ rotate: '0deg', filter: 'brightness(1)' }, { rotate: '-3.5deg', filter: 'brightness(1.1)', offset: 0.3 }, { rotate: '3.5deg', filter: 'brightness(1.1)', offset: 0.65 }, { rotate: '0deg', filter: 'brightness(1.05)' }], { duration: 280, easing: 'ease-in-out', fill: 'forwards' });
       }
       this.setPose('content');
     });
-    // 830: one arc into the nest.
-    this.later(830, () => {
+    // 1000: one smooth arc into the nest.
+    this.later(1000, () => {
       ctrl.sfx('reward-fly', 0.7);
       const flight = arcFrames(lifted, 0.18);
-      this.play(art, flight, { duration: 640, easing: 'linear', fill: 'forwards' });
+      this.play(art, flight, { duration: 780, easing: 'linear', fill: 'forwards' });
       const home = rectCentre(slot.art);
       for (const t of [0.25, 0.5, 0.75]) {
-        this.later(640 * t, () => {
+        this.later(780 * t, () => {
           const p = arcPoint(lifted, 0.18, t);
           this.sparkles({ x: home.x + p.x, y: home.y + p.y }, 1, 10, 3);
         });
       }
     });
-    // 1470: it lands as the slot's own image; the nest turns gold.
-    this.later(1470, () => this.land());
-    // 2100: the way on.
-    this.later(2100, () => this.complete());
+    // 1780: it lands as the slot's own image; the nest turns gold.
+    this.later(1780, () => this.land());
+    // 2420: the way on.
+    this.later(2420, () => this.complete());
   }
 
   private land(): void {
@@ -264,12 +264,12 @@ export class CollectionLife {
     j.landed = true;
     for (const a of slot.art.getAnimations()) a.cancel();
     slot.art.style.transform = '';
-    // Squash 12 % on the nest, then a spring (ζ 0.5, 3 Hz) back to rest.
-    this.play(slot.art, springFrames(0.12, 0.5, 3, 640), { duration: 640, easing: 'linear' });
+    // Soft cushion on the nest, then a calm settle back to rest.
+    this.play(slot.art, springFrames(0.08, 0.68, 2.2, 720), { duration: 720, easing: 'linear' });
     this.d.rerender();
     slot.name.style.opacity = '0';
     this.later(280, () => {
-      const a = this.play(slot.name, [{ opacity: 0 }, { opacity: 1 }], { duration: 120, easing: 'linear', fill: 'forwards' });
+      const a = this.play(slot.name, [{ opacity: 0 }, { opacity: 1 }], { duration: 240, easing: 'ease-out', fill: 'forwards' });
       a.onfinish = (): void => {
         slot.name.style.opacity = '';
       };
@@ -359,20 +359,21 @@ export class CollectionLife {
     // folding circle reaches her corner only as she is gone (decision 11). It starts
     // at the chest, top right, so the lower-left corner is the first thing it uncovers.
     let irisAt = 0;
+    const closeMs = 480;
     if (journey) {
       const corner = this.friend.getBoundingClientRect();
       const sink = this.sinkFriend();
       const far = Math.hypot(to.x - Math.max(0, corner.left), window.innerHeight - to.y);
-      const reach = 300 * Math.cbrt(Math.max(0, 1 - far / this.irisRadius(to)));
+      const reach = closeMs * Math.cbrt(Math.max(0, 1 - far / this.irisRadius(to)));
       irisAt = Math.max(0, sink * 0.9 - reach);
     }
-    this.iris('close', to, 300, false, () => {
+    this.iris('close', to, closeMs, false, () => {
       done();
-      // The lid snaps shut on its treasures.
+      // The lid settles shut on its treasures.
       this.d.chest.classList.remove('lid-shut');
       void this.d.chest.offsetWidth;
       this.d.chest.classList.add('lid-shut');
-      window.setTimeout(() => this.d.chest.classList.remove('lid-shut'), 420);
+      window.setTimeout(() => this.d.chest.classList.remove('lid-shut'), 460);
     }, irisAt);
   }
 
@@ -438,7 +439,7 @@ export class CollectionLife {
     const cy = at.y.toFixed(1);
     const openClip = `circle(${R.toFixed(1)}px at ${cx}px ${cy}px)`;
     const shutClip = `circle(0px at ${cx}px ${cy}px)`;
-    const easing = mode === 'open' ? 'cubic-bezier(0.215, 0.61, 0.355, 1)' : 'cubic-bezier(0.55, 0.055, 0.675, 0.19)';
+    const easing = mode === 'open' ? 'cubic-bezier(0.22, 0.68, 0.32, 1)' : 'cubic-bezier(0.4, 0, 0.2, 1)';
     const opts: KeyframeAnimationOptions = { duration: ms, delay, easing, fill: 'both' };
     const clipAnim = o.animate([{ clipPath: mode === 'open' ? shutClip : openClip }, { clipPath: mode === 'open' ? openClip : shutClip }], opts);
     const anims: Animation[] = [clipAnim];
@@ -484,10 +485,10 @@ export class CollectionLife {
   // ---------------------------------------------------------------------------
   // Nests
 
-  /** Nests settle into place: scale 0.92 → 1 (ζ ≈ 0.7), 40 ms apart. */
+  /** Nests settle gently into place: scale 0.95 → 1, 48 ms apart. */
   private settle(els: HTMLElement[], delay: number): void {
     els.forEach((el, i) => {
-      this.play(el, [{ scale: '0.92' }, { scale: '1' }], { duration: 360, delay: delay + i * 40, easing: SETTLE, fill: 'backwards' });
+      this.play(el, [{ scale: '0.95' }, { scale: '1' }], { duration: 480, delay: delay + i * 48, easing: SETTLE, fill: 'backwards' });
     });
   }
 
@@ -641,11 +642,11 @@ export class CollectionLife {
       // She rises through her bush (decision 11): a long ease-out, then one 1.5 %
       // stretch settling at the top; Giganto slower and without the stretch.
       const giant = !!this.friendId && !!temperOf(this.friendId).greet;
-      const rise = 'cubic-bezier(0.22, 0.9, 0.3, 1)';
+      const rise = 'cubic-bezier(0.22, 0.78, 0.3, 1)';
       const frames: Keyframe[] = giant
         ? [{ transform: 'translateY(105%)', easing: rise }, { transform: 'none' }]
-        : [{ transform: 'translateY(105%)', easing: rise }, { transform: 'scaleY(1.015)', offset: 0.7, easing: 'ease-in-out' }, { transform: 'none' }];
-      this.play(this.friendBody, frames, { duration: giant ? 760 : 560 });
+        : [{ transform: 'translateY(105%)', easing: rise }, { transform: 'scaleY(1.012)', offset: 0.72, easing: 'ease-in-out' }, { transform: 'none' }];
+      this.play(this.friendBody, frames, { duration: giant ? 880 : 680 });
     }
   }
 

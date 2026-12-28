@@ -30,10 +30,10 @@ export class FadeOpening {
   constructor(private readonly host: OpeningHost) {}
 
   start(): void {
-    this.host.step('curtains', 500);
+    this.host.step('curtains', 680);
     this.host.step('sign', 0);
     this.host.step('leaf', 0);
-    this.timer = this.host.scene.time.delayedCall(560, () => this.skip());
+    this.timer = this.host.scene.time.delayedCall(740, () => this.skip());
   }
 
   /** Jump to the end state immediately (tap, key or resize). */

@@ -659,22 +659,22 @@ export interface Passage {
   sinkMs: number;
 }
 
-export const PASSAGE_DEFAULT: Passage = { zeta: 0.75, stageHz: 1.1, cornerHz: 1.3, amount: 0.6, sinkMs: 300 };
-const QUICK: Passage = { zeta: 0.7, stageHz: 1.25, cornerHz: 1.45, amount: 0.6, sinkMs: 300 };
+export const PASSAGE_DEFAULT: Passage = { zeta: 0.8, stageHz: 0.95, cornerHz: 1.12, amount: 0.45, sinkMs: 360 };
+const QUICK: Passage = { zeta: 0.76, stageHz: 1.05, cornerHz: 1.22, amount: 0.45, sinkMs: 360 };
 export const PASSAGES: Partial<Record<string, Passage>> = {
   mazu: QUICK,
   rocky: QUICK,
-  bill: { zeta: 0.8, stageHz: 1, cornerHz: 1.2, amount: 0.5, sinkMs: 340 },
-  giganto: { zeta: 0.85, stageHz: 1, cornerHz: 1, amount: 0.3, sinkMs: 420 },
+  bill: { zeta: 0.84, stageHz: 0.88, cornerHz: 1.05, amount: 0.4, sinkMs: 410 },
+  giganto: { zeta: 0.88, stageHz: 0.85, cornerHz: 0.88, amount: 0.25, sinkMs: 490 },
 };
 /** The settle squash before a friend sinks (fraction of height, ms). */
-export const SINK_SETTLE = { depth: 0.025, ms: 110 } as const;
+export const SINK_SETTLE = { depth: 0.02, ms: 130 } as const;
 /** The bush parts this long before she rises; she rises this long after. */
-export const BUSH_LEAD = 140;
+export const BUSH_LEAD = 160;
 /** The hello wave waits this long after she has arrived (never during the settle). */
-export const WAVE_AFTER_ARRIVAL = 320;
-/** From the second maze of a visit on, every passage runs at this pace (shorter). */
-export const PASSAGE_PACE = 0.85;
+export const WAVE_AFTER_ARRIVAL = 340;
+/** From the second maze of a visit on, every passage runs at this pace (slightly brisker, still calm). */
+export const PASSAGE_PACE = 0.92;
 
 export function passageOf(id: string): Passage {
   return PASSAGES[id] ?? PASSAGE_DEFAULT;
