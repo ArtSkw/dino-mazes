@@ -204,6 +204,25 @@ test("without the place's picture the old ground stands there, the vines come fr
   expect(await backdrop(page)).toEqual(GROUND);
 });
 
+for (const opening of ['hill', 'hill-return'])
+  test(`${opening}: a slow network that brings the place's picture last does not stop the game`, async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.route('**/welcome/falls-*', async (r) => {
+      // The scene is made and has been drawn by then.
+      await page.waitForFunction('window.__dino?.game.scene.getScene("game")?.bg', null, { timeout: 30_000 });
+      await page.waitForTimeout(400);
+      await r.continue();
+    });
+    await page.goto(`?test&opening=${opening}`);
+    await page.waitForFunction('window.__dino?.ctrl.state.awaitingTap === true', null, { timeout: 30_000 });
+    expect(errors, 'nothing is drawn that is not on the GPU').toEqual([]);
+    await page.locator('.tap-start').click();
+    await page.waitForFunction("window.__dino.ctrl.state.screen === 'welcome' && window.__dino.ctrl.state.opening === null", null, { timeout: 20_000 });
+    expect(await backdrop(page)).toEqual(FALLS);
+    expect(errors).toEqual([]);
+  });
+
 test('a turned phone gets the picture for its new shape, and only that one', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('?test');

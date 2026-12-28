@@ -293,7 +293,8 @@ export class GameScene extends Phaser.Scene {
       this.textures.remove('ground');
     }
 
-    this.bg = this.add.image(0, 0, 'bg-jungle').setOrigin(0.5).setDepth(D.bg);
+    // Off the GPU until its place comes up (firstPlace.ts): drawn before that, on a slow network, it stops the game.
+    this.bg = this.add.image(0, 0, 'bg-jungle').setOrigin(0.5).setDepth(D.bg).setVisible(false);
     this.trailGfx = this.add.graphics().setDepth(D.trail);
     this.ghostGfx = this.add.graphics().setDepth(D.hand - 1);
     this.hintDots = this.add.graphics().setDepth(D.trail + 1);
