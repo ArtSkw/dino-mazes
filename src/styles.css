@@ -2665,13 +2665,23 @@ button:focus-visible,
   display: none;
 }
 
-/* On a phone's low board the nests are small: the count sits on the corner, beside the treasure. */
+/* On a phone the nests are small: the count sits on the corner, beside the treasure. */
 .low-board .slot-count {
   right: 2%;
   top: 0;
   padding: 0 6px;
   font-size: 0.82rem;
   line-height: 1.3;
+}
+
+@media (max-width: 600px) {
+  .slot-count {
+    right: 2%;
+    top: 0;
+    padding: 0 6px;
+    font-size: 0.82rem;
+    line-height: 1.3;
+  }
 }
 
 .close-btn {
