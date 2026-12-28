@@ -114,6 +114,8 @@ export class Ui implements UiBridge {
   private settingsVoices!: HTMLButtonElement[];
   private settingsMotion!: HTMLButtonElement[];
   private easierRow!: HTMLElement;
+  private saveFailedNote!: HTMLElement;
+  private privacyNote!: HTMLElement;
   private restartRow!: HTMLElement;
   private confirm!: HTMLElement;
   private live!: HTMLElement;
@@ -516,6 +518,8 @@ export class Ui implements UiBridge {
       );
     const easierBtn = this.button('btn btn-wood small', () => c.easierMaze(), this.label('easierMaze'));
     this.easierRow = h('div', { class: 'setting-row easier', hidden: true }, easierBtn, this.tr(h('p', { class: 'note' }), 'easierMazeNote'));
+    this.saveFailedNote = this.tr(h('p', { class: 'note', hidden: true }), 'saveFailed');
+    this.privacyNote = this.tr(h('p', { class: 'note' }), 'privacyNote');
     const restartBtn = this.button('link-danger', () => this.openConfirm(), this.icon('newGame'), this.label('restartGame'));
     // On every screen (author, 28 December 2026), as soon as there is something to start over from.
     this.restartRow = h('div', { class: 'setting-row actions' }, restartBtn);
@@ -531,6 +535,7 @@ export class Ui implements UiBridge {
         h(
           'div',
           { class: 'settings-body' },
+          this.saveFailedNote,
           row('language', 'language', group('language', this.settingsLang)),
           row('soundOn', 'sound', group('sound', this.settingsSound)),
           row('music', 'music', group('music', this.settingsMusic)),
@@ -539,7 +544,7 @@ export class Ui implements UiBridge {
           this.easierRow,
           this.restartRow,
           this.tr(h('p', { class: 'note' }), 'parentHelp'),
-          this.tr(h('p', { class: 'note' }), 'privacyNote'),
+          this.privacyNote,
         ),
       ),
     );
@@ -1450,6 +1455,8 @@ export class Ui implements UiBridge {
     pressed(this.settingsVoices, s.settings.voices ? 0 : 1);
     pressed(this.settingsMotion, s.settings.motion === 'system' ? 0 : 1);
     show(this.easierRow, this.ctrl.canUseEasierMaze());
+    show(this.saveFailedNote, this.ctrl.store.failing);
+    show(this.privacyNote, !this.ctrl.store.failing);
     show(this.restartRow, this.ctrl.hasProgress());
     this.root.classList.toggle('reduced-motion', s.reducedMotion);
     this.renderBadge();

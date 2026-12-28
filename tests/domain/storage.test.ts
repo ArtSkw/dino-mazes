@@ -152,6 +152,27 @@ describe('save loading', () => {
     expect(store.lastError).toMatch(/Quota/);
   });
 
+  it('a failed save shows as failing, and the next change saves everything once there is room', () => {
+    const s = new MemStorage();
+    const store = new SaveStore(s);
+    expect(store.failing).toBe(false);
+    s.failWrites = true;
+    store.commit({ ...store.get(), totalCompleted: 2 });
+    expect(store.failing).toBe(true);
+    s.failWrites = false;
+    store.commit({ ...store.get(), completedOrdinaryMazes: 1 });
+    expect(store.failing).toBe(false);
+    expect(loadSave(s).save).toMatchObject({ totalCompleted: 2, completedOrdinaryMazes: 1 });
+    expect(new SaveStore(null).failing).toBe(true);
+  });
+
+  it('storage that is full at launch still gives back the saved treasures', () => {
+    const s = new MemStorage();
+    new SaveStore(s).commit({ ...defaultSave(), totalCompleted: 7 });
+    s.failWrites = true;
+    expect(new SaveStore(probeStorage(() => s)).get().totalCompleted).toBe(7);
+  });
+
   it('an old generator version drops the active maze but keeps the collection', () => {
     const raw = {
       ...defaultSave(),

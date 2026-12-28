@@ -318,6 +318,8 @@ export class Controller {
   }
 
   ready(): void {
+    // Art is missing: the loading screen stays, with its message and "try again" (ui.ts).
+    if (this.state.loadError) return;
     // An opening with sound waits behind the closed curtains for the first tap.
     const plan = this.state.openingPlan;
     // Browsers that say sound may start on its own (Firefox's autoplay policy) skip the wait.
@@ -828,6 +830,8 @@ export class Controller {
   openOverlay(o: Exclude<Overlay, null>): void {
     if (this.state.travel) return;
     if (this.engine?.connected) this.pointerUp();
+    // The parents' panel says whether saving works: find out now.
+    if (o === 'settings') this.store.flush();
     this.set({ overlay: o });
   }
 
@@ -870,10 +874,10 @@ export class Controller {
     this.saveSettings({ motion });
   }
 
-  /** Giganto's special quest may restart at the current normal level, no penalty. */
+  /** Giganto's special quest may restart at the current normal level, no penalty: offered only where this screen's cap leaves that one easier. */
   canUseEasierMaze(): boolean {
     const s = this.state.session;
-    return !!s && s.special && this.state.screen === 'play' && !this.state.travel && !this.state.celebrating && s.effectiveDifficulty !== s.difficulty;
+    return !!s && s.special && this.state.screen === 'play' && !this.state.travel && !this.state.celebrating && capDifficulty(s.effectiveDifficulty, this.screenCap(s.difficulty)) !== s.effectiveDifficulty;
   }
 
   easierMaze(): void {
