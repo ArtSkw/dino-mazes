@@ -132,7 +132,7 @@ describe.each(['hill', 'hill-return'] as const)('the score of %s', (mode) => {
 });
 
 /** Runs the real player on a fake scene; `until` skips it at that moment. */
-function playHill(mode: HillMode, until = Infinity, [vw, vh]: readonly [number, number] = [1180, 820], hello: Hello = { who: 'bill', ms: 700, laugh: false }, hidden?: { at: number; ms: number }): { heard: string[]; heardAt: Record<string, number>; greeter: { step: () => unknown; pose: Record<string, number>; mouth: number }; opened: string[]; tick: (ms: number) => void; steps: string[]; stepAt: Record<string, number>; doneAt: number[]; left: () => string[] } {
+function playHill(mode: HillMode, until = Infinity, [vw, vh]: readonly [number, number] = [1180, 820], hello: Hello = { who: 'bill', ms: 700, laugh: false }, hidden?: { at: number; ms: number }): { heard: string[]; heardAt: Record<string, number>; greeter: { step: () => unknown; pose: Record<string, number>; mouth: number }; opened: string[]; tick: (ms: number) => void; steps: string[]; stepAt: Record<string, number>; doneAt: number[]; left: () => string[]; broughtAt: number } {
   const s = stageOf(vw, vh);
   // At the tap the game's clock still tells the time of the frame before it, a slow one.
   let now = 5000 - 420;
@@ -147,18 +147,19 @@ function playHill(mode: HillMode, until = Infinity, [vw, vh]: readonly [number, 
   const doneAt: number[] = [];
   /** Whose mouth has been open. */
   const opened = new Set<string>();
-  // The first opening starts with the sand off the GPU and out of sight.
-  const sand = { glTexture: mode === 'hill' ? null : {}, init: () => void (sand.glTexture = {}) } as { glTexture: object | null; init: () => void };
-  let sandShown = mode !== 'hill';
+  // The first opening starts with the welcome screen's place off the GPU and out of sight.
+  let placeUp = mode !== 'hill';
+  /** When it was brought in. */
+  let broughtAt = placeUp ? 0 : Infinity;
   const alive = new Set<unknown>();
-  const textures = new Set(['intro-hill', 'intro-canopy', 'bg-jungle']);
+  const textures = new Set(['intro-hill', 'intro-canopy']);
   const listeners = new Map<string, Set<() => void>>();
   let leavesGone = false;
   /** Every method chains; only what the opening reads is real. */
   const thing = (props: Record<string, unknown> = {}): never => {
     const o: Record<string, unknown> = { x: 0, y: 0, width: 100, height: 100, ...props };
     const p: unknown = new Proxy(o, {
-      get: (_, k: string) => (k in o ? o[k] : k === 'destroy' ? () => alive.delete(p) : (...a: unknown[]) => (k === 'setX' ? (o.x = a[0]) : k === 'setVisible' && p === backdrop ? (sandShown = a[0] as boolean) : 0, p)),
+      get: (_, k: string) => (k in o ? o[k] : k === 'destroy' ? () => alive.delete(p) : (...a: unknown[]) => (k === 'setX' ? (o.x = a[0]) : 0, p)),
     });
     return p as never;
   };
@@ -184,7 +185,7 @@ function playHill(mode: HillMode, until = Infinity, [vw, vh]: readonly [number, 
     // The pieces of the butterfly hang in its body.
     add: { image: (...a: unknown[]) => (a[2] === 'spark' ? made() : thing()), container: (...a: unknown[]) => (a[2] ? thing() : made()) },
     children: { getByName: () => canopy },
-    textures: { exists: (k: string) => textures.has(k), remove: (k: string) => textures.delete(k), get: (k: string) => ({ source: k === 'bg-jungle' ? [sand] : [], customData: k === 'intro-hill' ? { fly } : { rig: RIGS[k as CharacterId] } }) },
+    textures: { exists: (k: string) => textures.has(k), remove: (k: string) => textures.delete(k), get: (k: string) => ({ source: [], customData: k === 'intro-hill' ? { fly } : { rig: RIGS[k as CharacterId] } }) },
   };
   const host = {
     scene,
@@ -194,6 +195,11 @@ function playHill(mode: HillMode, until = Infinity, [vw, vh]: readonly [number, 
     castSlots: () => FRIENDS.map((id) => s.cast[id].box),
     plants: () => [],
     backdrop: () => backdrop,
+    rest: () => ({ x: vw / 2, y: vh / 2, scale: 1 }),
+    bring: () => {
+      if (!placeUp) broughtAt = now - 5000;
+      placeUp = true;
+    },
     step: (step: string) => (steps.push(step), (stepAt[step] = now - 5000)),
     leaves: (poses: unknown) => (leavesGone = poses === null),
     sfx: (name: string) => hear(`sfx ${name}`),
@@ -225,22 +231,22 @@ function playHill(mode: HillMode, until = Infinity, [vw, vh]: readonly [number, 
   /** What the opening has left behind that the welcome screen does not expect. */
   const left = (): string[] => [
     ...(alive.size ? [`${alive.size} pictures`] : []),
-    ...[...textures].filter((k) => k !== 'bg-jungle').map((k) => `texture ${k}`),
-    ...(sand.glTexture && sandShown ? [] : ['no sand']),
+    ...[...textures].map((k) => `texture ${k}`),
+    ...(placeUp ? [] : ['no place']),
     ...[...listeners.values()].flatMap((l) => [...l].map(() => 'listener')),
     ...(leavesGone ? [] : ['leaves']),
     ...cast.flatMap((a) => [...(Object.hasOwn((a.puppet.motor.step(), a.puppet.motor), 'step') ? [`${a.id} still borrowed`] : []), ...(a.puppet.lid === null ? [] : [`${a.id} eyes`]), ...((a.sprite as { x: number }).x === s.cast[a.id].box.x ? [] : [`${a.id} moved`])]),
     ...(camera.zoom === 2 && camera.scroll.join() === '0,0' ? [] : ['camera']),
   ];
   const greeter = cast.find((a) => a.id === hello.who)!.puppet.motor as unknown as { step: () => unknown; pose: Record<string, number>; mouth: number };
-  return { heard, heardAt, greeter, opened: [...opened], tick: (ms) => void (now += ms), steps, stepAt, doneAt, left };
+  return { heard, heardAt, broughtAt, greeter, opened: [...opened], tick: (ms) => void (now += ms), steps, stepAt, doneAt, left };
 }
 
 describe.each(['hill', 'hill-return'] as const)('playing %s', (mode) => {
   it('a rustle, a breath, the music and one hello: no toot, pop, hop or any other effect', () => {
     const { heard, steps, doneAt, left } = playHill(mode);
     expect(heard).toEqual(mode === 'hill' ? ['music', 'rustle', 'rumble', 'bed', 'hello'] : ['music', 'rumble', 'bed', 'hello']);
-    expect(steps).toEqual(['sign', 'leaf', 'finish']);
+    expect(steps).toEqual(['sign', 'bird', 'leaf', 'finish']);
     expect(doneAt).toHaveLength(1);
     expect(Math.abs(doneAt[0]! - BEATS[mode].end)).toBeLessThanOrEqual(16);
     expect(left()).toEqual([]);
@@ -277,6 +283,20 @@ it('on a phone held sideways the sign comes down only when the butterfly has lef
     for (let t = BEATS['hill-return'].off; t < BEATS['hill-return'].end - 60; t += 20) expect(flyAt(hillShot('hill-return', s, t)).x).toBeLessThanOrEqual(crest.x + 0.5);
   }
   expect(playHill('hill-return').stepAt.sign).toBeLessThan(BEATS['hill-return'].crest);
+});
+
+it('the place comes in under the jungle, just before the leaves uncover it; the hummingbird is at its flower before the hello', () => {
+  const { broughtAt } = playHill('hill');
+  expect(broughtAt).toBeGreaterThan(BEATS.hill.crest);
+  expect(broughtAt).toBeLessThan(BEATS.hill.wipe - 200);
+  for (const [mode, size] of [['hill', [1180, 820]], ['hill', [844, 390]], ['hill-return', [390, 844]]] as const) {
+    const { stepAt } = playHill(mode, Infinity, size);
+    const b = BEATS[mode];
+    expect(stepAt.bird).toBeGreaterThan(stepAt.sign!);
+    expect(stepAt.bird! + b.birdMs, `${mode} ${size.join(' x ')}`).toBeLessThanOrEqual(b.hello + 16);
+    // In the last second or so of the story.
+    if (mode === 'hill') expect(stepAt.bird).toBeGreaterThanOrEqual(b.end - 1200);
+  }
 });
 
 describe.each(['hill', 'hill-return'] as const)('one friend, one voice, one breath (%s)', (mode) => {

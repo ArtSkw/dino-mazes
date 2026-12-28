@@ -251,9 +251,19 @@ Owner review of the build, 5–6 December 2026:
     in few large soft shapes: friends and "Graj" first, the sign second, the place last. Chosen from:
     softened trail / quiet clearing / far valley / waterfall / fireflies. A hummingbird visits the
     hibiscus on the sign.
+    **As built** (`firstPlace.ts`, `fallsLife.ts`, `ui/signDressing.ts`): two crops of one painting, the
+    tall one for a phone held upright, the wide one for everything else; the sign hangs from the painted
+    branch. Life: light runs down the falling water, thin mist at its foot, and every 4 to 8 s one small
+    thing, a glint on the pond or the bird drinking, never by a face or "Graj". The maze's sun spots,
+    butterflies and falling leaves stay in the mazes. The first screen is a place of its own, so every
+    way between it and a maze goes through the leaf curtains, also in the jungle; the ground and the
+    waterfall take turns on the GPU behind them.
 25. **The leaf curtains stay as they are and get a small guest** (owner, same day: "the curtains are
     super"): on the start view the hummingbird drinks from a hibiscus and leaves at the first touch.
     In the short passages only the flower is there.
+    **As built** (`ui/curtainParts.ts`): on an upright screen the two sides stand a little apart and the
+    waterfall shows softly between them. In the passages the middle is closed with the far leaves, over
+    plain dark green: nothing of the place behind shows.
 
 Everything else in section 4a (code only) is approved to build. New art in 4b other than A1/A3/A6
 follows the same rule: pilot, then owner review.

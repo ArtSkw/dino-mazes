@@ -2478,5 +2478,72 @@
    "bytes": 15130
   }
  },
- "totalBytes": 13553354
+ "welcome": {
+  "falls": {
+   "wide": {
+    "image": "assets/welcome/falls-wide.webp",
+    "width": 1298,
+    "height": 902,
+    "bytes": 74328,
+    "hang": 56,
+    "spare": 45,
+    "water": [
+     50,
+     145,
+     315,
+     360
+    ],
+    "pond": [
+     [
+      800,
+      505,
+      260,
+      40
+     ]
+    ]
+   },
+   "tall": {
+    "image": "assets/welcome/falls-tall.webp",
+    "width": 704,
+    "height": 1524,
+    "bytes": 56650,
+    "hang": 124,
+    "spare": 20,
+    "water": [
+     30,
+     275,
+     505,
+     590
+    ],
+    "pond": [
+     [
+      60,
+      985,
+      170,
+      60
+     ],
+     [
+      400,
+      1150,
+      250,
+      70
+     ]
+    ]
+   }
+  },
+  "hibiscus": {
+   "image": "assets/welcome/hibiscus.webp",
+   "width": 286,
+   "height": 268,
+   "bytes": 27108
+  },
+  "sunbird": {
+   "image": "assets/welcome/sunbird.webp",
+   "width": 222,
+   "height": 185,
+   "bytes": 12460
+  },
+  "bytes": 170546
+ },
+ "totalBytes": 13723900
 }

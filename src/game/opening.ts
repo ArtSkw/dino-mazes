@@ -6,7 +6,7 @@ import type Phaser from 'phaser';
 import type { CharacterActor } from './actor';
 import type { Rect } from '../platform/layout';
 
-export type OpeningStep = 'curtains' | 'sign' | 'leaf' | 'finish';
+export type OpeningStep = 'curtains' | 'sign' | 'bird' | 'leaf' | 'finish';
 
 export interface OpeningHost {
   scene: Phaser.Scene;
