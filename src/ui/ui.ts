@@ -488,8 +488,8 @@ export class Ui implements UiBridge {
       fn();
     };
     this.settingsMusic = seg([
-      ['on', toggle(() => c.setMusic(true))],
-      ['off', toggle(() => c.setMusic(false))],
+      ['musicOn', toggle(() => c.setMusic(true))],
+      ['musicOff', toggle(() => c.setMusic(false))],
     ]);
     this.settingsVoices = seg([
       ['on', toggle(() => c.setVoices(true))],
@@ -517,7 +517,7 @@ export class Ui implements UiBridge {
       );
     const easierBtn = this.tr(this.button('btn btn-wood small', () => c.easierMaze()), 'easierMaze');
     this.easierRow = h('div', { class: 'setting-row easier', hidden: true }, easierBtn, this.tr(h('p', { class: 'note' }), 'easierMazeNote'));
-    this.saveFailedNote = this.tr(h('p', { class: 'note', hidden: true }), 'saveFailed');
+    this.saveFailedNote = h('p', { class: 'save-failed', hidden: true }, this.icon('warning'), this.tr(h('span'), 'saveFailed'));
     this.privacyNote = this.tr(h('p', { class: 'note' }), 'privacyNote');
     const restartBtn = this.button('link-danger', () => this.openConfirm(), this.icon('newGame'), this.tr(h('span'), 'restartGame'));
     // Only offered while a maze adventure is open (not from the welcome screen).

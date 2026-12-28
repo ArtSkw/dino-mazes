@@ -24,6 +24,7 @@ import sparkle from '@phosphor-icons/core/assets/bold/sparkle-bold.svg?raw';
 import speakerHigh from '@phosphor-icons/core/assets/bold/speaker-high-bold.svg?raw';
 import speakerSlash from '@phosphor-icons/core/assets/bold/speaker-slash-bold.svg?raw';
 import translate from '@phosphor-icons/core/assets/bold/translate-bold.svg?raw';
+import warning from '@phosphor-icons/core/assets/bold/warning-bold.svg?raw';
 import treasureChest from '@phosphor-icons/core/assets/bold/treasure-chest-bold.svg?raw';
 
 /** Decorative by default: the button that holds an icon carries the accessible name. */
@@ -72,6 +73,7 @@ export const ICONS = {
   play: glyph('g-play', '<path class="tri" d="M7.2 5.6 17 12l-9.8 6.4z" fill="currentColor" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"/>'),
   language: decorative(translate),
   motion: decorative(sparkle),
+  warning: decorative(warning),
   /** "Zacznij grę od nowa" (whole game, not the maze path). */
   newGame: decorative(arrowCounterClockwise),
   /** The parents' trial switch: the friend runs the solved path. */
