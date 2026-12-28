@@ -5,6 +5,7 @@ import { TrailEngine } from '../../src/domain/trail';
 import type { CharacterId } from '../../src/domain/types';
 import { CharacterActor } from '../../src/game/actor';
 import { chartDuration, LEAD_IN } from '../../src/game/actorTiming';
+import { layHand } from '../../src/game/arm';
 import { ASSETS } from '../../src/game/assets';
 import { CharacterTextures } from '../../src/game/characterTextures';
 import { GESTURES, type Spots } from '../../src/game/gestures';
@@ -781,6 +782,27 @@ describe.each(FIGURED)('a friend who does everything on one picture: %s', (id) =
     expect(at(860)).toBeGreaterThan(heavy ? 0.3 : 0.6);
     while (s.actor.busy) s.frame();
     expect(s.now() - from).toBeLessThan(1700);
+  });
+
+  it.skipIf(!ARMED.has(id))('at the gift both hands are together high on the chest, their own hands, wide-eyed, for a second at least', () => {
+    const s = stage();
+    s.actor.cheer(4700);
+    for (let i = 0; i < 102; i++) s.frame();
+    s.actor.awe(2100);
+    const { motor, rig } = s.actor['puppet']!;
+    const hands = [[motor.arm!, rig.arm!], [motor.other!, rig.other!]] as const;
+    const rest = hands.map(([, own]) => own.hands.rest.to);
+    const apart = Math.abs(rest[0]![0] - rest[1]![0]);
+    let held = 0;
+    for (let i = 0; i < 126; i++) {
+      s.frame();
+      if (hands.some(([a]) => a.raised)) continue;
+      const tips = hands.map(([a, own]) => layHand({ ...own, hands: { rest: { ...own.hands.rest, out: [0, 0] } } }, 'rest', a.pose, 20)[20]!);
+      const near = Math.abs(tips[0]!.x - tips[1]!.x) < apart * 0.7;
+      const high = tips.every((p, k) => rest[k]![1] - p.y > rig.spine.chest * 0.08);
+      if (near && high && s.actor['puppet']!.lid === null && motor.pose.iris > 0.02) held++;
+    }
+    expect((held * FRAME) / 1000).toBeGreaterThan(1);
   });
 
   it('reduced motion: one still pose each, on the same picture, then the plate', () => {

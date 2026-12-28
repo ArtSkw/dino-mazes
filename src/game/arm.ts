@@ -87,8 +87,8 @@ export const handOn = (pose: ArmPose, shape: Hand): Hand => (Math.abs(pose.fore)
 /** A forearm turning toward the child looks shorter, with its hand; past that it unfolds. */
 const foreshortened = (fore: number, name: Hand, short: number = SHORT[name === 'rest' ? 'rest' : 'other']): number => 1 - (1 - short) * (1 - smooth(Math.abs(Math.abs(fore) - SWAP) / SWAP));
 
-/** The shadow of the resting arm: all of it at rest; it shrinks away under the hand as that lifts (share of its size). */
-export const shadeOf = (pose: ArmPose): number => 1 - smooth((Math.abs(pose.fore) + Math.abs(pose.up)) / 0.22);
+/** The shadow of the resting arm: all of it at rest; it shrinks away under the hand as that lifts, by turning or by coming nearer (share of its size). */
+export const shadeOf = (pose: ArmPose): number => 1 - smooth((Math.abs(pose.fore) + Math.abs(pose.up) + Math.abs(pose.upper - 1)) / 0.22);
 
 /** One cross-section of a posed piece: its middle, its direction. */
 export interface Rib {
