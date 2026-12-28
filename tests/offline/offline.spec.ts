@@ -14,6 +14,8 @@ test('after the first visit the game relaunches and plays offline', async ({ pag
   }), { timeout: 60_000, intervals: [500] }).toBeGreaterThanOrEqual(35);
   // Give the page a saved session, then go offline and relaunch.
   await page.getByRole('button', { name: 'Graj' }).click({ force: true });
+  // (The leaves take the taps until they are away.)
+  await page.waitForFunction("window.__dino.ctrl.state.screen === 'intro' && !window.__dino.ctrl.state.travel");
   await page.getByRole('button', { name: 'Szukajmy!' }).click({ force: true });
   await context.setOffline(true);
   await page.reload();

@@ -12,7 +12,7 @@ import type { CharacterId, Point, TreasureId } from '../domain/types';
 import { castSlots, introCharacterRect, plantClearOfFace, toScreen, type Rect } from '../platform/layout';
 import { CharacterActor } from './actor';
 import { watchTrail, type Part } from './puppet';
-import { BUSH_LEAD, PASSAGE_PACE, passageOf, SINK_SETTLE, temperOf, WAVE_AFTER_ARRIVAL, type Temperament } from './actorTiming';
+import { BUSH_LEAD, PASSAGE_PACE, passageOf, SINK_SETTLE, temperOf, WAVE_AFTER_ARRIVAL, type Passage, type Temperament } from './actorTiming';
 import { ASSETS, CAST_SCALE, assetUrl, baseHidden, faceRect, friendFrame, rigFor, grainTexture, handTexture, pawTexture, ringTexture, sparkTexture, starTexture } from './assets';
 import { AmbientWorld } from './ambient';
 import { FirstPlace, toGpu } from './firstPlace';
@@ -62,7 +62,7 @@ export interface UiBridge {
   sip(): void;
   /** The leaf curtains between two places: their pictures, their moves. */
   prepareCurtains(): Promise<void>;
-  travelCurtains(step: 'close' | 'wait' | 'open', ms: number): void;
+  travelCurtains(step: 'close' | 'wait' | 'open', ms: number, quick?: boolean): Promise<void>;
 }
 
 const D = {
@@ -93,6 +93,12 @@ const HD_BACKDROP = (): { image: string } | undefined => (ASSETS.backgrounds as 
 
 /** The closing leaves hide the whole screen this far into their way (measured: two thirds); what is behind them may change from here on. */
 const COVERED = 0.76;
+/**
+ * Between the first screen and a maze (owner, December 2026: shut leaves must not feel like waiting): they
+ * part as soon as they have shut, and whoever is behind them has arrived `arrive` ms later, as the view opens;
+ * the first screen's friends from the middle outward, `beat` apart.
+ */
+const QUICK = { shut: 450, part: 660, arrive: 315, beat: 30 } as const;
 
 /** The jungle's pictures are on the GPU from boot, under the keys its rigs and the welcome cast know. */
 const JUNGLE_KEYS: Partial<Record<ArtRole, string>> = {
@@ -166,6 +172,10 @@ export class GameScene extends Phaser.Scene {
   private castGoneAt = 0;
   /** The curtains have parted on a new world and nobody is there yet: the friend waits below the edge. */
   private stageEmpty = false;
+  /** On a quick way: when whoever comes has arrived (scene time). */
+  private arriveBy = 0;
+  /** The friends of the next screen are made. */
+  private coming: Promise<void> = Promise.resolve();
   /** Cuts that moment short. */
   private skipHold: (() => void) | null = null;
   /** Giganto walking to the next place, while he is on screen, and the moment his pictures are gone. */
@@ -644,18 +654,23 @@ export class GameScene extends Phaser.Scene {
     // Between the first screen and the jungle's mazes the world stays.
     const pictures = t.to === from ? null : this.loadKit().then((kit) => kit?.loadWorldArt(t.to));
     const film = t.giant && this.kit ? this.kit.loadPassage(from, t.to) : null;
-    const [shut, openAfter, part, hold, gap] = this.reduced ? [200, 260, 300, 500, 200] : [450, 620, 700, 500, 400];
+    const quick = t.quick && !this.reduced;
+    const [shut, openAfter, part, hold, gap] = this.reduced ? [200, 260, 300, 500, 200] : quick ? [QUICK.shut, 0, QUICK.part, 0, 0] : [450, 620, 700, 500, 400];
     // On the real clock, like the curtains (CSS): the scene's own falls behind in the frame that paints the board.
     const later = (ms: number, fn: () => void): number => window.setTimeout(fn, ms);
     const wait = (ms: number): Promise<void> => new Promise((resolve) => later(ms, resolve));
     void Promise.race([this.ui.prepareCurtains(), wait(400)]).then(async () => {
       const closing = performance.now();
-      this.ui.travelCurtains('close', shut);
+      const dark = this.ui.travelCurtains('close', shut, quick);
       this.ctrl.sfx('curtains', t.giant ? 1 : 0.6);
+      // On a wide screen they have a longer way until they meet.
+      const covered = Math.min(COVERED, Math.max(0.62, 0.35 + (0.2 * this.vw) / this.vh));
+      // (With a slow first frame they set out late.)
+      const moving = Promise.race([new Promise(requestAnimationFrame), wait(250)]);
       const slow = later(1500, () => this.ui.travelCurtains('wait', 0));
       // A film that is late is left out; one that is here and only not unpacked yet is worth a moment more. Behind the shut leaves painting the board may take a frame or three.
-      const [art, passage] = await Promise.all([pictures, film && Promise.race([film, wait(shut + 120).then(() => (this.kit?.passageHere() ? wait(1500 - shut - 120) : undefined))]), wait(this.reduced ? shut + 30 : shut * COVERED)]);
-      window.clearTimeout(slow);
+      const [art, passage] = await Promise.all([pictures, film && Promise.race([film, wait(shut + 120).then(() => (this.kit?.passageHere() ? wait(1500 - shut - 120) : undefined))]), quick ? moving.then(() => Promise.all([wait(shut * covered), Promise.race([dark, wait(shut)])])) : wait(this.reduced ? shut + 30 : shut * COVERED)]);
+      if (!t.quick) window.clearTimeout(slow);
       // From here on only the film itself holds its pictures, and one that is not played none.
       this.kit?.releasePassages(passage || null);
       const open = Math.max(openAfter - (performance.now() - closing), 120);
@@ -672,6 +687,21 @@ export class GameScene extends Phaser.Scene {
       const paintedAt = performance.now();
       this.stageFreeAt = this.time.now + open + part;
       this.castGoneAt = this.time.now + open + (this.reduced ? 0 : 100);
+      if (t.quick) {
+        this.stageEmpty = true;
+        this.ctrl.arrive(there);
+        // Nobody of the last screen is on this one: their room is needed.
+        this.chars.releaseExcept(this.wantedAtlases());
+        // At hand they are up at once; with a slow network the leaves stay shut a while rather than show an empty place.
+        await Promise.race([this.coming.catch(() => undefined), wait(2500)]);
+        window.clearTimeout(slow);
+        const away = this.ui.travelCurtains('open', part, quick);
+        this.curtainCall();
+        this.ctrl.unveil();
+        await away;
+        this.ctrl.endTravel();
+        return;
+      }
       this.ctrl.arrive(there);
       const quest = this.ctrl.state.screen === 'intro';
       this.stageEmpty = quest;
@@ -761,6 +791,16 @@ export class GameScene extends Phaser.Scene {
       this.skipHold = () => film.skip();
     }, Math.max(34, shutAt - performance.now())));
     return true;
+  }
+
+  /** The leaves part, and whoever is behind them is on the last of the way up: there as the place comes into sight. */
+  private curtainCall(): void {
+    this.stageEmpty = false;
+    this.stageFreeAt = this.castGoneAt = this.time.now;
+    this.arriveBy = this.time.now + QUICK.arrive;
+    this.life?.greet();
+    if (this.companion) this.introEntrance(this.companion);
+    else if (!this.reduced) this.castEntrance();
   }
 
   /**
@@ -1026,7 +1066,8 @@ export class GameScene extends Phaser.Scene {
     };
     const still = ASSETS.treasures[id];
     const parts = rigFor(id)?.atlas;
-    if (still) fetch(`tr-${id}`, () => this.load.image(`tr-${id}`, assetUrl(still.image)));
+    const ready = this.nextTreasure?.id === id ? this.nextTreasure.img : null;
+    if (still) fetch(`tr-${id}`, () => (ready ? addPicture(this.textures, `tr-${id}`, ready) : this.load.image(`tr-${id}`, assetUrl(still.image))));
     if (parts) fetch(parts, () => this.loadRigAtlas(parts));
     if (this.load.list.size && !this.load.isLoading()) this.load.start();
   }
@@ -1281,6 +1322,12 @@ export class GameScene extends Phaser.Scene {
     });
   }
 
+  private arrivalOf(actor: CharacterActor): { pass: Passage; freq: number; ms: number } {
+    const pass = passageOf(actor.id);
+    const freq = (actor.currentTier === 'stage' ? pass.stageHz : pass.cornerHz) / this.pace();
+    return { pass, freq, ms: pinnedPopUp(pass.zeta, freq, pass.amount).arrival };
+  }
+
   /**
    * She rises where `placeCompanion` put her, base pinned (motion.ts), on her
    * own spring (passageOf: tier and temperament). Returns when she arrives
@@ -1297,17 +1344,16 @@ export class GameScene extends Phaser.Scene {
       s.setY(restY).setScale(scale);
       return 0;
     }
-    const pass = passageOf(actor.id);
-    const freq = (actor.currentTier === 'stage' ? pass.stageHz : pass.cornerHz) / this.pace();
-    const arrival = pinnedPopUp(pass.zeta, freq, pass.amount).arrival;
+    const { pass, freq, ms: arrival } = this.arrivalOf(actor);
+    const ahead = Math.max(0, -delay);
     // Fully below the edge until she goes (the pop starts from where she is).
     s.setScale(scale).setY(restY + scale * actor.frameHeight + 4);
     s.setData(
       'popTimer',
-      this.time.delayedCall(delay, () => {
+      this.time.delayedCall(Math.max(0, delay), () => {
         if (!s.active) return;
-        popUp(this, s, { restY, scale, zeta: pass.zeta, freq, amount: pass.amount });
-        if (plants) this.time.delayedCall(arrival, () => this.swayPlants(plants, s));
+        popUp(this, s, { restY, scale, zeta: pass.zeta, freq, amount: pass.amount, ahead });
+        if (plants) this.time.delayedCall(arrival - ahead, () => this.swayPlants(plants, s));
       }),
     );
     return delay + arrival;
@@ -1387,7 +1433,7 @@ export class GameScene extends Phaser.Scene {
       this.ring.setVisible(false);
       // A way fetched during Giganto's maze is not walked from here.
       this.kit?.releasePassages();
-      if (screen === 'welcome') this.time.delayedCall(1500, () => this.fetchAhead());
+      if (screen === 'welcome') this.time.delayedCall(1000, () => this.fetchAhead());
       return;
     }
 
@@ -1400,6 +1446,7 @@ export class GameScene extends Phaser.Scene {
       this.markerGlow.setVisible(false);
       this.ring.setVisible(false);
       if (this.companion) this.introEntrance(this.companion);
+      this.time.delayedCall(1200, () => this.keepAtHand());
       return;
     }
 
@@ -1414,7 +1461,8 @@ export class GameScene extends Phaser.Scene {
         for (const p of this.companionPlants) p.setVisible(true);
       }
       this.trailGfx.setVisible(true);
-      const dur = this.reduced ? 150 : revealing ? 520 : 300;
+      // (Behind the leaves of a quick way it simply stands there.)
+      const dur = this.ctrl.state.travel?.quick ? 0 : this.reduced ? 150 : revealing ? 520 : 300;
       // The stage chest loads once a maze is up (never before first play).
       this.time.delayedCall(1500, () => this.loadStageChest());
       if (revealing && !this.reduced && this.board) {
@@ -1609,7 +1657,7 @@ export class GameScene extends Phaser.Scene {
       return;
     }
     const serial = ++this.castSerial;
-    void this.chars.ensure(CAST_ORDER.map((id) => [id, 'idle'] as const)).then(() => {
+    this.coming = this.chars.ensure(CAST_ORDER.map((id) => [id, 'idle'] as const)).then(() => {
       if (serial !== this.castSerial || this.ctrl.state.screen !== 'welcome') return;
       this.createCast();
       this.placeCast();
@@ -1625,6 +1673,13 @@ export class GameScene extends Phaser.Scene {
    * springs; Giganto, flush left, starts first and, slowest, arrives last.
    */
   private castEntrance(): void {
+    if (this.stageEmpty) return;
+    // Behind parting leaves: from the middle outward, as they are uncovered.
+    if (this.arriveBy > this.time.now) {
+      const mid = (this.cast.length - 1) / 2;
+      this.cast.forEach((a, i) => this.popCompanion(a, this.arriveBy + Math.abs(i - mid) * QUICK.beat - this.time.now - this.arrivalOf(a).ms, this.castPlants));
+      return;
+    }
     // Home again before the last cast had sunk: they go down first (never two of a friend).
     const wait = Math.max(0, this.castGoneAt - this.time.now);
     this.castPlants.forEach((p, i) => this.growPlants([p], wait + 300 + i * 60));
@@ -1716,6 +1771,7 @@ export class GameScene extends Phaser.Scene {
         this.opening = null;
         this.ctrl.finishOpening();
         void this.ui.prepareCurtains();
+        this.time.delayedCall(1000, () => this.fetchAhead());
       },
     };
     if (mode === 'hill' || mode === 'hill-return') {
@@ -1764,7 +1820,7 @@ export class GameScene extends Phaser.Scene {
   private loadCompanion(id: CharacterId): void {
     const serial = ++this.companionSerial;
     const refs = this.wantedAtlases().filter(([cid, g]) => cid === id && (g === 'stage' || g === 'more'));
-    void (this.filmOver ?? Promise.resolve()).then(() => this.chars.ensure(refs.length ? refs : [[id, 'more']])).then(() => {
+    this.coming = (this.filmOver ?? Promise.resolve()).then(() => this.chars.ensure(refs.length ? refs : [[id, 'more']])).then(() => {
       if (serial !== this.companionSerial || this.companion) return;
       const screen = this.ctrl.state.screen;
       const tier = screen === 'intro' && this.chars.has(id, 'stage') ? 'stage' : 'corner';
@@ -1793,7 +1849,9 @@ export class GameScene extends Phaser.Scene {
     // Below the edge until holdStage calls her.
     if (this.stageEmpty) return;
     this.companionMoving = false;
-    const arrival = this.riseCompanion(actor, this.companionPlants, wait);
+    const hurry = this.arriveBy - this.time.now;
+    if (hurry > 0) for (const p of this.companionPlants) p.setVisible(true);
+    const arrival = hurry > 0 ? this.popCompanion(actor, hurry - this.arrivalOf(actor).ms, this.companionPlants) : this.riseCompanion(actor, this.companionPlants, wait);
     // Not forced: a solve in the meantime (a cheer, Giganto's stomp) outranks the hello wave.
     // It waits until she has settled (never during the arrival).
     this.time.delayedCall(this.reduced ? 0 : arrival + WAVE_AFTER_ARRIVAL * this.pace(), () => actor.react('encouragement'));
@@ -2402,7 +2460,8 @@ export class GameScene extends Phaser.Scene {
    */
   private loadStageChest(): void {
     // Asked for on the reward screen before: nothing of it is needed under the film, and the next maze asks again.
-    if (this.film || this.load.isLoading()) return;
+    // (Nor behind the leaves, if the child was quick to go home and back: this maze has a timer of its own.)
+    if (this.film || this.ctrl.state.travel || this.load.isLoading()) return;
     const want = (key: string, url: string | undefined): void => {
       if (url && !this.textures.exists(key)) this.load.image(key, assetUrl(url));
     };
@@ -2423,9 +2482,26 @@ export class GameScene extends Phaser.Scene {
   private sharpening: Phaser.GameObjects.Image | null = null;
 
   /** The curtains, and the pictures of another world if one may be next, are fetched now: the door opens at once. */
+  /** The other side of the door between the first screen and the mazes, unpacked: nobody waits for it behind the leaves. */
+  private keepAtHand(): void {
+    if (this.film || this.ctrl.state.travel) return;
+    const cast = CAST_ORDER.map((id) => [id, 'idle'] as const);
+    if (this.ctrl.state.screen !== 'welcome') return this.chars.keepAtHand(cast);
+    const { characterId: id, treasureId, resumes } = this.ctrl.questAhead();
+    this.chars.keepAtHand([...(resumes ? [] : [[id, 'stage'] as const]), [id, 'more'], ...cast]);
+    const still = ASSETS.treasures[treasureId];
+    if (still && this.nextTreasure?.id !== treasureId) void loadImage(assetUrl(still.image)).then((img) => img && (this.nextTreasure = { id: treasureId, img }));
+    void this.place.unpackGround();
+  }
+
+  private nextTreasure: { id: TreasureId; img: HTMLImageElement } | null = null;
+
   private fetchAhead(): void {
     // (An opening has them on screen, and no room for what is behind them.)
-    if (!this.ctrl.state.opening) void this.ui.prepareCurtains();
+    if (!this.ctrl.state.opening) {
+      void this.ui.prepareCurtains();
+      this.keepAtHand();
+    }
     const next = this.ctrl.worldAhead();
     if (!next) return;
     void this.loadKit().then((kit) => {
@@ -2446,8 +2522,8 @@ export class GameScene extends Phaser.Scene {
     this.sharper = true;
     const img = await loadImage(src);
     this.sharper = false;
-    // (Home already: the next maze asks again.)
-    if (!img || this.world.id !== 'jungle' || this.textures.exists('bg-jungle-hd') || !this.bg.visible) return;
+    // (Home already, or on the way: the next maze asks again.)
+    if (!img || this.ctrl.state.travel || this.world.id !== 'jungle' || this.textures.exists('bg-jungle-hd') || !this.bg.visible) return;
     this.textures.addImage('bg-jungle-hd', img);
     const old = this.add.image(this.bg.x, this.bg.y, this.bg.texture.key).setOrigin(0.5).setDepth(D.bg + 0.5).setScale(this.bg.scaleX);
     this.bg.setTexture('bg-jungle-hd');

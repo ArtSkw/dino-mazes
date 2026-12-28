@@ -1125,38 +1125,44 @@ export class Ui implements UiBridge {
   /** Puts the curtains away once they have parted. */
   private curtainsAway = 0;
 
-  /** The leaf curtains on the way to another world (the renderer's timeline, scene.ts `travel`). */
-  travelCurtains(step: 'close' | 'wait' | 'open', ms: number): void {
+  /** The leaf curtains on the way to another world (the renderer's timeline, scene.ts `travel`). Over when nothing shows between them any more, or when they are put away. */
+  travelCurtains(step: 'close' | 'wait' | 'open', ms: number, quick = false): Promise<void> {
     const c = this.curtains;
     const away = this.ctrl.state.reducedMotion ? 'fade' : 'open';
     if (step === 'wait') {
       // The new world's pictures are slow: the vine ring turns, as at the start.
       c.classList.add('slow');
       this.render();
-      return;
+      return Promise.resolve();
     }
     if (step === 'close') {
-      // A child quick enough to leave while the last ones still part.
+      // A child quick enough to leave while the last ones still part: they turn round where they are.
       window.clearTimeout(this.curtainsAway);
-      c.style.setProperty('--ms', '0ms');
+      if (c.hidden) c.style.setProperty('--ms', '0ms');
       c.classList.add('travel', 'closing', away);
+      c.classList.toggle('quick', quick);
       show(c, true);
       void c.offsetWidth;
       // The slowest layer starts 0.16 of the way in: together they take `ms`.
       c.style.setProperty('--ms', `${Math.round(ms / 1.16)}ms`);
       void c.offsetWidth;
       c.classList.remove(away);
-      return;
+      const dark = c.querySelector('.curtain-backing')?.getAnimations() ?? [];
+      return Promise.all(dark.map((a) => a.finished)).then(() => undefined, () => undefined);
     }
     c.classList.remove('slow', 'closing');
+    c.classList.toggle('quick', quick);
     c.style.setProperty('--ms', `${Math.round(ms / 1.16)}ms`);
     void c.offsetWidth;
     c.classList.add(away);
     if (away === 'open') this.fallingLeaves(ms);
-    this.curtainsAway = window.setTimeout(() => {
-      c.classList.remove('travel', 'open', 'fade');
-      show(c, false);
-    }, ms + 60);
+    return new Promise((resolve) => {
+      this.curtainsAway = window.setTimeout(() => {
+        c.classList.remove('travel', 'open', 'fade', 'quick');
+        show(c, false);
+        resolve();
+      }, quick ? ms * 0.82 : ms + 60); // (The last of their way is outside the screen, and they take the taps.)
+    });
   }
 
   /** On a desktop the curtain layers follow the mouse a little, each at its own depth. */
