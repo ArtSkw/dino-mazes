@@ -16,7 +16,7 @@ import { flash, h, place, show } from './dom';
 import { CollectionLife, TRAILER_ART, type ArtRef, type FriendFrames } from './collectionLife';
 import type { FriendFigure } from './figureView';
 import { ICONS, type IconName } from './icons';
-import { CurtainGuest, middleLeaves, softView } from './curtainParts';
+import { CurtainLeaves, softView } from './curtainParts';
 import { SignDressing } from './signDressing';
 import { VineSpinner } from './vineSpinner';
 
@@ -57,7 +57,7 @@ export class Ui implements UiBridge {
   private signEl!: HTMLElement;
   private vines: HTMLElement[] = [];
   private curtains!: HTMLElement;
-  private guest!: CurtainGuest;
+  private leaves!: CurtainLeaves;
   private curtainsOpened = false;
   private curtainsReady: Promise<void> | null = null;
   private openingSkip!: HTMLButtonElement;
@@ -254,36 +254,21 @@ export class Ui implements UiBridge {
     this.welcome = h('div', { class: 'screen welcome' }, this.castLayer, this.welcomeCard, this.castBubble);
 
     // Opening: closed leaf curtains (also the loading screen) and a tap-to-skip layer.
-    // Each curtain is four painted layers on one canvas (back, mid, front-top,
-    // front-bottom), placed by their canvas offsets; a glowing clearing shows behind.
-    const E = ASSETS.entry;
-    const [cw, ch] = E.canvas;
-    // Only an opening shows the curtains: without one (test hooks) they are never fetched.
+    // A glowing clearing shows behind them.
     const wanted = !!ctrlPlan(this.ctrl);
-    const pct = (v: number, of: number): string => `${((v / of) * 100).toFixed(3)}%`;
-    const box = (l: (typeof E.left)[number]): string => `left:${pct(l.x, cw)};top:${pct(l.y, ch)};width:${pct(l.w, cw)};height:${pct(l.h, ch)}`;
-    const curtain = (side: 'left' | 'right'): HTMLElement =>
-      h(
-        'div',
-        { class: `curtain ${side}` },
-        ...E[side].map((l) => h('img', { class: `layer layer-${l.name}`, ...(wanted ? { src: assetUrl(l.image), fetchpriority: 'high' } : {}), alt: '', draggable: 'false', style: box(l) })),
-      );
-    this.guest = new CurtainGuest(box(E.left.find((l) => l.name === 'front-top') as (typeof E.left)[number]));
-    const backing = new URL(assetUrl(E.backing.image), document.baseURI).href;
+    this.leaves = new CurtainLeaves(wanted);
+    const backing = new URL(assetUrl(ASSETS.entry.backing.image), document.baseURI).href;
     this.curtains = h(
       'div',
-      { class: 'curtains', hidden: true, 'aria-hidden': 'true', style: `--scan:${(E.overscan / ch).toFixed(5)};--ar:${cw} / ${ch}` },
+      { class: 'curtains', hidden: true, 'aria-hidden': 'true' },
       h('div', { class: 'curtain-backing', ...(wanted ? { style: `background-image:url("${backing}")` } : {}) }),
-      ...middleLeaves(),
-      curtain('left'),
-      curtain('right'),
+      ...this.leaves.els,
       this.spinners[1]!.el,
       // Pollen drifting in the light between the leaves while the game waits for the first tap.
       ...Array.from({ length: 10 }, (_, i) =>
         h('span', { class: 'mote', style: `--x:${(7 + ((i * 37) % 86)).toFixed(0)}%;--y:${(18 + ((i * 53) % 70)).toFixed(0)}%;--d:${(5 + (i % 5) * 1.3).toFixed(1)}s;--delay:${(-(i * 0.9) % 7).toFixed(1)}s` }),
       ),
     );
-    this.curtains.querySelector('.curtain.left')?.append(this.guest.el);
     // Before the opening: a tap anywhere on the closed curtains starts it (and allows sound).
     this.startBtn = this.button(
       'tap-start',
@@ -1018,8 +1003,10 @@ export class Ui implements UiBridge {
   private pressHill(): void {
     this.starting = true;
     this.ctrl.sfx('ui-leaf');
-    this.holdLeaves();
-    this.guest.liftOff();
+    // (Where they stand at the tap: the opening's first frame moves them on from there.)
+    this.leaves.hold();
+    this.curtains.classList.add('led');
+    this.leaves.guest.liftOff();
     this.startBtn.classList.add('starting', 'letting-go');
     this.ctrl.start();
     window.setTimeout(() => {
@@ -1027,28 +1014,6 @@ export class Ui implements UiBridge {
       this.startBtn.classList.remove('starting', 'letting-go');
       this.render();
     }, 420);
-  }
-
-  /** The curtain's layers, back to front, left then right, with the sway they had when the opening took them over. */
-  private led: Array<{ el: HTMLElement; x: number; y: number; r: number }> | null = null;
-
-  private joint: HTMLElement | null = null;
-
-  private holdLeaves(): void {
-    this.led = [...this.curtains.querySelectorAll<HTMLElement>('.layer:not(.guest)')].map((el) => {
-      const cs = getComputedStyle(el);
-      const m = new DOMMatrixReadOnly(cs.transform);
-      const [px = 0, py = 0] = cs.translate.split(' ').map((v) => parseFloat(v) || 0);
-      return { el, x: m.e + px, y: m.f + py, r: (Math.atan2(m.b, m.a) * 180) / Math.PI };
-    });
-    this.curtains.classList.add('led');
-    for (const l of this.led) l.el.style.transform = `translate3d(${l.x}px, ${l.y}px, 0) rotate(${l.r}deg)`;
-    this.leadGuest();
-  }
-
-  /** The flower goes where its leaf goes. */
-  private leadGuest(): void {
-    this.guest.el.style.transform = this.led?.[2]?.el.style.transform ?? '';
   }
 
   /** The place behind the leaves of an upright screen, softly (the renderer has its picture). */
@@ -1062,36 +1027,17 @@ export class Ui implements UiBridge {
 
   /**
    * The opening leads the leaves itself, frame by frame (openingHill.ts); `held` is how much of the
-   * sway from before the tap is still in them. As both sides cross the screen in one sweep, `joint`
-   * is where they meet (px): big leaves in front cover it. null: they are gone.
+   * sway from before the tap is still in them. null: they are gone.
    */
-  openingLeaves(poses: readonly LeafPose[] | null, held = 0, joint?: number): void {
+  openingLeaves(poses: readonly LeafPose[] | null, held = 0): void {
+    this.leaves.lead(poses, held, window.innerWidth, window.innerHeight);
     if (!poses) {
-      this.joint?.remove();
-      this.joint = null;
-      for (const l of this.led ?? []) l.el.style.transform = '';
-      this.led = null;
-      this.leadGuest();
       this.curtains.classList.remove('led', 'playing');
       this.curtainsOpened = true;
       show(this.curtains, false);
       return;
     }
-    if (!this.led) this.holdLeaves();
-    this.curtains.classList.add('playing');
-    if (joint !== undefined) {
-      if (!this.joint) {
-        const leaves = ASSETS.entry.leaves;
-        this.joint = h('div', { class: 'curtain-joint' }, ...[0, 3, 1, 4, 2].map((n, i) => h('img', { src: assetUrl((leaves[n] as { image: string }).image), alt: '', style: `top:${i * 25 - 12}%;rotate:${[-20, 24, -8, 38, 6][i]}deg;margin-left:${[-6, 5, -8, 7, -3][i]}vh` })));
-        this.curtains.append(this.joint);
-      }
-      this.joint.style.transform = `translate3d(${joint.toFixed(1)}px, 0, 0)`;
-    }
-    this.led?.forEach((l, i) => {
-      const p = poses[i] as LeafPose;
-      l.el.style.transform = `translate3d(${(p.x + l.x * held).toFixed(2)}px, ${(p.y + l.y * held).toFixed(2)}px, 0) rotate(${(p.r + l.r * held).toFixed(3)}deg)`;
-    });
-    this.leadGuest();
+    this.curtains.classList.add('led', 'playing');
   }
 
   /** Leaves loosened by the parting curtains drift down along the sides of the screen: a quest is being read in the middle. */
@@ -1116,15 +1062,7 @@ export class Ui implements UiBridge {
   /** The curtains' pictures, fetched and decoded (an opening has them already; otherwise the first journey asks). */
   prepareCurtains(): Promise<void> {
     if (this.curtainsReady) return this.curtainsReady;
-    const E = ASSETS.entry;
-    const imgs = [...this.curtains.querySelectorAll<HTMLImageElement>('.layer:not(.guest)')];
-    [...E.left, ...E.right].forEach((l, i) => {
-      const img = imgs[i];
-      if (img && !img.src) img.src = assetUrl(l.image);
-    });
-    for (const img of this.curtains.querySelectorAll<HTMLImageElement>('.fill img:not([src])')) img.src = assetUrl(img.dataset['src'] ?? '');
-    this.curtainsReady = Promise.all([...imgs, ...this.curtains.querySelectorAll<HTMLImageElement>('.guest-flower')].map((img) => img.decode().catch(() => undefined))).then(() => undefined);
-    return this.curtainsReady;
+    return (this.curtainsReady = this.leaves.fetch());
   }
 
   /** Puts the curtains away once they have parted. */
@@ -1145,10 +1083,11 @@ export class Ui implements UiBridge {
       window.clearTimeout(this.curtainsAway);
       if (c.hidden) c.style.setProperty('--ms', '0ms');
       c.classList.add('travel', 'closing', away);
+      this.leaves.dress('shut', window.innerWidth, window.innerHeight);
       c.classList.toggle('quick', quick);
       show(c, true);
       void c.offsetWidth;
-      // The slowest layer starts 0.16 of the way in: together they take `ms`.
+      // Each leaf starts at its own moment, up to a tenth of the way in: together they are there before `ms`.
       c.style.setProperty('--ms', `${Math.round(ms / 1.16)}ms`);
       void c.offsetWidth;
       c.classList.remove(away);
@@ -1380,6 +1319,7 @@ export class Ui implements UiBridge {
     // Screens
     const curtainsClosed = !s.loadError && ((screen === 'loading' && !!s.openingPlan) || (!!s.opening && !this.curtainsOpened));
     show(this.curtains, curtainsClosed || ['open', 'fade', 'travel'].some((k) => this.curtains.classList.contains(k)));
+    if (!this.curtains.hidden) this.leaves.dress(this.curtains.classList.contains('travel') ? 'shut' : 'waiting', vw, vh);
     show(this.loading, screen === 'loading' && (!s.openingPlan || s.loadError));
     for (const sp of this.spinners) sp.setReduced(s.reducedMotion);
     this.spinners[0]?.setActive(!this.loading.hidden && !s.loadError);

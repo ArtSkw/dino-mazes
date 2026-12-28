@@ -64,29 +64,19 @@ export interface AtlasAsset {
   decodedBytes: number;
 }
 
-/** One painted layer of a leaf curtain: where it sits on the shared canvas (canvas px). */
-export interface EntryLayer {
-  name: string;
-  image: string;
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-}
-
-/**
- * The entry's layered leaf curtains (tools/art/entry.py, art/CLAUDE_HANDOFF_ENTRY.md):
- * back, mid, front-top, front-bottom per side on one canvas, the glowing
- * clearing behind them, and six single leaves for the start-button burst.
- */
+/** The game's opening (tools/art/entry.py): the glowing clearing, and six single leaves for the start button's burst. */
 export interface EntryAssets {
-  canvas: [number, number];
-  /** Canvas px that must stay beyond the screen's outer, top and bottom edges. */
-  overscan: number;
-  left: EntryLayer[];
-  right: EntryLayer[];
   backing: ItemAsset;
   leaves: ItemAsset[];
+}
+
+/** The leaf curtain's pieces, back to front as they lie (tools/art/curtain.py, src/platform/leafCurtain.ts). */
+export const CURTAIN_LEAVES = ['pool', 'bank', 'oak', 'olive', 'taro', 'copper', 'lotus', 'fan', 'banana'] as const;
+export type CurtainLeaf = (typeof CURTAIN_LEAVES)[number];
+
+export interface LeafPicture extends ItemAsset {
+  /** The leaf itself in its picture (px); around it lies the shadow it throws. */
+  leaf: [x: number, y: number, w: number, h: number];
 }
 
 /** The place of the first screen (firstPlace.ts), painted for a wide and a tall screen. */
@@ -138,6 +128,7 @@ interface Manifest {
   trailer?: TrailerAssets;
   intro: IntroAssets;
   entry: EntryAssets;
+  curtain: Record<CurtainLeaf, LeafPicture>;
   welcome: WelcomeAssets;
   /** Painted parts (tools/art/rigs.py): one shared atlas (RIG_ATLAS_KEY) and one per treasure; each asset names its own. */
   rigs?: { atlases: Record<string, AtlasAsset>; assets: Record<string, RigAsset> };

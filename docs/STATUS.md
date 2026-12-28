@@ -80,11 +80,15 @@ Measured visible-content boxes per character frame are now part of the asset man
   (0.6 to 0.7 s at first, which felt like waiting). The friends and the quest card come up behind them:
   after "Graj" the quest can be read and pressed at 0.8 to 1 s (was 2.2 to 2.4 s), at home everybody is
   there at 0.7 s (was 2.1 s). `tests/e2e/pace.spec.ts` holds this on a stepped clock. A new quest in
-  another place, the passages between places and Giganto's walk keep their times. The middle of
-  the shut curtains is closed with leaves too, checked at ten sizes from 360 to 1920 px wide.
-  Memory: first screen 51.8 MiB on a tablet and 51.4 on a phone (was 52.7 on both), home again after a
+  another place, the passages between places and Giganto's walk keep their times.
+- **The leaf curtain is new: giant leaves** (TRAILER_POLISH decision 25). Nine pictures instead of eight
+  layers, every leaf another kind: 0.68 MB (was 1.21), 6.47 megapixels (was 6.55). `tests/domain/leafCurtain.test.ts`
+  proves for 19 screen shapes from 320 x 568 to 2560 x 1080 that the shut curtain has no gap, also while it
+  sways, that no straight picture edge shows, and that in the opening's sweep nothing shows through the
+  joint; looked at in ten sizes from 360 to 1920 px wide. The times of the ways are as before (above).
+- **Memory:** first screen 51.8 MiB on a tablet and 51.4 on a phone (was 52.7 on both), home again after a
   maze 57.1 and 56.5 (was 79.1 and 71.0): the ground and the waterfall take turns. The whole first
-  opening stays under 96 MiB: 95.9 at its worst, where the first touch used to reach 101.2. First load
+  opening stays under 96 MiB: 95.6 at its worst with the new leaves, where the first touch used to reach 101.2. First load
   +125 KB on a tablet, +108 KB on a phone. Frames on the first screen: 16.7 ms as before.
 - **Little motion, phone:** the title was too small and its vines hung beside the rope loops, because the
   sign was measured a millisecond before it had its width. Fixed, with a test.

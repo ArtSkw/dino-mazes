@@ -933,127 +933,22 @@ button:focus-visible,
   transition-timing-function: ease-out;
 }
 
-/* Each curtain is sized by the screen's height (sharper than stretching it to
-   meet in the middle), with the painted margin (--scan, Codex: 48 canvas px)
-   beyond the outer, top and bottom edges so the sway never shows its border.
-   On very wide screens it grows so each covers at least 42 % of the width. */
-.curtains {
-  --h: max(calc(100dvh / (1 - 2 * var(--scan))), calc(42vw * 1.5));
-}
-
-.curtain {
+/* A leaf stands with its hinge where platform/leafCurtain.ts puts it (--in-*, and --out-* once it has
+   gone), written on it by ui/curtainParts.ts. It slides and turns about the hinge separately; the sway is a
+   third, small turn on top. */
+.curtain-leaf {
   position: absolute;
-  top: calc(var(--h) * var(--scan) * -1);
-  height: var(--h);
-  aspect-ratio: var(--ar);
-  user-select: none;
-}
-
-.curtain.left {
-  left: calc(var(--h) * var(--scan) * -1);
-}
-
-.curtain.right {
-  right: calc(var(--h) * var(--scan) * -1);
-}
-
-.curtain .layer {
-  position: absolute;
+  left: 0;
+  top: 0;
+  max-width: none;
   user-select: none;
   pointer-events: none;
-  transition-property: transform, translate;
-  transition-duration: var(--ms), 600ms;
-  transition-timing-function: cubic-bezier(0.55, 0, 0.3, 1), ease-out;
+  translate: var(--in-x) var(--in-y);
+  rotate: var(--in-r);
 }
 
-.curtain.left .layer {
-  transform-origin: 0% 50%;
-}
-
-.curtain.right .layer {
-  transform-origin: 100% 50%;
-}
-
-/* Upright, both sides are wider than the screen: how far each layer reaches in (--reach, share of
-   the screen's width) is set by hand, less while the game waits (the first screen's place shows
-   between them) than in the passages, where they close. --at: the layer's own reach (share of --h). */
-.curtain.left .layer-back {
-  --at: 0.4369;
-}
-
-.curtain.left .layer-mid {
-  --at: 0.4492;
-}
-
-.curtain.left .layer-front-top {
-  --at: 0.5137;
-}
-
-.curtain.left .layer-front-bottom {
-  --at: 0.5208;
-}
-
-.curtain.right .layer-back {
-  --at: 0.4766;
-}
-
-.curtain.right .layer-mid {
-  --at: 0.3867;
-}
-
-.curtain.right .layer-front-top {
-  --at: 0.5111;
-}
-
-.curtain.right .layer-front-bottom {
-  --at: 0.5423;
-}
-
-@media (orientation: portrait) {
-  .curtain.left .layer {
-    --in: min(0px, var(--reach) * 100vw - var(--at) * var(--h));
-  }
-
-  .curtain.right .layer {
-    --in: max(0px, var(--at) * var(--h) - var(--reach) * 100vw);
-  }
-
-  .curtains.waiting .layer-back {
-    --reach: 0.427;
-  }
-
-  .curtains.waiting .layer-mid {
-    --reach: 0.406;
-  }
-
-  .curtains.waiting .layer-front-top {
-    --reach: 0.373;
-  }
-
-  .curtains.waiting .layer-front-bottom {
-    --reach: 0.418;
-  }
-
-  .curtains.travel .layer-back,
-  .curtains.travel .layer-front-top {
-    --reach: 0.667;
-  }
-
-  .curtains.travel .layer-mid {
-    --reach: 0.628;
-  }
-
-  .curtains.travel .layer-front-bottom {
-    --reach: 0.718;
-  }
-
-  .curtains.travel .layer {
-    translate: var(--in) 0;
-  }
-}
-
-/* The hibiscus on the upper left leaf, and the hummingbird at it while the game waits
-   (ui/curtainParts.ts): both in the leaf's own box, which they move with. */
+/* The hibiscus on the banana leaf, and the hummingbird at it while the game waits (ui/curtainParts.ts):
+   both in the leaf's own box, which they move with. */
 .guest-flower,
 .guest-bird {
   position: absolute;
@@ -1062,39 +957,12 @@ button:focus-visible,
 }
 
 .guest-flower {
-  left: 47.3%;
-  top: 54.6%;
-  width: 30%;
-  rotate: -9deg;
+  rotate: var(--turn);
   filter: drop-shadow(0 6px 6px rgba(6, 40, 26, 0.35));
 }
 
-.guest-bird {
-  left: 68.7%;
-  top: 42.9%;
-  width: 23.1%;
-}
-
 .guest-bird .tilt {
-  rotate: -31deg;
-}
-
-@media (orientation: portrait) {
-  .guest-flower {
-    left: 84%;
-    top: 54.2%;
-    width: 21.1%;
-  }
-
-  .guest-bird {
-    left: 97.6%;
-    top: 44.8%;
-    width: 15.9%;
-  }
-
-  .curtains.travel .guest-flower {
-    left: 60.7%;
-  }
+  rotate: var(--turn);
 }
 
 .curtains.travel .guest-bird {
@@ -1153,87 +1021,40 @@ button:focus-visible,
   }
 }
 
-/* The passages: the far leaves once more, both across the middle, behind both sides; and under them no light. */
-.fill {
-  display: none;
-  position: absolute;
-  top: calc(var(--h) * var(--scan) * -1);
-  height: var(--h);
-  width: 100%;
-  pointer-events: none;
-}
-
-.curtains.travel .fill {
-  display: block;
-  transition-property: transform;
-  transition-duration: var(--ms);
-  transition-delay: calc(var(--ms) * 2 * var(--beat, 0.08));
-  transition-timing-function: cubic-bezier(0.55, 0, 0.3, 1);
-}
-
-.curtains.travel.closing .fill {
-  transition-delay: 0ms;
-}
-
-.fill img {
-  position: absolute;
-  top: 0;
-  height: 100%;
-  max-width: none;
-}
-
-/* (The pictures' straight outer edges stay under the sides' own leaves, also in a very wide window.) */
-.fill.left .fill-back {
-  left: min(50% - var(--h) * 0.201, var(--h) * 0.46);
-}
-
-.fill.right .fill-back {
-  right: min(50% - var(--h) * 0.218, var(--h) * 0.46);
-}
-
-.fill.left .fill-mid {
-  left: calc(var(--h) * 0.2288);
-}
-
-.fill.right .fill-mid {
-  right: calc(var(--h) * 0.2117);
-}
-
-@media (orientation: portrait) {
-  .fill .fill-mid {
-    display: none;
-  }
-}
-
-.curtains.open .fill.left {
-  transform: translateX(calc(-50% - var(--h) * 0.28));
-}
-
-.curtains.open .fill.right {
-  transform: translateX(calc(50% + var(--h) * 0.3));
-}
-
 .curtains.travel .curtain-backing {
   display: block !important;
   background: #12382c !important;
 }
 
-/* Parting: the front leaves first, the middle a beat later, the far ones last. */
-.curtain .layer-mid {
-  transition-delay: calc(var(--ms) * var(--beat, 0.08)), 0ms;
+/* The way between two places. Parting, like hands: the leaves in front first (--late), the dark banks last;
+   each begins to turn a little before it slides. Shutting, it is the other way round, and they are nearly
+   there when the place behind them changes: the shut curtain is seen, not only passed through. */
+.curtains.travel .curtain-leaf {
+  transition-property: translate, rotate;
+  transition-duration: var(--ms);
+  transition-delay: calc(var(--ms) * 0.06 * var(--late));
+  transition-timing-function: cubic-bezier(0.35, 0, 0.3, 1), cubic-bezier(0.4, 0, 0.3, 1);
 }
 
-.curtain .layer-back {
-  transition-delay: calc(var(--ms) * 2 * var(--beat, 0.08)), 0ms;
+.curtains.travel :is(.leaf-pool, .leaf-bank) {
+  transition-delay: calc(var(--ms) * 0.1);
+  transition-timing-function: cubic-bezier(0.4, 0, 0.4, 1), cubic-bezier(0.4, 0, 0.3, 1);
 }
 
-
-.curtains.open .curtain.left .layer {
-  transform: translateX(-112%);
+.curtains.travel.closing .curtain-leaf {
+  transition-delay: calc(var(--ms) * 0.1 * (1 - var(--late)));
+  transition-timing-function: cubic-bezier(0.4, 0, 0.15, 1);
 }
 
-.curtains.open .curtain.right .layer {
-  transform: translateX(112%);
+/* (They meet last of all: how long nothing is seen is counted from then, tests/e2e/pace.spec.ts.) */
+.curtains.travel.closing :is(.leaf-pool, .leaf-bank) {
+  transition-delay: calc(var(--ms) * 0.06);
+  transition-timing-function: cubic-bezier(0.55, 0, 0.3, 1);
+}
+
+.curtains.travel.open .curtain-leaf {
+  translate: var(--out-x) var(--out-y);
+  rotate: var(--out-r);
 }
 
 .curtains.open .curtain-backing,
@@ -1360,9 +1181,10 @@ button:focus-visible,
 }
 
 /* The layers led frame by frame by the opening; what is behind them is the game's own picture. */
-.curtains.led .layer {
+.curtains.led .curtain-leaf {
+  animation: none;
   transition: none;
-  will-change: transform;
+  will-change: translate, rotate;
 }
 
 .curtains.led .curtain-spinner {
@@ -1381,64 +1203,57 @@ button:focus-visible,
   transition-duration: 220ms;
 }
 
-/* Both sides crossing the screen in one sweep: big leaves over the line where they meet. */
-.curtain-joint {
-  position: absolute;
-  left: 0;
-  top: 0;
-  height: 100%;
-  will-change: transform;
+/* While waiting, the jungle breathes: every leaf sways about its hinge in its own rhythm, the big ones in
+   front most and the dark banks least, and on a desktop they follow the mouse, each at its own depth. */
+.curtains.waiting .curtain-leaf {
+  --tilt: 0.8deg;
+  --near: 1;
+  --beat: 5.6s;
+  translate: calc(var(--in-x) + var(--px, 0) * 14px * var(--near)) calc(var(--in-y) + var(--py, 0) * 8px * var(--near));
+  transition: translate 600ms ease-out;
+  animation: leaf-sway var(--beat) ease-in-out calc(var(--beat) * -0.37) infinite;
 }
 
-.curtain-joint img {
-  position: absolute;
-  width: max(48vh, 30vw);
-  max-width: none;
-  translate: -50% -25%;
-}
-
-/* While waiting, the jungle breathes: every layer sways in its own rhythm, the
-   front leaves most and the far ones least (well inside Codex's tested ±24 px,
-   ±1.5°), and on a desktop the layers follow the mouse at three depths. */
-.curtains.waiting .layer-back {
-  --amp: 3px;
+.curtains.waiting :is(.leaf-pool, .leaf-bank) {
   --tilt: 0.25deg;
-  animation: layer-sway 7.5s ease-in-out -1.2s infinite;
-  translate: calc(var(--px, 0) * 4px + var(--in, 0px)) calc(var(--py, 0) * 3px);
+  --near: 0.25;
+  --beat: 7.5s;
 }
 
-.curtains.waiting .layer-mid {
-  --amp: 6px;
-  --tilt: 0.5deg;
-  animation: layer-sway 6.1s ease-in-out -3.1s infinite;
-  translate: calc(var(--px, 0) * 9px + var(--in, 0px)) calc(var(--py, 0) * 5px);
-}
-
-.curtains.waiting .layer-front-top {
-  --amp: 10px;
-  --tilt: 0.9deg;
-  animation: layer-sway 5.2s ease-in-out -0.6s infinite;
-  translate: calc(var(--px, 0) * 16px + var(--in, 0px)) calc(var(--py, 0) * 8px);
-}
-
-.curtains.waiting .layer-front-bottom {
-  --amp: 9px;
-  --tilt: -0.8deg;
-  animation: layer-sway 5.8s ease-in-out -2.2s infinite;
-  translate: calc(var(--px, 0) * 15px + var(--in, 0px)) calc(var(--py, 0) * 9px);
-}
-
-.curtains.waiting .curtain.right .layer {
+.curtains.waiting .leaf-bank {
+  --beat: 8.3s;
   animation-direction: reverse;
 }
 
-@keyframes layer-sway {
+.curtains.waiting :is(.leaf-olive, .leaf-copper, .leaf-oak) {
+  --tilt: 1.3deg;
+  --near: 0.6;
+  --beat: 4.7s;
+}
+
+.curtains.waiting .leaf-taro {
+  --tilt: -0.9deg;
+  --near: 0.8;
+  --beat: 6.3s;
+}
+
+.curtains.waiting .leaf-lotus {
+  --tilt: 0.7deg;
+  --beat: 6.9s;
+}
+
+.curtains.waiting .leaf-fan {
+  --tilt: -0.7deg;
+  --beat: 5.9s;
+}
+
+@keyframes leaf-sway {
   0%,
   100% {
-    transform: translateX(0) rotate(0deg);
+    transform: rotate(calc(var(--tilt) * 0.5));
   }
   50% {
-    transform: translateX(calc(var(--amp) * -1)) rotate(calc(var(--tilt) * -1));
+    transform: rotate(calc(var(--tilt) * -0.5));
   }
 }
 
@@ -1481,30 +1296,17 @@ button:focus-visible,
 }
 
 /* The tap rustles them just before they part. */
-.curtains.rustle .curtain.left,
-.curtains.rustle .curtain.right {
-  animation: curtain-rustle 380ms ease-in-out;
+.curtains.rustle .curtain-leaf {
+  animation: leaf-rustle 380ms ease-in-out;
 }
 
-@keyframes curtain-rustle {
+@keyframes leaf-rustle {
   25% {
-    transform: translateX(10px) rotate(0.6deg);
+    transform: rotate(0.9deg);
   }
   60% {
-    transform: translateX(-8px) rotate(-0.5deg);
+    transform: rotate(-0.7deg);
   }
-}
-
-/* On the way to another world (ui.ts travelCurtains). Closing runs the parting
-   backwards: the far leaves come first, the front ones last, and the clearing
-   behind them appears only once they cover the middle. */
-.curtains.closing .layer-back {
-  transition-delay: 0ms;
-}
-
-.curtains.closing .layer-front-top,
-.curtains.closing .layer-front-bottom {
-  transition-delay: calc(var(--ms) * 0.16), 0ms;
 }
 
 /* (All there at 0.75: from 0.76 on the place behind it changes, scene.ts COVERED.) */
@@ -1518,17 +1320,15 @@ button:focus-visible,
   pointer-events: none;
 }
 
-/* Between the first screen and a maze: closer behind each other, so that they are shut only for a moment.
+/* Between the first screen and a maze.
    The next screen is live behind them already: a second tap on "Graj" must not press what it does not see. */
 .curtains.travel.quick {
-  --beat: 0.05;
   pointer-events: auto;
 }
 
-@media (orientation: portrait) {
-  .curtains.travel.quick {
-    --beat: 0.03;
-  }
+/* (Parting, it is gone while the leaves still close the screen by themselves: it must not dim the new place.) */
+.curtains.travel.open .curtain-backing {
+  transition-duration: calc(var(--ms) * 0.25);
 }
 
 /* (Quick, and only in the last narrow gap: it must not dim the view. All there at 0.7, before scene.ts `covered`.) */

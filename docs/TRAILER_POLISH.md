@@ -262,12 +262,18 @@ Owner review of the build, 5–6 December 2026:
     them. The friends and the quest card start behind the leaves and are on the last third of their way
     when they are uncovered. What the other side needs is unpacked in a quiet moment before the press.
     A new quest in another place keeps its first look at the empty place (2.0).
-25. **The leaf curtains stay as they are and get a small guest** (owner, same day: "the curtains are
-    super"): on the start view the hummingbird drinks from a hibiscus and leaves at the first touch.
-    In the short passages only the flower is there.
-    **As built** (`ui/curtainParts.ts`): on an upright screen the two sides stand a little apart and the
-    waterfall shows softly between them. In the passages the middle is closed with the far leaves, over
-    plain dark green: nothing of the place behind shows.
+25. **The leaf curtain is made of giant leaves** (owner, 28 December 2026: shut, the old one looked like
+    the same few leaves copied left and right; chosen from thick jungle / **giant leaves** / a parting
+    bush). A few huge leaves of different kinds fill the screen: no leaf is there twice, none is mirrored,
+    the light comes from the upper left. The guests stay: on the start view the hummingbird drinks from a
+    hibiscus and leaves at the first touch; in the short passages only the flower is there, on the banana
+    leaf, and it moves with it.
+    **As built** (`platform/leafCurtain.ts` where each leaf stands, `ui/curtainParts.ts`, `tools/art/curtain.py`):
+    nine pictures. Two dark banks at the back close any screen by themselves; seven leaves in front carry
+    the look. The composition is drawn for a tablet on its side and for a phone held upright, and every
+    other shape gets a mix of the two by its proportions. Each leaf turns about its own hinge and goes to
+    its own edge at its own moment, the front ones first. The shadows are painted into the pictures. The
+    first opening leads the same leaves: aside, over the foot of an upright screen, and all in one sweep.
 
 Everything else in section 4a (code only) is approved to build. New art in 4b other than A1/A3/A6
 follows the same rule: pilot, then owner review.

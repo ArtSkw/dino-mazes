@@ -26,6 +26,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import buttons  # noqa: E402
 import rigs  # noqa: E402
 import v3  # noqa: E402
+import curtain  # noqa: E402
 import entry  # noqa: E402
 import welcome  # noqa: E402
 
@@ -451,6 +452,9 @@ def main() -> int:
     manifest["backgrounds"]["ground"] = export_background("ground-plate-v1.png", "assets/bg/ground.webp", 82, report)
     export_trailer(manifest, report)
     manifest["entry"] = entry.process_entry(SRC, os.path.join(ROOT, "public"), os.path.join(ROOT, "art", "review", "entry", "registration.json"), report)
+    with open(os.path.join(OUT, "manifest.json")) as fh:
+        kept = json.load(fh).get("curtain")
+    manifest["curtain"] = curtain.process_curtain(SRC, os.path.join(ROOT, "public"), report, kept)
     manifest["intro"] = v3.process_intro(
         SRC,
         os.path.join(ROOT, "public"),
@@ -465,6 +469,7 @@ def main() -> int:
             if isinstance(v, dict):
                 total += v.get("bytes", 0)
     total += manifest["entry"]["bytes"] + manifest["welcome"]["bytes"]
+    total += sum(p["bytes"] for p in manifest["curtain"].values())
     trailer = manifest.get("trailer", {})
     total += sum(v.get("bytes", 0) for v in [trailer.get("paw"), *trailer.get("nests", {}).values()] if v)
     manifest["totalBytes"] = total

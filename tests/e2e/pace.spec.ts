@@ -43,7 +43,7 @@ async function watch(page: Page, press: string): Promise<void> {
     const [W, H] = [96, Math.round((96 * innerHeight) / innerWidth)];
     const canvas = Object.assign(document.createElement('canvas'), { width: W, height: H });
     const g = canvas.getContext('2d', { willReadFrequently: true })!;
-    const leaves = [...curtains.querySelectorAll<HTMLImageElement>('.layer:not(.guest), .fill img')];
+    const leaves = [...curtains.querySelectorAll<HTMLImageElement>('img.curtain-leaf')];
     const small = new Map(leaves.map((img) => {
       const c = Object.assign(document.createElement('canvas'), { width: 64, height: 96 });
       c.getContext('2d')!.drawImage(img, 0, 0, 64, 96);
@@ -55,9 +55,14 @@ async function watch(page: Page, press: string): Promise<void> {
       const [kx, ky] = [W / innerWidth, H / innerHeight];
       g.clearRect(0, 0, W, H);
       for (const [img, c] of small) {
-        const r = img.getBoundingClientRect();
-        if (r.width) g.drawImage(c, r.x * kx, r.y * ky, r.width * kx, r.height * ky);
+        // (Each stands turned about its own hinge.)
+        const cs = getComputedStyle(img);
+        const [ox = 0, oy = 0] = cs.transformOrigin.split(' ').map(parseFloat);
+        const [x = 0, y = 0] = cs.translate.split(' ').map(parseFloat);
+        g.setTransform(new DOMMatrix().scale(kx, ky).translate(x + ox, y + oy).rotate(parseFloat(cs.rotate) || 0).translate(-ox, -oy));
+        g.drawImage(c, 0, 0, img.offsetWidth, img.offsetHeight);
       }
+      g.resetTransform();
       const px = g.getImageData(0, 0, W, H).data;
       return (x, y, w, h) => {
         let [n, free] = [0, 0];

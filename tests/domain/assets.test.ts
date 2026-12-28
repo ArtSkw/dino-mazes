@@ -263,8 +263,8 @@ describe('GPU memory per screen (PRD §9: ≤ 96 MiB)', () => {
     // is there the first screen's own place is not (openingHill.ts `bring`), and the mazes' ground never is.
     const first = ['hill', 'hill-close'].reduce((a, n) => a + sheets(`assets/intro/${n}.json`), 1536 * 1024 * 4);
     const back = sheets('assets/intro/hill.json') + falls;
-    const { entry, chest } = manifest;
-    const page = [...entry.left, ...entry.right].map((l) => l.image).concat('assets/intro/title-sign.webp', 'assets/intro/vine.webp', 'assets/intro/vine-stem.webp', manifest.welcome.hibiscus.image, manifest.welcome.sunbird.image, chest.base, chest.lid, chest.open).reduce((a, p) => a + webp(p), 0);
+    const { curtain, chest } = manifest;
+    const page = Object.values(curtain).map((l) => l.image).concat('assets/intro/title-sign.webp', 'assets/intro/vine.webp', 'assets/intro/vine-stem.webp', manifest.welcome.hibiscus.image, manifest.welcome.sunbird.image, chest.base, chest.lid, chest.open).reduce((a, p) => a + webp(p), 0);
     expect((game + first + page) / MiB, 'the first opening').toBeLessThanOrEqual(96);
     expect((game + back + page) / MiB, 'the return').toBeLessThanOrEqual(96);
   });

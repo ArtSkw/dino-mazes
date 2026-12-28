@@ -53,7 +53,7 @@ export interface UiBridge {
   /** Drive the DOM parts of the opening (curtains, title sign, the "Graj" leaf). */
   openingStep(step: OpeningStep, ms: number): void;
   /** The opening leads the leaf curtain itself (null: it is gone); `held`: how much of its sway from before the tap is left. */
-  openingLeaves(poses: readonly LeafPose[] | null, held?: number, joint?: number): void;
+  openingLeaves(poses: readonly LeafPose[] | null, held?: number): void;
   /** Where the first screen's sign hangs from the branch (px from the top); null: there is no branch. */
   setBranch(y: number | null): void;
   /** Its picture has come: the leaf curtains of an upright screen show a little of it. */
@@ -1782,7 +1782,7 @@ export class GameScene extends Phaser.Scene {
           backdrop: () => this.place.backdrop,
           rest: () => this.place.rest,
           bring: () => this.place.put('falls'),
-          leaves: (poses, held, joint) => this.ui.openingLeaves(poses, held, joint),
+          leaves: (poses, held) => this.ui.openingLeaves(poses, held),
           ambience: (level, ms) => this.ctrl.audio.setAmbience(level, ms),
           // A frame carries the time it began at; its code runs a little later, and sound keeps the real time.
           music: (t) => this.ctrl.hillMusic(mode, t + performance.now() - this.time.now),

@@ -70,7 +70,7 @@ test('painted UI surfaces and the welcome/opening art load in the production bui
       pick('.reset-btn .face', 'background-image', '::before'),
       pick('.intro-card', 'background-image', '::after'),
       // DOM art of the welcome screen and the opening.
-      ...['.sign-board', '.vine-loop', '.curtain.left .layer-front-top', '.curtain.right .layer-back'].map((sel) => {
+      ...['.sign-board', '.vine-loop', '.leaf-banana', '.leaf-bank'].map((sel) => {
         const img = document.querySelector<HTMLImageElement>(sel);
         return img ? `url("${img.src}")` : 'none';
       }),

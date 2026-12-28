@@ -13,7 +13,7 @@ union box, scaled to a tier, trimmed, and packed into Phaser multiatlases:
       and released independently;
   stage tier (STAGE_SUBJECT px): idle + encouragement, only for the quest intro.
 
-Intro: the title sign and its vine (the leaf curtains are entry.py's, the opening's
+Intro: the title sign and its vine (the leaf curtain is curtain.py's, the opening's
 own pictures hill.py's).
 """
 from __future__ import annotations
@@ -340,7 +340,7 @@ def process_intro(src_root: str, public_root: str, measurements_path: str, repor
     src = lambda n: Image.open(os.path.join(src_root, f"{n}.png")).convert("RGBA")
     m: dict = {}
 
-    # The leaf curtains are layered now (tools/art/entry.py, manifest key `entry`).
+    # The leaf curtain is tools/art/curtain.py's (manifest key `curtain`).
 
     # The opening's own pictures come from tools/art/hill.py.
     sign = Image.fromarray(_floor_alpha(np.array(src("intro-title-sign"))))
