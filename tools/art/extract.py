@@ -26,6 +26,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import rigs  # noqa: E402
 import v3  # noqa: E402
 import entry  # noqa: E402
+import welcome  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SRC = os.path.join(ROOT, "art", "source")
@@ -451,13 +452,14 @@ def main() -> int:
         os.path.join(ROOT, "art", "review", "intro", "measurements.json"),
         report,
     )
+    manifest["welcome"] = welcome.process_welcome(SRC, os.path.join(ROOT, "public"), report)
 
     total = 0
     for group in ("characters", "treasures", "foliage", "ui", "backgrounds", "intro"):
         for v in manifest[group].values():
             if isinstance(v, dict):
                 total += v.get("bytes", 0)
-    total += manifest["entry"]["bytes"]
+    total += manifest["entry"]["bytes"] + manifest["welcome"]["bytes"]
     trailer = manifest.get("trailer", {})
     total += sum(v.get("bytes", 0) for v in [trailer.get("paw"), *trailer.get("nests", {}).values()] if v)
     manifest["totalBytes"] = total

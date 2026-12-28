@@ -89,6 +89,25 @@ export interface EntryAssets {
   leaves: ItemAsset[];
 }
 
+/** The place of the first screen (firstPlace.ts), painted for a wide and a tall screen. */
+export interface FallsPicture extends ItemAsset {
+  /** Where the sign's vines are tied to the branch, px from the picture's top. */
+  hang: number;
+  /** What may be cut off its left side when the screen is narrower than it (px): the falls begin there. */
+  spare: number;
+  /** The falling water. */
+  water: [x: number, y: number, w: number, h: number];
+  /** Open water where the light may glint. */
+  pond: Array<[x: number, y: number, w: number, h: number]>;
+}
+
+/** The first screen's own art (tools/art/welcome.py). */
+export interface WelcomeAssets {
+  falls: { wide: FallsPicture; tall: FallsPicture };
+  hibiscus: ItemAsset;
+  sunbird: ItemAsset;
+}
+
 export interface IntroAssets {
   titleSign: ItemAsset & { loops: Array<{ x: number; y: number }>; plank: { top: number; bottom: number } };
   /** The vine's looped end; `stem` repeats above it as tall as the vine must reach. */
@@ -119,6 +138,7 @@ interface Manifest {
   trailer?: TrailerAssets;
   intro: IntroAssets;
   entry: EntryAssets;
+  welcome: WelcomeAssets;
   /** Painted parts (tools/art/rigs.py): one shared atlas (RIG_ATLAS_KEY) and one per treasure; each asset names its own. */
   rigs?: { atlases: Record<string, AtlasAsset>; assets: Record<string, RigAsset> };
   /** The chest on the collection button: closed layers, open pose, lid hinge (fractions). */

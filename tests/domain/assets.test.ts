@@ -187,6 +187,29 @@ describe('the hill opening', () => {
   });
 });
 
+describe("the first screen's own place", () => {
+  const { falls, hibiscus, sunbird, bytes } = manifest.welcome;
+
+  it('is on disk as the manifest says, and adds at most 260 KB to the first load', () => {
+    for (const p of [falls.wide, falls.tall, hibiscus, sunbird]) expect(readFileSync(resolve(ROOT, 'public', p.image)).length, p.image).toBe(p.bytes);
+    expect(readdirSync(resolve(ROOT, 'public/assets/welcome')).filter((f) => !f.startsWith('.'))).toHaveLength(4);
+    // One of the two pictures is asked for; an app that is installed keeps both.
+    expect(bytes).toBe(falls.wide.bytes + falls.tall.bytes + hibiscus.bytes + sunbird.bytes);
+    expect(bytes).toBeLessThanOrEqual(260_000);
+  });
+
+  it('knows its water: every patch of it lies inside the picture', () => {
+    for (const { width, height, hang, water, pond } of [falls.wide, falls.tall]) {
+      expect(hang).toBeLessThan(height * 0.1);
+      for (const [x, y, w, h] of [water, ...pond] as number[][]) {
+        expect(Math.min(x!, y!)).toBeGreaterThanOrEqual(0);
+        expect(x! + w!).toBeLessThanOrEqual(width);
+        expect(y! + h!).toBeLessThanOrEqual(height);
+      }
+    }
+  });
+});
+
 describe('GPU memory per screen (PRD §9: ≤ 96 MiB)', () => {
   const img = (v: { width: number; height: number }): number => v.width * v.height * 4;
   const largest = (sizes: number[], n: number): number => sizes.sort((a, b) => b - a).slice(0, n).reduce((a, v) => a + v, 0);
@@ -201,6 +224,8 @@ describe('GPU memory per screen (PRD §9: ≤ 96 MiB)', () => {
     // and one that arrived late after the maze changed (scene.ts releaseTreasures frees the rest).
     largest(Object.values(manifest.treasures).map(img), 3) +
     largest(treasureIds.map((id) => rigs.atlases[rigs.assets[id]!.atlas]!.decodedBytes), 3);
+  // The first screen has its own place instead of the ground: the larger of its two pictures.
+  const falls = Math.max(img(manifest.welcome.falls.wide), img(manifest.welcome.falls.tall));
   // Seconds into a maze the sharp jungle replaces the soft one and the stage chest's layers arrive.
   const inMaze = img(manifest.backgrounds.jungleHd) - img(manifest.backgrounds.jungle) + 3 * img(manifest.chest.stage);
   const BOARD = 2048 * 2048 * 4; // painted maze texture, capped at 2048 px
@@ -210,7 +235,7 @@ describe('GPU memory per screen (PRD §9: ≤ 96 MiB)', () => {
   it('welcome with the opening playing, treasures of a maze still there', () => {
     const cast = ids.reduce((a, id) => a + sum(id, ['idle']), 0);
     const size = (n: string): number => atlas(`assets/intro/${n}.json`).textures.reduce((a, t) => a + t.size.w * t.size.h * 4, 0);
-    // The jungle before the leaves is there in place of the sand (openingHill.ts putSandAway).
+    // The jungle before the leaves is there in place of the mazes' ground (firstPlace.ts), which waits off the GPU.
     const opening = size('hill') + size('hill-close') + 1536 * 1024 * 4 - img(manifest.backgrounds.jungle);
     expect((baseline + cast + opening) / MiB).toBeLessThanOrEqual(96);
   });
@@ -235,11 +260,11 @@ describe('GPU memory per screen (PRD §9: ≤ 96 MiB)', () => {
         return a + size.w * size.h * 4;
       }, 0);
     // The clearing behind the leaves is drawn by the game here, not by the page. While the close-up
-    // is there the welcome screen's sand is not (openingHill.ts putSandAway).
+    // is there the first screen's own place is not (openingHill.ts `bring`), and the mazes' ground never is.
     const first = ['hill', 'hill-close'].reduce((a, n) => a + sheets(`assets/intro/${n}.json`), 1536 * 1024 * 4);
-    const back = sheets('assets/intro/hill.json') + img(manifest.backgrounds.jungle);
+    const back = sheets('assets/intro/hill.json') + falls;
     const { entry, chest } = manifest;
-    const page = [...entry.left, ...entry.right].map((l) => l.image).concat('assets/intro/title-sign.webp', 'assets/intro/vine.webp', 'assets/intro/vine-stem.webp', chest.base, chest.lid, chest.open).reduce((a, p) => a + webp(p), 0);
+    const page = [...entry.left, ...entry.right].map((l) => l.image).concat('assets/intro/title-sign.webp', 'assets/intro/vine.webp', 'assets/intro/vine-stem.webp', manifest.welcome.hibiscus.image, manifest.welcome.sunbird.image, chest.base, chest.lid, chest.open).reduce((a, p) => a + webp(p), 0);
     expect((game + first + page) / MiB, 'the first opening').toBeLessThanOrEqual(96);
     expect((game + back + page) / MiB, 'the return').toBeLessThanOrEqual(96);
   });
