@@ -1275,13 +1275,13 @@ test.describe('the reward journey (5 December 2026)', () => {
       const c = (window as never as { __dino: { ctrl: { state: { session: object }; newSession(o: object): void } } }).__dino.ctrl;
       c.newSession({ keepQuestOf: { ...c.state.session, characterId: 'giganto', questId: 'giganto-gigaflower', treasureId: 'gigaflower', intro: false, special: true }, difficultyOverride: 'easy' });
     });
-    // His corner set is loaded (the look frames live in `more`).
+    // His sheet for the maze is loaded.
     await page.waitForFunction(() => {
       const d = (window as never as { __dino: { game: { textures: { exists(k: string): boolean }; scene: { getScene(k: string): { companion: { id: string } | null } } } } }).__dino;
       return d.game.scene.getScene('game').companion?.id === 'giganto' && d.game.textures.exists('char-giganto-more');
     }, null, { timeout: 10_000 });
     await page.evaluate(() => {
-      const d = (window as never as { __dino: { ctrl: { sfx(n: string): void }; game: { scene: { getScene(k: string): { cameras: { main: { shake(...a: unknown[]): unknown } }; companion: { sprite: { frame: { name: string } } } | null; events: { on(e: string, f: () => void): void } } } } } }).__dino;
+      const d = (window as never as { __dino: { ctrl: { sfx(n: string): void }; game: { scene: { getScene(k: string): { cameras: { main: { shake(...a: unknown[]): unknown } }; companion: { sprite: { frame: { name: string } }; puppet: { motor: { pose: { eyeX: number }; mouth: number } } } | null; events: { on(e: string, f: () => void): void } } } } } }).__dino;
       const log: string[] = [];
       (window as never as { __stompLog: string[] }).__stompLog = log;
       const scene = d.game.scene.getScene('game');
@@ -1297,18 +1297,23 @@ test.describe('the reward journey (5 December 2026)', () => {
         return shake(...a);
       };
       scene.events.on('postupdate', () => {
-        const f = scene.companion?.sprite.frame.name;
-        if (f && log.at(-1) !== `frame:${f}`) log.push(`frame:${f}`);
+        const him = scene.companion;
+        if (!him) return;
+        const f = him.sprite.frame.name;
+        if (!log.includes(`frame:${f}`)) log.push(`frame:${f}`);
+        const { pose, mouth } = him.puppet.motor;
+        if (pose.eyeX > 0.06 && !log.includes('looks')) log.push('looks');
+        if (mouth > 0) log.push('mouth');
       });
     });
     await solveByKeyboard(page);
     await page.waitForFunction(() => (window as never as { __stompLog: string[] }).__stompLog.includes('sfx:bum'), null, { timeout: 4_000 });
     const log = await page.evaluate(() => (window as never as { __stompLog: string[] }).__stompLog);
-    const frames = log.filter((x) => x.startsWith('frame:')).map((x) => x.slice(6));
-    // He studies the board, then holds his closed smile; the arms never go up.
-    expect(frames).toContain('drawing-10');
-    expect(frames).toContain('celebration-31');
-    expect(frames.some((f) => /^celebration-2[4-9]$/.test(f))).toBe(false);
+    // He studies the board, then puts his foot down: all on one picture, with his mouth shut, and nothing goes up.
+    expect(log.filter((x) => x.startsWith('frame:'))).toEqual(['frame:idle-00']);
+    expect(log).not.toContain('mouth');
+    expect(log).toContain('looks');
+    expect(log.indexOf('looks')).toBeLessThan(log.indexOf('sfx:bum'));
     // One stomp: the near "bum" and a shake, once each, the shake right with the sound.
     expect(log.filter((x) => x === 'sfx:bum')).toHaveLength(1);
     expect(log.filter((x) => x === 'shake')).toHaveLength(1);

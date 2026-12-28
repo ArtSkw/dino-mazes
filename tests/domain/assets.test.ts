@@ -256,8 +256,9 @@ describe('GPU memory per screen (PRD §9: ≤ 96 MiB)', () => {
   });
 
   // (Who has one: by the file. The game's own list would change the manifest these tests read.)
-  it.each(ids.filter((id) => existsSync(resolve(ROOT, `public/assets/characters/${id}/arm/both.json`))))('the solve, and the treasure board with %s beside it on a canvas of its own', (id) => {
-    const { size } = atlas(`assets/characters/${id}/arm/both.json`).textures[0]!;
+  const mazeSheet = (id: string): string | undefined => ['arm/both', 'jaw/jaw'].map((f) => `assets/characters/${id}/${f}.json`).find((f) => existsSync(resolve(ROOT, 'public', f)));
+  it.each(ids.filter(mazeSheet))('the solve, and the treasure board with %s beside it on a canvas of its own', (id) => {
+    const { size } = atlas(mazeSheet(id)!).textures[0]!;
     const picture = size.w * size.h * 4;
     // (Her picture in the maze is a second time on the GPU for the board's canvas, which is at most this large: ui/figureView.ts.)
     const canvas = 2 * 1024 * 1024 * 4;

@@ -418,8 +418,47 @@ const rocky: Reactions = {
   },
 };
 
+// ---------------------------------------------------------------------------
+// Giganto (TRAILER_POLISH.md decisions 9, 10 and 12): no cheer and no smile. He looks, and puts his foot down.
+
+/** At the child, whom he stands high above; and over to the board. */
+const CHILD = { eyeX: -0.075, eyeY: 0.05 };
+const MAZE = { eyeX: 0.1, eyeY: -0.015 };
+const heavyBlink = (): Beat[] => blink(2.1);
+
+const giganto: Reactions = {
+  // He studies what the child has drawn; the weight comes up, and down. It lands 0.9 s after the end of the line, before the treasure performs.
+  cheer: () => [
+    step(560, { act: at(1.5, { ...MAZE, air: 0.6 }) }),
+    step(330, { act: at(-1, { ...CHILD, bow: -2.6 * DEG, air: 1 }), lift: 0.032 }),
+    step(520, { act: at(1.4, { ...CHILD, bow: 4.2 * DEG, air: 0.15 }), stretch: -0.07, accent: 'stomp' }),
+    step(620, { act: at(0.5, { ...CHILD, bow: 1.2 * DEG, air: 0 }) }),
+  ],
+  // That was all of it. He goes on looking.
+  joy: (ms) => {
+    const down = [...heavyBlink(), step(900, { act: at(0.2, { ...CHILD, bow: 0 }) })];
+    return [...down, ...filled(ms - chartDuration(down), 1500, (i) => (i % 2 ? [step(1300, { act: at(-0.4, CHILD) }), ...heavyBlink()] : [step(1500, { act: at(1, MAZE) })]), { act: null })];
+  },
+  // The eye goes up, long after it the head; he holds his breath, and lets it go.
+  awe: (ms) => {
+    const up = (bow: number, air: number): Act => at(-0.8, { eyeX: 0.02, eyeY: 0, sky: 0.085, bow: bow * DEG, air });
+    const inn = [step(300, { act: at(0, { sky: 0.085 }) }), step(1100, { act: up(-3.4, 1) })];
+    return [...inn, ...filled(ms - chartDuration(inn) - 700, 1700, (i) => [...heavyBlink(), step(1400, { act: up(i % 2 ? -3.4 : -2.6, i % 2 ? 1 : 0.35) })], {}), step(700, { act: null })];
+  },
+  loudest: 0.9,
+  heavy: true,
+  speak: (s, loud) => at(0.7 * Math.sin((2 * Math.PI * s) / 4.3), { ...CHILD, bow: (1.6 * loud + 0.7 * Math.sin((2 * Math.PI * s) / 3.1)) * DEG, air: 0.25 + 0.35 * loud }),
+  board: {
+    enter: () => [step(1100, { act: at(1, MAZE) }), step(900, { act: at(-0.4, CHILD) }), ...heavyBlink(), step(500, { act: null })],
+    // One nod. It belongs there.
+    home: () => [step(850, { act: at(1, { ...MAZE, bow: 4.5 * DEG, air: 0.8 }) }), step(1000, { act: at(0, { ...CHILD, bow: 0, air: 0 }) }), ...heavyBlink(), step(500, { act: null })],
+    answer: () => [step(420, { act: at(0, CHILD) }), ...heavyBlink(), step(760, { act: at(0.8, { ...CHILD, bow: 3.4 * DEG, air: 0.6 }) }), step(900, { act: at(0, { ...CHILD, bow: 0, air: 0 }) }), step(300, { act: null })],
+  },
+  still: { celebration: { bow: 3 * DEG }, awe: { bow: -3 * DEG, pose: { eyeY: -0.08 } }, talk: { mouth: 0.7 } },
+};
+
 /** The friends who do all this on the bending picture; the others still have their paintings. */
-export const REACTIONS: Partial<Record<CharacterId, Reactions>> = { bill, tiny, mazu, rocky };
+export const REACTIONS: Partial<Record<CharacterId, Reactions>> = { bill, tiny, mazu, rocky, giganto };
 
 /**
  * The sheet a friend plays from in the maze. Who does all this has one with both arms, or Giganto's with his jaw

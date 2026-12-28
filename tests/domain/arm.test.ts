@@ -130,7 +130,7 @@ it("Dudek's whole hand looks out over the leaves beside him, however high they r
   }
 });
 
-describe.each(Object.keys(REACTIONS) as CharacterId[])('both arms of %s, for a cheer', (id) => {
+describe.each((Object.keys(REACTIONS) as CharacterId[]).filter((id) => id !== 'giganto'))('both arms of %s, for a cheer', (id) => {
   const N = 12;
   const { arm, other } = (JSON.parse(readFileSync(`public/assets/characters/${id}/arm/both.json`, 'utf8')) as { textures: [{ rig: { arm: ArmRig; other: ArmRig } }] }).textures[0].rig;
 
