@@ -11,7 +11,7 @@ import { ASSETS, assetUrl, EYES, friendFrame } from '../game/assets';
 import type { UiBridge } from '../game/scene';
 import type { OpeningStep } from '../game/opening';
 import type { LeafPose } from '../game/openingHill';
-import { bannerRect, bubbleSpot, clusterSpec, collectionFrame, introCardRect, isPhone, orientationOf, toScreen, type Layout, type Rect } from '../platform/layout';
+import { bannerRect, bubbleSpot, clusterSpec, collectionFrame, introCardRect, isPhone, orientationOf, tapStrips, toScreen, type Layout, type Rect } from '../platform/layout';
 import { flash, h, place, show } from './dom';
 import { CollectionLife, TRAILER_ART, type ArtRef, type FriendFrames } from './collectionLife';
 import type { FriendFigure } from './figureView';
@@ -891,17 +891,23 @@ export class Ui implements UiBridge {
   }
 
   setCastRects(rects: Array<{ id: CharacterId; rect: Rect }>): void {
+    // Hit areas: the painted upper bodies, not the foliage strip, each wide enough for a small finger.
+    const taps = tapStrips(
+      rects.map(({ id, rect }) => {
+        const c = ASSETS.characters[id].content;
+        return { x: Math.max(0, rect.x + rect.w * (c.x + c.w * 0.1)), y: rect.y + 8 + rect.h * c.y, w: rect.w * c.w * 0.8, h: rect.h * c.h * 0.72 };
+      }),
+      window.innerWidth,
+    );
     this.castLayer.replaceChildren(
-      ...rects.map(({ id, rect }) => {
+      ...rects.map(({ id }, i) => {
         const b = this.button('cast-btn', () => {
           this.ctrl.wave(id);
           this.castSay(id);
         });
         b.dataset['id'] = id;
         b.setAttribute('aria-label', CHARACTERS[id].name[this.ctrl.lang]);
-        // Hit area: the painted upper body, not the foliage strip.
-        const c = ASSETS.characters[id].content;
-        place(b, { x: Math.max(0, rect.x + rect.w * (c.x + c.w * 0.1)), y: rect.y + 8 + rect.h * c.y, w: rect.w * c.w * 0.8, h: rect.h * c.h * 0.72 });
+        place(b, taps[i] as Rect);
         return b;
       }),
     );

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FRIEND_CORNER, FRIEND_KEEP, FRIEND_SIZE, MIN_CONTROL_PX, MIN_CORRIDOR_PX, MIN_PHONE_CORRIDOR_PX, PHONE_CORRIDOR_SHARE, bannerRect, castSlots, clusterSpec, collectionFrame, computeLayout, fitGrid, introCharacterRect, introLayout, isPhone, plantClearOfFace, portraitTopBar, toLogical, toScreen, type Layout, type Rect } from '../../src/platform/layout';
+import { FRIEND_CORNER, FRIEND_KEEP, FRIEND_SIZE, MIN_CONTROL_PX, MIN_CORRIDOR_PX, MIN_PHONE_CORRIDOR_PX, PHONE_CORRIDOR_SHARE, bannerRect, castSlots, clusterSpec, collectionFrame, computeLayout, fitGrid, introCharacterRect, introLayout, isPhone, plantClearOfFace, portraitTopBar, tapStrips, toLogical, toScreen, type Layout, type Rect } from '../../src/platform/layout';
 import type { Difficulty } from '../../src/domain/types';
 import { CORRIDOR_RADIUS, ENTRANCE_REACH, FRAME_MARGIN, LEVELS, entranceAxes } from '../../src/domain/maze';
 import { FACING, baseHidden, faceRect, friendFrame } from '../../src/game/assets';
@@ -411,6 +411,44 @@ describe('the reward journey (TRAILER_POLISH addendum §4)', () => {
         expect(board.w, `${tag} wide`).toBeGreaterThan(vw * 0.5);
         expect(board.h, `${tag} wide`).toBeGreaterThan(vh * 0.5);
       }
+    }
+  });
+});
+
+describe('tap areas of friends standing side by side', () => {
+  const box = (x: number, w: number): Rect => ({ x, y: 700, w, h: 90 });
+  const clear = (strips: Rect[]): boolean => strips.every((a, i) => strips.every((b, j) => i === j || a.x + a.w <= b.x + 1e-6 || b.x + b.w <= a.x + 1e-6));
+  // The five on a 390 px phone, as wide as they are painted there: the thin ones are 38 and 44 px.
+  const phone = [box(8, 98), box(135, 38), box(180, 74), box(256, 68), box(333, 44)];
+
+  it('gives every friend on a phone a finger-wide area, none over another and none off the screen', () => {
+    const strips = tapStrips(phone, 390);
+    for (const s of strips) {
+      expect(s.w).toBeGreaterThanOrEqual(MIN_CONTROL_PX);
+      expect(s.h).toBeGreaterThanOrEqual(MIN_CONTROL_PX);
+      expect(inside(s, 390, 844)).toBe(true);
+    }
+    expect(clear(strips)).toBe(true);
+    // Each area still holds the middle of its own friend, in the order given.
+    strips.forEach((s, i) => {
+      const b = phone[i] as Rect;
+      expect(b.x + b.w / 2).toBeGreaterThan(s.x);
+      expect(b.x + b.w / 2).toBeLessThan(s.x + s.w);
+    });
+  });
+
+  it('leaves wide friends that stand clear of each other as they are', () => {
+    const wide = [box(40, 200), box(300, 120), box(500, 180)];
+    expect(tapStrips(wide, 1180)).toEqual(wide);
+  });
+
+  it('keeps five crowded friends apart inside a narrow screen, whatever their order', () => {
+    const crowded = [box(270, 40), box(0, 40), box(262, 40), box(20, 40), box(10, 40)];
+    const strips = tapStrips(crowded, 300);
+    expect(clear(strips)).toBe(true);
+    for (const s of strips) {
+      expect(s.w).toBeGreaterThanOrEqual(MIN_CONTROL_PX - 1e-6);
+      expect(inside(s, 300, 844)).toBe(true);
     }
   });
 });
