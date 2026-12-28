@@ -85,7 +85,6 @@ export class Ui implements UiBridge {
   private settingsBtn!: HTMLButtonElement;
   private homeBtn!: HTMLButtonElement;
   private resetBtn!: HTMLButtonElement;
-  private resetLabel!: HTMLElement;
   private hintBtn!: HTMLButtonElement;
   private nextBtn!: HTMLButtonElement;
   private skipLayer!: HTMLButtonElement;
@@ -154,7 +153,7 @@ export class Ui implements UiBridge {
   }
 
   private button(cls: string, onClick: () => void, ...children: Array<Node | string>): HTMLButtonElement {
-    const b = h('button', { class: cls, type: 'button' }, ...children);
+    const b = h('button', { class: cls, type: 'button' }, cls.startsWith('btn') && face(), ...children);
     // One gesture per tap (styles.css, navigation glyphs): restarted on a quick second tap.
     let tap = 0;
     b.addEventListener('click', () => {
@@ -194,6 +193,10 @@ export class Ui implements UiBridge {
     return h('span', { class: 'icon', html: ICONS[name] });
   }
 
+  private label(key: StringKey): HTMLElement {
+    return this.tr(h('span', { class: 'label' }), key);
+  }
+
   private build(): void {
     const c = this.ctrl;
     // Loading / error
@@ -202,7 +205,7 @@ export class Ui implements UiBridge {
       'div',
       { class: 'load-error', hidden: true },
       this.tr(h('p'), 'loadError'),
-      this.tr(this.button('btn btn-leaf', () => window.location.reload()), 'retry'),
+      this.button('btn btn-leaf', () => window.location.reload(), this.label('retry')),
     );
     this.loading = h('div', { class: 'screen loading' }, this.spinners[0]!.el, this.loadingText, this.loadError);
 
@@ -276,7 +279,7 @@ export class Ui implements UiBridge {
     this.startBtn = this.button(
       'tap-start',
       () => this.pressStart(),
-      h('span', { class: 'btn btn-leaf start-pill', 'aria-hidden': 'true' }, this.icon('play'), this.tr(h('span', { class: 'label' }), 'tapToStart')),
+      h('span', { class: 'btn btn-leaf start-pill', 'aria-hidden': 'true' }, face(), this.icon('play'), this.label('tapToStart')),
     );
     this.tr(this.startBtn, 'tapToStart', 'aria-label');
     window.addEventListener('pointermove', this.parallax, { passive: true });
@@ -295,7 +298,7 @@ export class Ui implements UiBridge {
       this.questTreasureRect = this.introTreasure.getBoundingClientRect();
       c.reveal();
       window.setTimeout(() => this.surface.focus({ preventScroll: true }), 50);
-    });
+    }, this.label('letsLook'));
     this.intro = h(
       'div',
       { class: 'screen intro', role: 'dialog', 'aria-labelledby': 'quest-prompt' },
@@ -378,18 +381,17 @@ export class Ui implements UiBridge {
     }, this.icon('home'));
     this.tr(this.homeBtn, 'home', 'aria-label');
 
-    this.resetLabel = this.tr(h('span', { class: 'label' }), 'startOver');
     this.resetBtn = this.button('btn btn-wood reset-btn', () => {
       c.sfx('ui-wood');
       c.resetTrail();
-    }, this.icon('restart'), this.resetLabel);
+    }, this.icon('restart'), this.label('startOver'));
     this.tr(this.resetBtn, 'startOverA11y', 'aria-label');
     this.hintBtn = this.button('btn-round hint-btn', () => c.hint(), h('img', { src: assetUrl(ASSETS.foliage['butterfly']?.image ?? ''), alt: '' }));
     this.tr(this.hintBtn, 'hint', 'aria-label');
     this.nextBtn = this.button('btn btn-wood next-btn', () => {
       c.sfx('ui-wood');
       c.next();
-    }, this.tr(h('span', { class: 'label' }), 'next'), this.icon('next'));
+    }, this.label('next'), this.icon('next'));
     this.skipLayer = this.button('skip-layer', () => c.skipCelebration());
     this.tr(this.skipLayer, 'skip', 'aria-label');
     this.banner = h('div', { class: 'banner', hidden: true, 'aria-hidden': 'true' });
@@ -436,7 +438,7 @@ export class Ui implements UiBridge {
     this.collectionNext = this.button('btn btn-wood next-btn collection-next', () => {
       c.sfx('ui-wood');
       this.life.close(this.chestPoint(), () => c.next());
-    }, this.tr(h('span', { class: 'label' }), 'next'), this.icon('next'));
+    }, this.label('next'), this.icon('next'));
     this.collectionNext.hidden = true;
     // Title: "Moje skarby", or "Nowy skarb: …!" for the visit the reward journey opens.
     this.collectionTitle = h('h2', { id: 'collection-title' });
@@ -468,18 +470,14 @@ export class Ui implements UiBridge {
 
     // Settings overlay (for parents). The single place for language, sound,
     // difficulty and motion; nothing is duplicated on the play screens.
-    const seg = (items: Array<[StringKey, () => void, IconName?]>): HTMLButtonElement[] =>
-      items.map(([key, fn, icon]) => {
-        const label = this.tr(h('span', { class: 'label' }), key);
-        return this.button('seg', fn, ...(icon ? [this.icon(icon)] : []), label);
-      });
+    const seg = (items: Array<[StringKey, () => void]>): HTMLButtonElement[] => items.map(([key, fn]) => this.button('seg', fn, this.label(key)));
     this.settingsLang = seg([
       ['polish', () => this.setLang('pl')],
       ['english', () => this.setLang('en')],
     ]);
     this.settingsSound = seg([
-      ['on', () => c.setMuted(false), 'soundOn'],
-      ['off', () => c.setMuted(true), 'soundOff'],
+      ['on', () => c.setMuted(false)],
+      ['off', () => c.setMuted(true)],
     ]);
     const toggle = (fn: () => void): (() => void) => () => {
       c.sfx('ui-wood', 0.7);
@@ -498,7 +496,7 @@ export class Ui implements UiBridge {
       ['motionReduced', () => c.setMotion('reduced')],
     ]);
     const group = (label: StringKey, buttons: HTMLButtonElement[]): HTMLElement => {
-      const g = h('div', { class: 'segmented', role: 'group' }, ...buttons);
+      const g = h('div', { class: 'segmented', role: 'group' }, ...buttons, h('span', { class: 'thumb' }, face()));
       this.tr(g, label, 'aria-label');
       return g;
     };
@@ -509,9 +507,9 @@ export class Ui implements UiBridge {
         h('span', { class: 'setting-label' }, this.icon(icon), this.tr(h('span'), label)),
         h('div', { class: 'setting-control' }, ...content),
       );
-    const easierBtn = this.tr(this.button('btn btn-wood small', () => c.easierMaze()), 'easierMaze');
+    const easierBtn = this.button('btn btn-wood small', () => c.easierMaze(), this.label('easierMaze'));
     this.easierRow = h('div', { class: 'setting-row easier', hidden: true }, easierBtn, this.tr(h('p', { class: 'note' }), 'easierMazeNote'));
-    const restartBtn = this.button('link-danger', () => this.openConfirm(), this.icon('newGame'), this.tr(h('span'), 'restartGame'));
+    const restartBtn = this.button('link-danger', () => this.openConfirm(), this.icon('newGame'), this.label('restartGame'));
     // On every screen (author, 28 December 2026), as soon as there is something to start over from.
     this.restartRow = h('div', { class: 'setting-row actions' }, restartBtn);
     const closeSettings = this.button('btn-round small close-btn', () => this.closeOverlay(), this.icon('close'));
@@ -550,17 +548,17 @@ export class Ui implements UiBridge {
         h(
           'div',
           { class: 'confirm-actions' },
-          this.tr(this.button('btn btn-wood small', () => this.closeConfirm()), 'cancel'),
-          this.tr(this.button('btn btn-danger small', () => {
+          this.button('btn btn-wood small', () => this.closeConfirm(), this.label('cancel')),
+          this.button('btn btn-danger small', () => {
             show(this.confirm, false);
             c.restartGame();
-          }), 'yesRestart'),
+          }, this.label('yesRestart')),
         ),
       ),
     );
 
     this.rotateToast = h('div', { class: 'toast rotate', hidden: true }, this.tr(h('span'), 'rotate'));
-    const dismiss = this.button('toast-close', () => {
+    const dismiss = this.button('btn-round small', () => {
       this.rotateDismissed = true;
       this.render();
     }, this.icon('close'));
@@ -694,6 +692,8 @@ export class Ui implements UiBridge {
       hit.y = Math.max(hit.y, L.board.y + L.board.h + 6);
       hit.h = bottom - hit.y;
     }
+    // "Kolejna przygoda" grows towards the friend: their areas stay apart, also as it breathes.
+    if (!this.nextBtn.hidden && L.corner === 'left') hit.w = Math.min(hit.w, this.nextBtn.offsetLeft - 8 - hit.x);
     hit.x = Math.max(0, hit.x);
     hit.w = Math.max(56, hit.w);
     hit.h = Math.max(56, hit.h);
@@ -862,19 +862,19 @@ export class Ui implements UiBridge {
     if (name === 'quest-treasure') return this.questTreasureRect;
     if (name === 'chest') {
       const btn = this.rectOf('collection');
-      const r = btn && this.collectionBtn.querySelector<HTMLElement>('.chest')?.getBoundingClientRect();
-      if (!btn || !r) return btn;
-      // Where the chest sits at rest: undo the button's own scale and lift (the
-      // empty disc steps back while the chest is away; the hover lifts it).
+      const chest = this.collectionBtn.querySelector<HTMLElement>('.chest');
+      if (!btn || !chest) return btn;
+      const r = chest.getBoundingClientRect();
+      // Where the chest sits at rest: undo the button's own scale (the empty disc
+      // steps back while the chest is away) and the chest's lift and dip with the face.
       const cs = getComputedStyle(this.collectionBtn);
       const scale = cs.scale || 'none';
       const k = scale === 'none' ? 1 : Number.parseFloat(scale) || 1;
-      const shift = cs.translate || 'none';
-      const [tx = 0, ty = 0] = shift === 'none' ? [] : shift.split(' ').map((v) => Number.parseFloat(v) || 0);
-      const ox = btn.x + btn.width / 2 - tx;
-      const oy = btn.y + btn.height / 2 - ty;
-      const x = ox + (r.x - ox - tx) / k;
-      const y = oy + (r.y - oy - ty) / k;
+      const drop = Number.parseFloat(getComputedStyle(chest).translate.split(' ')[1] ?? '') || 0;
+      const ox = btn.x + btn.width / 2;
+      const oy = btn.y + btn.height / 2;
+      const x = ox + (r.x - ox) / k;
+      const y = oy + (r.y - oy) / k - drop;
       return new DOMRect(x, y, r.width / k, r.height / k);
     }
     const el = name === 'collection' ? this.collectionBtn : name === 'reset' ? this.resetBtn : this.hintBtn;
@@ -1437,7 +1437,6 @@ export class Ui implements UiBridge {
       this.introTreasure.src = assetUrl(ASSETS.treasures[session.treasureId]?.image ?? '');
       this.introTreasureName.textContent = TREASURES[session.treasureId].name[lang];
       this.introRibbon.hidden = !session.special;
-      this.goBtn.textContent = this.ctrl.tr('letsLook');
       const cardEl = this.intro.firstElementChild as HTMLElement;
       const cardRect = introCardRect(vw, vh, friendFrame(session.characterId));
       place(cardEl, cardRect);
@@ -1584,6 +1583,11 @@ function contentHeight(el: HTMLElement): number {
   return Math.ceil(inner + gap * Math.max(0, kids.length - 1) + frame);
 }
 
+/** The painted face of a button (styles.css, .face), under its words and its glyph. */
+function face(): HTMLElement {
+  return h('span', { class: 'face', 'aria-hidden': 'true' });
+}
+
 /** The opening planned at boot (the UI is built after Controller.planOpening). */
 function ctrlPlan(c: Controller): string | null {
   return c.state.openingPlan;
@@ -1613,7 +1617,7 @@ function gridSlots(box: HTMLElement, cols: number): void {
 }
 
 /**
- * Fit a wooden button's label on one line (owner, 5 December 2026: button
+ * Fit a button's label on one line (owner, 5 December 2026: button
  * labels never wrap). The box keeps its right and bottom edges and grows to
  * the left as far as `minLeft`; only when that is not enough does the label
  * get smaller than the stylesheet's size.
@@ -1647,7 +1651,7 @@ function fitLabel(btn: HTMLElement, minLeft: number): void {
   };
   btn.classList.remove('tight');
   grow();
-  // A short rail (a landscape phone): slimmer wooden ends leave the words more room.
+  // A short rail (a landscape phone): the arrow over the words and slimmer ends leave them more room.
   if (btn.offsetWidth < 200) {
     btn.classList.add('tight');
     grow();
@@ -1655,8 +1659,8 @@ function fitLabel(btn: HTMLElement, minLeft: number): void {
   const base = parseFloat(getComputedStyle(btn).fontSize) || 24;
   let size = base;
   const over = (): boolean => btn.scrollWidth > btn.clientWidth + 1 || label.scrollWidth > label.clientWidth + 1;
-  for (let i = 0; i < 12 && over() && size > 13; i++) {
-    size -= 1.5;
+  for (let i = 0; i < 14 && over() && size > 13; i++) {
+    size -= 0.75;
     btn.style.fontSize = `${size}px`;
   }
 }

@@ -821,30 +821,6 @@
   }
  },
  "ui": {
-  "wood-button": {
-   "image": "assets/ui/wood-button.webp",
-   "width": 720,
-   "height": 272,
-   "bytes": 30364,
-   "sourceBox": [
-    14,
-    110,
-    766,
-    406
-   ]
-  },
-  "leaf-button": {
-   "image": "assets/ui/leaf-button.webp",
-   "width": 720,
-   "height": 276,
-   "bytes": 40360,
-   "sourceBox": [
-    770,
-    106,
-    1526,
-    410
-   ]
-  },
   "cream-pill": {
    "image": "assets/ui/cream-pill.webp",
    "width": 720,
@@ -890,6 +866,24 @@
    "width": 1536,
    "height": 1024,
    "bytes": 186660
+  },
+  "button-leaf": {
+   "image": "assets/ui/button-leaf.webp",
+   "width": 1440,
+   "height": 192,
+   "bytes": 39320
+  },
+  "button-wood": {
+   "image": "assets/ui/button-wood.webp",
+   "width": 767,
+   "height": 192,
+   "bytes": 20654
+  },
+  "button-disc": {
+   "image": "assets/ui/button-disc.webp",
+   "width": 148,
+   "height": 148,
+   "bytes": 6158
   }
  },
  "backgrounds": {
@@ -2484,5 +2478,5 @@
    "bytes": 15130
   }
  },
- "totalBytes": 13557946
+ "totalBytes": 13553354
 }

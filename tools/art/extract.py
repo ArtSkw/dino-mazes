@@ -23,6 +23,7 @@ import numpy as np
 from PIL import Image, ImageFilter
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import buttons  # noqa: E402
 import rigs  # noqa: E402
 import v3  # noqa: E402
 import entry  # noqa: E402
@@ -433,6 +434,10 @@ def main() -> int:
     if manifest["chest"] and stage:
         manifest["chest"]["stage"] = {k: stage[k] for k in ("base", "lid", "open", "width", "height")}
     manifest["ui"] = export_items("ui-surfaces-v1.png", ["wood-button", "leaf-button", "cream-pill", "cream-panel"], "ui", 720, report)
+    # Buttons have their own painted faces since 28 December 2026 (buttons.py): the sheet's two go.
+    for old in ("wood-button", "leaf-button"):
+        os.remove(os.path.join(ROOT, "public", manifest["ui"].pop(old)["image"]))
+    manifest["ui"].update(buttons.process_buttons())
     split_panel_leaf(manifest["ui"], report)
     export_emblem(manifest["ui"], report)
     manifest["backgrounds"]["jungle"] = export_background("jungle-backdrop-v1.png", "assets/bg/jungle.webp", 80, report)
