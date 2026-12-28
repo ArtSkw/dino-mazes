@@ -104,14 +104,15 @@ export class FigureView {
   private target: (() => Point | null) | null = null;
   private eager = false;
 
-  constructor(canvas: HTMLCanvasElement) {
+  /** `changed`: a tablet took the canvas's memory away while the game was in the background, or gave it back: time to `show` again, if the board is open. */
+  constructor(canvas: HTMLCanvasElement, changed: () => void) {
     this.canvas = canvas;
-    // A tablet may take a canvas's memory away while the game is in the background.
     canvas.addEventListener('webglcontextlost', (e) => {
       e.preventDefault();
       this.pen = null;
+      changed();
     });
-    canvas.addEventListener('webglcontextrestored', () => this.data && this.box.w && this.show(this.data, this.box.w, this.box.h, this.still));
+    canvas.addEventListener('webglcontextrestored', changed);
   }
 
   /** On the board, in a frame of this size (CSS px). `still`: reduced motion: one picture, nothing runs. False: this browser cannot. */
@@ -127,7 +128,10 @@ export class FigureView {
     const fresh = news || !this.pen;
     if (!this.pen) {
       const gl = this.canvas.getContext('webgl', { alpha: true, antialias: false, depth: false, premultipliedAlpha: true });
-      if (!gl || gl.isContextLost()) return false;
+      if (!gl || gl.isContextLost()) {
+        this.hide();
+        return false;
+      }
       this.pen = new Pen(gl);
     }
     if (fresh) {

@@ -5,6 +5,7 @@ import { TrailEngine } from '../../src/domain/trail';
 import type { CharacterId } from '../../src/domain/types';
 import { CharacterActor } from '../../src/game/actor';
 import { chartDuration, LEAD_IN } from '../../src/game/actorTiming';
+import { layHand } from '../../src/game/arm';
 import { ASSETS } from '../../src/game/assets';
 import { CharacterTextures } from '../../src/game/characterTextures';
 import { GESTURES, type Spots } from '../../src/game/gestures';
@@ -745,6 +746,26 @@ describe.each(FIGURED)('a friend who does everything on one picture: %s', (id) =
     }
   });
 
+  // (Giganto does not laugh; he blinks as slowly as ever.)
+  it.skipIf(!ARMED.has(id))('out of a laugh the eyes open in one move and stay open, also when the gift takes over: no heavy lids, no blink on top', () => {
+    for (const gift of [false, true]) {
+      const s = stage();
+      s.actor.cheer(4700);
+      const lids: Array<string | null> = [];
+      for (let i = 0; i < 230; i++) {
+        if (gift && i === 102) s.actor.awe(2100);
+        s.frame();
+        const { lid, laughs } = s.actor['puppet']!;
+        lids.push(lid === 'idle-04' && laughs ? 'laugh' : lid);
+      }
+      const out = lids.lastIndexOf('laugh') + 1;
+      expect(out, 'she laughs').toBeGreaterThan(60);
+      const after = lids.slice(out, out + BLINK_GAP / FRAME);
+      expect(after.filter((l) => l).length, `${gift ? 'at the gift' : 'left alone'}: ${after.slice(0, 40).map((l) => l ?? 'open').join(' ')}`).toBeLessThanOrEqual(2);
+      expect(after.slice(2).every((l) => l === null)).toBe(true);
+    }
+  });
+
   it('speaks with the voice: open where it is loud, shut where it is silent, and not a frame longer', () => {
     const s = stage();
     const from = s.now();
@@ -761,6 +782,51 @@ describe.each(FIGURED)('a friend who does everything on one picture: %s', (id) =
     expect(at(860)).toBeGreaterThan(heavy ? 0.3 : 0.6);
     while (s.actor.busy) s.frame();
     expect(s.now() - from).toBeLessThan(1700);
+  });
+
+  it.skipIf(ARMED.has(id))('Giganto puts his weight on one word of a line: there the jaw opens half as far again, and nowhere else', () => {
+    const words = [[200, 0.55], [700, 0.8], [1300, 0.65]] as const;
+    const line = (since: number, ahead = 0): number => words.reduce((open, [at, how]) => Math.max(open, how * Math.max(0, 1 - ((since + ahead - at) / 170) ** 2)), 0);
+    const widest = (lips: (since: number, ahead?: number) => number): number[] => {
+      const s = stage();
+      const from = s.now();
+      s.actor.talk(1600, lips);
+      const most = words.map(() => 0);
+      while (s.now() - from < 1600) {
+        s.frame();
+        const k = [450, 1000, 1600].findIndex((end) => s.now() - from <= end);
+        if (k >= 0) most[k] = Math.max(most[k]!, body(s).mouth!);
+      }
+      return most;
+    };
+    // (Told nothing of what comes, he puts it where he starts: on none of them.)
+    const even = widest((since) => line(since));
+    const [first, loud, last] = widest(line).map((v, i) => v / even[i]!) as [number, number, number];
+    expect(loud).toBeGreaterThan(1.4);
+    expect(loud).toBeLessThan(1.55);
+    expect(last).toBeCloseTo(1, 1);
+    expect(first).toBeLessThan(1.02);
+  });
+
+  it.skipIf(!ARMED.has(id))('at the gift both hands are together high on the chest, their own hands, wide-eyed, for a second at least', () => {
+    const s = stage();
+    s.actor.cheer(4700);
+    for (let i = 0; i < 102; i++) s.frame();
+    s.actor.awe(2100);
+    const { motor, rig } = s.actor['puppet']!;
+    const hands = [[motor.arm!, rig.arm!], [motor.other!, rig.other!]] as const;
+    const rest = hands.map(([, own]) => own.hands.rest.to);
+    const apart = Math.abs(rest[0]![0] - rest[1]![0]);
+    let held = 0;
+    for (let i = 0; i < 126; i++) {
+      s.frame();
+      if (hands.some(([a]) => a.raised)) continue;
+      const tips = hands.map(([a, own]) => layHand({ ...own, hands: { rest: { ...own.hands.rest, out: [0, 0] } } }, 'rest', a.pose, 20)[20]!);
+      const near = Math.abs(tips[0]!.x - tips[1]!.x) < apart * 0.7;
+      const high = tips.every((p, k) => rest[k]![1] - p.y > rig.spine.chest * 0.08);
+      if (near && high && s.actor['puppet']!.lid === null && motor.pose.iris > 0.02) held++;
+    }
+    expect((held * FRAME) / 1000).toBeGreaterThan(1);
   });
 
   it('reduced motion: one still pose each, on the same picture, then the plate', () => {

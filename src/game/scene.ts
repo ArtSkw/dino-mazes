@@ -11,7 +11,7 @@ import type { Hint } from '../domain/trail';
 import type { CharacterId, Point, TreasureId } from '../domain/types';
 import { castSlots, introCharacterRect, plantClearOfFace, toScreen, type Rect } from '../platform/layout';
 import { CharacterActor } from './actor';
-import { sheetOf, watchTrail } from './puppet';
+import { watchTrail, type Part } from './puppet';
 import { BUSH_LEAD, PASSAGE_PACE, passageOf, SINK_SETTLE, temperOf, WAVE_AFTER_ARRIVAL, type Temperament } from './actorTiming';
 import { ASSETS, CAST_SCALE, assetUrl, baseHidden, faceRect, friendFrame, rigFor, grainTexture, handTexture, pawTexture, ringTexture, sparkTexture, starTexture } from './assets';
 import { AmbientWorld } from './ambient';
@@ -1794,11 +1794,17 @@ export class GameScene extends Phaser.Scene {
     // (Asked once more when she is on the stage.)
     if (this.friendFramesFor === id || this.companion?.id !== id) return;
     const sheet = this.textures.get(atlasKey(id, 'more'));
+    // Numbers and the picture itself, nothing of the game's: at home she is still by the board, and this sheet is gone.
+    const plain = (name: string): Part & { realHeight: number } => {
+      const { x, y, cutX, cutY, cutWidth, cutHeight, realWidth, realHeight } = sheet.get(name);
+      return { x, y, cutX, cutY, cutWidth, cutHeight, realWidth, realHeight };
+    };
+    const { width, height, image } = sheet.source[0] as Phaser.Textures.TextureSource;
+    const f = plain('idle-00');
     // The whole untrimmed frame, for the same proportions in the HTML.
     const plate = (): string => {
-      const f = sheet.get('idle-00');
       const canvas = Object.assign(document.createElement('canvas'), { width: f.realWidth, height: f.realHeight });
-      canvas.getContext('2d')?.drawImage(f.source.image as CanvasImageSource, f.cutX, f.cutY, f.cutWidth, f.cutHeight, f.x, f.y, f.cutWidth, f.cutHeight);
+      canvas.getContext('2d')?.drawImage(image as CanvasImageSource, f.cutX, f.cutY, f.cutWidth, f.cutHeight, f.x, f.y, f.cutWidth, f.cutHeight);
       return canvas.toDataURL('image/webp', 0.9);
     };
     this.friendFramesFor = id;
@@ -1807,16 +1813,7 @@ export class GameScene extends Phaser.Scene {
       const still = plate();
       return this.ui.setFriendFrames({ id, idle: still, blink: still, cheer: still, cheer2: still, content: still });
     }
-    const page = sheet.source[0] as Phaser.Textures.TextureSource;
-    const { part } = sheetOf(sheet);
-    this.ui.setFriendFrames({
-      id,
-      rig,
-      image: page.image as HTMLImageElement,
-      size: [page.width, page.height],
-      parts: new Map(sheet.getFrameNames().flatMap((name) => { const p = part(name); return p ? [[name, p] as const] : []; })),
-      plate,
-    });
+    this.ui.setFriendFrames({ id, rig, image: image as HTMLImageElement, size: [width, height], parts: new Map(sheet.getFrameNames().map((name) => [name, plain(name)])), plate });
   }
 
   private setOriginKeepingPlace(sprite: Phaser.GameObjects.Sprite, originX: number): void {

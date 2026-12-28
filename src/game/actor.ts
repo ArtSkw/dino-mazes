@@ -95,7 +95,7 @@ import {
 } from './actorTiming';
 import { BLINK_GAP, oneBlink, oneBlinkFirst, press, PUPPET_BLINK, PUPPETS, Puppet, type Beat, type Moves, type Rig, type Watch } from './puppet';
 import { ARM_TEMPERS, GREETINGS, NAPES, STILL_GREETING, type Still } from './greetings';
-import { babble, REACTIONS, type Reactions } from './reactions';
+import { babble, LOUD_MS, loudestIn, REACTIONS, type Lips, type Reactions } from './reactions';
 import { atlasKey, cornerGroupOf, hasAtlas, hasPaintedFrame, stageGroupOf, type CharacterTextures } from './characterTextures';
 
 export type { Reaction };
@@ -151,7 +151,9 @@ export class CharacterActor {
   private last: Partial<Record<Reaction, number>> = {};
   private talkUntil = 0;
   /** On the bending picture: how far open the mouth is now (null: nothing is being said), since when, and how strongly she speaks. */
-  private lips: ((since: number) => number | null) | null = null;
+  private lips: Lips | null = null;
+  /** When he says the loudest word of it (ms after `talkAt`), once the voice is heard. */
+  private weightAt: number | null = null;
   private talkAt = 0;
   private loud = 0;
   private sleeping = false;
@@ -356,7 +358,7 @@ export class CharacterActor {
         this.staticUntil = until;
         return;
       }
-      this.play('awe', this.blinkedOnce(this.figure.awe(holdMs)), () => this.toIdle());
+      this.play('awe', this.blinkedOnce(this.figure.awe(holdMs, this.raised)), () => this.toIdle());
       return;
     }
     // Her awe frames live in `more` (loaded on play): load first, then start with what is left.
@@ -397,12 +399,13 @@ export class CharacterActor {
    * She speaks for about `ms` while the speech bubble is up (corner tier). `lips`: how far her mouth is open now,
    * read off the voice (null: it is not heard, not yet or no longer); without it she speaks in syllables.
    */
-  talk(ms: number, lips?: () => number | null): void {
+  talk(ms: number, lips?: Lips): void {
     if (this.tier !== 'corner') return;
     this.talkAt = this.scene.time.now;
     this.talkUntil = this.talkAt + ms;
     this.lips = lips ?? babble(ms);
     this.loud = 0;
+    this.weightAt = null;
     this.react('talk', true);
   }
 
@@ -562,7 +565,7 @@ export class CharacterActor {
     const has = (f: string): boolean => this.hasFrame(f);
     const greeting = kind === 'encouragement' && this.puppet?.greets && GREETINGS[this.id];
     if (greeting) return this.blinkedOnce(greeting(!!this.puppet?.motor.arm?.raised, this.leaves?.()));
-    if (this.figure && kind === 'celebration') return this.blinkedOnce(this.figure.cheer(!!this.puppet?.motor.arm?.raised && !!this.puppet.motor.other?.raised));
+    if (this.figure && kind === 'celebration') return this.blinkedOnce(this.figure.cheer(this.raised));
     if (this.figure && kind === 'talk') return this.speaking();
     if (this.tier === 'stage') return kind === 'encouragement' ? this.waveOrGreet(has, 'stage', fromPlate) : [];
     switch (kind) {
@@ -577,6 +580,11 @@ export class CharacterActor {
       default:
         return [];
     }
+  }
+
+  /** Both her arms are up. */
+  private get raised(): boolean {
+    return !!this.puppet?.motor.arm?.raised && !!this.puppet.motor.other?.raised;
   }
 
   /** While she speaks she only blinks by the chart; the rest goes with the voice (`speak`). */
@@ -596,9 +604,13 @@ export class CharacterActor {
     const motor = this.puppet?.motor;
     if (!motor || !this.figure || !this.lips) return;
     const since = now - this.talkAt;
-    const open = this.lips(since) ?? 0;
-    this.loud += (open - this.loud) * (1 - Math.exp(-dt / 160));
-    motor.gape = (this.figure.heavy ? this.loud : open) * this.figure.loudest;
+    const heard = this.lips(since);
+    const open = heard ?? 0;
+    this.loud += (open - this.loud) * (1 - Math.exp(-dt / LOUD_MS));
+    const { heavy, loudest } = this.figure;
+    if (heavy && heard !== null) this.weightAt ??= since + loudestIn(this.lips, since, this.talkUntil - now);
+    const weight = heavy && this.weightAt !== null ? heavy.further * ease(1 - Math.abs(since - this.weightAt) / heavy.ms) : 0;
+    motor.gape = heavy ? Math.min(heavy.most, this.loud * (1 + weight) * loudest) : open * loudest;
     motor.act = this.figure.speak(since / 1000, this.loud);
   }
 
